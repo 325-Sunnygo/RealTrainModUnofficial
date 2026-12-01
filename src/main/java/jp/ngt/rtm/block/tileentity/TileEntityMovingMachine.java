@@ -21,7 +21,6 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 移動装置。本家 jp.ngt.rtm.block.tileentity.TileEntityMov… */
 public class TileEntityMovingMachine extends BlockEntity {
 
     public boolean guideVisibility = true;
@@ -45,7 +44,7 @@ public class TileEntityMovingMachine extends BlockEntity {
     public double prevPosY;
     public double prevPosZ;
 
-    /** 1 = 相手側へ / -1 = 元へ / 0 = 停止 / -2 = 次の tick で戻す */
+    /** 1 = / -1 = / 0 = stop / -2 = tick return */
     public byte moveDir;
 
     private double motionX;
@@ -53,7 +52,7 @@ public class TileEntityMovingMachine extends BlockEntity {
     private double motionZ;
     private final List<EntityMMBoundingBox> bbList = new ArrayList<>();
 
-    /** 運んでいるブロックの塊。動かしていない間は null。 */
+    /** block null */
     public NGTObject blocksObject;
 
     public TileEntityMovingMachine(BlockPos pos, BlockState state) {
@@ -132,7 +131,7 @@ public class TileEntityMovingMachine extends BlockEntity {
         }
     }
 
-    // ───── 毎 tick ─────
+    // ───── tick ─────
 
     public void tick() {
         if (!this.isCore || this.level == null) {
@@ -177,7 +176,7 @@ public class TileEntityMovingMachine extends BlockEntity {
         double mX = this.posX - this.prevPosX;
         double mY = this.posY - this.prevPosY;
         double mZ = this.posZ - this.prevPosZ;
-        // 本家: 先に全部の箱を動かしてから、当たり判定を回す
+        // Legacy behavior.
         for (EntityMMBoundingBox entity : this.bbList) {
             entity.setPos(entity.getX() + mX, entity.getY() + mY, entity.getZ() + mZ);
         }
@@ -186,9 +185,9 @@ public class TileEntityMovingMachine extends BlockEntity {
         }
     }
 
-    // ───── レッドストーン ─────
+    // ───── ─────
 
-    /** サーバー専用。両端の信号を見て進む向きを決める。 */
+    /** serverdedicated signal */
     public void onBlockChanged() {
         if (!this.hasPair() || this.level == null) {
             return;
@@ -244,7 +243,7 @@ public class TileEntityMovingMachine extends BlockEntity {
 
         if (mode == 0) {
             List<BlockSet> list = new ArrayList<>();
-            // 本家と同じ 2 パス: 先に全部読んでから消す (途中で崩れないように)
+            // Legacy behavior.
             for (int j = 0; j < this.height; ++j) {
                 for (int i = 0; i < this.width; ++i) {
                     for (int k = 0; k < this.depth; ++k) {
@@ -297,7 +296,7 @@ public class TileEntityMovingMachine extends BlockEntity {
         }
     }
 
-    /** そのブロックに当たり判定があるなら、動かしている間ぶんの箱を置く。 */
+    /** block check */
     private void spawnBoundingBox(BlockPos pos) {
         BlockState state = this.level.getBlockState(pos);
         if (state.isAir()) {
@@ -316,7 +315,7 @@ public class TileEntityMovingMachine extends BlockEntity {
         this.bbList.add(entity);
     }
 
-    // ───── ペア ─────
+    // ───── ─────
 
     public void setData(int w, int h, int d, int ox, int oy, int oz, float speed, boolean guide) {
         this.width = Math.max(1, w);
@@ -349,7 +348,7 @@ public class TileEntityMovingMachine extends BlockEntity {
         this.sync();
     }
 
-    /** 本家 searchMM: 近くの未接続の移動装置を探して繋ぐ。 */
+    /** searchMM: connection movement */
     public void searchMM() {
         if (this.level == null) {
             return;
@@ -390,7 +389,7 @@ public class TileEntityMovingMachine extends BlockEntity {
                 pair.reset(false);
             }
         }
-        // 運んでいる途中なら戻してから解除する
+        // fromunregister
         if (this.blocksObject != null) {
             this.editBlock(1);
         }
@@ -402,7 +401,7 @@ public class TileEntityMovingMachine extends BlockEntity {
         this.sync();
     }
 
-    /** 描画用。運んでいる塊は元の位置からこれだけずれている。 */
+    /** rendering for position from */
     public Vec3 getRenderOffset(float partialTick) {
         return new Vec3(
             this.prevPosX + (this.posX - this.prevPosX) * partialTick,
@@ -410,10 +409,10 @@ public class TileEntityMovingMachine extends BlockEntity {
             this.prevPosZ + (this.posZ - this.prevPosZ) * partialTick);
     }
 
-    /** 乗り物生成器: 作る乗り物の種類 (0=車 / 1=船 / 2=飛行機)。 */
+    /** generate : type (0= / 1= / 2= ) */
     public int vehicleType;
 
-    /** 本家 generateVehicle: 範囲のブロックを NGTO に写して消し、その姿の乗り物を… */
+    /** generateVehicle: range block NGTO */
     public void generateVehicle(net.minecraft.world.entity.player.Player player) {
         if (this.level == null || this.level.isClientSide()) {
             return;
@@ -451,7 +450,7 @@ public class TileEntityMovingMachine extends BlockEntity {
             this.getBlockPos().getY() + 0.5D, this.getBlockPos().getZ() + 0.5D);
         jp.ngt.rtm.entity.vehicle.VehicleNGTO obj =
             new jp.ngt.rtm.entity.vehicle.VehicleNGTO(ngto, 0.5F, 0.5F, 0.5F, 1.0F);
-        // 乗る位置は塊の上に置く (本家は GUI で調整するが、まず実用値)
+        // position up (original GUI forvalue)
         obj.riderPosY = this.height + 0.5F;
         vehicle.setNGTO(obj);
         this.level.addFreshEntity(vehicle);

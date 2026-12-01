@@ -13,17 +13,17 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** 貨物パック (ModelContainer_*.json / ModelFirearm_*.jso… */
+/** (ModelContainer_*.json / ModelFirearm_*.jso… */
 public final class CargoPackLoader {
 
     private static final List<CargoDefinition> LOADED = new ArrayList<>();
 
-    /** 読み込みの開始。InstalledObjectPackLoader.load() の頭で呼ぶ。 */
+    /** load start InstalledObjectPackLoader.load() call */
     public static synchronized void begin() {
         LOADED.clear();
     }
 
-    /** 読み込みの終了。索引へ流し込む。 */
+    /** load end */
     public static synchronized void end() {
         CargoRegistry.setDefinitions(LOADED);
         long container = LOADED.stream().filter(d -> d.getKind() == CargoDefinition.Kind.CONTAINER).count();
@@ -31,7 +31,7 @@ public final class CargoPackLoader {
         RealTrainModUnofficial.LOGGER.info("[RTMU] 貨物パック: コンテナ {} / 火砲 {}", container, firearm);
     }
 
-    /** このファイルが貨物パックなら読んで true。違うなら false。 */
+    /** file true false */
     public static synchronized boolean tryParse(JsonObject obj, String lowerFile, String packName) {
         if (lowerFile.startsWith("modelcontainer_")) {
             OrderedPackTasks.publish(parseContainer(obj, lowerFile, packName), LOADED::add);
@@ -74,7 +74,6 @@ public final class CargoPackLoader {
         return def;
     }
 
-    /** モデルとテクスチャを取る。本家は2 つの書式がある: <ul> 旧: containerModel… */
     private static String resolveModel(JsonObject obj, String legacyModelKey, String legacyTextureKey,
                                        Map<String, String> textureOut) {
         JsonObject model = obj.has("model") && obj.get("model").isJsonObject()
@@ -150,7 +149,7 @@ public final class CargoPackLoader {
         return out;
     }
 
-    /** modelPartsX: {objects:[...], pos:[x,y,z]} の pos を… */
+    /** modelPartsX: {objects:[...], pos:[x,y,z]} pos … */
     private static Vec3 getPartsPos(JsonObject obj, String key) {
         if (!obj.has(key) || !obj.get(key).isJsonObject()) {
             return Vec3.ZERO;

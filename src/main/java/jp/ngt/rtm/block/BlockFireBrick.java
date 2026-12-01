@@ -13,10 +13,9 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.MapColor;
 
-/** 耐火レンガ / 熱風炉レンガ。本家 jp.ngt.rtm.block.BlockFireBrick… */
 public class BlockFireBrick extends Block {
     public static final MapCodec<BlockFireBrick> CODEC = simpleCodec(p -> new BlockFireBrick(true));
-    /** 本家のメタ (溜まった熱)。 */
+    /** ( ) */
     public static final IntegerProperty HEAT = IntegerProperty.create("heat", 0, 15);
 
     private final boolean changeColor;
@@ -54,7 +53,7 @@ public class BlockFireBrick extends Block {
         if (!this.changeColor) {
             return;
         }
-        // 本家 BlockFireBrick.updateTick (hotStoveBrick): 隣の空…
+        // Legacy behavior.
         int heat = state.getValue(HEAT);
         int n = 16 - heat;
         for (Direction face : Direction.values()) {

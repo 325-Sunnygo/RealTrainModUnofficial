@@ -1,9 +1,9 @@
 package jp.ngt.rtm;
 
-/** 本家 jp.ngt.rtm.RTMConfig の段階的移植 (レール関連のみ)。 */
+/** jp.ngt.rtm.RTMConfig (rail only) */
 @SuppressWarnings("unused")
 public final class RTMConfig {
-    // 設定カテゴリ名 (本家)
+    // setcategory (original)
     public static final String CATEGORY_SOUND = "Sound";
     public static final String CATEGORY_RAIL = "Rail";
     public static final String CATEGORY_ITEM = "Item";
@@ -14,20 +14,20 @@ public final class RTMConfig {
     public static final String CATEGORY_MARKER = "Marker";
     public static final String CATEGORY_LOAD = "Load";
 
-    /** レール生成距離 (default:64, max:256) */
+    /** railgeneratedistance (default:64, max:256) */
     public static short railGeneratingDistance = 64;
-    /** レール生成高さ (default:8, max:256) */
+    /** railgenerateheight (default:8, max:256) */
     public static short railGeneratingHeight = 8;
 
     public static short markerDisplayDistance = 100;
 
-    // 音量 (0.0〜1.0)。本家は 0〜100 の設定値を /100 する
+    // (0.0 1.0) original 0 100 config value /100
     public static float trainSoundVol = 1.0F;
     public static float gunSoundVol = 1.0F;
     public static byte crossingGateSoundType;
     public static boolean expandPlayableSoundCount = true;
 
-    // 可聴距離 (ブロック)
+    // distance (block)
     public static float trainRunningSoundRange = 48.0F;
     public static float trainJointSoundRange = 48.0F;
     public static float trainBrakeReleaseSoundRange = 32.0F;
@@ -38,14 +38,14 @@ public final class RTMConfig {
     public static boolean deleteBat;
     public static boolean useServerModelPack;
     public static boolean versionCheck = true;
-    /** モデルのスムージング (法線平均化)。 */
+    /** model (normal ) */
     public static boolean smoothing = true;
     public static boolean use1122Marker;
     public static boolean markerDistanceMoreRealPosition = true;
 
     public static int mirrorTextureSize = 512;
     public static byte mirrorRenderingFrequency = 1;
-    /** モデルパック読み込み速度 (1:遅 2:標準 3:速)。 */
+    /** model loadspeed (1: 2: 3: ) */
     public static int loadSpeed = 2;
     public static int fixRTMCachedModelMemoryLimitMiB = 256;
     public static int fixRTMCachedModelProtectSeconds = 10;

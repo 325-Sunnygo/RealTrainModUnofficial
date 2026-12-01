@@ -20,10 +20,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** 道床 (レールの下の砂利) をチャンクのメッシュへ焼き込むモデル。 */
+/** (rail down ) chunk mesh model */
 public class BallastModel implements IDynamicBakedModel {
 
-    /** チャンクを組み立てるスレッドへ形を渡すための入れ物。 */
+    /** chunk pass */
     public static final ModelProperty<BallastGeometry.Shape> SHAPE = BallastGeometry.SHAPE;
 
     private final BakedModel fallback;
@@ -35,13 +35,13 @@ public class BallastModel implements IDynamicBakedModel {
     @Override
     public @NotNull List<BakedQuad> getQuads(BlockState state, Direction side, @NotNull RandomSource random,
                                              @NotNull ModelData data, RenderType renderType) {
-        // side != null は「隣のブロックで隠せる面」の問い合わせ。
+        // side != null block
         if (side != null) {
             return Collections.emptyList();
         }
         BallastGeometry.Shape shape = data.get(SHAPE);
         if (shape == null) {
-            // まだ形が出せない (レールコアが読み込まれていない等)。
+            // not yet (rail )
             return Collections.emptyList();
         }
 
@@ -56,14 +56,14 @@ public class BallastModel implements IDynamicBakedModel {
             }
             baker.setSprite(sprite);
             baker.setDirection(face.dir());
-            // shade=true にすると、バニラが面の向きで 0.5/0.6/0.8/1.0 を掛ける。
+            // shade=true 0.5/0.6/0.8/1.0
             baker.setShade(true);
             baker.setTintIndex(-1);
             baker.setHasAmbientOcclusion(false);
             for (int i = 0; i < 4; i++) {
                 emit(baker, face, i, sprite);
             }
-            // 頂点 4 つを入れてから焼く
+            // vertex 4 from
             out.add(baker.bakeQuad());
         }
         return out;
@@ -80,7 +80,7 @@ public class BallastModel implements IDynamicBakedModel {
             .setNormal(dir.getStepX(), dir.getStepY(), dir.getStepZ());
     }
 
-    /** その面に貼るテクスチャ。元ブロックのモデルから借りる。 */
+    /** texture block model from */
     private static TextureAtlasSprite spriteFor(BakedModel sourceModel, BlockState sourceState,
                                                 Direction dir, RandomSource random) {
         try {
@@ -100,11 +100,11 @@ public class BallastModel implements IDynamicBakedModel {
         }
     }
 
-    // --- 以下は元モデルへそのまま流す ---
+    // --- or less model ---
 
     @Override
     public boolean useAmbientOcclusion() {
-        // Original RenderBlockLargeRail submits fixed face…
+        // Legacy behavior.
         return false;
     }
 

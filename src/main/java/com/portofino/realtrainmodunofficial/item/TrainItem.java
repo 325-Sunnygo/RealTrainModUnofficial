@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Locale;
 
 public class TrainItem extends Item {
-    /** 本家 KaizPatchX の customIconTexture 用の描画器。 */
+    /** KaizPatchX customIconTexture for rendering */
     @Override
     public void initializeClient(java.util.function.Consumer<
             net.neoforged.neoforge.client.extensions.common.IClientItemExtensions> consumer) {
@@ -46,20 +46,20 @@ public class TrainItem extends Item {
 
     private static final double PLACEMENT_OCCUPANCY_HALF_WIDTH = 0.45D;
 
-    /** 本家 ItemTrain のメタ (0=DC/1=EC/2=FC/3=TC/127=TEST) に… */
+    /** ItemTrain (0=DC/1=EC/2=FC/3=TC/127=TEST) */
     public enum Category {
-        /** 気動車 (メタ 0)。 */
+        /** ( 0) */
         DIESEL("DC"),
-        /** 電車 (メタ 1)。 */
+        /** ( 1) */
         ELECTRIC("EC"),
-        /** 貨物列車 (メタ 2)。★実データは "CC" (Cargo Car)。 */
+        /** train ( 2) ★ "CC" (Cargo Car) */
         FREIGHT("CC", "FC"),
-        /** タンク車 (メタ 3)。 */
+        /** ( 3) */
         TANKER("TC"),
-        /** 試験用車両 (メタ 127)。 */
+        /** forvehicle ( 127) */
         TEST("TEST");
 
-        /** パックの trainType に書かれる略号 (複数の綴りを受ける)。 */
+        /** trainType (multiple ) */
         public final String[] codes;
 
         Category(String... codes) {
@@ -87,7 +87,7 @@ public class TrainItem extends Item {
         this.category = category == null ? Category.ELECTRIC : category;
     }
 
-    /** スポーンクールダウン: 0.2秒 = 4 ticks */
+    /** : 0.2seconds = 4 ticks */
     private static final int SPAWN_COOLDOWN_TICKS = 4;
 
     @Override
@@ -100,7 +100,7 @@ public class TrainItem extends Item {
         if (level.isClientSide()) {
             boolean canSpawn = findNearestRailSpawn(level, context.getClickedPos(), context.getClickLocation(), player.getYRot()) != null;
             if (canSpawn) {
-                // 専用サーバー保険 (アイテム同期に一切依存しない確実版): 設置直前に、クライアントが 持っている…
+                // dedicatedserver (itemsync ): front client …
                 ItemStack held = context.getItemInHand();
                 String sel = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedModelId(held);
                 if (sel != null && !sel.isBlank()) {
@@ -114,19 +114,19 @@ public class TrainItem extends Item {
         if (player.isShiftKeyDown()) {
             return InteractionResult.PASS;
         }
-        // クールダウン中はスポーン不可
+        // Comment translated.
         if (player.getCooldowns().isOnCooldown(this)) {
             return InteractionResult.PASS;
         }
         ItemStack stack = context.getItemInHand();
-        // 自動車 (CarItem) と同じく getSelectedModelId で読む。
+        // (CarItem) same getSelectedModelId
         String itemSel = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedModelId(stack);
         String serverSel = com.portofino.realtrainmodunofficial.vehicle.ServerVehicleSelection.get(player.getUUID());
         String selectedId = (itemSel == null || itemSel.isBlank()) ? serverSel : itemSel;
 
-        // ★複数選択 (編成アイテム, AppleExtended ItemArtpeTrain 参考): カンマ区切りで
-        //   選ばれていたら、選択順にレール上へ連結された編成としてスポーンする。
-        //  (単一 def 解決の前に行う — カンマ入りの id は getById で解決できないため)
+        // ★multiple (formationitem, AppleExtended ItemArtpeTrain ):
+        // railup coupling formation
+        // (single def front — id getById )
         java.util.List<VehicleDefinition> consist = new java.util.ArrayList<>();
         if (selectedId != null && selectedId.contains(",")) {
             for (String part : selectedId.split(",")) {
@@ -137,7 +137,7 @@ public class TrainItem extends Item {
                 }
             }
             if (consist.size() == 1) {
-                // 1 両だけ選ばれていたら通常の単両スポーンへ
+                // 1
                 selectedId = consist.get(0).getId();
             } else if (consist.size() < 2) {
                 consist.clear();
@@ -149,13 +149,13 @@ public class TrainItem extends Item {
 
         VehicleDefinition def = VehicleRegistry.getById(selectedId);
         if (def == null || !accepts(def)) {
-            // 選択があった (serverSel 非空) のに解決できない = サーバーにそのパックが無い可能性…
+            // (serverSel ) = server possible …
             if (serverSel != null && !serverSel.isBlank()
                     && com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(serverSel) == null) {
                 RealTrainModUnofficial.LOGGER.warn(
                     "[RTMU] selected train '{}' not found in registry; placing default", serverSel);
             }
-            // ★勝手に既定車両を出さない。 何も選ばずに置くと登録順の先頭 (戦艦などの重いモデル) が出てしま…
+            // ★ vehicle register ( etc. model) …
             def = null;
         }
         if (def == null) {
@@ -165,7 +165,7 @@ public class TrainItem extends Item {
             }
             return InteractionResult.FAIL;
         }
-        // 本家 ItemTrain.onItemUse 準拠 (Phase 2: jp.ngt.rtm.en…
+        // Legacy behavior.
         BlockPos cp = context.getClickedPos();
         RailMap rm0 = jp.ngt.rtm.rail.TileEntityLargeRailBase.getRailMapFromCoordinates(
                 level, player, cp.getX(), cp.getY(), cp.getZ());
@@ -174,7 +174,7 @@ public class TrainItem extends Item {
             return InteractionResult.FAIL;
         }
 
-        // 本家: 半径16の既存車両との干渉チェック
+        // Legacy behavior.
         int r = 16;
         List<net.minecraft.world.entity.Entity> list = level.getEntities(player,
                 new net.minecraft.world.phys.AABB(cp.getX() - r, cp.getY() - 4, cp.getZ() - r,
@@ -195,7 +195,7 @@ public class TrainItem extends Item {
 
         int i0 = rm0.getNearlestPoint(128, cp.getX() + 0.5D, cp.getZ() + 0.5D);
         float yw0 = Mth.wrapDegrees(rm0.getRailYaw(128, i0));
-        // 本家 ItemTrain: yaw = fixBogieYaw(-playerYaw, railY…
+        // Legacy behavior.
         float yaw = jp.ngt.rtm.entity.train.EntityBogie.fixBogieYaw(
                 Mth.wrapDegrees(-player.getYRot()), yw0);
         float pitch = jp.ngt.rtm.entity.train.EntityBogie.fixBogiePitch(rm0.getRailPitch(128, i0), yw0, yaw);
@@ -205,13 +205,13 @@ public class TrainItem extends Item {
 
         jp.ngt.rtm.entity.train.EntityTrain train =
                 new jp.ngt.rtm.entity.train.EntityTrain(jp.ngt.rtm.entity.RTMEntities.TRAIN.get(), level);
-        // 本家 ItemTrain.onItemUse:84-89 と同じ順序: setPositionAn…
+        // Legacy behavior.
         train.moveTo(posX, posY, posZ, yaw, pitch);
 
-        // アイテム側で設定した State (DataMap / 名前 / 色) をエンティティへ移送する。
+        // item set State (DataMap / name / color) entity
         String dataMap = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedDataMap(stack);
         if (dataMap != null && !dataMap.isBlank()) {
-            // DataMap.setArg は本家 getArg 形式 "key=(Type)value,...…
+            // DataMap.setArg original getArg "key=(Type)value,...…
             train.getResourceState().setArg(dataMap, true);
         }
         String customName = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedCustomName(stack);
@@ -223,31 +223,31 @@ public class TrainItem extends Item {
 
         train.setModelName(def.getId());
         train.spawnTrain(level);
-        // 本家 ItemTrain.onItemUse:88 モデル確定後の後始末。
+        // Legacy behavior.
         train.onModelChanged();
-        // 本家 ItemTrain.onItemUse:89 --itemStack.stackSize (…
+        // Legacy behavior.
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);
         }
-        // ★置いたら選択を解除して白いアイテムに戻す (ユーザー指定)。
+        // ★ unregister item return ( )
         com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.clearSelection(stack);
         com.portofino.realtrainmodunofficial.vehicle.ServerVehicleSelection.set(player.getUUID(), "");
 
-        // クールダウン付与（RTMU 独自。本家はアイテム消費で連打を抑えているが、 消費が効かないクリエイ…
+        // RTMU original item …
         player.getCooldowns().addCooldown(this, SPAWN_COOLDOWN_TICKS);
         return InteractionResult.sidedSuccess(false);
     }
 
-    // ---- 編成スポーン (AppleExtended ItemArtpeTrain.spawnFormation 参考) ----
+    // ---- formation (AppleExtended ItemArtpeTrain.spawnFormation ) ----
 
-    /** レール上のサンプル結果 {x, y, z, yaw, pitch}。 */
+    /** railup result {x, y, z, yaw, pitch} */
     private record RailSample(double x, double y, double z, float yaw, float pitch) {
     }
 
     /**
-     * 選択順に各車両をレール上へ配置し、Formation で連結してスポーンする (本家 Formation.connectTrain / updateTrainMovement と同じ処理)。
-     * 車両間の間隔は本家どおり両車の trainDistance の和。連結後 Formation.updateTrainMovement
-     * と同じ経路で台車をレール上に置き直すため、カーブでも重ならない。
+     * vehicle railup Formation coupling (original Formation.connectTrain / updateTrainMovement sameprocessing)
+     * vehicle interval original trainDistance couplingrear Formation.updateTrainMovement
+     * same bogie railup
      */
     private static InteractionResult spawnConsist(Level level, Player player, ItemStack stack,
                                                   UseOnContext context,
@@ -265,11 +265,11 @@ public class TrainItem extends Item {
         float yw0 = Mth.wrapDegrees(rm0.getRailYaw(128, i0));
         float fixedYaw = jp.ngt.rtm.entity.train.EntityBogie.fixBogieYaw(
             Mth.wrapDegrees(-player.getYRot()), yw0);
-        // プレイヤーの向きとレールが逆向きなら、編成は手前 (レール後方) へ並べる
+        // player rail formation front (railrear )
         double dirMul = Math.abs(Mth.wrapDegrees(fixedYaw - yw0)) > 90.0F ? -1.0D : 1.0D;
 
-        // 本家連結処理 (Formation.connectTrain) で接続するため、
-        // 各車は従来どおり単両としてスポーンし、隣接車同士を connectTrain で結ぶ。
+        // originalcouplingprocessing (Formation.connectTrain) connection
+        // connectTrain
         double offset = 0.0D;
         float prevHalf = 0.0F;
         float refYaw = fixedYaw;
@@ -282,7 +282,7 @@ public class TrainItem extends Item {
             VehicleDefinition def = consist.get(i);
             float half = jp.ngt.rtm.modelpack.cfg.TrainConfigAdapter.get(def.getId()).trainDistance;
             if (i > 0) {
-                // 本家の連結可能距離 (getDefaultDistanceToConnectedTrain) = 両車の trainDistance の和
+                // Legacy behavior.
                 offset += prevHalf + half;
             }
             prevHalf = half;
@@ -309,15 +309,15 @@ public class TrainItem extends Item {
             spawned.add(train);
         }
 
-        // ★本家と同じ連結処理: 隣接車の境界台車同士を EntityTrainBase.connectTrain
-        //   (→ Formation.connectTrain: reverse/addAll/reallocation/sendPacket) で結ぶ。
+        // ★original samecouplingprocessing: bogie EntityTrainBase.connectTrain
+        // (→ Formation.connectTrain: reverse/addAll/reallocation/sendPacket)
         for (int i = 1; i < spawned.size(); i++) {
             jp.ngt.rtm.entity.train.EntityTrain prev = spawned.get(i - 1);
             jp.ngt.rtm.entity.train.EntityTrain cur = spawned.get(i);
             if (!prev.existBogies() || !cur.existBogies()) {
                 continue;
             }
-            // 最も近い台車ペア (prev の前位台車 × cur の後位台車) を結ぶ
+            // bogie (prev front bogie × cur rear bogie)
             jp.ngt.rtm.entity.train.EntityBogie bestA = null, bestB = null;
             double bestD = Double.MAX_VALUE;
             for (jp.ngt.rtm.entity.train.EntityBogie a : new jp.ngt.rtm.entity.train.EntityBogie[]{
@@ -341,10 +341,10 @@ public class TrainItem extends Item {
             }
         }
 
-        // ★本家 Formation.updateTrainMovement と同じ順序で台車をレール上に置き直す
-        //  (speed=0 + forceMove)。連結距離 (disBogie) は本家どおり
-        //  「両車の trainDistance の和 - 台車オフセット」で決まり、カーブでも
-        //  台車がレールに沿って並ぶため車両が重ならない。
+        // ★original Formation.updateTrainMovement sameorder bogie railup
+        // (speed=0 + forceMove) couplingdistance (disBogie) original
+        // trainDistance - bogie set
+        // bogie rail vehicle
         jp.ngt.rtm.entity.train.util.Formation formation = spawned.get(0).getFormation();
         if (formation != null && formation.entries != null) {
             jp.ngt.rtm.entity.train.EntityTrainBase prevTrain = null;
@@ -363,18 +363,18 @@ public class TrainItem extends Item {
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);
         }
-        // ★置いたら選択を解除して白いアイテムに戻す (ユーザー指定)。
+        // ★ unregister item return ( )
         com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.clearSelection(stack);
         com.portofino.realtrainmodunofficial.vehicle.ServerVehicleSelection.set(player.getUUID(), "");
         player.getCooldowns().addCooldown(stack.getItem(), SPAWN_COOLDOWN_TICKS);
         return InteractionResult.sidedSuccess(false);
     }
 
-    /** RailMap 上の距離 dist の位置・姿勢 (範囲外は終端方向へ外挿)。 */
+    /** RailMap up distance dist position (rangeouter direction outer ) */
     private static RailSample sampleRailMap(RailMap rm, double dist, float refYaw) {
         double len = rm.getLength();
         if (dist < 0.0D || dist > len) {
-            // 外挿: 終端の接線方向へ引き延ばす
+            // outer : direction
             boolean forward = dist > len;
             double overflow = Math.abs(dist - (forward ? len : 0.0D));
             RailSample edge = sampleRailMap(rm, forward ? len : 0.0D, refYaw);
@@ -442,7 +442,7 @@ public class TrainItem extends Item {
         String type = safe(definition.getVehicleType()).toUpperCase(java.util.Locale.ROOT);
         Category c = category == null ? Category.ELECTRIC : category;
         if ("TEST".equals(type)) {
-            // 試験用車両は試験用のアイテムにだけ出す
+            // forvehicle for item
             return c == Category.TEST;
         }
         if (c == Category.TEST) {
@@ -451,7 +451,7 @@ public class TrainItem extends Item {
         if (c.matches(type)) {
             return true;
         }
-        // ★trainType が無い/知らない値のパックは電車で拾う。
+        // ★trainType / value
         boolean known = false;
         for (Category k : Category.values()) {
             if (k != Category.TEST && k.matches(type)) {
@@ -496,7 +496,7 @@ public class TrainItem extends Item {
         final double finalHalfWidth = halfWidth;
         List<TrainEntity> overlaps = level.getEntitiesOfClass(TrainEntity.class, bounds, entity -> entity != null && entity.isAlive() && !entity.isRemoved()).stream()
             .filter(entity -> Math.abs(entity.getY() - y) <= 3.5D)
-            // 別レール上の列車は占有とみなさない（隣接レールへの真横配置を許可）。
+            // railup train rail
             .filter(entity -> spawnMap == null || entity.getActiveRailMap() == null || entity.getActiveRailMap() == spawnMap)
             .filter(entity -> rectanglesOverlap(
                 x, z, yaw, finalHalfWidth, finalHalfLength,
@@ -630,15 +630,15 @@ public class TrainItem extends Item {
                 }
             }
         }
-        // 吸着距離を約2ブロックに制限する。以前は 8 ブロック(64)圏内の最寄りレールを掴むため、 隣の…
+        // distance 2block front 8 block(64) inner rail …
         if (bestDistSq <= 4.0 && best != null) {
             return best;
         }
-        // フォールバック: 検出ブロック(当たり判定/道床)が無いレール(ballastWidth=0 や本…
+        // : block( check/ ) rail(ballastWidth=0 …
         return scanNearbyCoresForSpawn(level, clickedPos, clickedPoint, preferredYaw);
     }
 
-    /** クリック位置周辺のチャンクに含まれるレールコア(LargeRailCoreBlockEntity)… */
+    /** position chunk rail (LargeRailCoreBlockEntity)… */
     private static RailSpawnData scanNearbyCoresForSpawn(Level level, BlockPos clickedPos, Vec3 clickedPoint, float preferredYaw) {
         final int chunkRadius = 3; // ±3 チャンク(約 112 ブロック)を走査。コアは疎なので軽量。
         int baseChunkX = clickedPos.getX() >> 4;
@@ -656,7 +656,7 @@ public class TrainItem extends Item {
                     RailMap[] coreMaps = null;
                     BlockPos corePos = null;
                     if (be instanceof jp.ngt.rtm.rail.TileEntityLargeRailCore newCore && newCore.isLoaded()) {
-                        // 本家 rail (jp.ngt) のコアのみ
+                        // Legacy behavior.
                         coreMaps = newCore.getAllRailMaps();
                         corePos = newCore.getBlockPos();
                     }
@@ -688,7 +688,7 @@ public class TrainItem extends Item {
     }
 
     private static RailMap getRailMapAt(Level level, BlockPos pos, Vec3 targetPoint) {
-        // 本家 rail (jp.ngt): ベース/コアどちらもコア経由で解決
+        // Legacy behavior.
         if (level.getBlockEntity(pos) instanceof jp.ngt.rtm.rail.TileEntityLargeRailBase railBase) {
             jp.ngt.rtm.rail.TileEntityLargeRailCore core = railBase.getRailCore();
             if (core != null && core.isLoaded()) {

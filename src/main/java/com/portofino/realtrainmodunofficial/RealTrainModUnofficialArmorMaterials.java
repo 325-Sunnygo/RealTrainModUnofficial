@@ -14,13 +14,11 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import java.util.EnumMap;
 import java.util.List;
 
-/** 防具の素材。1.21 では ArmorMaterial がレジストリ登録制になったので、 本家が… */
 public final class RealTrainModUnofficialArmorMaterials {
 
     public static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS =
         DeferredRegister.create(Registries.ARMOR_MATERIAL, RealTrainModUnofficial.MODID);
 
-    /** 暗視装置 (NVD)。本家は super(ArmorMaterial.IRON, 2, Entit… */
     public static final DeferredHolder<ArmorMaterial, ArmorMaterial> NVD =
         ARMOR_MATERIALS.register("nvd", () -> new ArmorMaterial(
             defense(2, 5, 6, 2),   // 鉄と同じ
@@ -33,12 +31,12 @@ public final class RealTrainModUnofficialArmorMaterials {
             0.0F));
 
 
-    /** net.minecraft.world.item.ArmorItem へ渡す Holder。 */
+    /** net.minecraft.world.item.ArmorItem pass Holder */
     public static Holder<ArmorMaterial> nvd() {
         return NVD;
     }
 
-    /** 鉄の耐久倍率 (バニラ ArmorMaterials.IRON)。 */
+    /** ( ArmorMaterials.IRON) */
     public static final int NVD_DURABILITY_MULTIPLIER = 15;
 
     private static EnumMap<ArmorItem.Type, Integer> defense(int helmet, int chestplate, int leggings, int boots) {

@@ -13,34 +13,34 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** レール 1 本ぶんの描画を「1 つの統合メッシュ (VBO)」に焼いて使い回す。 */
+/** rail 1 rendering 1 mesh (VBO) */
 public final class RailMeshCache {
 
-    /** 1 本のレールが統合メッシュ化できる頂点数の上限 (異常に巨大なレール対策)。 */
+    /** 1 rail mesh vertexcount up ( rail ) */
     private static final long MAX_MERGED_VERTICES = 4_000_000L;
 
-    /** 同時に保持するレールメッシュ数の上限 (VRAM 上限)。超えたら古いものから解放する。 */
+    /** keep railmeshcount up (VRAM up ) old from */
     private static final int MAX_ENTRIES = 512;
 
-    /** 1 フレームあたりに新規/再焼き込みするレールの上限。スパイク対策の要。 */
+    /** 1 frame new/ rail up */
     private static final int MAX_BAKES_PER_FRAME = 8;
 
     private static int bakesThisFrame;
 
-    /** 同一レールを再焼き込みする最短フレーム間隔。クロスポイント等の churn 対策。 */
+    /** rail frameinterval churn */
     private static final int REBAKE_MIN_FRAMES = 8;
 
-    /** 毎フレーム +1 される描画フレーム番号 (再焼き間隔の判定用)。 */
+    /** every frame +1 renderingframenumber ( interval for detection) */
     private static int frameCounter;
 
     private static final Map<BlockPos, RailMesh> CACHE = new LinkedHashMap<>(64, 0.75F, true);
 
-    /** 「焼き直せ」と言われたのに、そのフレームの焼き込み枠 (#MAX_BAKES_PER_FRAME)… */
+    /** frame (#MAX_BAKES_PER_FRAME)… */
     private static final java.util.Set<BlockPos> PENDING_REBAKE = new java.util.HashSet<>();
 
     private static Level lastLevel;
 
-    /** 毎フレーム先頭 (RailDrawQueue.flush 前) に呼ぶ。 */
+    /** every frame (RailDrawQueue.flush front) call */
     public static void beginFrame() {
         bakesThisFrame = 0;
         frameCounter++;
@@ -59,7 +59,7 @@ public final class RailMeshCache {
         }
     }
 
-    /** 統合メッシュで 1 本を描く。 */
+    /** mesh 1 */
     public static boolean draw(BlockPos pos, GLRecorder rec, MqoModelLoader.MqoModel model,
                                PoseStack poseStack, int packedLight, int packedOverlay, boolean rebuilt) {
         if (rec == null || model == null || rec.isEmpty()) {
@@ -72,7 +72,7 @@ public final class RailMeshCache {
             (ps, buffer) -> RailScriptRenderers.replayForCapture(rec, ps, buffer, packedLight, packedOverlay, model));
     }
 
-    /** 描画コードを渡して統合メッシュに焼き、以後は VBO を描くだけにする汎用版。 */
+    /** rendering mesh rear VBO for */
     public static boolean drawBaked(BlockPos pos, long variant, MqoModelLoader.MqoModel model,
                                     PoseStack poseStack, int packedLight, int packedOverlay,
                                     boolean forceRebuild, Baker baker) {
@@ -80,7 +80,7 @@ public final class RailMeshCache {
             com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countRailFallback();
             return false;
         }
-        // ★ Iris/Oculus (シェーダーパック) 使用中は統合メッシュ (VBO) を使わない。
+        // ★ Iris/Oculus ( ) in use mesh (VBO)
         if (com.portofino.realtrainmodunofficial.client.ShaderCompat.active()) {
             com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countRailFallback();
             return false;
@@ -88,25 +88,25 @@ public final class RailMeshCache {
         dropIfLevelChanged();
 
         RailMesh mesh = CACHE.get(pos);
-        // 必ず焼く要因: 強制再焼き (パック再読込)・未焼き・モデル差替。
+        // : ( ) model
         boolean mustBake = forceRebuild || PENDING_REBAKE.contains(pos)
                 || mesh == null || mesh.model() != model;
-        // 任意で焼く要因: ライト or 見た目 (variant=トング位置) が変わった。
+        // optional : or (variant= position)
         boolean lightChanged = !mustBake && mesh.light() != packedLight;
         boolean variantChanged = !mustBake && mesh.variant() != variant;
         boolean optionalBake = lightChanged || variantChanged;
-        // churn 対策: 任意再焼きは、直近に焼いてから REBAKE_MIN_FRAMES 経つまで見…
+        // churn : optional from REBAKE_MIN_FRAMES to …
         boolean needsBake = mustBake || optionalBake;
         if (needsBake) {
             if (bakesThisFrame >= MAX_BAKES_PER_FRAME) {
-                // ★スパイク対策: このフレームの焼き込み枠を使い切った → 次フレームへ回す。
+                // ★ : frame → frame
                 if (mustBake) {
                     PENDING_REBAKE.add(pos.immutable());
                 }
                 if (mesh != null) {
-                    // 再焼き待ち: 古いメッシュをそのまま描く (光/形が最大数フレーム古いだけ・ 不可視にはしない)。
+                    // : oldmesh ( / countframeold invisible )
                 } else {
-                    // 初回焼き待ち: まだ焼けていない。 ここは「描かない」で次フレームへ回す (数フレームで焼けて出る…
+                    // : not yet frame (countframe …
                     return true;
                 }
             } else {
@@ -118,7 +118,7 @@ public final class RailMeshCache {
                 bakesThisFrame++;
                 mesh = bake(baker, model, packedLight, variant);
                 if (mesh == null) {
-                    // 頂点数が上限超え等で焼けなかった → 毎フレーム逐次描画に落ちる (重い)
+                    // vertexcount up → every frame rendering ( )
                     com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countRailFallback();
                     return false;
                 }
@@ -129,9 +129,9 @@ public final class RailMeshCache {
         }
 
         for (MeshCapture.Section section : mesh.sections()) {
-            // 即時描画はしない。RenderType ごとにまとめて描くためキューへ積む (GL のステート設定…
+            // rendering RenderType queue (GL set…
             if (!RailDrawQueue.enqueue(section.vbo(), section.renderType(), poseStack)) {
-                // VBO が無効になった → このレールは統合メッシュを諦めて逐次描画に戻す
+                // VBO disabled → rail mesh rendering return
                 CACHE.remove(pos);
                 mesh.close();
                 com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countRailFallback();
@@ -142,8 +142,8 @@ public final class RailMeshCache {
         return true;
     }
 
-    /** 記録済みの描画コマンドを再生し、既存コードが吐いた頂点をそのまま 1 つの VBO に焼く。 */
-    /** 統合メッシュに焼く描画コード。単位行列の PoseStack と捕獲用バッファが渡される。 */
+    /** rendering play existing vertex 1 VBO */
+    /** mesh rendering PoseStack forbuffer */
     public interface Baker {
         void render(PoseStack poseStack, net.minecraft.client.renderer.MultiBufferSource buffer);
     }
@@ -189,7 +189,7 @@ public final class RailMeshCache {
         }
     }
 
-    /** ワールドが変わったら全部解放する (VRAM を持ち越さない)。 */
+    /** world (VRAM ) */
     private static void dropIfLevelChanged() {
         Level level = Minecraft.getInstance().level;
         if (level != lastLevel) {
@@ -206,7 +206,7 @@ public final class RailMeshCache {
         PENDING_REBAKE.clear();
     }
 
-    /** レールが壊された / 作り直された時に呼ぶ (VBO を解放する)。 */
+    /** rail / call (VBO ) */
     public static void invalidate(BlockPos pos) {
         RailMesh mesh = CACHE.remove(pos);
         if (mesh != null) {

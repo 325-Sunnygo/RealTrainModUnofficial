@@ -4,13 +4,13 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
 
-/** 貨物 (コンテナ / 火砲) のパック定義。 */
+/** ( / ) */
 public class CargoDefinition {
 
     public enum Kind {
-        /** 本家 RTMResource.CONTAINER (item_cargo メタ 0)。 */
+        /** RTMResource.CONTAINER (item_cargo 0) */
         CONTAINER,
-        /** 本家 RTMResource.FIREARM (item_cargo メタ 1)。 */
+        /** RTMResource.FIREARM (item_cargo 1) */
         FIREARM
     }
 
@@ -23,18 +23,18 @@ public class CargoDefinition {
     private final String buttonTexture;
     private final boolean doCulling;
 
-    // --- コンテナ ---
+    // --- ---
     private final float containerWidth;
     private final float containerHeight;
     private final float containerLength;
 
-    // --- 火砲 ---
+    // --- ---
     private final Vec3 muzzlePos;
     private final Vec3 playerPos;
     private final float[] yawRange;
     private final float[] pitchRange;
     private final String bulletType;
-    /** 本家 modelPartsN/Y/X/Barrel の pos。砲口の位置を出すのに要る。 */
+    /** modelPartsN/Y/X/Barrel pos position */
     private Vec3 partsPosN = Vec3.ZERO;
     private Vec3 partsPosY = Vec3.ZERO;
     private Vec3 partsPosX = Vec3.ZERO;

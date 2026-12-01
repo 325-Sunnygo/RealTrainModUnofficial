@@ -5,14 +5,14 @@ import net.neoforged.fml.loading.FMLPaths;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** MOD 同梱デフォルトアセット (E257_DefaultPack 等) の展開先。 */
+/** MOD default set (E257_DefaultPack ) decompress */
 public final class DefaultAssetsFolder {
     private DefaultAssetsFolder() {
     }
 
-    /** フォルダの Path (存在しなくても返す。作成は ensure で行う)。 */
+    /** Path (exists return create ensure ) */
     public static Path get() {
-        // FML 起動環境外 (テスト等) では -Drtmu.gameDir / カレントディレクトリへフォールバック。
+        // FML outer (test ) -Drtmu.gameDir / directory
         Path gameDir = FMLPaths.GAMEDIR.get();
         if (gameDir == null) {
             String prop = System.getProperty("rtmu.gameDir");
@@ -23,7 +23,7 @@ public final class DefaultAssetsFolder {
             .resolve(RealTrainModUnofficial.MODID).resolve("bundled_pack_cache");
     }
 
-    /** フォルダを作成して返す。 */
+    /** create return */
     public static Path ensure() {
         Path dir = get();
         try {

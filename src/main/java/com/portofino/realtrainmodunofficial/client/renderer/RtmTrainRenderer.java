@@ -17,7 +17,7 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.Locale;
 
-/** jp.ngt.rtm.entity.train.EntityTrain 用レンダラ (Phase… */
+/** jp.ngt.rtm.entity.train.EntityTrain for (Phase… */
 public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
 
     public RtmTrainRenderer(EntityRendererProvider.Context context) {
@@ -42,7 +42,7 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
     @Override
     public void render(EntityTrain entity, float entityYaw, float partialTicks, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight) {
-        // 計測: 設置される列車は EntityTrain なのに、Profiler の Train カテゴ…
+        // : train EntityTrain Profiler Train …
         long profilerStart =
             com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.begin();
         com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.beginTrainGeometry();
@@ -76,7 +76,7 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
             return;
         }
         reportInitialPose(entity,def,model);
-        // 本家 preRenderBody: 室内灯 ON かつ周囲が暗いなら車体の通常描画をフルブライトで…
+        // Legacy behavior.
         final int interiorLightState = entity.getTrainStateData(
             jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_InteriorLight.id);
         final int bodyLight = TrainEntityRenderer.applyInteriorLighting(entity.level(),
@@ -85,14 +85,14 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
 
         ClientRenderProfiler.secEnd(ClientRenderProfiler.SEC_LOOKUP, tSec);
 
-        // 乗員を車体より先に描画する。車体は半透明バッチ (AlphaBlend) が深度を書くため、 列車…
+        // rendering translucent (AlphaBlend) train…
         tSec = ClientRenderProfiler.sec();
         this.renderRidersFirst(entity, partialTicks, poseStack, buffer, packedLight);
         ClientRenderProfiler.secEnd(ClientRenderProfiler.SEC_RIDERS, tSec);
 
         poseStack.pushPose();
         try {
-            // 本家 RenderVehicleBase: yaw → -pitch → roll → offset
+            // Legacy behavior.
             float yaw = Mth.rotLerp(partialTicks, entity.yRotO, entity.getYRot());
             poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
             float pitch = Mth.lerp(partialTicks, entity.xRotO, entity.getXRot());
@@ -102,14 +102,14 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
 
             poseStack.translate(def.getModelOffset().x, def.getModelOffset().y, def.getModelOffset().z);
 
-            // ★前照灯・尾灯の光 (本家 RenderVehicleBase.renderLightEffect…
+            // ★front (original RenderVehicleBase.renderLightEffect…
             renderLightEffect(entity, def, poseStack, buffer);
-            // ★ボクセルモデル (.ngto/.ngtz) はここで縮尺を掛けない。
+            // ★ model (.ngto/.ngtz)
             if (!model.isVoxelModel()) {
                 poseStack.scale(def.getModelScale(), def.getModelScale(), def.getModelScale());
             }
 
-            // 本家式スクリプト描画 (Nashorn): 成功したらベイクドパスはスキップ
+            // Legacy behavior.
             tSec = ClientRenderProfiler.sec();
             com.portofino.realtrainmodunofficial.client.render.VehicleScriptRenderers.Scripted scripted =
                     com.portofino.realtrainmodunofficial.client.render.VehicleScriptRenderers.get(def);
@@ -119,12 +119,12 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
             }
             ClientRenderProfiler.secEnd(ClientRenderProfiler.SEC_SCRIPTED, tSec);
 
-            // ★スクリプトを持つ車両は、それが何も描かなくても素モデルへ逃がさない。
+            // ★script vehicle model
             if (scripted == null) {
                 MqoModelLoader.GroupPredicate filter =
                         groupName -> shouldRenderGroup(groupName);
 
-                // ★ ドアの開閉。 車両 JSON の door_left / door_right (「このグルー…
+                // ★ vehicle JSON door_left / door_right ( …
                 java.util.Map<String, java.util.List<TrainEntityRenderer.PartsStep>> leftChains =
                         TrainEntityRenderer.partsChains(def.getLeftDoors());
                 java.util.Map<String, java.util.List<TrainEntityRenderer.PartsStep>> rightChains =
@@ -145,7 +145,7 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
                     @Override public boolean mayModify(String groupName) {
                         if (groupName == null || groupName.isEmpty()) return false;
                         if (leftChains.isEmpty() && rightChains.isEmpty()) {
-                            // ドア定義が無いなら動かす対象も無い (名前推定はしない)。
+                            // (name )
                             return false;
                         }
                         return TrainEntityRenderer.hasPartsTransform(leftChains, groupName)
@@ -153,10 +153,10 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
                     }
                 };
                 tSec = ClientRenderProfiler.sec();
-                // この経路も entity を渡せない (renderModel の 6 引数版) ため、カリング判…
+                // entity (renderModel 6 argument ) …
                 com.portofino.realtrainmodunofficial.client.DeferredTranslucentRenderer.setCurrentVehicle(entity);
                 try {
-                    // entity を渡す版を使う。 発光パスの点灯判定 (前照灯/尾灯/室内灯) も引けない。
+                    // entity pass emissivepath check (front / / inner )
                     boolean interiorLightingActive =
                         !def.getInteriorLights().isEmpty()
                         && bodyLight == net.minecraft.client.renderer.LightTexture.FULL_BRIGHT;
@@ -181,14 +181,14 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
                 ClientRenderProfiler.secEnd(ClientRenderProfiler.SEC_BAKED, tSec);
             }
 
-            // ★ 方向幕 (JSON の rollsigns)。
+            // ★ direction (JSON rollsigns)
             tSec = ClientRenderProfiler.sec();
             TrainEntityRenderer.renderConfiguredRollsigns(
                     entity.getTrainStateData(
                             jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Destination.id),
                     entity.getRollsignAnimation(),
                     def, poseStack, buffer, packedLight);
-            // RTMU 追加: 種別幕 (方向幕とは別の State_Type インデックスで別テクスチャを表示)
+            // RTMU add: (direction State_Type index texture display)
             TrainEntityRenderer.renderConfiguredTypeSigns(
                     entity.getTrainStateData(
                             jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Type.id),
@@ -199,7 +199,6 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
         }
     }
 
-    /** 前照灯・尾灯の光。本家 RenderVehicleBase.renderLightEffect の… */
     private static void renderLightEffect(EntityTrain entity, VehicleDefinition def,
                                           PoseStack poseStack, MultiBufferSource buffer) {
         int mode = entity.getTrainStateData(
@@ -219,13 +218,13 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
             ambient, poseStack, buffer);
     }
 
-    /** 乗員 (運転士等) を車体より先に描画する。 */
+    /** (driving ) rendering */
     private void renderRidersFirst(EntityTrain entity, float partialTicks, PoseStack poseStack,
                                    MultiBufferSource buffer, int packedLight) {
         var mc = net.minecraft.client.Minecraft.getInstance();
         var dispatcher = mc.getEntityRenderDispatcher();
         for (net.minecraft.world.entity.Entity rider : entity.getPassengers()) {
-            // 一人称の自分自身は描かない
+            // Comment translated.
             if (rider == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson()) {
                 continue;
             }
@@ -240,18 +239,18 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
                 dispatcher.render(rider, rx, ry, rz, riderYaw, partialTicks, poseStack, buffer,
                         dispatcher.getPackedLightCoords(rider, partialTicks));
             } catch (Throwable ignored) {
-                // 乗員描画の失敗で車体描画を巻き込まない
+                // rendering failure rendering
             }
         }
     }
 
-    /** 焼き込みフォールバック時のグループ選別。 スクリプトがまだ非同期コンパイル中/読込失敗のとき、全て… */
+    /** group script not yetasynccompile / failure all… */
     private static boolean shouldRenderGroup(String groupName) {
         if (groupName == null || groupName.isBlank()) {
             return true;
         }
         String n = groupName.toLowerCase(java.util.Locale.ROOT);
-        // パックが持つ偽の影ポリゴン (半透明かつ深度を書くためレールが透ける)
+        // shadowpolygon (translucent rail )
         if (n.contains("影") || n.contains("shadow")) {
             return false;
         }
@@ -261,11 +260,11 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
         if (n.endsWith("_guide") || n.endsWith("[obj]") || n.endsWith("_atari") || n.endsWith(" atari")) {
             return false;
         }
-        // 連結曲げ用の角度バリアント (body-90 / body-180(mx) / bogie1-90…
+        // coupling for angle (body-90 / body-180(mx) / bogie1-90…
         return !isAngleBendVariant(n);
     }
 
-    /** 末尾 "-NN" で NN>=10 の角度バリアントか ((mx) 鏡像サフィックスは先に剥がす)。 */
+    /** "-NN" NN>=10 angle ((mx) ) */
     private static boolean isAngleBendVariant(String normalized) {
         String s = normalized.endsWith("(mx)") ? normalized.substring(0, normalized.length() - 4) : normalized;
         int dash = s.lastIndexOf('-');

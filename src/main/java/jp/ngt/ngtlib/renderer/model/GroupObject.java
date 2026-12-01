@@ -5,13 +5,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** 本家 jp.ngt.ngtlib.renderer.model.GroupObject のスクリプ… */
+/** jp.ngt.ngtlib.renderer.model.GroupObject */
 public class GroupObject {
     public final String name;
     public final List<Face> faces = new ArrayList<>();
-    /** 描画モード (GL_TRIANGLES=4 / GL_QUADS=7)。 */
+    /** renderingmode (GL_TRIANGLES=4 / GL_QUADS=7) */
     public byte drawMode = 4;
-    /** スムージング角 (度)。0 ならスムージングなし。 */
+    /** ( ) 0 */
     public float smoothingAngle;
 
     public GroupObject(String name) {
@@ -27,7 +27,7 @@ public class GroupObject {
         return this.name;
     }
 
-    /** 本家 calcVertexNormals: グループ内の面から「頂点→共有面」を作り、 各面にスム… */
+    /** calcVertexNormals: groupinner from vertex→ */
     public void calcVertexNormals(VecAccuracy accuracy) {
         Map<Vertex, List<Face>> faceMap = new HashMap<>(this.faces.size() * 4);
         for (Face face : this.faces) {
@@ -50,7 +50,7 @@ public class GroupObject {
         }
     }
 
-    /** 本家 render(smoothing): NGTTessellator へ積んで即描画する。 */
+    /** render(smoothing): NGTTessellator rendering */
     public void render(boolean smoothing) {
         if (this.faces.isEmpty()) {
             return;
@@ -61,7 +61,7 @@ public class GroupObject {
         tessellator.draw();
     }
 
-    /** 本家 render(tessellator, smoothing): 指定 tessellator… */
+    /** render(tessellator, smoothing): tessellator */
     public void render(Object tessellator, boolean smoothing) {
         for (Face face : this.faces) {
             face.addFaceForRender(tessellator, smoothing);

@@ -18,26 +18,25 @@ import org.joml.Vector3f;
 
 import java.util.List;
 
-/** 前照灯・尾灯の光の表現。 本家 jp.ngt.rtm.entity.vehicle.RenderV… */
 public final class VehicleLightEffect extends RenderStateShard {
 
     private VehicleLightEffect(String name, Runnable setup, Runnable clear) {
         super(name, setup, clear);
     }
 
-    /** 本家 RenderVehicleBase.DAYLIGHT_LIMIT。 */
+    /** RenderVehicleBase.DAYLIGHT_LIMIT */
     private static final int DAYLIGHT_LIMIT = 7;
-    /** 本家 PartsRenderer.DIV_NUM。 */
+    /** PartsRenderer.DIV_NUM */
     private static final int DIV_NUM = 32;
     private static final float ANGLE = 360.0F / DIV_NUM;
-    /** 本家 PartsRenderer.BRIGHTNESS_RATE。 */
+    /** PartsRenderer.BRIGHTNESS_RATE */
     private static final double BRIGHTNESS_RATE = 1.0D / 256.0D;
-    /** 本家 RenderVehicleBase が renderLightEffectS へ渡す根元半径。 */
+    /** RenderVehicleBase renderLightEffectS pass radius */
     private static final float ROOT_RADIUS = 0.0625F;
-    /** 本家 RenderVehicleBase が renderLightEffectS へ渡す光錐の長… */
+    /** RenderVehicleBase renderLightEffectS pass */
     private static final float CONE_LENGTH = 16.0F;
 
-    /** 本家の glBlendFunc(GL_SRC_ALPHA, GL_ONE) + glDepthMa… */
+    /** glBlendFunc(GL_SRC_ALPHA, GL_ONE) + glDepthMa */
     private static final TransparencyStateShard ADDITIVE = new TransparencyStateShard(
         "rtmu_light_effect_additive",
         () -> {
@@ -61,7 +60,7 @@ public final class VehicleLightEffect extends RenderStateShard {
             .setWriteMaskState(RenderStateShard.COLOR_WRITE)
             .createCompositeState(false));
 
-    /** 本家 RenderVehicleBase.renderLightEffect(vehicle, m… */
+    /** RenderVehicleBase.renderLightEffect(vehicle, m */
     public static void render(VehicleDefinition def, int mode, int dir, boolean frontFree, boolean rearFree,
                               double worldX, double worldY, double worldZ, float yaw, float pitch,
                               int ambientLight, PoseStack poseStack, MultiBufferSource buffer) {
@@ -70,7 +69,7 @@ public final class VehicleLightEffect extends RenderStateShard {
         }
         List<VehicleDefinition.LightDefinition> headLights = def.getHeadLights();
         List<VehicleDefinition.LightDefinition> tailLights = def.getTailLights();
-        // 本家: headLights か tailLights のどちらかが未定義なら何も描かない
+        // Legacy behavior.
         if (headLights.isEmpty() || tailLights.isEmpty() || mode <= 0) {
             return;
         }
@@ -86,7 +85,7 @@ public final class VehicleLightEffect extends RenderStateShard {
             renderModeTail = ((mode == 1 && !frontFree && rearFree) || mode == 2) ? 0 : -1;
         }
 
-        // 光軸 (ワールド空間)。本家は (0,0,1) を rotateAroundY(yaw) → ro…
+        // (world ) original (0,0,1) rotateAroundY(yaw) → ro…
         Vector3f normal = rotate(0.0F, 0.0F, 1.0F, yaw, pitch);
 
         VertexConsumer consumer = buffer.getBuffer(LIGHT_EFFECT);
@@ -99,7 +98,7 @@ public final class VehicleLightEffect extends RenderStateShard {
                     worldX, worldY, worldZ, yaw, pitch);
             }
         }
-        // ★AppleExtended はここも headLights を回す (尾灯ループの写し間違い)。
+        // ★AppleExtended headLights ( )
         if (renderModeTail >= 0) {
             for (VehicleDefinition.LightDefinition light : headLights) {
                 if (light.type() == 1 && ambientLight > DAYLIGHT_LIMIT) {
@@ -111,12 +110,12 @@ public final class VehicleLightEffect extends RenderStateShard {
         }
     }
 
-    /** 本家 RenderVehicleBase.renderLightEffect(vehicle, n… */
+    /** RenderVehicleBase.renderLightEffect(vehicle, n */
     private static void renderLight(VertexConsumer consumer, PoseStack poseStack, Vector3f normal,
                                     VehicleDefinition.LightDefinition light, int mode,
                                     double worldX, double worldY, double worldZ, float yaw, float pitch) {
         if (mode == 2) {
-            // 両側。手前向きと奥向きの 2 回
+            // front 2
             renderLight(consumer, poseStack, normal, light, 0, worldX, worldY, worldZ, yaw, pitch);
             renderLight(consumer, poseStack, normal, light, 1, worldX, worldY, worldZ, yaw, pitch);
             return;
@@ -125,7 +124,7 @@ public final class VehicleLightEffect extends RenderStateShard {
         if (pos == null) {
             return;
         }
-        // 視線ベクトル用の灯具のワールド座標
+        // for worldcoordinates
         Vector3f offset = rotate((float) pos.x, (float) pos.y, (float) pos.z, yaw, pitch);
         double lx = worldX + offset.x;
         double ly = worldY + offset.y;
@@ -134,7 +133,7 @@ public final class VehicleLightEffect extends RenderStateShard {
         poseStack.pushPose();
         poseStack.translate(pos.x, pos.y, mode == 0 ? pos.z : -pos.z);
         if (mode == 1) {
-            // 反対側の灯具は Z を反転して奥向きにする
+            // Z
             poseStack.scale(1.0F, 1.0F, -1.0F);
         }
         renderLightEffectS(consumer, poseStack.last().pose(), normal, lx, ly, lz,
@@ -142,7 +141,7 @@ public final class VehicleLightEffect extends RenderStateShard {
         poseStack.popPose();
     }
 
-    /** 本家 PartsRenderer.renderLightEffectS。 */
+    /** PartsRenderer.renderLightEffectS */
     private static void renderLightEffectS(VertexConsumer consumer, Matrix4f mat, Vector3f normal,
                                            double x, double y, double z, float rL, float rS, float length,
                                            int color, int type, boolean reverse) {
@@ -160,13 +159,13 @@ public final class VehicleLightEffect extends RenderStateShard {
         int blue = color & 0xFF;
 
         if (type == 0) {
-            // 視線が光軸から 45 度を超えると縮み、90 度で消える
+            // from 45 90
             float lightStrength = 1.0F;
             if (viewerAngle > 45.0F) {
                 lightStrength = (90.0F - viewerAngle) / 45.0F;
             }
             float r = rL * lightStrength;
-            // 本家は GL_TRIANGLE_FAN。QUADS なので中心を 2 回積んで三角形 1 枚ぶんに…
+            // Legacy behavior.
             for (int i = 0; i < DIV_NUM; ++i) {
                 float rad0 = (float) Math.toRadians(i * ANGLE);
                 float rad1 = (float) Math.toRadians((i + 1) * ANGLE);
@@ -196,7 +195,7 @@ public final class VehicleLightEffect extends RenderStateShard {
             }
             int alpha = (int) (255.0F * brightness);
 
-            // 円錐 (根元が灯色、先端の縁が黒 α0)
+            // ( color α0)
             for (int i = 0; i < DIV_NUM; ++i) {
                 float rad0 = (float) Math.toRadians(-i * ANGLE);
                 float rad1 = (float) Math.toRadians(-(i + 1) * ANGLE);
@@ -206,7 +205,7 @@ public final class VehicleLightEffect extends RenderStateShard {
                 vertex(consumer, mat, 0.0F, 0.0F, 0.0F, red, green, blue, alpha);
             }
 
-            // 放射状の筋。本家は GL_TRIANGLES で 1 本ずつ独立した三角形を積む
+            // Legacy behavior.
             float b3 = (float) ((double) distance * BRIGHTNESS_RATE);
             if (b3 > 1.0F) {
                 b3 = 1.0F;
@@ -229,13 +228,13 @@ public final class VehicleLightEffect extends RenderStateShard {
         consumer.addVertex(mat, x, y, z).setColor(red, green, blue, alpha);
     }
 
-    /** 本家 PartsRenderer.getViewerVec: 視点から灯具へのベクトル。 */
+    /** PartsRenderer.getViewerVec: from */
     private static Vector3f viewerVec(double x, double y, double z) {
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         return new Vector3f((float) (eye.x - x), (float) (eye.y - y), (float) (eye.z - z));
     }
 
-    /** 本家 Vector3f.angle: 2 ベクトルのなす角 (ラジアン)。 */
+    /** Vector3f.angle: 2 ( ) */
     private static float angleBetween(Vector3f a, Vector3f b) {
         float d = a.x * b.x + a.y * b.y + a.z * b.z;
         float len = (float) (Math.sqrt(a.lengthSquared()) * Math.sqrt(b.lengthSquared()));
@@ -245,7 +244,7 @@ public final class VehicleLightEffect extends RenderStateShard {
         return (float) Math.acos(Mth.clamp(d / len, -1.0F, 1.0F));
     }
 
-    /** 本家 Vec3.rotateAroundY(yaw) → rotateAroundZ(pitch)… */
+    /** Vec3.rotateAroundY(yaw) → rotateAroundZ(pitch) */
     private static Vector3f rotate(float x, float y, float z, float yaw, float pitch) {
         float ry = (float) Math.toRadians(yaw);
         float cy = Mth.cos(ry);

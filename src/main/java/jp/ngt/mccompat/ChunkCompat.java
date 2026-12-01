@@ -2,7 +2,7 @@ package jp.ngt.mccompat;
 
 import net.minecraft.world.level.chunk.LevelChunk;
 
-/** 1.7.10 net.minecraft.world.chunk.Chunk のスクリプト互換。 */
+/** 1.7.10 net.minecraft.world.chunk.Chunk scriptcompatibility */
 public final class ChunkCompat {
     private final LevelChunk chunk;
     private int[] biomeCache;
@@ -11,7 +11,7 @@ public final class ChunkCompat {
         this.chunk = chunk;
     }
 
-    /** func_76605_m = getBiomeArray。 */
+    /** func_76605_m = getBiomeArray */
     public int[] func_76605_m() {
         if (this.biomeCache == null) {
             this.biomeCache = this.readBiomes();
@@ -19,7 +19,7 @@ public final class ChunkCompat {
         return this.biomeCache;
     }
 
-    /** func_76630_e = markDirty。 */
+    /** func_76630_e = markDirty */
     public void func_76630_e() {
         this.chunk.setUnsaved(true);
     }

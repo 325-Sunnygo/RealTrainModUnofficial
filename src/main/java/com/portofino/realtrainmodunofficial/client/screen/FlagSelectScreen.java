@@ -10,19 +10,19 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** 旗を選ぶ画面。本家 jp.ngt.rtm.gui.GuiSelectTexture の移植。 */
+/** jp.ngt.rtm.gui.GuiSelectTexture */
 public class FlagSelectScreen extends Screen {
 
-    /** 本家 TextureConfig.getUCountInGui。 */
+    /** TextureConfig.getUCountInGui */
     private static final int U_COUNT = 4;
-    /** 本家 TextureConfig.getVCountInGui。 */
+    /** TextureConfig.getVCountInGui */
     private static final int V_COUNT = 2;
 
     private final List<InstalledObjectDefinition> flags;
     private final Consumer<String> onSelect;
     private final String currentId;
 
-    /** 本家 currentScroll: 何行ぶん送ったか。 */
+    /** currentScroll: */
     private int currentScroll;
 
     public FlagSelectScreen(Component title, List<InstalledObjectDefinition> flags,
@@ -41,7 +41,7 @@ public class FlagSelectScreen extends Screen {
         return this.height / V_COUNT;
     }
 
-    /** 本家 initGui: 縦横比を保ったまま升目に収める。 */
+    /** initGui: */
     private int[] cellRect(int index) {
         int cw = this.cellWidth();
         int ch = this.cellHeight();
@@ -57,7 +57,7 @@ public class FlagSelectScreen extends Screen {
         if (ph <= 0.0F) {
             ph = 1.0F;
         }
-        // 本家: 横長なら幅で、縦長なら高さで合わせる
+        // Legacy behavior.
         float f0 = pw > ph ? cw / pw : ch / ph;
         int w = (int) (pw * f0);
         int h = (int) (ph * f0);
@@ -68,7 +68,7 @@ public class FlagSelectScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double dx, double dy) {
-        // 本家: ホイールで 1 行ずつ。最終行より下へは送らない
+        // Legacy behavior.
         int rows = Math.max(1, (this.flags.size() + U_COUNT - 1) / U_COUNT);
         this.currentScroll = Math.max(0, Math.min(this.currentScroll - (int) Math.signum(dy), rows - 1));
         return true;
@@ -91,7 +91,7 @@ public class FlagSelectScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // 背景 (renderBlurredBackground を殺してあるので、バニラの暗いグラデーショ…
+        // (renderBlurredBackground …
         super.render(graphics, mouseX, mouseY, partialTick);
 
         for (int i = 0; i < this.flags.size(); ++i) {
@@ -103,10 +103,10 @@ public class FlagSelectScreen extends Screen {
             InstalledObjectDefinition.FlagParams params = def.getFlagParams();
             ResourceLocation tex = TextureFlagRenderer.resolveTexture(
                 def.getPackName(), params != null ? params.texture() : def.getButtonTexture());
-            // 本家 GuiButtonSelectTexture.draw: テクスチャ全面 (UV 0〜1)…
+            // Legacy behavior.
             graphics.blit(tex, r[0], r[1], r[2], r[3], 0.0F, 0.0F, 16, 16, 16, 16);
 
-            // 選択中と、カーソルが乗っている物に枠を出す (本家は枠を出さないが、 本家は押した瞬間に閉じるので…
+            // (original original …
             boolean hovered = mouseX >= r[0] && mouseX < r[0] + r[2]
                 && mouseY >= r[1] && mouseY < r[1] + r[3];
             if (def.getId().equals(this.currentId)) {
@@ -127,7 +127,7 @@ public class FlagSelectScreen extends Screen {
         return false;
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

@@ -17,7 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** 保存済み NGTO をミニチュアへ読み込む (neo mcte)。 */
+/** save NGTO (neo mcte) */
 public record MiniatureLoadPayload(boolean offHand, String fileName) implements CustomPacketPayload {
 
     public static final Type<MiniatureLoadPayload> TYPE = new Type<>(
@@ -47,7 +47,7 @@ public record MiniatureLoadPayload(boolean offHand, String fileName) implements 
             if (stack.isEmpty() || !(stack.getItem() instanceof MiniatureItem)) {
                 return;
             }
-            // ★ファイル名にパス区切りを許さない (任意のファイルを読ませない)
+            // ★file path (optional file )
             String name = payload.fileName();
             if (name == null || name.isBlank() || name.contains("/") || name.contains("\\") || name.contains("..")) {
                 return;

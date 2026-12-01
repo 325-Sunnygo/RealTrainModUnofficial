@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/** MQO (Metasequoia) テキストの唯一の読み取り口。 */
+/** MQO (Metasequoia) read */
 public final class MqoReader {
     private static final Pattern OBJECT_NAME = Pattern.compile("Object\\s+\"([^\"]*)\"");
     private static final Pattern TEX = Pattern.compile("tex\\(\"([^\"]*)\"\\)");
@@ -20,38 +20,38 @@ public final class MqoReader {
     private MqoReader() {
     }
 
-    /** 読み取り結果の受け口。必要なものだけ実装すればよい。 */
+    /** readresult required implementation */
     public interface Handler {
-        /** Material チャンクの 1 行。index は面の M(n) が指す番号。 */
+        /** Material chunk 1 index M(n) number */
         default void material(int index, String name, String texPath, float r, float g, float b, float a) {
         }
 
-        /** Object チャンクの開始。facet / mirror は既定値へ戻っている。 */
+        /** Object chunk start facet / mirror value */
         default void objectStart(String name) {
         }
 
-        /** スムージング角 (Object 内 facet)。 */
+        /** (Object inner facet) */
         default void facet(float angle) {
         }
 
-        /** ミラー軸 (Object 内 mirror_axis)。1=X, 2=Y, 4=Z のビットマスク。 */
+        /** (Object inner mirror_axis) 1=X, 2=Y, 4=Z */
         default void mirrorAxis(int axis) {
         }
 
-        /** vertex チャンクの開始。ここまでに溜めた頂点は捨てる。 */
+        /** vertex chunk start to vertex */
         default void verticesStart() {
         }
 
-        /** 頂点 1 個。MQO の生の単位 (スケール前)。 z を持たない 2 成分表記の場合 z は 0。 */
+        /** vertex 1 MQO ( front) z 2 case z 0 */
         default void vertex(float x, float y, float z) {
         }
 
-        /** 面 1 枚。vertexIndices は直前の vertex チャンク内の番号、 順序も MQO… */
+        /** 1 vertexIndices front vertex chunkinner number order MQO… */
         default void face(int count, int materialId, int[] vertexIndices, float[] uvs) {
         }
     }
 
-    /** .mqoz (zip 内に .mqo) にも対応してテキストを取り出す。 */
+    /** .mqoz (zip inner .mqo) support */
     public static String extractText(byte[] bytes, String name) throws IOException {
         if (bytes == null) {
             return null;
@@ -78,12 +78,12 @@ public final class MqoReader {
         }
     }
 
-    /** MQO テキストを 1 回走査して Handler へ流す。 */
+    /** MQO 1 Handler */
     public static void read(String text, Handler handler) {
         if (text == null || handler == null) {
             return;
         }
-        // 0=外, 1=vertex, 2=face, 3=Material, 4=読み飛ばす (BVert…
+        // 0=outer, 1=vertex, 2=face, 3=Material, 4= (BVert…
         int chunk = 0;
         int materialIndex = 0;
         for (String raw : text.split("\\R")) {
@@ -118,7 +118,7 @@ public final class MqoReader {
                 continue;
             }
             if (line.startsWith("BVertex")) {
-                // バイナリ頂点は未対応。チャンクごと読み飛ばす (面は出ないので描画されない)
+                // vertex support chunk ( rendering )
                 chunk = 4;
                 continue;
             }

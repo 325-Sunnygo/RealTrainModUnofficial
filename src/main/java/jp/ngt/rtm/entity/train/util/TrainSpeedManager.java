@@ -3,7 +3,7 @@ package jp.ngt.rtm.entity.train.util;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 
-/** 本家 jp.ngt.rtm.entity.train.util.TrainSpeedManager… */
+/** jp.ngt.rtm.entity.train.util.TrainSpeedManager */
 public final class TrainSpeedManager {
     private static final float[] BRAKE = {-0.0005F, -0.001F, -0.0015F, -0.002F, -0.0025F, -0.003F, -0.0035F, -0.01F};
 

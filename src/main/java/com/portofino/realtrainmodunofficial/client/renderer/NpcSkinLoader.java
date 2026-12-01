@@ -12,7 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** NPC のスキンを 1.21 の人型モデルで使える形にして返す。 */
+/** NPC 1.21 model return */
 public final class NpcSkinLoader {
 
     private static final Map<String, ResourceLocation> CACHE = new ConcurrentHashMap<>();
@@ -42,20 +42,20 @@ public final class NpcSkinLoader {
         }
         try {
             if (image.getWidth() != 64 || (image.getHeight() != 32 && image.getHeight() != 64)) {
-                // 人型スキンの形をしていない (MQO 用のテクスチャ等) — そのまま使う
+                // (MQO for texture ) —
                 image.close();
                 return fallback;
             }
             NativeImage out = image;
             if (image.getHeight() == 32) {
-                // バニラ processLegacySkin: 64x64 へ広げて下半分を空にする
+                // processLegacySkin: 64x64 down
                 out = new NativeImage(64, 64, true);
                 out.copyFrom(image);
                 image.close();
                 out.fillRect(0, 32, 64, 32, 0);
                 copyLegacyLimbs(out);
             } else if (isLeftLimbsEmpty(image)) {
-                // 64x64 だが 1.8 以降の左腕・左脚が空 = 旧スキンを貼り替えただけの物
+                // 64x64 1.8 left left =
                 copyLegacyLimbs(out);
             } else {
                 out.close();
@@ -72,9 +72,9 @@ public final class NpcSkinLoader {
         }
     }
 
-    /** バニラ processLegacySkin と同じコピー (右脚→左脚、右腕→左腕)。 */
+    /** processLegacySkin same (right →left right →left ) */
     private static void copyLegacyLimbs(NativeImage image) {
-        // 脚: 右脚 (0-16,16-32) → 左脚 (16-32,48-64)
+        // : right (0-16,16-32) → left (16-32,48-64)
         image.copyRect(4, 16, 16, 32, 4, 4, true, false);
         image.copyRect(8, 16, 16, 32, 4, 4, true, false);
         image.copyRect(0, 20, 24, 32, 4, 12, true, false);
@@ -83,7 +83,7 @@ public final class NpcSkinLoader {
         image.copyRect(12, 20, 16, 32, 4, 12, true, false);
         image.copyRect(16, 20, 8, 32, 4, 12, true, false);
         image.copyRect(20, 20, 8, 32, 4, 12, true, false);
-        // 腕: 右腕 (40-56,16-32) → 左腕 (32-48,48-64)
+        // : right (40-56,16-32) → left (32-48,48-64)
         image.copyRect(44, 16, -8, 32, 4, 4, true, false);
         image.copyRect(48, 16, -8, 32, 4, 4, true, false);
         image.copyRect(40, 20, 0, 32, 4, 12, true, false);
@@ -92,7 +92,7 @@ public final class NpcSkinLoader {
         image.copyRect(52, 20, -8, 32, 4, 12, true, false);
     }
 
-    /** 1.8 以降の左腕 (36,52) / 左脚 (20,52) の領域が全部透明か。 */
+    /** 1.8 left (36,52) / left (20,52) transparent */
     private static boolean isLeftLimbsEmpty(NativeImage image) {
         return isTransparent(image, 20, 52, 4, 12) && isTransparent(image, 36, 52, 4, 12);
     }
@@ -109,7 +109,7 @@ public final class NpcSkinLoader {
     }
 
     private static NativeImage readImage(String packName, String path) {
-        // 同梱アセット
+        // set
         try {
             ResourceLocation loc = ResourceLocation.withDefaultNamespace(path.toLowerCase(Locale.ROOT));
             var res = Minecraft.getInstance().getResourceManager().getResource(loc);
@@ -120,7 +120,7 @@ public final class NpcSkinLoader {
             }
         } catch (Exception ignored) {
         }
-        // 外部パック
+        // external
         try {
             return PackButtonTextureCache.readImage(packName, path);
         } catch (Exception ignored) {

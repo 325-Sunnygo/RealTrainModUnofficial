@@ -21,10 +21,10 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.List;
 
-/** 炉の火 / 排ガス。本家 BlockFurnaceFire の移植。 */
+/** / BlockFurnaceFire */
 public class BlockFurnaceFire extends BlockLiquidBase {
 
-    /** true = 炉の火 (光る)。false = 排ガス。 */
+    /** true = ( ) false = */
     private final boolean fire;
 
     public BlockFurnaceFire(boolean fire) {
@@ -47,7 +47,7 @@ public class BlockFurnaceFire extends BlockLiquidBase {
         }
         int meta = now.getValue(AMOUNT);
         if (this.fire) {
-            // 本家: メタ 0 で床が耐火レンガ系でない固体なら発火
+            // Legacy behavior.
             if (meta == 0) {
                 BlockState below = level.getBlockState(pos.below());
                 if (!(below.getBlock() instanceof BlockFireBrick)
@@ -56,7 +56,7 @@ public class BlockFurnaceFire extends BlockLiquidBase {
                 }
             }
         } else {
-            // 排ガス: 上が炉の火なら入れ替わって上昇、上が空気なら 1/10 で減衰して消える
+            // : up up up 1/10
             BlockPos above = pos.above();
             BlockState aboveState = level.getBlockState(above);
             if (aboveState.getBlock() instanceof BlockFurnaceFire aboveFire && aboveFire.fire) {
@@ -77,7 +77,7 @@ public class BlockFurnaceFire extends BlockLiquidBase {
         }
     }
 
-    /** 本家 onEntityCollidedWithBlock: 鉄鉱石 + コークス投入で銑鉄を生む。 */
+    /** onEntityCollidedWithBlock: + */
     @Override
     protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         boolean burn = true;
@@ -98,7 +98,7 @@ public class BlockFurnaceFire extends BlockLiquidBase {
                 burn = false;
             }
             if ((sizeCoke > 0 || sizeIron > 0) && !level.isClientSide()) {
-                // 同じマスに落ちている相方 (コークス) をかき集める
+                // same ( )
                 List<ItemEntity> list = level.getEntitiesOfClass(ItemEntity.class,
                     new AABB(pos.getX(), pos.getY(), pos.getZ(),
                         pos.getX() + 1.0D, pos.getY() + 1.0D, pos.getZ() + 1.0D));
@@ -153,7 +153,7 @@ public class BlockFurnaceFire extends BlockLiquidBase {
         }
     }
 
-    /** 本家 onCollidedIronOre: 炉の火を下へ辿り、最下段の下に銑鉄を注ぐ。 */
+    /** onCollidedIronOre: down down down */
     protected void onCollidedIronOre(Level level, int x, int y, int z, int amount) {
         BlockPos pos = new BlockPos(x, y, z);
         BlockState below = level.getBlockState(pos.below());
@@ -180,7 +180,7 @@ public class BlockFurnaceFire extends BlockLiquidBase {
         }
     }
 
-    /** 本家 randomDisplayTick: 炉の火の煙。 */
+    /** randomDisplayTick: */
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (this.fire) {

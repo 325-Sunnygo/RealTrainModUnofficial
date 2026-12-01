@@ -14,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 装飾ブロック用の選択画面。本家 GuiSelectIcon の移植。 */
+/** block for GuiSelectIcon */
 public class DecorationSelectScreen extends Screen {
 
     public enum Mode {
@@ -31,9 +31,9 @@ public class DecorationSelectScreen extends Screen {
     private final DecorationEditScreen parent;
     private final Mode mode;
 
-    /** TEXTURE 用: Face.texture 形式 ("ns:block/x")。 */
+    /** TEXTURE for: Face.texture ("ns:block/x") */
     private final List<String> textures = new ArrayList<>();
-    /** MODEL 用。 */
+    /** MODEL for */
     private final List<DecorationModel> models = new ArrayList<>();
 
     private double scroll;
@@ -47,7 +47,7 @@ public class DecorationSelectScreen extends Screen {
     @Override
     protected void init() {
         if (this.mode == Mode.TEXTURE && this.textures.isEmpty()) {
-            // 本家 DecorationStore.getAllIcon 相当
+            // Legacy behavior.
             var manager = this.minecraft.getResourceManager();
             for (String dir : new String[]{"textures/block", "textures/decoration"}) {
                 manager.listResources(dir, loc -> loc.getPath().endsWith(".png")).keySet().forEach(loc -> {
@@ -126,7 +126,7 @@ public class DecorationSelectScreen extends Screen {
             }
         }
 
-        // テクスチャセルの中身 (直バインド描画)
+        // texture ( rendering)
         if (this.mode == Mode.TEXTURE) {
             MultiBufferSource.BufferSource buffer = this.minecraft.renderBuffers().bufferSource();
             var pose = graphics.pose().last();
@@ -147,7 +147,7 @@ public class DecorationSelectScreen extends Screen {
             }
             buffer.endBatch();
         } else {
-            // モデルの回転プレビュー (本家 IconElementModel: 20/45 度傾け + 常時回…
+            // model rotation (original IconElementModel: 20/45 + …
             float rotation = (Util.getMillis() % 4000L) / 4000.0F * 360.0F;
             for (int i = 0; i < this.models.size(); ++i) {
                 int x = 10 + (i % cols) * cell;
@@ -159,7 +159,7 @@ public class DecorationSelectScreen extends Screen {
                 DecorationEditScreen.drawModelPreview(graphics, this.models.get(i),
                     x + this.mode.cellSize / 2, y + this.mode.cellSize / 2, s,
                     20.0F, 45.0F + rotation);
-                // モデル名
+                // model
                 graphics.drawString(this.font, this.models.get(i).name, x, y + this.mode.cellSize - 8, 0xFFFFFF);
             }
         }
@@ -175,7 +175,7 @@ public class DecorationSelectScreen extends Screen {
         return false;
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

@@ -11,7 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-/** 貨物の基底。本家 jp.ngt.rtm.entity.train.parts.EntityCarg… */
+/** jp.ngt.rtm.entity.train.parts.EntityCarg */
 public abstract class EntityCargo extends EntityVehiclePart {
     private static final EntityDataAccessor<Byte> CARGO_ID =
         SynchedEntityData.defineId(EntityCargo.class, EntityDataSerializers.BYTE);
@@ -33,7 +33,7 @@ public abstract class EntityCargo extends EntityVehiclePart {
         return this.itemCargo;
     }
 
-    /** 設置物として置かれたときの初期化。本家のコンストラクタ相当。 */
+    /** initialization constructor */
     public void initPlaced(ItemStack stack) {
         this.setItem(stack);
         this.isIndependent = true;
@@ -98,7 +98,7 @@ public abstract class EntityCargo extends EntityVehiclePart {
     public void onLoadVehicle() {
     }
 
-    /** 本家 attackEntityFrom: 爆発以外でプレイヤーに殴られたら壊れてアイテムに戻る。 */
+    /** attackEntityFrom: outer player item */
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (this.isInvulnerableTo(source) || !this.isAlive()) {
@@ -116,13 +116,13 @@ public abstract class EntityCargo extends EntityVehiclePart {
         return false;
     }
 
-    /** ★設置した貨物はワールドに保存する。 親クラス EntityVehiclePart は座席/床が対… */
+    /** ★ world save class EntityVehiclePart / … */
     @Override
     public boolean shouldBeSaved() {
         return this.isIndependent || super.shouldBeSaved();
     }
 
-    /** 設置した貨物は殴って壊せる。親の「親を失ったら触れない」判定に巻き込まれないようにする。 */
+    /** check */
     @Override
     public boolean isPickable() {
         return !this.isRemoved();

@@ -12,7 +12,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** ペインターの設定画面 (neo mcte)。本家 MCTE GuiPainter 相当。 */
+/** set (neo mcte) MCTE GuiPainter */
 public class PainterSettingsScreen extends Screen {
 
     private final InteractionHand hand;
@@ -113,7 +113,7 @@ public class PainterSettingsScreen extends Screen {
         return false;
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

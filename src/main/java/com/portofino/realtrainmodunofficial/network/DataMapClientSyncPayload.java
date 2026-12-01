@@ -11,7 +11,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import java.util.HashMap;
 import java.util.Map;
 
-/** DataMap 同期の client → server 方向。 */
+/** DataMap sync client → server direction */
 public record DataMapClientSyncPayload(int entityId, Map<String, String> data) implements CustomPacketPayload {
 
     public static final Type<DataMapClientSyncPayload> TYPE = new Type<>(
@@ -47,7 +47,7 @@ public record DataMapClientSyncPayload(int entityId, Map<String, String> data) i
         context.enqueueWork(() -> {
             if (context.player().level().getEntity(payload.entityId())
                     instanceof jp.ngt.rtm.entity.vehicle.EntityVehicleBase<?> vehicle) {
-                // 操作できるのは乗っている本人だけ。他人の車両を書き換えられないようにする。
+                // vehicle
                 if (!vehicle.hasPassenger(context.player())) {
                     return;
                 }

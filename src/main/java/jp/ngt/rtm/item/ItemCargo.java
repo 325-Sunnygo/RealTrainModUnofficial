@@ -25,7 +25,7 @@ import net.minecraft.world.level.Level;
 
 import java.util.List;
 
-/** 貨物アイテム。本家 jp.ngt.rtm.item.ItemCargo の移植。 */
+/** item jp.ngt.rtm.item.ItemCargo */
 public class ItemCargo extends Item {
 
     public ItemCargo() {
@@ -55,7 +55,7 @@ public class ItemCargo extends Item {
         stack.set(RealTrainModUnofficialComponents.CARGO_DATA.get(), nbt);
     }
 
-    /** 本家: 枕木 (メタ 2) 以外は右クリックでモデル選択画面。 */
+    /** ( 2) outer right model */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
@@ -80,7 +80,7 @@ public class ItemCargo extends Item {
 
             EntityCargo cargo = createCargoEntity(level, getVariant(stack));
             cargo.initPlaced(single);
-            // 本家: プレイヤーの向きを 15 度刻みに丸める
+            // Legacy behavior.
             float interval = 15.0F;
             int yaw = Mth.floor(Mth.wrapDegrees(-player.getYRot() + 180.0F + (interval / 2.0F)) / interval);
             cargo.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, yaw * interval, 0.0F);
@@ -94,7 +94,7 @@ public class ItemCargo extends Item {
         return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
-    /** 本家 createCargoEntity。 */
+    /** createCargoEntity */
     public static EntityCargo createCargoEntity(Level level, int variant) {
         return switch (variant) {
             case 1 -> new EntityArtillery(level);

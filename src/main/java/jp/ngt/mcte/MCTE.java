@@ -2,7 +2,7 @@ package jp.ngt.mcte;
 
 import net.minecraft.world.item.Item;
 
-/** MCTE (Minecraft Train Editor) のスクリプト互換。 */
+/** MCTE (Minecraft Train Editor) scriptcompatibility */
 @SuppressWarnings("unused")
 public final class MCTE {
     private MCTE() {
@@ -11,7 +11,7 @@ public final class MCTE {
     public static final String MODID = "MCTE";
     public static final String VERSION = "1.7.10.16 KaizPatchX/remaster-1.21.1";
 
-    // エディタ GUI の ID (本家の固定値)
+    // GUI ID (original value)
     public static short guiIdEditor = 1700;
     public static short guiIdGenerator = 1701;
     public static short guiIdPainter = 1702;
@@ -22,15 +22,15 @@ public final class MCTE {
     public static final byte KEY_EditMenu = 7;
     public static final byte KEY_Undo = 8;
 
-    /** 編集権限のアクション名。 */
+    /** */
     public static final String USE_EDITOR = "useEditor";
-    /** Undo 保持数。 */
+    /** Undo keepcount */
     public static int numberOfUndo;
-    /** ミニチュア回転の刻み角。 */
+    /** rotation */
     public static int rotationInterval = 15;
 
     public static Item itemMiniature;
-    /** 本家 miniature: MCTE.miniature も同じアイテムを指す。 */
+    /** miniature: MCTE.miniature sameitem */
     public static Item miniature;
 
     static {

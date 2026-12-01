@@ -6,7 +6,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
-/** NPC の装備画面。本家 GuiNPC 相当 (簡易版)。 */
+/** NPC GuiNPC ( ) */
 public class NpcScreen extends AbstractContainerScreen<NpcMenu> {
 
     private static final int BG = 0xFFC6C6C6;
@@ -40,7 +40,7 @@ public class NpcScreen extends AbstractContainerScreen<NpcMenu> {
         this.renderTooltip(graphics, mouseX, mouseY);
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

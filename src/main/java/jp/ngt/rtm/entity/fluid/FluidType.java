@@ -1,6 +1,5 @@
 package jp.ngt.rtm.entity.fluid;
 
-/** 溶けた金属などの種別。本家 jp.ngt.rtm.entity.fluid.FluidType の… */
 public enum FluidType {
     PIG_IRON(0xFFFB4C, 0xE63300, 0xBEB3B0, 0x000000, 1200.0F, 0.15F, 0.01F, -1, Type.LIQUID),
     STEEL(0xFFFD4C, 0xE63300, 0x9090A0, 0x000000, 1500.0F, 0.15F, 0.01F, -1, Type.LIQUID),
@@ -12,13 +11,13 @@ public enum FluidType {
     private final int bottomHotColor;
     private final int topColdColor;
     private final int bottomColdColor;
-    /** 融点 */
+    /** */
     public final float meltingPoint;
-    /** 粘度 */
+    /** */
     public final float viscosity;
-    /** 熱伝導率(0.0~0.5) */
+    /** (0.0~0.5) */
     public final float thermalConductivity;
-    /** 寿命 */
+    /** */
     public final int life;
     public final Type type;
 

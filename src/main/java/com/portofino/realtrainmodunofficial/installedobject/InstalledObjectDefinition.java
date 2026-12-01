@@ -13,7 +13,7 @@ public class InstalledObjectDefinition {
     private final String modelFile;
     private final String scriptPath;
     private final String buttonTexture;
-    /** 本家 KaizPatchX の customIconTexture (ModelConfig)。 */
+    /** KaizPatchX customIconTexture (ModelConfig) */
     private String customIconTexture = "";
     private final Map<String, String> textureOverrides;
     private final Vec3 modelOffset;
@@ -31,19 +31,19 @@ public class InstalledObjectDefinition {
     private final int signFrame;
     private final int backTexture;
     private Vec3 wireAttachPos = Vec3.ZERO;
-    // ワイヤー用パラメータ(WireConfig 相当)。
+    // WireConfig parameters.
     private float sectionLength = 0.5F;
     private float deflectionCoefficient = 0.0F;
-    /** 本家 WireConfig.lengthCoefficient。既定 0 = 長さによる補正なし。 */
+    /** WireConfig.lengthCoefficient 0 = length due to */
     private float lengthCoefficient = 0.0F;
-    // 看板用パラメータ(本家 SignboardConfig 相当)。
+    // SignboardConfig parameters.
     private int animationCycle = 1;
     private int color = 0;
     private int lightValue = 0;
-    // 本家 ModelConfig.serverScriptPath。
+    // Server script path.
     private String serverScriptPath = "";
 
-    /** 本家 ModelConfig.customForm: 機械を右クリックしたときの DataMap… */
+    /** ModelConfig.customForm: right DataMap */
     public record FormField(String key, String label, int row, int column) {
     }
 
@@ -60,7 +60,7 @@ public class InstalledObjectDefinition {
         this.customForm = form;
     }
 
-    /** 本家 ModelConfig.defaultValues: 設置物の DataMap 既定値。 */
+    /** ModelConfig.defaultValues: DataMap value */
     public record DefaultValue(String type, String elementType, String key, String value,
                                java.util.List<String> values) {
     }
@@ -70,17 +70,17 @@ public class InstalledObjectDefinition {
     public java.util.List<DefaultValue> getDefaultValues() {
         return this.defaultValues;
     }
-    // 本家 ModelConfig.doCulling (既定 false = 両面描画)。
+    // Model culling; false disables culling.
     private boolean doCulling = false;
-    // 本家 MachineConfig.rotateByMetadata。
+    // Rotate by metadata.
     private boolean rotateByMetadata = false;
-    /** 本家 MachineConfig.followRailAngle: レールの勾配・カントにモデルを… */
+    /** MachineConfig.followRailAngle: rail model */
     private boolean followRailAngle = false;
-    /** 本家 FlagConfig (textures/flag/Flag_*.json) の旗。 */
+    /** FlagConfig (textures/flag/Flag_*.json) */
     public record FlagParams(String texture, float width, float height,
                              int resolutionU, int resolutionV, float poleLength) {}
 
-    /** 本家 SignalConfig.maxSignalLevel。信号機が出せる現示の上限。 */
+    /** SignalConfig.maxSignalLevel signal up */
     private int maxSignalLevel = -1;
 
     public int getMaxSignalLevel() {
@@ -111,7 +111,7 @@ public class InstalledObjectDefinition {
         this.flagParams = flagParams;
     }
 
-    /** 本家 OrnamentConfig.conveyorSpeed。 */
+    /** OrnamentConfig.conveyorSpeed */
     private float conveyorSpeed = 0.0F;
 
     public float getConveyorSpeed() {
@@ -146,7 +146,7 @@ public class InstalledObjectDefinition {
         this.serverScriptPath = serverScriptPath == null ? "" : serverScriptPath;
     }
 
-    /** 本家 ModelConfig.doCulling。既定 false = 両面描画。 */
+    /** ModelConfig.doCulling false = rendering */
     public boolean isDoCulling() {
         return doCulling;
     }
@@ -171,7 +171,7 @@ public class InstalledObjectDefinition {
         return lightValue;
     }
 
-    /** 本家 SignboardConfig.init 準拠の既定値補正。 */
+    /** SignboardConfig.init value */
     public void setSignboardParams(int animationCycle, int color, int lightValue) {
         this.animationCycle = animationCycle <= 0 ? 1 : animationCycle;
         this.color = color < 0 ? 0x101010 : color;
@@ -186,7 +186,7 @@ public class InstalledObjectDefinition {
         return deflectionCoefficient;
     }
 
-    /** 本家 WireConfig.lengthCoefficient。 */
+    /** WireConfig.lengthCoefficient */
     public float getLengthCoefficient() {
         return lengthCoefficient;
     }
@@ -211,7 +211,7 @@ public class InstalledObjectDefinition {
         this.wireAttachPos = wireAttachPos == null ? Vec3.ZERO : wireAttachPos;
     }
 
-    // ---- 信号用 (本家 SignalConfig.modelPartsFixture / rot…
+    // ---- signal for (original SignalConfig.modelPartsFixture / rot…
     private List<String> fixtureObjects = List.of();
     private Vec3 fixturePos = Vec3.ZERO;
     private boolean rotateBody = false;
@@ -234,14 +234,14 @@ public class InstalledObjectDefinition {
         this.rotateBody = rotateBody;
     }
 
-    // 本家 ModelConnector_*.json の connectorType ("Relay"…
+    // Legacy behavior.
     private String subType = "";
 
     public String getSubType() {
         return subType;
     }
 
-    /** #customIconTexture。空なら既定のアイコン。 */
+    /** #customIconTexture */
     public String getCustomIconTexture() {
         return customIconTexture;
     }
@@ -254,7 +254,6 @@ public class InstalledObjectDefinition {
         this.subType = subType == null ? "" : subType;
     }
 
-    /** id ("category:pack:name") の末尾 = 本家の定義名 (スクリプトが比較す… */
     public String getBareName() {
         int idx = id.lastIndexOf(':');
         return idx >= 0 ? id.substring(idx + 1) : id;

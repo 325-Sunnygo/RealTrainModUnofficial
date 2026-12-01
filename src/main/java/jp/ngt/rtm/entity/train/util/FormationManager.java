@@ -5,7 +5,7 @@ import jp.ngt.rtm.entity.train.EntityTrainBase;
 import java.util.HashMap;
 import java.util.Map;
 
-/** 本家 jp.ngt.rtm.entity.train.util.FormationManager… */
+/** jp.ngt.rtm.entity.train.util.FormationManager */
 public final class FormationManager {
     private static final FormationManager SERVER = new FormationManager(false);
     private static final FormationManager CLIENT = new FormationManager(true);
@@ -55,7 +55,7 @@ public final class FormationManager {
         return id;
     }
 
-    /** 編成を新規に作成(車両設置時のみ使用) */
+    /** formation new create(vehicle onlyuse) */
     public Formation createNewFormation(EntityTrainBase par1) {
         long newId = this.getNewFormationId();
         Formation formation = new Formation(newId, 1, this.isRemote);

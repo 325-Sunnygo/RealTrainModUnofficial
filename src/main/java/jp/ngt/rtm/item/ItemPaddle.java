@@ -16,9 +16,9 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.List;
 
-/** 柄杓 (かき混ぜ棒)。本家 jp.ngt.rtm.item.ItemPaddle の移植。 */
+/** ( ) jp.ngt.rtm.item.ItemPaddle */
 public final class ItemPaddle extends Item {
-    /** [[煙突始点],[煙突終点],[天井始点],[天井終点],[熱源始点],[熱源終点]] <pre>… */
+    /** [[ ],[ ],[ ],[ ],[ ],[ ]] <pre>… */
     private static final int[][][] FURNACE_PATTERN = {
         {{-3, 1, 0}, {-2, 1, 0}, {0, 1, 0}, {3, 1, 0}, {2, -1, 0}, {3, 0, 0}},
         {{2, 1, 0}, {3, 1, 0}, {-3, 1, 0}, {0, 1, 0}, {-3, -1, 0}, {-2, 0, 0}},
@@ -30,7 +30,7 @@ public final class ItemPaddle extends Item {
         super(new Properties().stacksTo(1).durability(Tiers.IRON.getUses()));
     }
 
-    /** サバイバルで右クリック動作を強制させる (本家と同じ)。 */
+    /** right ( same) */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
@@ -62,7 +62,7 @@ public final class ItemPaddle extends Item {
         return false;
     }
 
-    /** 炉が規定構造にマッチしているか。 */
+    /** */
     private static float checkFurnaceEnv(Level level, Player player, int x, int y, int z) {
         float temp = 0.0F;
         int chimney = -1;
@@ -103,7 +103,7 @@ public final class ItemPaddle extends Item {
         return state == 1 ? "OK" : (state == 0 ? "NG" : "-");
     }
 
-    /** コークスに接していないか。 */
+    /** */
     private static boolean checkCokeNotAdjacent(Level level, int x, int y, int z) {
         List<EntityFluid> list = level.getEntitiesOfClass(EntityFluid.class,
             new AABB(x, y, z, x + 1, y + 1, z + 1));
@@ -115,7 +115,7 @@ public final class ItemPaddle extends Item {
         return true;
     }
 
-    /** いずれか 1 地点が空に面しているか。 */
+    /** 1 */
     private static boolean checkChimney(Level level, int x, int y, int z, int[] start, int[] end) {
         boolean flag = false;
         for (int i = start[0]; i <= end[0]; ++i) {
@@ -128,7 +128,7 @@ public final class ItemPaddle extends Item {
         return flag;
     }
 
-    /** すべての地点が空に面していないか。 */
+    /** all */
     private static boolean checkCeiling(Level level, int x, int y, int z, int[] start, int[] end) {
         for (int i = start[0]; i <= end[0]; ++i) {
             for (int j = start[1]; j <= end[1]; ++j) {
@@ -142,7 +142,7 @@ public final class ItemPaddle extends Item {
         return true;
     }
 
-    /** 熱源の温度の平均値、ない場合は 0.0。 */
+    /** average value then 0.0 */
     private static float checkHeatSource(Level level, int x, int y, int z, int[] start, int[] end) {
         List<EntityFluid> list = level.getEntitiesOfClass(EntityFluid.class,
             new AABB(x + start[0], y + start[1], z + start[2],

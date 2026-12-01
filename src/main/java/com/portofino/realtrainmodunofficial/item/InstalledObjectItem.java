@@ -23,7 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
 
-// jp.ngt.rtm.item.ItemInstalledObject を継承し、NGTO Bui…
+// jp.ngt.rtm.item.ItemInstalledObject inheritance NGTO Bui…
 public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject implements ModelSelectableItem {
     private final InstalledObjectCategory category;
 
@@ -32,7 +32,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         this.category = category;
     }
 
-    /** 本家 KaizPatchX の customIconTexture 用の描画器。 */
+    /** KaizPatchX customIconTexture for rendering */
     @Override
     public void initializeClient(java.util.function.Consumer<
             net.neoforged.neoforge.client.extensions.common.IClientItemExtensions> consumer) {
@@ -53,15 +53,15 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         return category;
     }
 
-    // --- NGTO Builder の Wire ツール互換 (本家 ItemWithModel の…
+    // --- NGTO Builder Wire compatibility (original ItemWithModel …
 
-    /** 選択中モデルの bare name (本家の定義名)。 */
+    /** model bare name ( ) */
     public String getModelName(Object stackLike) {
         InstalledObjectDefinition def = selectedDefinition(stackLike);
         return def == null ? "" : def.getBareName();
     }
 
-    /** 選択中モデルの connectorType ("Relay" 等)。 */
+    /** model connectorType ("Relay" ) */
     public String getSubType(Object stackLike) {
         InstalledObjectDefinition def = selectedDefinition(stackLike);
         return def == null ? "" : def.getSubType();
@@ -78,7 +78,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        // コネクタはモデル固定 (本家 Input01/Output01) — 選択画面を出さない
+        // model (original Input01/Output01) —
         if (category == InstalledObjectCategory.CONNECTOR_INPUT
                 || category == InstalledObjectCategory.CONNECTOR_OUTPUT) {
             return InteractionResultHolder.pass(player.getItemInHand(hand));
@@ -89,7 +89,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         return InteractionResultHolder.success(player.getItemInHand(hand));
     }
 
-    /** コネクタのデフォルト定義 (Input01/Output01 優先、無ければ同カテゴリの先頭) */
+    /** default (Input01/Output01 category ) */
     private static InstalledObjectDefinition findDefaultConnector(InstalledObjectCategory category) {
         String defaultName = category == InstalledObjectCategory.CONNECTOR_INPUT ? "input01" : "output01";
         InstalledObjectDefinition fallback = null;
@@ -97,7 +97,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
             if (fallback == null) {
                 fallback = def;
             }
-            // 定義 ID は "category:pack:name" 形式のため末尾名で判定
+            // ID "category:pack:name" for check
             String id = def.getId().toLowerCase(java.util.Locale.ROOT);
             if (id.endsWith(":" + defaultName) || id.equals(defaultName)) {
                 return def;
@@ -106,11 +106,11 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         return fallback;
     }
 
-    /** レールに載せる設置物 (列車検知器) の姿勢。 */
+    /** rail (train ) */
     private record RailSnap(float yaw, float pitch, float roll, double offX, double offY, double offZ) {
     }
 
-    /** 本家 ItemInstalledObject.setEntityOnRail の移植。 */
+    /** ItemInstalledObject.setEntityOnRail */
     @javax.annotation.Nullable
     private static RailSnap computeRailSnap(Level level, BlockPos railPos, BlockPos placePos, Player player) {
         jp.ngt.rtm.rail.util.RailMap rm = jp.ngt.rtm.rail.TileEntityLargeRailBase.getRailMapFromCoordinates(
@@ -124,12 +124,12 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
             index = 0;
         }
         double[] rpos = rm.getRailPos(split, index);
-        // 本家: getRailPos は {z, x} の順。レール面から少しだけ浮かせる。
+        // Legacy behavior.
         double posX = rpos[1];
         double posZ = rpos[0];
         double posY = rm.getRailHeight(split, index) + 0.0625D;
 
-        // 本家: プレイヤーの向きとレールの向きが 90°以上ずれていたら 180°反転させる (勾配とカン…
+        // Legacy behavior.
         float railYaw = rm.getRailYaw(split, index);
         float playerFacing = -player.getYRot() + 180.0F;
         boolean invert = Math.abs(net.minecraft.util.Mth.wrapDegrees(railYaw - playerFacing)) > 90.0F;
@@ -138,7 +138,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
             railYaw += 180.0F;
         }
 
-        // 本家 ItemInstalledObject.setEntityOnRail と同じく、レールの…
+        // Legacy behavior.
         float yaw = railYaw;
         float pitch = -rm.getRailPitch(split, index) * sign;
         float roll = rm.getRailRoll(split, index) * sign;
@@ -149,8 +149,8 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
                 posZ - (placePos.getZ() + 0.5D));
     }
 
-    /** 本家 TileEntityPlaceable.setRotation(player, interv… */
-    /** 本家でエンティティ実装になっている設置物 (ATC / 列車検知器 / 車止め) のエンティティを… */
+    /** TileEntityPlaceable.setRotation(player, interv */
+    /** entityimplementation (ATC / train / ) entity */
     private static jp.ngt.rtm.entity.EntityInstalledObject createWiringEntity(
             InstalledObjectCategory category, net.minecraft.world.level.Level level) {
         var entities = com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.class;
@@ -168,7 +168,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         };
     }
 
-    /** 本家 ItemWithModel.getModelState: アイテムに保存された DataMa… */
+    /** ItemWithModel.getModelState: item save DataMa */
     private static void applySelectedState(ItemStack stack, jp.ngt.rtm.modelpack.state.ResourceState state) {
         if (state == null) {
             return;
@@ -184,7 +184,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         }
     }
 
-    /** ブロック設置物版: scriptData (DataMap) と色を引き継ぐ。 */
+    /** block : scriptData (DataMap) color */
     private static void applySelectedStateToBlock(ItemStack stack,
                                                   com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity blockEntity) {
         if (blockEntity == null) {
@@ -207,7 +207,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         return honkeRotation(player, interval);
     }
 
-    /** 本家 setRotation(player, interval) の刻みを指定できる版 (改札は… */
+    /** setRotation(player, interval) ( */
     private static float honkeRotation(net.minecraft.world.entity.player.Player player, float interval) {
         double a = jp.ngt.ngtlib.math.NGTMath.normalizeAngle(
                 -player.getYRot() + 180.0D + (interval / 2.0D));
@@ -215,13 +215,13 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         return (float) steps * interval;
     }
 
-    /** 本家 Block.onBlockPlacedBy と同じ 4 方位。 */
+    /** Block.onBlockPlacedBy same 4 */
     private static float vanillaDirYaw(net.minecraft.world.entity.player.Player player) {
         int dir = net.minecraft.util.Mth.floor(player.getYRot() * 4.0F / 360.0F + 0.5F) & 3;
         return dir * 90.0F;
     }
 
-    /** 信号の向き。本家 ItemSignal はプレイヤーの向きではなくクリックした面で決める。 */
+    /** signal ItemSignal player */
     private static float signalYaw(net.minecraft.core.Direction clickedFace,
                                    net.minecraft.world.entity.player.Player player) {
         return switch (clickedFace) {
@@ -229,7 +229,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
             case SOUTH -> 0.0F;
             case WEST -> 270.0F;
             case EAST -> 90.0F;
-            // 上下面: 本家に対応が無いので、本家の量子化式を 90 度刻みで使う
+            // updown : original support original 90
             default -> {
                 double a = jp.ngt.ngtlib.math.NGTMath.normalizeAngle(-player.getYRot() + 180.0D + 45.0D);
                 yield (float) (net.minecraft.util.Mth.floor(a / 90.0D) * 90);
@@ -237,7 +237,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         };
     }
 
-    /** 本家 ItemInstalledObject の看板向き: floor(normalizeAngl… */
+    /** ItemInstalledObject : floor(normalizeAngl */
     private static byte signDirectionOf(float yaw) {
         float a = (yaw + 180.0F) % 360.0F;
         if (a < 0.0F) {
@@ -254,11 +254,11 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         if (player == null) {
             return InteractionResult.PASS;
         }
-        // コンポーネントが失われても CUSTOM_DATA から復元する(碍子等の選択がワールド再入場で…
+        // CUSTOM_DATA from ( world …
         String selectedId = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedModelId(stack);
         InstalledObjectDefinition definition = InstalledObjectRegistry.getById(selectedId);
         if (definition == null || definition.getCategory() != category) {
-            // コネクタは本家デフォルトモデル (Input01/Output01) 固定 — 選択画面は出さない
+            // originaldefaultmodel (Input01/Output01) —
             if (category == InstalledObjectCategory.CONNECTOR_INPUT
                     || category == InstalledObjectCategory.CONNECTOR_OUTPUT) {
                 definition = findDefaultConnector(category);
@@ -279,11 +279,11 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
 
         net.minecraft.core.Direction clickedFace = context.getClickedFace();
         boolean signal = category == InstalledObjectCategory.SIGNAL;
-        // ★本家 ItemSignal: クリックしたブロック自体を信号に置き換える (隣の空気ではない)。
+        // ★original ItemSignal: block signal ( )
         if (signal && clickedFace.getAxis().isVertical()) {
             return InteractionResult.PASS;
         }
-        // 本家 ItemInstalledObject: 踏切/転轍機/券売機は上面クリック (par7==…
+        // Legacy behavior.
         boolean topOnly = category == InstalledObjectCategory.CROSSING
                 || category == InstalledObjectCategory.POINT
                 || category == InstalledObjectCategory.TICKET_VENDOR;
@@ -297,68 +297,68 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         if (!signal && !state.canBeReplaced()) {
             return InteractionResult.FAIL;
         }
-        // 本家 ItemSignal: `if (target == RTMBlock.signal) re…
+        // Legacy behavior.
         if (signal
                 && level.getBlockEntity(placePos) instanceof InstalledObjectBlockEntity existing
                 && existing.getCategory() == InstalledObjectCategory.SIGNAL) {
             return InteractionResult.FAIL;
         }
-        // クリックした面で設置向きを決める(踏切などの設置系共通)。
+        // (crossing etc. common)
         float placeYaw = player.getYRot();
         float placeMountPitch = 0.0F;
-        // 碍子/看板: 本家 ItemInstalledObject 準拠 — クリック面 (meta 0-…
+        // / : original ItemInstalledObject — (meta 0-…
         boolean honkeFaceMount = category == InstalledObjectCategory.INSULATOR
                 || category == InstalledObjectCategory.SIGNBOARD
                 || category == InstalledObjectCategory.CONNECTOR_INPUT
                 || category == InstalledObjectCategory.CONNECTOR_OUTPUT;
-        // 本家で常に直立している設置物 (転轍機/券売機/標識)。
+        // Legacy behavior.
         boolean uprightOnly = category == InstalledObjectCategory.POINT
                 || category == InstalledObjectCategory.TICKET_VENDOR
                 || category == InstalledObjectCategory.RAILROAD_SIGN;
-        // 照明 (本家 LIGHT + rotateByMetadata、サーチライト等): 本家 Item…
+        // (original LIGHT + rotateByMetadata ): original Item…
         boolean rotateByMeta = definition.isRotateByMetadata();
-        // 蛍光灯: 本家 ItemInstalledObject は取付方向 (0..7) だけを持たせ、平…
+        // : original ItemInstalledObject direction (0..7) …
         boolean fluorescent = category == InstalledObjectCategory.FLUORESCENT;
-        // 架線柱: 本家 ItemInstalledObject は LINEPOLE に setRotat…
+        // catenary : original ItemInstalledObject LINEPOLE setRotat…
         boolean gridAligned = category == InstalledObjectCategory.OVERHEAD_LINE_POLE
                 || category == InstalledObjectCategory.PIPE;
-        // 列車検知器・車止め・ATC 地上子: 本家 ItemInstalledObject.setEnti…
+        // train ATC up : original ItemInstalledObject.setEnti…
         boolean railMounted = category == InstalledObjectCategory.TRAIN_DETECTOR
                 || category == InstalledObjectCategory.BUMPING_POST
                 || category == InstalledObjectCategory.ATC;
         RailSnap railSnap = railMounted
                 ? computeRailSnap(level, context.getClickedPos(), placePos, player)
                 : null;
-        // 本家 setEntityOnRail: 上面クリック (par7==1) でレール上に載るときだけ…
+        // Legacy behavior.
         if (railMounted && (clickedFace != net.minecraft.core.Direction.UP || railSnap == null)) {
             return InteractionResult.PASS;
         }
-        // ★本家準拠: 壁面/天面でも横倒し・逆さにせず、常に直立。
+        // ★original : /
         if (railSnap != null) {
             placeYaw = railSnap.yaw();
             placeMountPitch = railSnap.pitch();
         } else if (category == InstalledObjectCategory.SIGNAL) {
-            // 本家 ItemSignal: dir = クリック面 → dir*90 度
+            // Legacy behavior.
             placeYaw = signalYaw(clickedFace, player);
         } else if (category == InstalledObjectCategory.WIRE || gridAligned || fluorescent) {
             placeYaw = 0.0F;
         } else if (category == InstalledObjectCategory.TICKET_GATE) {
-            // 本家 TileEntityTurnstile: setRotation(player, 90.0F)
+            // Legacy behavior.
             placeYaw = honkeRotation(player, 90.0F);
         } else if (category == InstalledObjectCategory.SCAFFOLD
                 || category == InstalledObjectCategory.STAIR) {
-            // 本家 onBlockPlacedBy: プレイヤーの向きを 4 方位に丸める
+            // Legacy behavior.
             placeYaw = vanillaDirYaw(player);
         } else {
-            // 本家 setRotation(player, 15.0F)
+            // Legacy behavior.
             placeYaw = honkeRotation(player);
         }
-        // ★本家: ATC / 列車検知器 / 車止め は設置物ブロックではなくエンティティ (Entity…
+        // ★original: ATC / train / block entity (Entity…
         jp.ngt.rtm.entity.EntityInstalledObject wiringEntity = createWiringEntity(category, level);
         if (wiringEntity != null) {
             if (!level.isClientSide) {
                 wiringEntity.setModelName(definition.getId());
-                // ★本家 ItemInstalledObject.setEntityOnRail: double p…
+                // ★original ItemInstalledObject.setEntityOnRail: double p…
                 double offX = railSnap != null ? railSnap.offX() : 0.0D;
                 double offY = railSnap != null ? railSnap.offY() : 0.0D;
                 double offZ = railSnap != null ? railSnap.offZ() : 0.0D;
@@ -366,7 +366,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
                 float placeRoll = railSnap != null ? railSnap.roll() : 0.0F;
                 wiringEntity.moveTo(placePos.getX() + 0.5D + offX, placePos.getY() + offY,
                     placePos.getZ() + 0.5D + offZ, placeYaw, placePitch);
-                // 本家 ItemInstalledObject.setEntityOnRail: rotationR…
+                // Legacy behavior.
                 wiringEntity.rotationRoll = placeRoll;
                 applySelectedState(stack, wiringEntity.getResourceState());
                 level.addFreshEntity(wiringEntity);
@@ -377,7 +377,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         if (!level.isClientSide) {
-            // 本家 TileEntitySignal.origTileEntity: 置き換える元タイルの NB…
+            // Legacy behavior.
             net.minecraft.nbt.CompoundTag signalOrigTileNbt = null;
             if (signal && level.getBlockEntity(placePos)
                     instanceof net.minecraft.world.level.block.entity.BlockEntity old) {
@@ -389,41 +389,41 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
                 applySelectedStateToBlock(stack, blockEntity);
                 blockEntity.setMountPitch(placeMountPitch);
                 if (signal) {
-                    // 本家 TileEntitySignal.setOrigBlock: 置き換えた元ブロック (柱など…
+                    // Legacy behavior.
                     blockEntity.setSignalOrigBlock(state);
                     if (signalOrigTileNbt != null) {
                         blockEntity.setSignalOrigTileNbt(signalOrigTileNbt);
                     }
-                    // 本家 TileEntitySignal.setRotation(player, スニーク?1:15…
+                    // Legacy behavior.
                     blockEntity.setSignalBodyYaw(honkeRotation(player));
                 }
                 if (railSnap != null) {
-                    // レール曲線上の点にモデルを載せる (レンダラの原点は placePos + (0.5, 0, 0.…
+                    // rail up model ( placePos + (0.5, 0, 0.…
                     blockEntity.setRenderOffset(railSnap.offX(), railSnap.offY(), railSnap.offZ());
                     blockEntity.setMountRoll(railSnap.roll());
                 } else if (fluorescent) {
-                    // 本家 ItemInstalledObject の蛍光灯: 取付方向 (0..7) だけを持たせる。
+                    // Legacy behavior.
                     blockEntity.setFluorescentDir(fluorescentDir(clickedFace, player.getYRot()));
                     blockEntity.setRenderOffset(0.0D, 0.0D, 0.0D);
                 } else if (rotateByMeta) {
-                    // 本家 meta = クリック面 (0-5)。
+                    // Legacy behavior.
                     blockEntity.setMountFace(clickedFace.ordinal());
                     blockEntity.setRenderOffset(0.0D, 0.0D, 0.0D);
                 } else if (honkeFaceMount) {
-                    // 本家 meta = クリック面 (1.7.10 side と 1.21 Direction.ord…
+                    // Legacy behavior.
                     blockEntity.setMountFace(clickedFace.ordinal());
                     blockEntity.setRenderOffset(0.0D, 0.0D, 0.0D);
-                    // ★本家 ItemInstalledObject: コネクタはクリックしたブロックへ DIRECT…
+                    // ★original ItemInstalledObject: block DIRECT…
                     if (category == InstalledObjectCategory.CONNECTOR_INPUT
                             || category == InstalledObjectCategory.CONNECTOR_OUTPUT) {
                         blockEntity.setDirectTarget(context.getClickedPos());
                     }
                     if (category == InstalledObjectCategory.SIGNBOARD) {
-                        // 本家 ItemInstalledObject: direction = 設置したプレイヤーの向き…
+                        // Legacy behavior.
                         blockEntity.setSignDirection(signDirectionOf(player.getYRot()));
                     }
                 } else if (category == InstalledObjectCategory.PIPE) {
-                    // パイプ: クリック面 (0-5) を保存する。
+                    // : (0-5) save
                     blockEntity.setMountFace(clickedFace.ordinal());
                     blockEntity.setRenderOffset(0.0D, 0.0D, 0.0D);
                 } else {
@@ -438,9 +438,9 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** 本家 ItemInstalledObject の蛍光灯の取付方向 (TileEntityFluor… */
+    /** ItemInstalledObject direction (TileEntityFluor */
     private static byte fluorescentDir(net.minecraft.core.Direction clickedFace, float playerYaw) {
-        // 本家: floor(yaw * 4 / 360 + 0.5) & 3 — プレイヤーの向きを4方位…
+        // Legacy behavior.
         int quadrant = net.minecraft.util.Mth.floor(playerYaw * 4.0F / 360.0F + 0.5F) & 3;
         boolean alongZ = quadrant == 0 || quadrant == 2;
         return switch (clickedFace) {
@@ -455,7 +455,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        // 本家 usage.item.istlobj.connector_in / connector_out
+        // Legacy behavior.
         if (category == InstalledObjectCategory.CONNECTOR_INPUT) {
             lines.add(Component.translatable("usage.realtrainmodunofficial.connector_in")
                 .withStyle(ChatFormatting.GRAY));

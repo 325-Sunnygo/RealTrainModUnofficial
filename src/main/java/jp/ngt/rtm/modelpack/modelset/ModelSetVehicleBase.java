@@ -3,7 +3,7 @@ package jp.ngt.rtm.modelpack.modelset;
 import jp.ngt.rtm.modelpack.cfg.VehicleBaseConfig;
 import net.minecraft.resources.ResourceLocation;
 
-/** 本家 jp.ngt.rtm.modelpack.modelset.ModelSetVehicleB… */
+/** jp.ngt.rtm.modelpack.modelset.ModelSetVehicleB */
 public abstract class ModelSetVehicleBase<T extends VehicleBaseConfig> extends ModelSetBase<T> {
     public final ResourceLocation sound_doorOpen;
     public final ResourceLocation sound_doorClose;

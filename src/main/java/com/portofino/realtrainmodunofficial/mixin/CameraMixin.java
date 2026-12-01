@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** フリーカメラ (FreeCameraController) 用: Camera.setup の末尾… */
+/** (FreeCameraController) for: Camera.setup … */
 @Mixin(Camera.class)
 public abstract class CameraMixin {
 
@@ -29,7 +29,7 @@ public abstract class CameraMixin {
             return;
         }
         this.setPosition(p.x, p.y, p.z);
-        // 向きはカメラ独自 (体は回さない = 視点追従オフ)。三人称のオフセット回転も打ち消す。
+        // ( = ) setrotation
         this.setRotation(FreeCameraController.getYaw(), FreeCameraController.getPitch());
     }
 }

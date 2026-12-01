@@ -2,13 +2,13 @@ package com.portofino.realtrainmodunofficial.client;
 
 import net.minecraft.core.BlockPos;
 
-/** クライアントが持つ選択範囲 (neo mcte)。 */
+/** client range (neo mcte) */
 public final class ClientSelection {
 
     private static BlockPos pos1;
     private static BlockPos pos2;
 
-    /** 直前までの選択 (neo mcte 追加)。 */
+    /** front to (neo mcte add) */
     private static final java.util.ArrayDeque<BlockPos[]> HISTORY = new java.util.ArrayDeque<>();
     private static final int MAX_HISTORY = 16;
 
@@ -31,19 +31,19 @@ public final class ClientSelection {
         return pos1 != null && pos2 != null;
     }
 
-    /** 1 点目。2 点目は未確定に戻す (本家 MCTE / MCTEU と同じ)。 */
+    /** 1 2 return ( MCTE / MCTEU same) */
     public static void setStart(BlockPos pos) {
         pos1 = pos;
         pos2 = null;
     }
 
-    /** 始点だけ動かす (2 点目は保つ)。 */
+    /** (2 ) */
     public static void setStartKeepEnd(BlockPos pos) {
         pos1 = pos;
     }
 
     public static void setEnd(BlockPos pos) {
-        // 確定するたびに 1 つ前の範囲を控える
+        // 1 front range
         if (pos1 != null && pos2 != null && !pos2.equals(pos)) {
             HISTORY.push(new BlockPos[]{pos1, pos2});
             while (HISTORY.size() > MAX_HISTORY) {
@@ -53,7 +53,7 @@ public final class ClientSelection {
         pos2 = pos;
     }
 
-    /** 1 つ前の範囲へ戻す。戻せたら true。 */
+    /** 1 front range return true */
     public static boolean back() {
         BlockPos[] prev = HISTORY.poll();
         if (prev == null) {
@@ -74,7 +74,7 @@ public final class ClientSelection {
         HISTORY.clear();
     }
 
-    /** 選択範囲 (両端を含む)。未確定なら 1 点目だけの 1 ブロック。無選択なら null。 */
+    /** range ( include) 1 1 block null */
     public static net.minecraft.world.phys.AABB box() {
         if (pos1 == null) {
             return null;

@@ -10,10 +10,10 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** マーカーの位置調整 (レンチのモード「マーカー位置調整」でマーカーを右クリック)。 */
+/** position ( mode position right ) */
 public class MarkerOffsetScreen extends Screen {
 
-    /** 動かせる範囲 (1/16 ブロック単位)。ブロック 1 個ぶんまで。 */
+    /** range (1/16 block ) block 1 to */
     private static final float LIMIT = 16.0F;
 
     private final TileEntityMarker marker;
@@ -26,7 +26,7 @@ public class MarkerOffsetScreen extends Screen {
         this.marker = marker;
     }
 
-    /** マーカーの既定位置 (ブロック中心 + 向きごとの補正)。ここからのずれを編集する。 */
+    /** position (block + ) from */
     private static double[] defaultPos(RailPosition rp) {
         int dir = rp.direction & 7;
         return new double[]{
@@ -84,18 +84,18 @@ public class MarkerOffsetScreen extends Screen {
         double dz = clamp(parse(fieldZ)) * 0.0625D;
 
         if (dx == 0.0D && dy == 0.0D && dz == 0.0D) {
-            // 既定位置に戻す。freePos を降ろせば init が本家どおり導出する。
+            // position return freePos init original
             rp.freePos = false;
             rp.init();
         } else {
-            // posXYZ を一次情報にする (以後 init は上書きしない)
+            // posXYZ info ( rear init up )
             rp.freePos = true;
             rp.posX = base[0] + dx;
             rp.posY = base[1] + dy;
             rp.posZ = base[2] + dz;
         }
 
-        // ローカルのプレビュー再構築 + サーバーへ RP 全体を送信 (カント/アンカー編集と同じ経路)
+        // + server RP send ( / same )
         marker.onChangeRailShape();
         PacketDistributor.sendToServer(new MarkerAnchorPayload(marker.getBlockPos(), rp.writeToNBT()));
     }
@@ -132,7 +132,7 @@ public class MarkerOffsetScreen extends Screen {
         return false;
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

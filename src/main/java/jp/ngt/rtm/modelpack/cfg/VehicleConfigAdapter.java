@@ -6,9 +6,9 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * VehicleDefinition → 本家 VehicleConfig アダプタ。
- * ModelPackManager.registerModelset (KaizPatchX 処理系) で登録済みの
- * VehicleConfig を {@link VehicleDefinition#getVehicleConfig()} からそのまま参照する。
+ * VehicleDefinition → original VehicleConfig
+ * ModelPackManager.registerModelset (KaizPatchX processing ) register
+ * VehicleConfig {@link VehicleDefinition#getVehicleConfig()} from reference
  */
 public final class VehicleConfigAdapter {
     private static final Map<VehicleDefinition, VehicleConfig> CACHE = java.util.Collections.synchronizedMap(new WeakHashMap<>());
@@ -18,7 +18,7 @@ public final class VehicleConfigAdapter {
     public static VehicleConfig get(VehicleDefinition definition) {
         VehicleConfig registered = definition != null ? definition.getVehicleConfig() : null;
         if (registered != null) {
-            // KaizPatchX 処理系で登録済み → cfg.init() 済みのオブジェクトをそのまま使う
+            // KaizPatchX processing register → cfg.init() object
             return registered;
         }
         return CACHE.computeIfAbsent(definition, def -> {

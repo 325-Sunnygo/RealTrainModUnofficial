@@ -1,13 +1,13 @@
 package jp.ngt.ngtlib.math;
 
-/** 本家 jp.ngt.ngtlib.math.NGTVec の移植。 */
+/** jp.ngt.ngtlib.math.NGTVec */
 public class NGTVec extends Vec3 {
 
     public NGTVec(double x, double y, double z) {
         super(x, y, z);
     }
 
-    /** 自身の成分を書き換えて返す。 */
+    /** return */
     public Vec3 setValue(double x, double y, double z) {
         this.set(x, y, z);
         return this;
@@ -17,7 +17,7 @@ public class NGTVec extends Vec3 {
         return this.setValue(par1.getX(), par1.getY(), par1.getZ());
     }
 
-    /** 本家 addVector: 自身に加算して返す。 */
+    /** addVector: return */
     public Vec3 addVector(double x, double y, double z) {
         return this.setValue(this.getX() + x, this.getY() + y, this.getZ() + z);
     }

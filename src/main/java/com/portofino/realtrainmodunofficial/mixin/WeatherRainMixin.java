@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-/** バニラの雨が車両を貫通するのを防ぐ。 LevelRenderer.renderSnowAndRai… */
+/** vehicle prevent LevelRenderer.renderSnowAndRai… */
 @Mixin(LevelRenderer.class)
 public class WeatherRainMixin {
     @Redirect(

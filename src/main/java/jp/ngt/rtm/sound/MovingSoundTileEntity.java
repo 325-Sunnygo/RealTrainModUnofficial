@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-/** 本家 jp.ngt.rtm.sound.MovingSoundTileEntity の移植。 */
+/** jp.ngt.rtm.sound.MovingSoundTileEntity */
 public class MovingSoundTileEntity extends MovingSoundCustom<BlockEntity> {
 
     public MovingSoundTileEntity(BlockEntity tileEntity, ResourceLocation sound, boolean repeat) {
@@ -21,7 +21,7 @@ public class MovingSoundTileEntity extends MovingSoundCustom<BlockEntity> {
 
     @Override
     public void func_73660_a() {
-        // 本家: タイルが消えたら停止
+        // Legacy behavior.
         if (this.entity.isRemoved()) {
             this.stop();
             return;

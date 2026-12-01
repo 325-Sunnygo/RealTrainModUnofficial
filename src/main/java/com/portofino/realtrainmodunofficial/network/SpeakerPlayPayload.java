@@ -9,7 +9,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** 本家 PacketPlaySound 相当: サーバー発の音をクライアントで鳴らす。 */
+/** PacketPlaySound : server client */
 public record SpeakerPlayPayload(int entityId, double x, double y, double z, String soundId,
                                  float volume, float pitch, float range)
         implements CustomPacketPayload {

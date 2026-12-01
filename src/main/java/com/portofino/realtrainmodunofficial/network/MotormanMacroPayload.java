@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** 運転士のマクロ設定 (クライアントの GUI で選んだ .txt の中身をサーバーへ送る)。 */
+/** driving set (client GUI .txt server ) */
 public record MotormanMacroPayload(int entityId, String macro) implements CustomPacketPayload {
 
     public static final Type<MotormanMacroPayload> TYPE = new Type<>(
@@ -36,7 +36,7 @@ public record MotormanMacroPayload(int entityId, String macro) implements Custom
             if (!(player.level().getEntity(payload.entityId()) instanceof EntityMotorman motorman)) {
                 return;
             }
-            // 遠隔操作防止: 近くの運転士のみ
+            // : driving only
             if (motorman.distanceToSqr(player) > 64.0D * 64.0D) {
                 return;
             }

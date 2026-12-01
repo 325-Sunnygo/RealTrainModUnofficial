@@ -7,7 +7,7 @@ import net.minecraft.nbt.Tag;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 本家 jp.ngt.ngtlib.block.NGTObject (MCTE ミニチュアの中身 =… */
+/** jp.ngt.ngtlib.block.NGTObject (MCTE = */
 public class NGTObject {
     public long objId;
     public List<BlockSet> blockList = new ArrayList<>();
@@ -71,7 +71,7 @@ public class NGTObject {
         return BlockSet.AIR;
     }
 
-    /** 本家 setBlockSet: 指定位置のブロックを差し替える。変わったら true。 */
+    /** setBlockSet: position block true */
     public boolean setBlockSet(int x, int y, int z, net.minecraft.world.level.block.Block block, int meta) {
         if (x < 0 || y < 0 || z < 0 || x >= this.xSize || y >= this.ySize || z >= this.zSize) {
             return false;
@@ -88,12 +88,12 @@ public class NGTObject {
         return true;
     }
 
-    /** ミニチュア内のエンティティ。RTMU はブロックのみ保持する。 */
+    /** inner entity RTMU block onlykeep */
     public java.util.List<Object> getEntityList() {
         return java.util.List.of();
     }
 
-    /** 本家 getLightValue: 含まれるブロックの最大発光量。 */
+    /** getLightValue: block emissive */
     public int getLightValue() {
         if (this.lightValue < 0) {
             int brightness = 0;
@@ -108,10 +108,10 @@ public class NGTObject {
         return this.lightValue;
     }
 
-    /** 発光量キャッシュ (-1 = 未計算)。 */
+    /** emissive cache (-1 = calculate) */
     private int lightValue = -1;
 
-    /** 本家 exportToFile: gzip NBT でファイルへ書き出す。 */
+    /** exportToFile: gzip NBT file */
     public void exportToFile(java.io.File file) {
         try {
             net.minecraft.nbt.NbtIo.writeCompressed(this.writeToNBT(), file.toPath());
@@ -120,7 +120,7 @@ public class NGTObject {
         }
     }
 
-    /** 本家 importFromFile。読めなければ null。 */
+    /** importFromFile null */
     public static NGTObject importFromFile(java.io.File file) {
         try {
             byte[] bytes = java.nio.file.Files.readAllBytes(file.toPath());
@@ -132,7 +132,7 @@ public class NGTObject {
         }
     }
 
-    /** 本家 load: ストリームから読む (パック内の .ngto 用)。 */
+    /** load: stream from ( inner .ngto for) */
     public static NGTObject load(java.io.InputStream stream) {
         try {
             byte[] bytes = stream.readAllBytes();
@@ -144,7 +144,7 @@ public class NGTObject {
         }
     }
 
-    /** バイト列を NBT として読む (素 → gzip の順で試す)。 */
+    /** NBT ( → gzip ) */
     private static CompoundTag readNbtBytes(byte[] bytes) {
         try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes))) {
             CompoundTag tag = net.minecraft.nbt.NbtIo.read(in, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
@@ -152,7 +152,7 @@ public class NGTObject {
                 return tag;
             }
         } catch (java.io.IOException ignored) {
-            // 本家 .ngto ではない (gzip の可能性)
+            // Legacy behavior.
         }
         try (java.io.ByteArrayInputStream bin = new java.io.ByteArrayInputStream(bytes)) {
             return net.minecraft.nbt.NbtIo.readCompressed(bin, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
@@ -187,7 +187,7 @@ public class NGTObject {
         return readRtmFromNBT(data);
     }
 
-    /** 本家 .ngto の ByteData (gzip された本家 NBT) を展開する。 */
+    /** .ngto ByteData (gzip NBT) decompress */
     private static CompoundTag decompressByteData(CompoundTag tag) {
         if (!tag.contains("ByteData", Tag.TAG_BYTE_ARRAY)) {
             return tag;
@@ -204,13 +204,13 @@ public class NGTObject {
         }
     }
 
-    /** 本家 (1.7.10/KaizPatchX) 形式か (IdList パレット + セル id 配… */
+    /** (1.7.10/KaizPatchX) (IdList + id */
     private static boolean isLegacyFormat(CompoundTag tag) {
         return tag.contains("IdList") || tag.contains("BData")
                 || tag.contains("IData") || tag.contains("Blocks");
     }
 
-    /** 本家形式を読む。セル id 配列は本家 index = x*(ySize*zSize) + y*z… */
+    /** id array index = x*(ySize*zSize) + y*z */
     private static NGTObject readLegacyFromNBT(CompoundTag data) {
         NGTObject obj = new NGTObject();
         obj.objId = data.getLong("ObjId");
@@ -254,7 +254,7 @@ public class NGTObject {
         return obj;
     }
 
-    /** 本家 BlockSet NBT (Block 名 + Meta) → RTMU BlockSet。 */
+    /** BlockSet NBT (Block + Meta) → RTMU BlockSet */
     private static BlockSet readLegacySet(CompoundTag set) {
         String name = set.getString("Block");
         int meta = set.contains("Meta", Tag.TAG_INT) ? set.getInt("Meta") : set.getByte("Meta");
@@ -264,7 +264,7 @@ public class NGTObject {
         return new BlockSet(0, -1, 0, state.getBlock(), meta, tagData, state);
     }
 
-    /** セル id 配列 (IData / Blocks / BData)。 */
+    /** id array (IData / Blocks / BData) */
     private static int[] readLegacyCellIds(CompoundTag data) {
         if (data.contains("IData", Tag.TAG_INT_ARRAY)) {
             return data.getIntArray("IData");
@@ -278,13 +278,13 @@ public class NGTObject {
         byte[] raw = data.getByteArray("BData");
         int[] ids = new int[raw.length];
         for (int i = 0; i < raw.length; i++) {
-            // 本家は書き出しで 128 を引いている
+            // Legacy behavior.
             ids[i] = (raw[i] + 128) & 0xFF;
         }
         return ids;
     }
 
-    /** RTMU 独自形式 (BlocksData)。 */
+    /** RTMU (BlocksData) */
     private static NGTObject readRtmFromNBT(CompoundTag tag) {
         NGTObject obj = new NGTObject();
         obj.objId = tag.getLong("ObjId");

@@ -13,7 +13,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** レガシー音源パック (MugenSoundLib 等) のステレオ音源をロード時にモノラルへ落とす。 */
+/** (MugenSoundLib ) */
 public final class LegacyStereoDownmix {
 
     private static final Map<ResourceLocation, CompletableFuture<SoundBuffer>> CACHE = new ConcurrentHashMap<>();
@@ -21,7 +21,7 @@ public final class LegacyStereoDownmix {
     private LegacyStereoDownmix() {
     }
 
-    /** SoundBufferLibrary.getCompleteBuffer の戻り値を包む (Mix… */
+    /** SoundBufferLibrary.getCompleteBuffer return value (Mix… */
     public static CompletableFuture<SoundBuffer> wrap(ResourceLocation id, CompletableFuture<SoundBuffer> original) {
         if (id == null || original == null || !isLegacySoundNamespace(id.getNamespace())) {
             return original;
@@ -29,7 +29,7 @@ public final class LegacyStereoDownmix {
         return CACHE.computeIfAbsent(id, key -> original.thenApply(buffer -> downmixIfStereo(key, buffer)));
     }
 
-    /** SoundBufferLibrary.clear に合わせて自前キャッシュも破棄 (リソースリロー… */
+    /** SoundBufferLibrary.clear frontcache discard ( … */
     public static void clearCache() {
         for (CompletableFuture<SoundBuffer> future : CACHE.values()) {
             if (future.isDone() && !future.isCompletedExceptionally()) {
@@ -50,7 +50,7 @@ public final class LegacyStereoDownmix {
         if (!generated.isEmpty()) {
             return generated.contains(namespace);
         }
-        // パック未生成 (初回起動前など) のフォールバック: 既知のレガシー命名だけ対象にする
+        // generate ( front etc.) :
         return "rtm".equals(namespace) || namespace.startsWith("sound_");
     }
 

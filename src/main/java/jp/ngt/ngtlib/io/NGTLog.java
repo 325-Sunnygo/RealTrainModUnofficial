@@ -10,7 +10,7 @@ import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-/** 本家 NGTLib jp.ngt.ngtlib.io.NGTLog の移植。 */
+/** NGTLib jp.ngt.ngtlib.io.NGTLog */
 public final class NGTLog {
     private static final Logger logger = LogManager.getLogger("NGT");
 
@@ -29,7 +29,7 @@ public final class NGTLog {
         }
     }
 
-    /** フォーマットはこちらで行う */
+    /** format */
     public static void sendChatMessage(Player player, String message, Object... objects) {
         if (player == null) {
             return;
@@ -37,13 +37,13 @@ public final class NGTLog {
         player.displayClientMessage(Component.translatable(message, objects), false);
     }
 
-    /** PlayerCompat ラッパー (SRB3/NGTO のスクリプトが渡す) も受ける版 */
+    /** PlayerCompat (SRB3/NGTO script pass) */
     public static void sendChatMessage(Object player, String message, Object... objects) {
         Player real = jp.ngt.mccompat.PlayerCompat.unwrap(player);
         sendChatMessage(real, message, objects);
     }
 
-    /** フォーマットはこちらで行う */
+    /** format */
     public static void sendChatMessageToAll(String message, Object... objects) {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) {

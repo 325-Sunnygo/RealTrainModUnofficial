@@ -3,7 +3,7 @@ package jp.ngt.mcte.item;
 import jp.ngt.ngtlib.block.NGTObject;
 import net.minecraft.nbt.CompoundTag;
 
-/** MCTE jp.ngt.mcte.item.ItemMiniature の static API… */
+/** MCTE jp.ngt.mcte.item.ItemMiniature static API… */
 public final class ItemMiniature {
 
     public static final String KEY_BLOCKS = "BlocksData";
@@ -19,13 +19,13 @@ public final class ItemMiniature {
     private ItemMiniature() {
     }
 
-    /** 本家 MiniatureMode。設置したときの振る舞い。 */
+    /** MiniatureMode */
     public enum MiniatureMode {
-        /** 縮小した模型として 1 ブロックに収める。 */
+        /** 1 block */
         MINIATURE,
-        /** 模型だが原寸。彫刻扱い。 */
+        /** */
         SCULPTURE,
-        /** 実ブロックとして展開する (ミニチュアではなくなる)。 */
+        /** block decompress ( ) */
         ORIGINAL;
 
         public int id() {
@@ -40,13 +40,13 @@ public final class ItemMiniature {
 
     // ---- BlocksData ----
 
-    /** NBT から NGTObject を復元。無ければ null。 */
+    /** NBT from NGTObject null */
     public static NGTObject getNGTObject(Object nbtLike) {
         CompoundTag tag = unwrap(nbtLike);
         if (tag == null) {
             return null;
         }
-        // 旧 RTMU 実装は BlocksData の中身をタグ直下へ展開していた。両方受ける。
+        // RTMU implementation BlocksData tag down decompress
         CompoundTag data = tag.contains(KEY_BLOCKS) ? tag.getCompound(KEY_BLOCKS) : tag;
         if (!data.contains("Blocks") && !data.contains("SizeX")) {
             return null;
@@ -59,7 +59,7 @@ public final class ItemMiniature {
         }
     }
 
-    /** 本家 setNGTObject。BlocksData としてそのスタックの NBT に書く。 */
+    /** setNGTObject BlocksData stack NBT */
     public static void setNGTObject(NGTObject obj, Object nbtLike) {
         CompoundTag tag = unwrap(nbtLike);
         if (tag == null || obj == null) {
@@ -78,7 +78,7 @@ public final class ItemMiniature {
 
     // ---- Scale ----
 
-    /** 本家 getScale。旧 MinimizeRate(整数の分母) も読む。 */
+    /** getScale MinimizeRate( count ) */
     public static float getScale(Object nbtLike) {
         CompoundTag tag = unwrap(nbtLike);
         if (tag == null) {
@@ -103,7 +103,6 @@ public final class ItemMiniature {
 
     // ---- Offset ----
 
-    /** 本家 getOffset。 ★本家は private static float[] offset… */
     public static float[] getOffset(Object nbtLike) {
         CompoundTag tag = unwrap(nbtLike);
         if (tag == null) {
@@ -139,9 +138,9 @@ public final class ItemMiniature {
         }
     }
 
-    // ---- 設置時のブロック状態 ----
+    // ---- blockstate ----
 
-    /** 本家 MBState.lightValue 相当。旧 LightValue も読む。 */
+    /** MBState.lightValue LightValue */
     public static int getLightValue(Object nbtLike) {
         CompoundTag tag = unwrap(nbtLike);
         if (tag == null) {

@@ -9,16 +9,16 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 動的テクスチャ (NativeImage から作る DynamicTexture) の登録を 1… */
+/** texture (NativeImage from DynamicTexture) register 1… */
 public final class DynamicTextureRegistry {
 
-    /** 登録済み loc。二重登録 (= TextureManager による先行 close) を防ぐ。 */
+    /** register loc register (= TextureManager due to close) prevent */
     private static final Set<ResourceLocation> REGISTERED = ConcurrentHashMap.newKeySet();
 
     private DynamicTextureRegistry() {
     }
 
-    /** NativeImage から DynamicTexture を作って登録する。 */
+    /** NativeImage from DynamicTexture register */
     private static final java.util.Map<ResourceLocation,LegacyTextureSampling> SAMPLING = new ConcurrentHashMap<>();
     public static LegacyTextureSampling sampling(ResourceLocation location) {return SAMPLING.getOrDefault(location,LegacyTextureSampling.DEFAULT);}
     public static boolean blur(ResourceLocation location) { return location!=null && SAMPLING.getOrDefault(location,LegacyTextureSampling.DEFAULT).blur(); }
@@ -30,15 +30,15 @@ public final class DynamicTextureRegistry {
             return null;
         }
         if (!REGISTERED.add(loc)) {
-            // ★既に登録済み。ここで DynamicTexture を作ると、その初期化コールバックが キューに…
+            // ★alreadyregister DynamicTexture initialization queue …
             closeQuietly(image);
             return null;
         }
         SAMPLING.put(loc,sampling);
         DynamicTexture tex = new DynamicTexture(image);
-        // ★オフスレッドからの登録は「同期的に」完了させる。
-        // recordRenderCall は次のフレームまで実行されないため、その間にモデル描画が走ると
-        // TextureManager が missing texture をキャッシュしてしまい、車両のテクスチャが壊れる。
+        // ★ from register sync
+        // recordRenderCall frame toexecute modelrendering
+        // TextureManager missing texture cache vehicle texture
         Runnable doRegister = () -> { sampling.apply(tex); Minecraft.getInstance().getTextureManager().register(loc, tex); };
         if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
             doRegister.run();
@@ -48,7 +48,7 @@ public final class DynamicTextureRegistry {
             com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(() -> {
                 try { doRegister.run(); } catch (Throwable t) { error[0] = t; } finally { latch.countDown(); }
             });
-            // レンダースレッドが止まっていない限り即完了する (デッドロック防止のタイムアウト付き待機)
+            // ( timeout wait)
             try {
                 if (!latch.await(5L, java.util.concurrent.TimeUnit.SECONDS)) {
                     com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
@@ -65,7 +65,7 @@ public final class DynamicTextureRegistry {
         return tex;
     }
 
-    /** 破棄 (リロード等で登録が消えたときの後始末用)。 */
+    /** discard ( register rear for) */
     public static void forget(ResourceLocation loc) {
         if (loc != null) {
             IrisTexturePasses.forget(loc);

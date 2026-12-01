@@ -5,14 +5,14 @@ import java.util.Arrays;
 public class TrainConfig extends VehicleBaseConfig implements IConfigWithType {
     public static final String TYPE = "ModelTrain";
 
-    /** 車両名（重複不可） */
+    /** vehicle */
     public String trainName;
-    /** 車両のタイプ(EC:電車, DC:気動車, EL:電気機関車, DL:ディーゼル機関車, SL:蒸… */
+    /** vehicle (EC: , DC: , EL: , DL: , SL: … */
     public String trainType;
 
-    /** 車体モデル */
+    /** model */
     private ModelSource trainModel2;
-    /** 台車モデル {front, back} */
+    /** bogiemodel {front, back} */
     private ModelSource[] bogieModel3;
 
     @Deprecated
@@ -26,36 +26,36 @@ public class TrainConfig extends VehicleBaseConfig implements IConfigWithType {
     @Deprecated
     private String bogieTexture;
 
-    /** ブレーキ緩解音 */
+    /** */
     public String sound_BrakeRelease;
-    /** ブレーキ緩解音(弱め) */
+    /** ( ) */
     public String sound_BrakeRelease2;
-    /** ジョイント音を鳴らさない */
+    /** */
     public boolean muteJointSound;
-    /** 2回目のジョイント音の遅延具合(m) [2][1~] */
+    /** 2 delay (m) [2][1~] */
     public float[][] jointDelay;// 3つ以上の車輪対応,台車前後別
 
-    /** 単行かどうか */
+    /** */
     public boolean isSingleTrain;
 
-    /** 台車の位置{x, y, z} */
+    /** bogie position{x, y, z} */
     private float[][] bogiePos;
-    /** 車体長の半分 */
+    /** */
     public float trainDistance;
 
-    /** 加速度 N km/h/s -> N x 0.0006944 */
+    /** speed N km/h/s -> N x 0.0006944 */
     public float accelerateion;
 
-    /** 加速度ノッチ段数と同一 N km/h/s -> N x 0.0006944 */
+    /** speed count N km/h/s -> N x 0.0006944 */
     public float[] accelerateions;
-    /** ノッチごとの速度上限(1~5段) */
+    /** speedup (1~5 ) */
     public float[] maxSpeed;
-    /** GUIオフ時は7段でデフォルトブレーキ段数固定 */
+    /** GUI 7 default count */
     public float[] deccelerations;
 
-    /** カーブでの傾き具合(0.0~1.0) */
+    /** (0.0~1.0) */
     public float rolling;
-    /** パンタグラフの摺板位置{X,Z,minY,maxY} */
+    /** pantograph position{X,Z,minY,maxY} */
     public float[][] pantoPos;
 
     public float rollSpeedCoefficient;
@@ -166,7 +166,7 @@ public class TrainConfig extends VehicleBaseConfig implements IConfigWithType {
         return this.bogiePos;
     }
 
-    /** モデル製作者の方へ ここは無視してください */
+    /** model ignore */
     public static TrainConfig getDummyConfig() {
         TrainConfig config = new TrainConfig();
         config.trainName = "Dummy";

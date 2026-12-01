@@ -10,7 +10,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
-/** 本家 jp.ngt.rtm.item.ItemNPC (運転士アイテム、damage=0) の移植。 */
+/** jp.ngt.rtm.item.ItemNPC (driving item damage=0) */
 public class MotormanItem extends Item {
 
     public MotormanItem() {
@@ -24,7 +24,7 @@ public class MotormanItem extends Item {
         if (level.isClientSide || player == null) {
             return InteractionResult.SUCCESS;
         }
-        // 本家: プレイヤーの向きの逆を 15° 刻みにスナップ
+        // Legacy behavior.
         float rotationInterval = 15.0F;
         int yaw = Mth.floor(Mth.wrapDegrees(-player.getYRot() + 180.0F + (rotationInterval / 2.0F)) / rotationInterval);
         float yawF = yaw * rotationInterval;

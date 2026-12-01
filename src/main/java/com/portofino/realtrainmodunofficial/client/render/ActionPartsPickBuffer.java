@@ -23,10 +23,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** ActionParts の当たり判定用 色ピッキング FBO。 */
+/** ActionParts for detection color FBO */
 public final class ActionPartsPickBuffer {
 
-    /** ピッキング描画用 RenderType。色をそのまま出力する必要があるため POSITION_CO… */
+    /** rendering for RenderType color output required POSITION_CO… */
     public static final RenderType PICK_RT = RenderType.create(
         "rtmu_actionparts_pick",
         com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR,
@@ -58,7 +58,7 @@ public final class ActionPartsPickBuffer {
         return active;
     }
 
-    /** ピッキング描画を開始する。以降の emitGroups は専用バッファへ色付きで流れる。 */
+    /** rendering start emitGroups dedicatedbuffer color */
     public static void begin(ActionPartsHost partsHost) {
         host = partsHost;
         active = partsHost != null && !partsHost.getTargetsList().isEmpty();
@@ -69,7 +69,7 @@ public final class ActionPartsPickBuffer {
         }
     }
 
-    /** 専用バッファをオフスクリーンへ流し、画面中央ピクセルからパーツ ID を返す。 */
+    /** dedicatedbuffer center from ID return */
     public static int finish() {
         MultiBufferSource.BufferSource bs = pickBuffer;
         active = false;
@@ -93,9 +93,9 @@ public final class ActionPartsPickBuffer {
         target.setClearColor(0.0F, 0.0F, 0.0F, 0.0F);
         target.clear(Minecraft.ON_OSX);
         target.bindWrite(true);
-        // 画面中央 = 照準位置。ここに向けて描いた色付き頂点を flush する。
+        // center = position color vertex flush
         bs.endBatch(PICK_RT);
-        // ★main に戻す前に読む (戻すと読み取り先が main になる)。
+        // ★main returnfront (return read main )
         PIXEL.clear();
         GlStateManager._readPixels(w / 2, h / 2, 1, 1, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, PIXEL);
         main.bindWrite(true);
@@ -106,7 +106,7 @@ public final class ActionPartsPickBuffer {
         return (r << 16) | (g << 8) | b;
     }
 
-    /** ピッキングパーツ ID に対応する色で、指定グループを頂点として流す。 */
+    /** ID support color group vertex */
     public static void emitGroups(Set<String> normalizedNames, PoseStack poseStack, int light, int overlay) {
         if (!active || host == null || pickBuffer == null || normalizedNames == null) {
             return;
@@ -125,7 +125,7 @@ public final class ActionPartsPickBuffer {
         }
     }
 
-    /** 特定の ActionParts インスタンスだけを ID 色で流す。 */
+    /** ActionParts instance ID color */
     public static void emitParts(ActionParts ap, PoseStack poseStack, int light, int overlay) {
         if (!active || host == null || pickBuffer == null || ap == null) {
             return;
@@ -137,7 +137,7 @@ public final class ActionPartsPickBuffer {
         emitOne(pickBuffer.getBuffer(PICK_RT), model, ap, poseStack.last().pose(), null);
     }
 
-    /** 非 null ならこの名前 Set に含まれるグループだけ流す。 */
+    /** null name Set group */
     private static void emitOne(VertexConsumer vc, PolygonModel model, ActionParts ap, Matrix4f mat,
                                 Set<String> nameFilter) {
         float cr = ((ap.id >> 16) & 0xFF) / 255.0F;
@@ -164,7 +164,7 @@ public final class ActionPartsPickBuffer {
             for (int t = 0; t + 2 < count; t += 3) {
                 for (int k = 0; k < 3; k++) {
                     int o = (t + k) * 9;
-                    // POSITION_COLOR 形式なので position と color だけ書く。
+                    // POSITION_COLOR position color
                     VertexWriter.addVertex(vc, mat, tris[o], tris[o + 1], tris[o + 2])
                         .setColor(cr, cg, cb, 1.0F);
                 }

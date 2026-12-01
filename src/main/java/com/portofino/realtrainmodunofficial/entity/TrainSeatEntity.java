@@ -187,7 +187,7 @@ public final class TrainSeatEntity extends Entity {
         }
     }
 
-    /** 座席はプレイヤーを素通しにする (jp.ngt 側の EntityFloor と同じ扱い)。 */
+    /** player (jp.ngt EntityFloor same ) */
     @Override
     public boolean canBeCollidedWith() {
         return false;

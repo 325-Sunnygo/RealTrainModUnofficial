@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
 
-/** customIconTexture が設定されているときだけ、アイテムの描画を CustomIco… */
+/** customIconTexture set item rendering CustomIco… */
 public class CustomIconItemModel implements BakedModel {
 
     private final BakedModel original;
@@ -25,7 +25,7 @@ public class CustomIconItemModel implements BakedModel {
         this.original = original;
     }
 
-    /** 元のモデルを包んで、customIconTexture 付きのときだけ差し替わるようにする。 */
+    /** model customIconTexture */
     public static BakedModel wrap(BakedModel original) {
         if (original == null || original instanceof Wrapper) {
             return original;
@@ -77,12 +77,12 @@ public class CustomIconItemModel implements BakedModel {
     @Override
     public BakedModel applyTransform(ItemDisplayContext context, PoseStack poseStack,
                                      boolean applyLeftHandTransform) {
-        // 位置と大きさはバニラのアイテムと同じにしたいので元のモデルの変換を使う。
+        // position item same model convert
         this.original.applyTransform(context, poseStack, applyLeftHandTransform);
         return this;
     }
 
-    /** 元のモデルの皮。ItemOverrides だけ差し替える。 これがレジストリに載るモデルになる。 */
+    /** model ItemOverrides model */
     private static final class Wrapper implements BakedModel {
         private final BakedModel original;
         private final CustomIconItemModel custom;
@@ -95,7 +95,7 @@ public class CustomIconItemModel implements BakedModel {
                 @Override
                 public BakedModel resolve(BakedModel model, ItemStack stack, ClientLevel level,
                                           LivingEntity entity, int seed) {
-                    // まず元の override (壊れ具合など) を通してから判定する
+                    // override ( etc.) fromcheck
                     BakedModel resolved = original.getOverrides()
                         .resolve(original, stack, level, entity, seed);
                     if (resolved == null) {
@@ -153,7 +153,7 @@ public class CustomIconItemModel implements BakedModel {
             return this.original.applyTransform(context, poseStack, applyLeftHandTransform);
         }
 
-        /** 使わないが interface の既定実装が要求する。 */
+        /** interface implementation */
         @SuppressWarnings("unused")
         ItemTransform transform(ItemDisplayContext context) {
             return this.original.getTransforms().getTransform(context);

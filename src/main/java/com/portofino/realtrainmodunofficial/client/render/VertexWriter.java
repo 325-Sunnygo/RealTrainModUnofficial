@@ -6,7 +6,7 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 
-/** 頂点を「確保なし」で VertexConsumer へ書き込むヘルパ。 */
+/** vertex VertexConsumer */
 public final class VertexWriter {
 
     private static final ThreadLocal<org.joml.Vector3f> POSITION = ThreadLocal.withInitial(org.joml.Vector3f::new);
@@ -18,7 +18,7 @@ public final class VertexWriter {
         return (m.properties() & Matrix4fc.PROPERTY_IDENTITY) != 0;
     }
 
-    /** addVertex(Matrix4f, x, y, z) と同じ結果を確保なしで。 */
+    /** addVertex(Matrix4f, x, y, z) sameresult */
     public static VertexConsumer addVertex(VertexConsumer consumer, Matrix4f m, float x, float y, float z) {
         if (isIdentity(m)) {
             return consumer.addVertex(x, y, z);
@@ -28,9 +28,9 @@ public final class VertexWriter {
         return consumer.addVertex(position.x,position.y,position.z);
     }
 
-    /** setNormal(Pose, x, y, z) と同じ結果を確保なしで (バニラ同様、正規化はし… */
+    /** setNormal(Pose, x, y, z) sameresult ( … */
     public static VertexConsumer setNormal(VertexConsumer consumer, PoseStack.Pose pose, float x, float y, float z) {
-        // 位置行列が単位なら法線行列も単位。Matrix3f は properties を持たないのでこちら…
+        // position normal Matrix3f properties …
         if (isIdentity(pose.pose())) {
             return consumer.setNormal(x, y, z);
         }

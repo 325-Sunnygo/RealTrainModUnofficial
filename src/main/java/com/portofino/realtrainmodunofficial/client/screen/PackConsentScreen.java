@@ -11,7 +11,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 import java.util.List;
 
-/** パック README の初回同意画面 (タイトル画面上に表示)。 */
+/** README ( up display) */
 public final class PackConsentScreen extends Screen {
 
     private final Screen parent;
@@ -21,9 +21,9 @@ public final class PackConsentScreen extends Screen {
 
     private int viewTop;
     private int viewBottom;
-    /** README を画面幅で折り返した行 (行単位で描画・スクロールする)。 */
+    /** README width ( rendering ) */
     private List<FormattedCharSequence> lines = List.of();
-    /** 先頭に表示する行番号。 */
+    /** display number */
     private int scrollLine;
 
     public PackConsentScreen(Screen parent) {
@@ -32,7 +32,7 @@ public final class PackConsentScreen extends Screen {
         this.queue = PackConsent.getPending();
     }
 
-    /** 未決パックがあれば同意画面を返す。無ければ null。 */
+    /** return null */
     public static PackConsentScreen createIfPending(Screen parent) {
         return PackConsent.hasPending() ? new PackConsentScreen(parent) : null;
     }
@@ -49,7 +49,7 @@ public final class PackConsentScreen extends Screen {
         this.scrollLine = 0;
         PackConsent.Pending cur = current();
 
-        // README を画面幅で折り返す (\n も尊重される)。描画は render で行単位に行う。
+        // README width return (\n weight ) rendering render
         this.lines = cur == null ? List.of()
                 : this.font.split(Component.literal(cur.readme()), this.width - 52);
 
@@ -67,7 +67,7 @@ public final class PackConsentScreen extends Screen {
                 .bounds(this.width / 2 + 10, by, 150, 20).build());
     }
 
-    /** 枠内に一度に表示できる行数。 */
+    /** inner display count */
     private int visibleLineCount() {
         return Math.max(1, (viewBottom - viewTop) / (this.font.lineHeight + 1));
     }
@@ -99,12 +99,12 @@ public final class PackConsentScreen extends Screen {
     }
 
     private void finish() {
-        // 同意したパックがあれば pack を reload して即反映する (タイトル画面=ワールド未ロー…
+        // pack reload reflect ( =world …
         if (anyAgreed) {
             try {
                 com.portofino.realtrainmodunofficial.vehicle.VehiclePackLoader.reload();
                 com.portofino.realtrainmodunofficial.rail.RailPackLoader.reload();
-                // ★車両/レールだけでなくサウンドも作り直す。
+                // ★vehicle/rail
                 com.portofino.realtrainmodunofficial.client.sound.ExternalSoundPackBridge.rebuild();
                 this.minecraft.setScreen(this.parent);
                 this.minecraft.reloadResourcePacks();
@@ -116,7 +116,7 @@ public final class PackConsentScreen extends Screen {
         this.minecraft.setScreen(this.parent);
     }
 
-    /** ブラー無効化。既定の Screen.renderBackground はブラー(ぼかし)ポストエフ… */
+    /** disabled Screen.renderBackground ( ) … */
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         g.fill(0, 0, this.width, this.height, 0xFF0A0A0A);
@@ -124,10 +124,10 @@ public final class PackConsentScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        // super.render = renderBackground(上のオーバーライド=ブラー無し)…
+        // super.render = renderBackground(up override= )…
         super.render(g, mouseX, mouseY, partialTick);
 
-        // README はウィジェットの後に描く。枠内に完全に収まる行だけ描くのでボタンとは重ならない。
+        // README rear inner
         g.fill(20, viewTop - 6, this.width - 20, viewBottom + 6, 0xFF161616);
         g.renderOutline(20, viewTop - 6, this.width - 40, viewBottom - viewTop + 12, 0xFF666666);
         int lineH = this.font.lineHeight + 1;
@@ -139,7 +139,7 @@ public final class PackConsentScreen extends Screen {
             g.drawString(this.font, lines.get(i), 26, y, 0xF0F0F0, false);
             y += lineH;
         }
-        // スクロール位置の表示 (長い README のとき)
+        // position display ( README )
         if (isScrollable()) {
             String pos = (scrollLine + 1) + "-" + Math.min(lines.size(), scrollLine + visibleLineCount())
                     + " / " + lines.size() + " 行";
@@ -158,7 +158,7 @@ public final class PackConsentScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        // 矢印キー/PageUp/PageDown でもスクロールできるようにする。
+        // key/PageUp/PageDown
         if (isScrollable()) {
             switch (keyCode) {
                 case 264 -> { scrollLine = Math.min(maxScrollLine(), scrollLine + 3); return true; }          // DOWN
@@ -175,7 +175,7 @@ public final class PackConsentScreen extends Screen {
         return false;
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

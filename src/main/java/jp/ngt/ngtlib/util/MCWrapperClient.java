@@ -4,7 +4,7 @@ import jp.ngt.mccompat.PlayerCompat;
 import jp.ngt.mccompat.WorldCompat;
 import net.minecraft.client.Minecraft;
 
-/** 本家 jp.ngt.ngtlib.util.MCWrapperClient のスクリプト互換。 */
+/** jp.ngt.ngtlib.util.MCWrapperClient scriptcompatibility */
 @SuppressWarnings("unused")
 public final class MCWrapperClient {
     private MCWrapperClient() {
@@ -25,7 +25,7 @@ public final class MCWrapperClient {
         return level != null ? new WorldCompat(level) : null;
     }
 
-    /** 本家 (1.7.10) MCWrapperClient.playSound: クライアントで音を鳴… */
+    /** (1.7.10) MCWrapperClient.playSound: client */
     public static void playSound(Object world, String name, double x, double y, double z,
                                  float volume, float pitch, boolean distanceDelay) {
         try {
@@ -44,7 +44,7 @@ public final class MCWrapperClient {
         }
     }
 
-    /** 本家 (1.7.10) MCWrapperClient.spawnParticle。 */
+    /** (1.7.10) MCWrapperClient.spawnParticle */
     public static void spawnParticle(Object world, String name, double x, double y, double z,
                                      double speedX, double speedY, double speedZ) {
         try {
@@ -61,7 +61,7 @@ public final class MCWrapperClient {
         }
     }
 
-    /** 1.7.10 のパーティクル名 → 1.21。未知は null (何も出さない)。 */
+    /** 1.7.10 → 1.21 null ( ) */
     private static net.minecraft.core.particles.ParticleOptions toParticle(String rawName) {
         String name = rawName.toLowerCase(java.util.Locale.ROOT);
         if (name.contains(":")) {
@@ -96,7 +96,7 @@ public final class MCWrapperClient {
         return type instanceof net.minecraft.core.particles.ParticleOptions options ? options : null;
     }
 
-    /** 本家 MCWrapperClient.execCommand: チャットコマンドを実行する。 */
+    /** MCWrapperClient.execCommand: execute */
     public static void execCommand(String command) {
         try {
             Minecraft mc = Minecraft.getInstance();

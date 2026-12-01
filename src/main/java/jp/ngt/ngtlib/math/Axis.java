@@ -2,7 +2,7 @@ package jp.ngt.ngtlib.math;
 
 import net.minecraft.core.Direction;
 
-/** 本家 jp.ngt.ngtlib.math.Axis の移植。 */
+/** jp.ngt.ngtlib.math.Axis */
 public enum Axis {
     POSITIVE_X(Direction.EAST),
     NEGATIVE_X(Direction.WEST),
@@ -17,7 +17,7 @@ public enum Axis {
         this.face = face;
     }
 
-    /** 本家 face.func_176745_a 相当。 */
+    /** face.func_176745_a */
     public int faceIndex() {
         return this.face.get3DDataValue();
     }

@@ -9,7 +9,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** 本家 RTMCore.proxy のスクリプト互換。 */
+/** RTMCore.proxy scriptcompatibility */
 public class RTMProxy {
 
     public void playSound(Object target, Object sound, float volume, float pitch) {
@@ -44,7 +44,7 @@ public class RTMProxy {
             return;
         }
         if (level instanceof ServerLevel serverLevel) {
-            // 本家 PacketPlaySound: 256 ブロック以内の全プレイヤーへ送る。
+            // Legacy behavior.
             for (ServerPlayer player : serverLevel.players()) {
                 if (player.distanceToSqr(x, y, z) <= 256.0D * 256.0D) {
                     PacketDistributor.sendToPlayer(player,
@@ -56,7 +56,7 @@ public class RTMProxy {
         }
     }
 
-    /** mccompat / 実 ResourceLocation / 文字列のいずれも "ns:path… */
+    /** mccompat / ResourceLocation / string "ns:path… */
     private static String toSoundId(Object sound) {
         if (sound instanceof net.minecraft.resources.ResourceLocation rl) {
             return rl.toString();

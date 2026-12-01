@@ -1,11 +1,10 @@
 package jp.ngt.rtm.block.decoration;
 
-/** 装飾ブロックの 1 面。本家 jp.ngt.rtm.block.decoration.Face の… */
 public class Face implements Cloneable {
     public String name;
-    /** 1.12 形式のテクスチャパス (例 minecraft:blocks/log_birch)。 */
+    /** 1.12 texturepath ( minecraft:blocks/log_birch) */
     public String texture;
-    /** 上:1.0, 前後:0.8, 左右:0.6, 下:0.5 */
+    /** up:1.0, frontrear:0.8, leftright:0.6, down:0.5 */
     public float shadow;
     public FaceType type;
     /** {x,y,z,u,v} x4 */
@@ -42,7 +41,7 @@ public class Face implements Cloneable {
         }
     }
 
-    /** 本家 getDefaultFace: 上向きの 1 面。 */
+    /** getDefaultFace: up 1 */
     public static Face getDefaultFace() {
         float minU = 0.0F, maxU = 1.0F, minV = 0.0F, maxV = 1.0F;
         Face top = new Face();

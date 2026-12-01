@@ -5,7 +5,6 @@ import net.minecraft.util.Mth;
 
 import java.util.stream.IntStream;
 
-/** メモリ使用削減 (本家 NGTLib jp.ngt.ngtlib.math.PooledVec3… */
 public final class PooledVec3 extends Vec3 {
     private static final ObjectPool<PooledVec3> POOL;
 
@@ -75,7 +74,7 @@ public final class PooledVec3 extends Vec3 {
         return create(this.getX() * num, this.getY() * num, this.getZ() * num);
     }
 
-    /** 外積 */
+    /** outer */
     @Override
     public Vec3 crossProduct(Vec3 par1) {
         return create(

@@ -4,18 +4,18 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
 /**
- * 本家 KaizPatchX jp.ngt.ngtlib.io.NGTJson の移植。
- * json 文字列を Gson のリフレクションで cfg クラスへ直接マッピングする。
- * (旧 RTMU 独自の手書き JSON パースを置き換える)
+ * original KaizPatchX jp.ngt.ngtlib.io.NGTJson
+ * json string Gson cfg class directly
+ * ( RTMU JSON )
  */
 public final class NGTJson {
     private NGTJson() {
     }
 
     /**
-     * jsonからオブジェクトを生成
+     * json fromobject generate
      *
-     * @throws NGTFileLoadException jsonの書式が不正な場合にスロー
+     * @throws NGTFileLoadException json
      */
     public static <T> T getObjectFromJson(String json, Class<T> clazz) throws NGTFileLoadException {
         try {

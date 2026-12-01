@@ -22,7 +22,7 @@ public final class LegacyItemStackBridge {
     private LegacyItemStackBridge() {
     }
 
-    /** 選択を完全に解除する (列車アイテムを置いた後に白いアイテムへ戻す)。 */
+    /** unregister (trainitem rear item return) */
     public static void clearSelection(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return;
@@ -83,7 +83,7 @@ public final class LegacyItemStackBridge {
         CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
     }
 
-    /** 本家 GuiSelectModel のカスタム名 (State.Name) と色 (State.C… */
+    /** GuiSelectModel (State.Name) color (State.C */
     public static void setSelectedModelData(ItemStack stack, String modelId, String dataMapValue,
                                             String customName, int color) {
         if (stack == null || stack.isEmpty()) {
@@ -101,7 +101,7 @@ public final class LegacyItemStackBridge {
         CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
     }
 
-    /** State.Name (本家カスタム名)。未設定 / "no_name" は "" を返す。 */
+    /** State.Name ( ) set / "no_name" "" return */
     public static String getSelectedCustomName(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return "";
@@ -114,7 +114,7 @@ public final class LegacyItemStackBridge {
         return (name == null || name.isBlank() || "no_name".equals(name)) ? "" : name;
     }
 
-    /** State.Color (本家色)。未設定は 0xFFFFFF。 */
+    /** State.Color (originalcolor) set 0xFFFFFF */
     public static int getSelectedColor(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return 0xFFFFFF;

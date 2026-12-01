@@ -2,15 +2,15 @@ package com.portofino.realtrainmodunofficial.npc;
 
 import java.util.Map;
 
-/** NPC のパック定義 (ModelNPC_*.json)。 */
+/** NPC (ModelNPC_*.json) */
 public class NpcDefinition {
     private final String id;
     private final String packName;
     private final String buttonTexture;
     private final String role;
-    /** バニラ人型に貼る絵。MQO の場合は空。 */
+    /** MQO case */
     private final String skinTexture;
-    /** MQO のモデル。バニラ人型の場合は空。 */
+    /** MQO model case */
     private final String modelFile;
     private final Map<String, String> textureOverrides;
 
@@ -34,7 +34,7 @@ public class NpcDefinition {
     public Map<String, String> getTextureOverrides() { return textureOverrides; }
     public boolean hasModel() { return !this.modelFile.isBlank(); }
 
-    // ---- 本家 NPCConfig.serverScriptPath (ModelConfig 由…
+    // ---- original NPCConfig.serverScriptPath (ModelConfig …
     private String serverScriptPath = "";
 
     public String getServerScriptPath() { return serverScriptPath; }

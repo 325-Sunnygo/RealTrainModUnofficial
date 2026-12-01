@@ -16,13 +16,13 @@ public final class TitleScreenWarningOverlay {
     private TitleScreenWarningOverlay() {
     }
 
-    // 同意画面をこのセッションで一度開いたか (タイトルへ戻る度に開き直さない)。
+    // ( )
     private static boolean consentOpened;
 
-    // 前提パック不足の警告をこのセッションで一度出したか。
+    // front warning
     private static boolean warningOpened;
 
-    /** タイトル画面が開いたときの順番: <ol> README 未同意のパックがあれば、まず同意画面を出… */
+    /** : <ol> README … */
     @SubscribeEvent
     public static void onScreenInit(ScreenEvent.Init.Post event) {
         if (!(event.getScreen() instanceof TitleScreen)) {
@@ -34,7 +34,7 @@ public final class TitleScreenWarningOverlay {
                 return;
             }
             consentOpened = true;
-            // init 中の setScreen 再入を避けて次tickで開く。
+            // init setScreen tick
             mc.execute(() -> {
                 if (mc.screen instanceof TitleScreen) {
                     var screen = com.portofino.realtrainmodunofficial.client.screen.PackConsentScreen

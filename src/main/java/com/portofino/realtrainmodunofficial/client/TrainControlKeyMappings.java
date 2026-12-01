@@ -4,7 +4,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 
-/** 本家 RTMKeyHandlerClient と同じ項目のキー設定。 */
+/** RTMKeyHandlerClient same keyset */
 public final class TrainControlKeyMappings {
     public static final String CATEGORY = "key.categories.realtrainmodunofficial";
 
@@ -20,7 +20,7 @@ public final class TrainControlKeyMappings {
     public static final KeyMapping KEY_DEST_PREV = key("key.rtm.destination_prev", GLFW.GLFW_KEY_UNKNOWN);
     public static final KeyMapping KEY_DEST_NEXT = key("key.rtm.destination_next", GLFW.GLFW_KEY_UNKNOWN);
 
-    // RTMU 追加 (本家に無い項目)
+    // RTMU add (original )
     public static final KeyMapping TOGGLE_CAB = key("toggle_cab", GLFW.GLFW_KEY_U);
     public static final KeyMapping TOGGLE_RENDER_PROFILER = key("toggle_render_profiler", GLFW.GLFW_KEY_F8);
     public static final KeyMapping FREE_CAMERA = key("free_camera", GLFW.GLFW_KEY_V);

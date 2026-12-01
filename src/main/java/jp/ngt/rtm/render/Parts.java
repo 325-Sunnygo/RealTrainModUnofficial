@@ -4,18 +4,18 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/** 本家 jp.ngt.rtm.render.Parts の移植。 スクリプト用法: */
+/** jp.ngt.rtm.render.Parts script for : */
 public class Parts {
     public final String[] objNames;
     private final String[] names;
     private final Set<String> nameSet;
-    // 正規化済み (小文字) 名前 Set。GLRecorder 再生側の IdentityHashMa…
+    // ( ) name Set GLRecorder play IdentityHashMa…
     private final Set<String> normalizedNames;
     private jp.ngt.ngtlib.renderer.model.GroupObject[] objs;
-    /** 本家 ActionParts.id: registerParts で 1 始まりで振られるピッキン… */
+    /** ActionParts.id: registerParts 1 */
     public int id;
 
-    /** 操作パーツ (ActionParts) か。本家は instanceof で判定する。 */
+    /** (ActionParts) instanceof check */
     public boolean isActionParts() {
         return false;
     }
@@ -37,7 +37,7 @@ public class Parts {
         return this.names;
     }
 
-    /** 本家 objNames フィールド互換 (スクリプトが直接参照する)。 */
+    /** objNames compatibility (script directlyreference ) */
     public String[] getObjNames() {
         return this.names;
     }
@@ -45,7 +45,7 @@ public class Parts {
     public void init(PartsRenderer renderer) {
     }
 
-    /** 本家 getObjects(IModelNGT) 互換 — PolygonModel からグループ… */
+    /** getObjects(IModelNGT) compatibility — PolygonModel fromgroup */
     public jp.ngt.ngtlib.renderer.model.GroupObject[] getObjects(Object model) {
         if (this.objs == null) {
             if (model instanceof jp.ngt.ngtlib.renderer.model.PolygonModel pm) {
@@ -65,7 +65,7 @@ public class Parts {
     }
 
     public void render(PartsRenderer renderer) {
-        // 名前ごとの記録ではなく正規化済み Set を 1 コマンドで記録する (再生側キャッシュに同一イン…
+        // name Set 1 (play cache …
         renderer.recordRenderPartsSet(this.normalizedNames, this);
     }
 
@@ -75,7 +75,7 @@ public class Parts {
         }
     }
 
-    /** 本家ignoreMatId: マテリアルIDを無視して描くか。既定false。 */
+    /** originalignoreMatId: materialID ignore false */
     public boolean ignoreMatId(PartsRenderer renderer) {
         return false;
     }

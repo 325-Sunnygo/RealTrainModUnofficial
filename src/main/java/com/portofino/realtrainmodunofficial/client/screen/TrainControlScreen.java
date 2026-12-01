@@ -60,7 +60,7 @@ public class TrainControlScreen extends Screen {
             addArrowButton(left + 4, top + 52, "<", "noop");
             addButton(left + 28, top + 52, 120, "チャンクロード", "noop", 0);
             addArrowButton(left + 152, top + 52, ">", "noop");
-            // 方向幕: 持っていないパックでは null と出して押せなくする
+            // direction : null
             if (rollsignCount() == 0) {
                 addArrowButton(left + 4, top + 76, "<", "noop");
                 addButton(left + 28, top + 76, 120, "方向幕 null", "noop", 0);
@@ -70,7 +70,7 @@ public class TrainControlScreen extends Screen {
                 addButton(left + 28, top + 76, 120, destinationLabel(), "next_destination", 0);
                 addArrowButton(left + 152, top + 76, ">", "next_destination");
             }
-            // アナウンスも方向幕と同じ回し方にする (最後まで行ったら最初に戻る)。
+            // direction same (last to first )
             if (announcementCount() == 0) {
                 addArrowButton(left + 4, top + 100, "<", "noop");
                 addButton(left + 28, top + 100, 120, "アナウンス null", "noop", 0);
@@ -209,13 +209,13 @@ public class TrainControlScreen extends Screen {
         return train.isPantographUp() ? "パンタ 上" : "パンタ 下";
     }
 
-    /** このパックが持つアナウンスの数。0 ならアナウンス機能なし。 */
+    /** count 0 feature */
     private int announcementCount() {
         VehicleDefinition definition = VehicleRegistry.getById(train.getVehicleId());
         return definition == null ? 0 : definition.getAnnouncementSounds().size();
     }
 
-    /** 本家 sound_Announcement は [[表示名, 音声パス], ...] なので、指定… */
+    /** sound_Announcement [[display , path], ...] */
     private String announcementLabel() {
         int count = announcementCount();
         if (count == 0) {
@@ -233,7 +233,7 @@ public class TrainControlScreen extends Screen {
         return "アナウンス " + (index + 1);
     }
 
-    /** このパックが持つ方向幕のコマ数。0 なら方向幕なし。 */
+    /** direction count 0 direction */
     private int rollsignCount() {
         String[] names = rollsignNamesSafe();
         return names == null ? 0 : names.length;
@@ -319,7 +319,7 @@ public class TrainControlScreen extends Screen {
     private int resolveNextSoundIndex(int delta) {
         int size = announcementCount();
         if (size <= 0) {
-            // アナウンスが無いパックで番号だけが際限なく増えないようにする
+            // number
             return 0;
         }
         return Math.floorMod(train.getSoundIndex() + delta, size);
@@ -490,7 +490,7 @@ public class TrainControlScreen extends Screen {
         }
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

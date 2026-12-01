@@ -4,10 +4,10 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-/** 1.7.10 の TileEntity の NBT 読み書きを 1.21 へ橋渡しする静的ヘルパー。 */
+/** 1.7.10 TileEntity NBT 1.21 */
 public final class TileEntityCompat {
 
-    /** field_145850_b = TileEntity.worldObj。 */
+    /** field_145850_b = TileEntity.worldObj */
     public static jp.ngt.mccompat.WorldCompat field_145850_b(Object tile) {
         if (tile instanceof net.minecraft.world.level.block.entity.BlockEntity be && be.getLevel() != null) {
             return new jp.ngt.mccompat.WorldCompat(be.getLevel());
@@ -15,19 +15,19 @@ public final class TileEntityCompat {
         return null;
     }
 
-    /** field_145851_c = TileEntity.xCoord。 */
+    /** field_145851_c = TileEntity.xCoord */
     public static int field_145851_c(Object tile) {
         return tile instanceof net.minecraft.world.level.block.entity.BlockEntity be
             ? be.getBlockPos().getX() : 0;
     }
 
-    /** field_145848_d = TileEntity.yCoord。 */
+    /** field_145848_d = TileEntity.yCoord */
     public static int field_145848_d(Object tile) {
         return tile instanceof net.minecraft.world.level.block.entity.BlockEntity be
             ? be.getBlockPos().getY() : 0;
     }
 
-    /** field_145849_e = TileEntity.zCoord。 */
+    /** field_145849_e = TileEntity.zCoord */
     public static int field_145849_e(Object tile) {
         return tile instanceof net.minecraft.world.level.block.entity.BlockEntity be
             ? be.getBlockPos().getZ() : 0;
@@ -54,7 +54,7 @@ public final class TileEntityCompat {
         tile.setChanged();
     }
 
-    /** func_145841_b / func_189515_b = writeToNBT。 */
+    /** func_145841_b / func_189515_b = writeToNBT */
     public static Object func_145841_b(Object tileObj, Object nbt) {
         if (!(tileObj instanceof BlockEntity tile)) {
             return nbt;

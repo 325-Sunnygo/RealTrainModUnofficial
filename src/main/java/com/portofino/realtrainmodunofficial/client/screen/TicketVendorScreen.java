@@ -10,11 +10,11 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** 本家 GuiTicketVendor + VendorScreenSelectTicket の移植。 */
+/** GuiTicketVendor + VendorScreenSelectTicket */
 @OnlyIn(Dist.CLIENT)
 public class TicketVendorScreen extends Screen {
 
-    // 本家 VendorScreenSelectTicket のボタン (100x50 を2つ横並び)
+    // Legacy behavior.
     private static final int BTN_W = 100;
     private static final int BTN_H = 50;
     private static final int GAP = 8;
@@ -61,7 +61,7 @@ public class TicketVendorScreen extends Screen {
         return false;
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

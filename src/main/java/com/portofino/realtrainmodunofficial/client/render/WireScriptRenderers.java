@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 本家式の架線・架線柱スクリプト描画。 ModelWire_*.json の rendererPat… */
+/** catenary catenary scriptrendering ModelWire_*.json rendererPat */
 public final class WireScriptRenderers {
 
     private static final Map<String, Scripted> CACHE = new ConcurrentHashMap<>();
@@ -33,7 +33,7 @@ public final class WireScriptRenderers {
     private WireScriptRenderers() {
     }
 
-    /** 架線の描画器を返す。 ★スクリプトを持たない架線でも返す。 */
+    /** catenary rendering return ★script catenary return */
     public static Scripted get(InstalledObjectDefinition def) {
         if (def == null) {
             return null;
@@ -54,13 +54,13 @@ public final class WireScriptRenderers {
                             def.getId(), scriptPath);
                     return INVALID;
                 }
-                // Shift_JIS のパックがあるため必ず PackTextDecoder を通す (生 UTF-…
+                // Shift_JIS PackTextDecoder ( UTF-…
                 String source = com.portofino.realtrainmodunofficial.util.PackTextDecoder.decodeText(bytes);
                 ScriptEngine se = ScriptUtil.doScript(
                         "var GL11 = Java.type('jp.ngt.ngtlib.renderer.GL11Facade');\n"
                         + "var GL12 = GL11;\n"
                         + "var MathHelper = Java.type('jp.ngt.mccompat.MathHelper');\n"
-                        // スクリプトは 1.12 の net.minecraft.util.math.BlockPos を…
+                        // script 1.12 net.minecraft.util.math.BlockPos …
                         + "var BlockPos = Java.type('" + net.minecraft.core.BlockPos.class.getName() + "');\n"
                         + com.portofino.realtrainmodunofficial.script.PackScriptSource.prepare(source, scriptPath));
                 Object rcName = se.get("renderClass");
@@ -76,12 +76,12 @@ public final class WireScriptRenderers {
                     instance = rc.getDeclaredConstructor().newInstance();
                 }
                 if (!(instance instanceof WirePartsRenderer wpr)) {
-                    // 架線以外の renderClass (BasicWire 等が別クラスを指す場合) は描かない
+                    // catenary outer renderClass (BasicWire class )
                     return INVALID;
                 }
                 renderer = wpr;
                 renderer.setScript(se);
-                // どのパックのスクリプトが落ちたか追えるように名前を持たせる
+                // script name
                 renderer.scriptName = def.getId() + " (" + scriptPath + ")";
                 se.put("renderer", renderer);
             } else {
@@ -89,7 +89,7 @@ public final class WireScriptRenderers {
                 renderer.scriptName = def.getId() + " (スクリプト無し)";
             }
 
-            // 定義 (JSON) の値を本家 WireConfig 相当としてレンダラへ
+            // (JSON) value original WireConfig
             renderer.sectionLength = def.getSectionLength();
             renderer.deflectionCoefficient = def.getDeflectionCoefficient();
             renderer.lengthCoefficient = def.getLengthCoefficient();
@@ -103,7 +103,7 @@ public final class WireScriptRenderers {
             mo.model = modelBytes != null ? ModelLoader.parse(modelBytes, def.getModelFile()) : new PolygonModel();
             mo.setTextures(jp.ngt.ngtlib.renderer.model.LegacyTextureLayout.create(mo.model, def.getTextureOverrides()));
 
-            // 本家 ModelObject: renderer.init(ModelSetBase, Model…
+            // Legacy behavior.
             jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> modelSet =
                     jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getScriptOnlyModelSet(
                             "wire-script:" + def.getId(), def.getDisplayName(), "ModelWire",
@@ -116,7 +116,7 @@ public final class WireScriptRenderers {
         }
     }
 
-    /** モデル定義の "default" テクスチャ (無ければ最初の 1 つ) をパックアセットとして解… */
+    /** model "default" texture ( first 1 ) set … */
     private static net.minecraft.resources.ResourceLocation resolveDefaultTexture(InstalledObjectDefinition def) {
         Map<String, String> overrides = def.getTextureOverrides();
         if (overrides == null || overrides.isEmpty()) {
@@ -136,7 +136,7 @@ public final class WireScriptRenderers {
     public static final class Scripted {
         private final WirePartsRenderer renderer;
         private final ModelObject modelObject;
-        /** モデル定義の "default" テクスチャ。 */
+        /** model "default" texture */
         private final net.minecraft.resources.ResourceLocation defaultTexture;
 
         Scripted(WirePartsRenderer renderer, ModelObject modelObject,
@@ -151,15 +151,15 @@ public final class WireScriptRenderers {
                               net.minecraft.world.phys.Vec3 to, float partialTick, PoseStack poseStack,
                               MultiBufferSource buffer, int packedLight, int packedOverlay,
                               MqoModelLoader.MqoModel model) {
-            // ★model == null を弾かないこと。
+            // ★model == null
             if (this.renderer == null) {
                 return false;
             }
             this.renderer.modelGroupNames = model != null ? model.getOriginalGroupNames() : java.util.Set.of();
-            // 本家 RenderElectricalWiring: 原点は接続元の取付点、vec は相手までの相…
+            // Legacy behavior.
             Vec3 vec = new Vec3(to.x - from.x, to.y - from.y, to.z - from.z);
 
-            // 本家 RenderElectricalWiring.renderWire のパス構成をそのまま再現…
+            // Legacy behavior.
             boolean drawn = renderPass(jp.ngt.rtm.render.RenderPass.NORMAL, be, from, vec, partialTick,
                 poseStack, buffer, packedLight, packedOverlay, model);
             if (this.modelObject != null && this.modelObject.light) {
@@ -174,7 +174,7 @@ public final class WireScriptRenderers {
             return drawn;
         }
 
-        /** 1 パス分を記録して再生する。本家の pass ごとの renderWire 呼び出しに対応。 */
+        /** 1 path play pass renderWire call support */
         private boolean renderPass(jp.ngt.rtm.render.RenderPass pass, Object be,
                                    net.minecraft.world.phys.Vec3 from, Vec3 vec, float partialTick,
                                    PoseStack poseStack, MultiBufferSource buffer,
@@ -190,12 +190,12 @@ public final class WireScriptRenderers {
                 RealTrainModUnofficial.LOGGER.warn("Wire script render failed", t);
             } finally {
                 GLRecorder.deactivate();
-                // ★フォールバック廃止: 記録は常に活かす
+                // ★ :
             }
             if (!rec.hasGeometry()) {
                 return false;
             }
-            // 本家は LIGHT パスでライティングを切って満照度にする
+            // Legacy behavior.
             int light = pass == jp.ngt.rtm.render.RenderPass.LIGHT
                 ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : packedLight;
             VehicleScriptRenderers.replay(rec, poseStack, buffer, light, packedOverlay, model,

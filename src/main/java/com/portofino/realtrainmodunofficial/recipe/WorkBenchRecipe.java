@@ -16,7 +16,7 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 
-/** RTM 専用作業台のレシピ。本家 ShapedRecipes55 相当で、最大 5x5。 */
+/** RTM dedicated ShapedRecipes55 5x5 */
 public record WorkBenchRecipe(String group, CraftingBookCategory category,
                               WorkBenchPattern pattern, ItemStack result) implements CraftingRecipe {
 

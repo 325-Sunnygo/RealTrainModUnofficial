@@ -22,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 public class CarItem extends Item {
-    /** 本家 KaizPatchX の customIconTexture 用の描画器。 */
+    /** KaizPatchX customIconTexture for rendering */
     @Override
     public void initializeClient(java.util.function.Consumer<
             net.neoforged.neoforge.client.extensions.common.IClientItemExtensions> consumer) {
@@ -48,11 +48,11 @@ public class CarItem extends Item {
         Level level = context.getLevel();
         ItemStack stack = context.getItemInHand();
         String selectedId = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedModelId(stack);
-        // 専用サーバー保険: コンポーネントが同期・保持されない環境では、サーバー側に控えた選択を使う。
+        // dedicatedserver : sync keep server
         if ((selectedId == null || selectedId.isBlank()) && context.getPlayer() != null) {
             selectedId = com.portofino.realtrainmodunofficial.vehicle.ServerVehicleSelection.get(context.getPlayer().getUUID());
         }
-        // モデル未選択時は spawn せずに直接選択画面を開く。
+        // model spawn directly
         if (selectedId == null || selectedId.isBlank()) {
             if (level.isClientSide() && context.getPlayer() != null) {
                 ClientHooks.openCarSelectScreen(context.getPlayer(), stack);
@@ -66,7 +66,7 @@ public class CarItem extends Item {
             }
             return InteractionResult.sidedSuccess(level.isClientSide());
         }
-        // 本家 ItemVehicle.onItemUse:69 は上面 (par7 == 1) 以外を無視…
+        // Legacy behavior.
         if (context.getClickedFace() != net.minecraft.core.Direction.UP) {
             return InteractionResult.PASS;
         }
@@ -80,23 +80,22 @@ public class CarItem extends Item {
         if (car == null) {
             return InteractionResult.FAIL;
         }
-        // 本家 ItemVehicle.onItemUse:88 vehicle.rotationYaw =…
+        // Legacy behavior.
         float yaw = context.getPlayer() != null
                 ? net.minecraft.util.Mth.wrapDegrees(-context.getPlayer().getYRot())
                 : 0.0F;
         car.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, yaw, 0f);
         car.setVehicleId(selectedId);
-        // 本家 ItemVehicle.onItemUse:90 vehicle.getResourceSt…
+        // Legacy behavior.
         applyItemDataMap(car, stack);
         level.addFreshEntity(car);
-        // 本家 ItemVehicle.onItemUse:95 クリエイティブ以外はアイテムを 1 個消費…
+        // Legacy behavior.
         if (context.getPlayer() != null && !context.getPlayer().getAbilities().instabuild) {
             stack.shrink(1);
         }
         return InteractionResult.sidedSuccess(false);
     }
 
-    /** アイテム NBT の DataMap を車へ移送する (本家 ResourceState.read… */
     private static void applyItemDataMap(CarEntity car, ItemStack stack) {
         String dataMap = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedDataMap(stack);
         if (dataMap == null || dataMap.isBlank()) {
@@ -109,7 +108,7 @@ public class CarItem extends Item {
             }
             String key = entry.substring(0, eq).trim();
             String value = entry.substring(eq + 1).trim();
-            // "(type)" の型注記を落とす
+            // "(type)"
             if (value.startsWith("(")) {
                 int close = value.indexOf(')');
                 if (close >= 0) {

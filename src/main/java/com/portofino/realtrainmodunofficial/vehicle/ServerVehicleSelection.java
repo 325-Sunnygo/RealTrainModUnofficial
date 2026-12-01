@@ -4,7 +4,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** サーバー側で「各プレイヤーが最後に選択した車両 ID」を覚える保険。 */
+/** server player last vehicle ID */
 public final class ServerVehicleSelection {
 
     private static final Map<UUID, String> LAST = new ConcurrentHashMap<>();
@@ -23,7 +23,7 @@ public final class ServerVehicleSelection {
         }
     }
 
-    /** 直近の選択 ID (無ければ null)。 */
+    /** ID ( null) */
     public static String get(UUID player) {
         return player == null ? null : LAST.get(player);
     }

@@ -18,7 +18,6 @@ import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 
-/** Original eight depth bands and ten-frame sensitiv… */
 public final class CameraPostProcessor {
     private static final org.slf4j.Logger LOGGER=org.slf4j.LoggerFactory.getLogger(CameraPostProcessor.class);
     private static ShaderInstance dofShader,accumShader,blitShader;
@@ -121,7 +120,7 @@ public final class CameraPostProcessor {
         accumShader.safeGetUniform("Blend").set(blend);drawFullscreenQuad();
     }
     private static void blitPass(int texture) { RenderSystem.setShader(()->blitShader);RenderSystem.setShaderTexture(0,texture);drawFullscreenQuad(); }
-    /** クリップ空間 (-1..1) に直接四角形を出す。投影/モデルビューは単位行列にしてある。 */
+    /** (-1..1) directly shadow/model */
     private static void drawFullscreenQuad() {
         BufferBuilder buffer = Tesselator.getInstance()
             .begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);

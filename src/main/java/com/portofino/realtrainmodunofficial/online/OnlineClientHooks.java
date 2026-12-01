@@ -9,7 +9,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
-/** オンライン連携のクライアントフック (タイトル画面のアップデート通知のみ)。 */
+/** client ( only) */
 @EventBusSubscriber(modid = RealTrainModUnofficial.MODID, value = Dist.CLIENT)
 public final class OnlineClientHooks {
 
@@ -35,7 +35,7 @@ public final class OnlineClientHooks {
         }
     }
 
-    /** タイトル画面右上にアップデート通知を出す。 */
+    /** rightup */
     @SubscribeEvent
     public static void onScreenRender(ScreenEvent.Render.Post event) {
         if (!(event.getScreen() instanceof TitleScreen)) {

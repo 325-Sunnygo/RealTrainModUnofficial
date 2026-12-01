@@ -1,6 +1,6 @@
 package com.portofino.realtrainmodunofficial.client;
 
-/** 描画中の車両/設置物を覚えておくだけの置き場。 */
+/** rendering vehicle/ */
 public final class DeferredTranslucentRenderer {
 
     private static Object currentVehicle;
@@ -8,12 +8,12 @@ public final class DeferredTranslucentRenderer {
     private DeferredTranslucentRenderer() {
     }
 
-    /** 車両描画の開始/終了で呼ぶ (finally で必ず null に戻すこと)。 */
+    /** vehiclerendering start/end call (finally null return ) */
     public static void setCurrentVehicle(Object entity) {
         currentVehicle = entity;
     }
 
-    /** いま描画中の車両 (無ければ null)。 */
+    /** rendering vehicle ( null) */
     public static Object currentVehicle() {
         return currentVehicle;
     }

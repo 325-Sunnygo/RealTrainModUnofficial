@@ -36,7 +36,7 @@ public class FileType {
         return fileName.endsWith(this.extension);
     }
 
-    /** "."含まない */
+    /** "."exclude */
     public String getExtension() {
         return this.extension;
     }

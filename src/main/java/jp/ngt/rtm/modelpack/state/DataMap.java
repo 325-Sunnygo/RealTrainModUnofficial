@@ -4,20 +4,20 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 本家 jp.ngt.rtm.modelpack.state.DataMap のスクリプト互換移植。 */
+/** jp.ngt.rtm.modelpack.state.DataMap scriptcompatibility */
 public class DataMap {
-    /** server→client 同期する。 */
+    /** server→client sync */
     public static final byte SYNC_FLAG = 1;
-    /** ワールドに保存する。 */
+    /** world save */
     public static final byte SAVE_FLAG = 2;
 
     private final Map<String, Object> map = new ConcurrentHashMap<>();
-    /** SYNC_FLAG 付きで書かれた同期待ちエントリ (サーバー側でのみ溜まる)。 */
+    /** SYNC_FLAG sync (server only ) */
     private final Map<String, Object> pendingSync = new ConcurrentHashMap<>();
-    /** このマップの持ち主 (エンティティ / ブロックエンティティ)。本家 setEntity。 */
+    /** map (entity / blockentity) setEntity */
     private Object entity;
 
-    /** 同期対象か。フラグはビット和なので == SYNC_FLAG で見てはいけない。 */
+    /** sync flag == SYNC_FLAG */
     private boolean shouldSync(int flag) {
         return (flag & SYNC_FLAG) != 0;
     }
@@ -29,19 +29,19 @@ public class DataMap {
 
     public void setInt(String key, int value, boolean flag) { this.setInt(key, value, flag ? 1 : 0); }
 
-    /** ★GraalJS 互換: スクリプトは boolean 値を setInt で入れることがある。 */
+    /** ★GraalJS compatibility: script boolean value setInt */
     public void setInt(String key, boolean value, int flag) { this.setBoolean(key, value, flag); }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void setBoolean(String key, int value, int flag) { this.setBoolean(key, value != 0, flag); }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void setDouble(String key, boolean value, int flag) { this.setBoolean(key, value, flag); }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void setDouble(String key, int value, int flag) { this.setDouble(key, (float) value, flag); }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void setDouble(String key, String value, int flag) { }
 
     public void setInt(String key, int value, int flag) {
@@ -86,25 +86,25 @@ public class DataMap {
 
     public void setString(String key, String value, boolean flag) { this.setString(key, value, flag ? 1 : 0); }
 
-    // ==== ★GraalJS 互換オーバーロード (Nashorn の暗黙変換を再現) ====
-    /** ★GraalJS 互換: スクリプトは数値を setString に入れることがある。 */
+    // ==== ★GraalJS compatibility (Nashorn convert ) ====
+    /** ★GraalJS compatibility: script numeric setString */
     public void setString(String key, int value, int flag) { this.setString(key, Integer.toString(value), flag); }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void setString(String key, double value, int flag) {
         this.setString(key, (value == Math.rint(value) && !Double.isInfinite(value)) ? Long.toString((long) value) : String.valueOf(value), flag);
     }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void setString(String key, boolean value, int flag) { this.setString(key, String.valueOf(value), flag); }
 
-    /** ★GraalJS 互換: JS の double を int に緩めたオーバーロード。 */
+    /** ★GraalJS compatibility: JS double int */
     public void setInt(String key, double value, int flag) { this.setInt(key, (int) value, flag); }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void setBoolean(String key, double value, int flag) { this.setBoolean(key, value != 0.0D, flag); }
 
-    /** ★GraalJS 互換: JS の double が float の代わりに来ることがある。 */
+    /** ★GraalJS compatibility: JS double float */
     public void setDouble(String key, boolean value, boolean flag) { this.setBoolean(key, value, flag); }
 
     public void setString(String key, String value, int flag) {
@@ -114,7 +114,7 @@ public class DataMap {
         }
     }
 
-    /** 本家 getVec: 3 成分ベクトル。未設定は ZERO。 */
+    /** getVec: 3 set ZERO */
     public jp.ngt.ngtlib.math.Vec3 getVec(String key) {
         Object v = this.map.get(key);
         return v instanceof jp.ngt.ngtlib.math.Vec3 vec ? vec : jp.ngt.ngtlib.math.Vec3.ZERO;
@@ -127,7 +127,7 @@ public class DataMap {
         }
     }
 
-    /** 本家 (1.12 系) DataMap: 配列。未設定は空配列。 */
+    /** (1.12 ) DataMap: array set array */
     public Object[] getArray(String key) {
         Object v = this.map.get(key);
         if (v instanceof Object[] arr) {
@@ -150,25 +150,25 @@ public class DataMap {
         }
     }
 
-    /** 本家 getHex: 16 進で持つ整数 (主に色)。 */
-    /** 本家 (1.12) getList: 配列。 */
+    /** getHex: 16 count ( color) */
+    /** (1.12) getList: array */
     public Object[] getList(String key) {
         return this.getArray(key);
     }
 
-    /** 本家 (1.12) setList: 配列。 */
+    /** (1.12) setList: array */
     public void setList(String key, Object value, int flag) {
         this.setArray(key, value, flag);
     }
 
-    /** 本家 remove: キーを削除する。 */
+    /** remove: key delete */
     public void remove(String key) {
         this.map.remove(key);
         this.pendingSync.remove(key);
         this.hexKeys.remove(key);
     }
 
-    /** 本家 clear。 */
+    /** clear */
     public void clear() {
         this.map.clear();
         this.pendingSync.clear();
@@ -190,10 +190,10 @@ public class DataMap {
         }
     }
 
-    /** setHex で書かれたキー (getArg の型表記を "Hex" にするため)。 */
+    /** setHex key (getArg "Hex" ) */
     private final java.util.Set<String> hexKeys = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** 本家 setEntity: このマップの持ち主を覚える。 */
+    /** setEntity: map */
     public void setEntity(Object entity) {
         this.entity = entity;
     }
@@ -202,11 +202,11 @@ public class DataMap {
         return this.entity;
     }
 
-    /** 本家 setFormatter: 値の検証器。RTMU は検証しないので受け取るだけ。 */
+    /** setFormatter: value verify RTMU verify */
     public void setFormatter(Object formatter) {
     }
 
-    /** 本家 set(key, "(Type)value", flag): 型付き文字列 1 本で書き込む。 */
+    /** set(key, "(Type)value", flag): string 1 */
     public boolean set(String key, String value, int flag) {
         if (key == null || value == null) {
             return false;
@@ -253,7 +253,7 @@ public class DataMap {
         }
     }
 
-    /** 値から本家 DataType の key を求める。 */
+    /** value fromoriginal DataType key */
     private String typeKeyOf(String key) {
         if (this.hexKeys.contains(key)) {
             return "Hex";
@@ -274,7 +274,7 @@ public class DataMap {
         return "String";
     }
 
-    /** 値を本家 DataEntry.toString と同じ表現へ。 */
+    /** value DataEntry.toString same */
     private static String bodyOf(Object v) {
         if (v instanceof jp.ngt.ngtlib.math.Vec3 vec) {
             return vec.getX() + " " + vec.getY() + " " + vec.getZ();
@@ -282,7 +282,7 @@ public class DataMap {
         return String.valueOf(v);
     }
 
-    /** 本家 getArg: 全エントリを key=(Type)value,key2=(Type)valu… */
+    /** getArg: key=(Type)value,key2=(Type)valu */
     public String getArg() {
         StringBuilder sb = new StringBuilder();
         for (Map.Entry<String, Object> e : this.map.entrySet()) {
@@ -295,7 +295,7 @@ public class DataMap {
         return sb.toString();
     }
 
-    /** 本家 setArg: getArg 形式の文字列を取り込む。 */
+    /** setArg: getArg string */
     public void setArg(String arg, boolean overwrite) {
         if (arg == null || arg.isEmpty()) {
             return;
@@ -311,7 +311,7 @@ public class DataMap {
         }
     }
 
-    /** 本家 convertArg: key=(Type)value,... */
+    /** convertArg: key=(Type)value,... */
     public static String[][] convertArg(String arg) {
         if (arg == null || arg.isEmpty()) {
             return new String[0][0];
@@ -335,12 +335,12 @@ public class DataMap {
         return this.map.containsKey(key);
     }
 
-    /** 全エントリのコピー (DataMapEditor 等の閲覧用)。 */
+    /** (DataMapEditor for) */
     public Map<String, Object> getEntries() {
         return new HashMap<>(this.map);
     }
 
-    /** 本家 DataMap.writeToNBT: DataList へ保存する。 */
+    /** DataMap.writeToNBT: DataList save */
     public net.minecraft.nbt.CompoundTag writeToNBT() {
         net.minecraft.nbt.CompoundTag root = new net.minecraft.nbt.CompoundTag();
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
@@ -379,7 +379,7 @@ public class DataMap {
         return root;
     }
 
-    /** 本家 DataMap.readFromNBT: DataList から復元する。 */
+    /** DataMap.readFromNBT: DataList from */
     public void readFromNBT(net.minecraft.nbt.CompoundTag root) {
         if (root == null || !root.contains("DataList", net.minecraft.nbt.Tag.TAG_LIST)) {
             return;
@@ -422,7 +422,7 @@ public class DataMap {
         }
     }
 
-    /** 同期待ちエントリを取り出してクリアする (サーバーの配信処理用)。空なら空マップ。 */
+    /** sync clear (server processing for) map */
     public Map<String, Object> drainPendingSync() {
         if (this.pendingSync.isEmpty()) {
             return Map.of();
@@ -432,7 +432,7 @@ public class DataMap {
         return out;
     }
 
-    /** 同期パケットの適用 (クライアント側)。型プレフィクス付き文字列から復元する。 */
+    /** syncpacket apply (client ) string from */
     public void applySyncedValue(String key, String encoded) {
         if (encoded == null || encoded.length() < 2) {
             return;
@@ -450,7 +450,7 @@ public class DataMap {
         }
     }
 
-    /** 同期パケット用に値を型プレフィクス付き文字列へ ("I:5" / "D:1.5" / "B:tru… */
+    /** syncpacket for value string ("I:5" / "D:1.5" / "B:tru… */
     public static String encodeSyncedValue(Object value) {
         if (value instanceof Integer i) {
             return "I:" + i;
@@ -464,7 +464,7 @@ public class DataMap {
         return "S:" + value;
     }
 
-    /** 本家 receivePacket: 同期パケット "DM,対象,ID,キー,型,値,フラグ" を適… */
+    /** receivePacket: syncpacket "DM, ,ID,key, ,value,flag" */
     public static void receivePacket(String msg, Object packet, Object world, boolean onClient) {
         if (msg == null) {
             return;
@@ -515,7 +515,7 @@ public class DataMap {
         } catch (NumberFormatException e) {
             flag = SAVE_FLAG;
         }
-        // クライアントで受けた値をまた送り返さないよう、同期ビットは落とす
+        // client value sync
         if (onClient) {
             flag &= ~SYNC_FLAG;
         }

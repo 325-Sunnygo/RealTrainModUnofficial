@@ -7,7 +7,7 @@ import jp.ngt.ngtlib.renderer.model.TextureCoordinate;
 import java.nio.FloatBuffer;
 import java.util.List;
 
-/** 本家 jp.ngt.ngtlib.renderer.NGTRenderHelper のスクリプト互… */
+/** jp.ngt.ngtlib.renderer.NGTRenderHelper script */
 @SuppressWarnings("unused")
 public final class NGTRenderHelper {
     private NGTRenderHelper() {
@@ -44,12 +44,12 @@ public final class NGTRenderHelper {
         renderer.draw();
     }
 
-    /** 本家 addFace: 面の頂点を tessellator へ積む。 */
+    /** addFace: vertex tessellator */
     public static void addFace(Face face, Object tessellator, boolean smoothing) {
         addFaceWithMatrix(face, tessellator, null, -1, smoothing);
     }
 
-    /** 本家 addFaceWithMatrix: matrix 指定時は index 番目の 4x4 行… */
+    /** addFaceWithMatrix: matrix index 4x4 */
     public static void addFaceWithMatrix(Face face, Object tessellator, FloatBuffer matrix, int index, boolean smoothing) {
         if (face == null || !(tessellator instanceof IRenderer tess)) {
             return;
@@ -104,7 +104,7 @@ public final class NGTRenderHelper {
         addQuadGuiFace(minX, minY, minX + width, minY + height, z);
     }
 
-    /** 枠線 (GL_LINES 相当で辺ごとに 2 頂点)。 */
+    /** (GL_LINES 2 vertex) */
     public static void addQuadGuiFrame(float minX, float minY, float maxX, float maxY, float z) {
         NGTTessellator t = NGTTessellator.instance;
         t.addVertex(minX, maxY, z);
@@ -121,7 +121,7 @@ public final class NGTRenderHelper {
         addQuadGuiFrame(minX, minY, minX + width, minY + height, z);
     }
 
-    /** 本家 setColor(int): パック済み RGB を描画色にする。 */
+    /** setColor(int): RGB renderingcolor */
     public static void setColor(int color) {
         GLRecorder rec = GLRecorder.active();
         if (rec != null) {
@@ -129,7 +129,7 @@ public final class NGTRenderHelper {
         }
     }
 
-    /** 本家 translate: 変換行列に平行移動を掛ける (行列は 16 要素)。 */
+    /** translate: convert movement ( 16 ) */
     public static FloatBuffer translate(FloatBuffer buffer, float moveX, float moveY, float moveZ) {
         return multiplyMatrix(buffer, new float[][]{
                 {1.0F, 0.0F, 0.0F, 0.0F},
@@ -138,7 +138,7 @@ public final class NGTRenderHelper {
                 {moveX, moveY, moveZ, 1.0F}});
     }
 
-    /** 本家 rotate: 変換行列に回転を掛ける。 */
+    /** rotate: convert rotation */
     public static FloatBuffer rotate(FloatBuffer buffer, float angle, char coordinate) {
         float sin = (float) Math.sin(angle);
         float cos = (float) Math.cos(angle);

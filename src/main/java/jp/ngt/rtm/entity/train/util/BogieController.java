@@ -8,7 +8,7 @@ import jp.ngt.rtm.entity.train.EntityTrainBase;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 
-/** 本家 jp.ngt.rtm.entity.train.util.BogieController (… */
+/** jp.ngt.rtm.entity.train.util.BogieController ( */
 public class BogieController {
     private final EntityBogie[] bogies = new EntityBogie[2];
 
@@ -106,9 +106,9 @@ public class BogieController {
         }
     }
 
-    /** 台車2つを元に車体位置を更新 */
+    /** bogie2 position update */
     private void updateTrainPos(EntityTrainBase train, float lf, float lb) {
-        // 車体長分の先頭側台車の位置
+        // bogie position
         double d0 = Math.abs(lf) / (Math.abs(lf - lb));
         double[] fp = this.getBogie(0).getPosBuf();
         double[] bp = this.getBogie(1).getPosBuf();
@@ -124,7 +124,7 @@ public class BogieController {
         float pitch = Mth.wrapDegrees((float) NGTMath.toDegrees(Math.atan2(y0, Math.sqrt(x0 * x0 + z0 * z0))));
         float roll = (this.getBogie(0).rotationRoll + -(this.getBogie(1).rotationRoll)) * 0.5F;
 
-        // カント分車体をずらす
+        // Comment translated.
         Vec3 vec = new Vec3(0.0D, EntityTrainBase.TRAIN_HEIGHT, 0.0D);
         vec = vec.rotateAroundZ(-roll);
         vec = vec.rotateAroundY(yaw);
@@ -132,7 +132,7 @@ public class BogieController {
         y += vec.getY() - EntityTrainBase.TRAIN_HEIGHT;
         z += vec.getZ();
 
-        // ★車体を上下に揺らす仕掛けは持たない。 以前 RTMU 独自の「車体サスペンション」(継ぎ目や勾配…
+        // ★ updown front RTMU ( …
 
         train.setPositionAndRotationDirect(x, y, z, yaw, pitch);
         train.updateRoll(roll);
@@ -141,7 +141,7 @@ public class BogieController {
         this.updateBogiePos(train, 1, UpdateFlag.ALL);
     }
 
-    /** 車体位置を元に台車位置を更新 台車位置を再計算することで、車体とのずれを解消する */
+    /** position bogieposition update bogieposition recalculate */
     public void updateBogiePos(EntityTrainBase train, int bogieIndex, UpdateFlag flag) {
         float[][] pos = train.getConfig().getBogiePos();
         Vec3 v31 = new Vec3(pos[bogieIndex][0], pos[bogieIndex][1], pos[bogieIndex][2]);
@@ -151,11 +151,11 @@ public class BogieController {
     }
 
     public enum UpdateFlag {
-        /** 全Rotationを更新 */
+        /** Rotation update */
         ALL,
-        /** Yawのみ更新、転車台で使用 */
+        /** Yaw onlyupdate use */
         YAW,
-        /** Rotation更新なし */
+        /** Rotationupdate */
         NONE
     }
 }

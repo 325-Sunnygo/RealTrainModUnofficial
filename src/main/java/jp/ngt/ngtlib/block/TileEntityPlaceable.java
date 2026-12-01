@@ -1,12 +1,12 @@
 package jp.ngt.ngtlib.block;
 
-/** 本家 jp.ngt.ngtlib.block.TileEntityPlaceable 相当。 */
+/** jp.ngt.ngtlib.block.TileEntityPlaceable */
 public interface TileEntityPlaceable {
 
-    /** 現在の向き (度)。 */
+    /** current ( ) */
     float getRotation();
 
-    /** 向きを設定する。sync=true でクライアントへ反映。 */
+    /** set sync=true client reflect */
     void setRotation(float rotation, boolean sync);
 
     float getOffsetX();
@@ -15,6 +15,6 @@ public interface TileEntityPlaceable {
 
     float getOffsetZ();
 
-    /** 本家 setOffset: 設置物のモデル位置オフセット。 */
+    /** setOffset: modelposition set */
     void setOffset(double offsetX, double offsetY, double offsetZ, boolean sync);
 }

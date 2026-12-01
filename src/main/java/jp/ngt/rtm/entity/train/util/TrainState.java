@@ -2,7 +2,7 @@ package jp.ngt.rtm.entity.train.util;
 
 import java.util.Arrays;
 
-/** 本家 jp.ngt.rtm.entity.train.util.TrainState の忠実移植。 */
+/** jp.ngt.rtm.entity.train.util.TrainState */
 public enum TrainState {
     Door_Close(TrainStateType.State_Door.id, 0, "close"),
     Door_OpenRight(TrainStateType.State_Door.id, 1, "open_right"),
@@ -47,7 +47,7 @@ public enum TrainState {
         State_TrainDir(0, "train_dir", 0, 1),
         State_Notch(1, "notch", -8, 5),
         State_Signal(2, "signal", -1, 127),// 6
-        /** RTMU 追加: ドアカット。この車両を 1 にすると、開扉指令 (State_Door) が来て… */
+        /** RTMU add: vehicle 1 (State_Door) … */
         State_DoorCut(3, "door_cut", 0, 1),
         State_Door(4, "door", 0, 3),
         State_Light(5, "light", 0, 2),
@@ -55,10 +55,10 @@ public enum TrainState {
         State_ChunkLoader(7, "chunk_loader", 0, 8),
         State_Destination(8, "destination", 0, 127),
         State_Announcement(9, "announcement", 0, 127),
-        /** 編成内の位置(前,中,後) */
+        /** formationinner position(front, ,rear) */
         State_Direction(10, "direction", 0, 2),
         State_InteriorLight(11, "interior_light", 0, 2),
-        /** RTMU 追加: 種別幕。方向幕 (State_Destination) とは別に「種別」を選ぶた… */
+        /** RTMU add: direction (State_Destination) … */
         State_Type(12, "type", 0, 127);
 
         public final int id;
@@ -73,7 +73,7 @@ public enum TrainState {
             this.max = (byte) par4;
         }
 
-        // ---- 本家スクリプト互換のエイリアス ---- 本家のレンダースクリプトは TrainStat…
+        // ---- originalscriptcompatibility ---- original script TrainStat…
         public static final TrainStateType Direction = State_TrainDir;
         public static final TrainStateType Notch = State_Notch;
         public static final TrainStateType Signal = State_Signal;

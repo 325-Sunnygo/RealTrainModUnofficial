@@ -5,37 +5,37 @@ import jp.ngt.ngtlib.io.NGTFileLoader;
 import java.util.HashSet;
 import java.util.Set;
 
-/** パックスクリプトの共通前処理 (クライアント/サーバー両用)。 */
+/** script commonfrontprocessing (client/server for) */
 public final class PackScriptSource {
 
-    /** Nashorn 実行前に評価される共通プリリュード。 */
-    /** GL 束縛だけを分離したもの。 モデル添付の描画スクリプト経路 (TrainScriptSyste… */
+    /** Nashorn executefront evaluate common */
+    /** GL model renderingscript (TrainScriptSyste… */
     public static final String PRELUDE_GL =
-            // GL11/GL12/BufferUtils/OpenGlHelper は描画の根幹だが、素の Ja…
+            // GL11/GL12/BufferUtils/OpenGlHelper rendering Ja…
             bindOpt("GL11", "jp.ngt.ngtlib.renderer.GL11Facade")
             + "var GL12 = GL11;\n"
             + bindOpt("GL13", "jp.ngt.ngtlib.renderer.GL13Facade")
             + bindOpt("GL14", "jp.ngt.ngtlib.renderer.GL14Facade")
-            // LWJGL2 の BufferUtils / 1.12 の OpenGlHelper (NGTO…
+            // LWJGL2 BufferUtils / 1.12 OpenGlHelper (NGTO…
             + bindOpt("BufferUtils", "jp.ngt.ngtlib.renderer.BufferUtilsCompat")
             + bindOpt("OpenGlHelper", "jp.ngt.ngtlib.renderer.OpenGlHelperCompat")
-            // Parts も描画機構に依存する。実 jp.ngt.rtm.render.Parts は GLRe…
+            // Parts rendering jp.ngt.rtm.render.Parts GLRe…
             + bindOpt("Parts", "jp.ngt.rtm.render.Parts")
             + bindOpt("ActionParts", "jp.ngt.rtm.render.ActionParts");
 
     public static final String PRELUDE_NO_GL =
-            // rtm-ts の Multi-target 構成対策。
+            // rtm-ts Multi-target
             "var RTMX_COMPAT_TARGETS = (typeof RTMX_COMPAT_TARGETS !== 'undefined' && RTMX_COMPAT_TARGETS) ? RTMX_COMPAT_TARGETS : {};\n" +
-            // ★ここは全て bindOpt (安全束縛)。
+            // ★ all bindOpt (safe )
             bindOpt("MathHelper", "jp.ngt.mccompat.MathHelper")
-            // importPackage(net.minecraft.util) 経由の裸 ResourceLo…
+            // importPackage(net.minecraft.util) ResourceLo…
             + bindOpt("ResourceLocation", "jp.ngt.mccompat.ResourceLocation")
-            // LWJGL2 入力 (SRB3/NGTO Builder)
+            // LWJGL2 input (SRB3/NGTO Builder)
             + bindOpt("Keyboard", "jp.ngt.mccompat.input.Keyboard")
             + bindOpt("Mouse", "jp.ngt.mccompat.input.Mouse")
             // 1.7.10 net.minecraft.init.Blocks
             + bindOpt("Blocks", "jp.ngt.mccompat.init.Blocks")
-            // 1.7.10 ブロッククラス名 → 1.21 実クラス (instanceof 用)
+            // 1.7.10 blockclass → 1.21 class (instanceof for)
             + bindOpt("BlockStairs", net.minecraft.world.level.block.StairBlock.class)
             + bindOpt("BlockDoor", net.minecraft.world.level.block.DoorBlock.class)
             + bindOpt("BlockFenceGate", net.minecraft.world.level.block.FenceGateBlock.class)
@@ -47,13 +47,13 @@ public final class PackScriptSource {
             + bindOpt("BlockSlab", net.minecraft.world.level.block.SlabBlock.class)
             + bindOpt("Block", net.minecraft.world.level.block.Block.class)
             + bindOpt("ITileEntityProvider", net.minecraft.world.level.block.EntityBlock.class)
-            // 1.7.10 TextureMap (ブロックアトラス)。
+            // 1.7.10 TextureMap (block )
             + bindOpt("TextureMap", "jp.ngt.mccompat.TextureMap")
             + bindOpt("ItemBlock", net.minecraft.world.item.BlockItem.class)
             // 1.7.10 NBT
             + bindOpt("NBTTagCompound", "jp.ngt.mccompat.nbt.NBTTagCompound")
             + bindOpt("NBTTagList", "jp.ngt.mccompat.nbt.NBTTagList")
-            // jp.ngt 系の確定バインド — importPackage 経由の遅延解決が実行時に "is…
+            // jp.ngt — importPackage delay execute "is…
             + bindOpt("RTMCore", "jp.ngt.rtm.RTMCore") +
             bindOpt("RTMItem", "jp.ngt.rtm.RTMItem") +
             bindOpt("RTMBlock", "jp.ngt.rtm.RTMBlock") +
@@ -66,7 +66,7 @@ public final class PackScriptSource {
             bindOpt("TileEntityLargeRailBase", "jp.ngt.rtm.rail.TileEntityLargeRailBase") +
             bindOpt("TileEntityLargeRailCore", "jp.ngt.rtm.rail.TileEntityLargeRailCore") +
             bindOpt("NGTLog", "jp.ngt.ngtlib.io.NGTLog") +
-            // SL パックが蒸気/煙で使う (importPackage は no-op なので未修飾名を直接束…
+            // SL / (importPackage no-op directly …
             bindOpt("EnumParticleTypes", "jp.ngt.mccompat.EnumParticleTypes") +
             bindOpt("PerlinNoise", "jp.ngt.ngtlib.math.PerlinNoise") +
             bindOpt("ColorUtil", "jp.ngt.ngtlib.util.ColorUtil") +
@@ -74,7 +74,7 @@ public final class PackScriptSource {
             "var TileEntityScaffold = __rtmuScaffold === null ? null : __rtmuScaffold.TYPE;\n" +
             bindOpt("NGTMath", "jp.ngt.ngtlib.math.NGTMath") +
             bindOpt("Vec3", "jp.ngt.ngtlib.math.Vec3") +
-            // 本家 RenderMotor / RenderClutch / RenderReversGear…
+            // Legacy behavior.
             bindOpt("Axis", "jp.ngt.ngtlib.math.Axis") +
             bindOpt("NGTUtil", "jp.ngt.ngtlib.util.NGTUtil") +
             bindOpt("NGTUtilClient", "jp.ngt.ngtlib.util.NGTUtilClient") +
@@ -90,7 +90,7 @@ public final class PackScriptSource {
             bindOpt("NGTObjectRenderer", "jp.ngt.ngtlib.renderer.NGTObjectRenderer") +
             bindOpt("MCTE", "jp.ngt.mcte.MCTE") +
             bindOpt("ItemMiniature", "jp.ngt.mcte.item.ItemMiniature") +
-            // 車両/レール描画スクリプトが直接 new する描画クラス
+            // vehicle/railrenderingscript directly new renderingclass
             bindOpt("ActionType", "jp.ngt.rtm.render.ActionType") +
             bindOpt("ModelObject", "jp.ngt.rtm.render.ModelObject") +
             bindOpt("PartsRenderer", "jp.ngt.rtm.render.PartsRenderer") +
@@ -103,7 +103,7 @@ public final class PackScriptSource {
             bindOpt("TileEntityPartsRenderer", "jp.ngt.rtm.render.TileEntityPartsRenderer") +
             bindOpt("EntityPartsRenderer", "jp.ngt.rtm.render.EntityPartsRenderer") +
             bindOpt("RenderPass", "jp.ngt.rtm.render.RenderPass") +
-            // 状態・設定 (スクリプトが最も多く触る)
+            // state set (script )
             bindOpt("ResourceState", "jp.ngt.rtm.modelpack.state.ResourceState") +
             bindOpt("DataMap", "jp.ngt.rtm.modelpack.state.DataMap") +
             bindOpt("TrainState", "jp.ngt.rtm.entity.train.util.TrainState") +
@@ -111,7 +111,7 @@ public final class PackScriptSource {
             bindOpt("ModelPackManager", "jp.ngt.rtm.modelpack.ModelPackManager") +
             bindOpt("Formation", "jp.ngt.rtm.entity.train.util.Formation") +
             bindOpt("EnumNotch", "jp.ngt.rtm.entity.train.util.EnumNotch") +
-            // レール
+            // rail
             bindOpt("Point", "jp.ngt.rtm.rail.util.Point") +
             bindOpt("RailMap", "jp.ngt.rtm.rail.util.RailMap") +
             bindOpt("RailProperty", "jp.ngt.rtm.rail.util.RailProperty") +
@@ -119,7 +119,7 @@ public final class PackScriptSource {
             bindOpt("MarkerState", "jp.ngt.rtm.rail.util.MarkerState") +
             bindOpt("TileEntityLargeRailSwitchCore", "jp.ngt.rtm.rail.TileEntityLargeRailSwitchCore") +
             bindOpt("TileEntityMarker", "jp.ngt.rtm.rail.TileEntityMarker") +
-            // モデル (頂点操作をするスクリプト用)
+            // model (vertex script for)
             bindOpt("NGTTessellator", "jp.ngt.ngtlib.renderer.NGTTessellator") +
             bindOpt("ModelLoader", "jp.ngt.ngtlib.renderer.model.ModelLoader") +
             bindOpt("VecAccuracy", "jp.ngt.ngtlib.renderer.model.VecAccuracy") +
@@ -130,20 +130,20 @@ public final class PackScriptSource {
             bindOpt("TextureSet", "jp.ngt.ngtlib.renderer.model.TextureSet") +
             bindOpt("Material", "jp.ngt.ngtlib.renderer.model.Material") +
             bindOpt("PolygonModel", "jp.ngt.ngtlib.renderer.model.PolygonModel") +
-            // IO・ワールド
+            // IO world
             bindOpt("NGTText", "jp.ngt.ngtlib.io.NGTText") +
             bindOpt("NGTFileLoader", "jp.ngt.ngtlib.io.NGTFileLoader") +
             bindOpt("ScriptUtil", "jp.ngt.ngtlib.io.ScriptUtil") +
             bindOpt("NGTWorld", "jp.ngt.ngtlib.world.NGTWorld") +
             bindOpt("TileEntityPlaceable", "jp.ngt.ngtlib.block.TileEntityPlaceable") +
-            // 電気
+            // Comment translated.
             bindOpt("Connection", "jp.ngt.rtm.electric.Connection") +
             bindOpt("WireManager", "jp.ngt.rtm.electric.WireManager") +
             bindOpt("SignalLevel", "jp.ngt.rtm.electric.SignalLevel") +
             bindOpt("BlockInsulator", "jp.ngt.rtm.electric.BlockInsulator") +
             bindOpt("TileEntityInsulator", "jp.ngt.rtm.electric.TileEntityInsulator") +
             bindOpt("TileEntityConnectorBase", "jp.ngt.rtm.electric.TileEntityConnectorBase") +
-            // エンティティ・アイテム
+            // entity item
             bindOpt("EntityVehicleBase", "jp.ngt.rtm.entity.vehicle.EntityVehicleBase") +
             bindOpt("EntityTrainBase", "jp.ngt.rtm.entity.train.EntityTrainBase") +
             bindOpt("EntityBogie", "jp.ngt.rtm.entity.train.EntityBogie") +
@@ -151,7 +151,7 @@ public final class PackScriptSource {
             bindOpt("ItemInstalledObject", "jp.ngt.rtm.item.ItemInstalledObject") +
             bindOpt("RTMResource", "jp.ngt.rtm.RTMResource") +
             bindOpt("EntityVehiclePart", "jp.ngt.rtm.entity.train.parts.EntityVehiclePart") +
-            // 1.7.10 のバニラクラス名 (スクリプトが instanceof で使う)
+            // 1.7.10 class (script instanceof )
             bindOpt("Entity", net.minecraft.world.entity.Entity.class) +
             bindOpt("EntityPlayer", net.minecraft.world.entity.player.Player.class) +
             bindOpt("EntityLivingBase", net.minecraft.world.entity.LivingEntity.class) +
@@ -159,18 +159,18 @@ public final class PackScriptSource {
             bindOpt("ItemStack", net.minecraft.world.item.ItemStack.class) +
             bindOpt("Item", net.minecraft.world.item.Item.class) +
             bindOpt("TileEntity", net.minecraft.world.level.block.entity.BlockEntity.class) +
-            // 1.12 Forge の mod 存在チェック (rtm-ts の mc1122 ターゲットが c…
+            // 1.12 Forge mod exists (rtm-ts mc1122 c…
             bindOpt("Loader", "net.minecraftforge.fml.common.Loader") +
-            // importPackage(net.minecraft.client) だけで参照される Mine…
+            // importPackage(net.minecraft.client) reference Mine…
             bindOpt("Minecraft", "jp.ngt.mccompat.Minecraft");
 
-    /** GL 束縛込みの完全版 (描画を GLRecorder に記録する通常経路用)。 */
-    /** ★ES6 組み込み関数のポリフィル (Object.assign / Array.from 等)… */
-    /** 未定義クラスでプリリュード全体を止めないための安全な Java.type ラッパ。 */
+    /** GL (rendering GLRecorder for) */
+    /** ★ES6 function (Object.assign / Array.from )… */
+    /** class safe Java.type */
     private static final String BIND_HELPER =
         "function __rtmBind(fqn) { try { return Java.type(fqn); } catch (e) { return null; } }\n"
-        // ★GraalJS は Nashorn の遅延 importPackage を持たないため、
-        // LegacyPackageIndex (RTMU 内クラスの索引) を使って即時バインドする。
+        // ★GraalJS Nashorn delay importPackage
+        // LegacyPackageIndex (RTMU innerclass )
         + "function __rtmImportPackage(name) {\n"
         + "  var classes = __rtmClassesOf.classesOf(name);\n"
         + "  if (classes) {\n"
@@ -188,7 +188,7 @@ public final class PackScriptSource {
         + "  try { this[String(cls).replace(/^class /,'').replace(/^\\[JavaClass /,'').replace(/\\]$/,'').split('.').pop()] = cls; } catch (e) { this[String(cls).split('.').pop()] = cls; }\n"
         + "}\n";
 
-    /** KaizPatchX のスクリプトは 1.7.10 の Packages.xxx を直接参照する。 */
+    /** KaizPatchX script 1.7.10 Packages.xxx directlyreference */
     private static final String PACKAGE_SHIM = """
 var __rtmClassMap = {
   'org.lwjgl.opengl.GL11': 'jp.ngt.ngtlib.renderer.GL11Facade',
@@ -240,8 +240,8 @@ var __rtmClassMap = {
   'net.minecraft.block.ITileEntityProvider': 'net.minecraft.world.level.block.EntityBlock',
   'cpw.mods.fml.common.Loader': 'jp.ngt.mccompat.FmlLoader'
 };
-// Java.type('org.lwjgl.opengl.GL11') のような直接参照も互換クラスへ回す。
-// (KaizPatchX は 1.7.10 の実クラスをそのまま使えるが、1.21 では差し替えが必要)
+// Java.type('org.lwjgl.opengl.GL11') directlyreference compatibilityclass
+// (KaizPatchX 1.7.10 class 1.21 required)
 var __rtmRealJavaType = Java.type;
 Java.type = function(fqn) {
   var mapped = __rtmClassMap[fqn];
@@ -273,13 +273,13 @@ Packages = __rtmPackageNode('');
     public static final String SERVER_PRELUDE = PRELUDE.replaceAll(
         "(?m)^var (NGTUtilClient|MCWrapperClient|Minecraft|SoundUpdaterTrain|PartsRenderer|VehiclePartsRenderer|RailPartsRenderer|MachinePartsRenderer|SignalPartsRenderer|WirePartsRenderer|OrnamentPartsRenderer|TileEntityPartsRenderer|EntityPartsRenderer|NGTObjectRenderer|NGTRenderer|NGTRenderHelper) = __rtmBind[^\\n]*\\n", "var $1 = null;\n");
 
-    /** ★バニラのクラスはこちら (class リテラル版) を使うこと。 */
+    /** ★ class (class ) */
     private static String bindOpt(String name, Class<?> type) {
         return bindOpt(name, type.getName());
     }
 
     private static String bindOpt(String name, String fqn) {
-        // 失敗したクラス名は __bindFails に集約 (ScriptUtil.doScript がロ…
+        // failure class __bindFails (ScriptUtil.doScript …
         return "var " + name + " = __rtmBind('" + fqn + "'); "
                 + "if (" + name + " === null) { "
                 + "if (typeof __bindFails === 'undefined') { __bindFails = ''; } "
@@ -289,19 +289,19 @@ Packages = __rtmPackageNode('');
     private PackScriptSource() {
     }
 
-    /** include を展開したソースを返す (プリリュードは含まない)。 */
+    /** include decompress return ( exclude) */
     public static String prepare(String source) {
         return prepare(source, null);
     }
 
-    /** 本家 ModelPackManager.loadScript と同じく //include を展開… */
+    /** ModelPackManager.loadScript same //include decompress */
     public static String prepare(String source, String path) {
         return prepare(source, path, NGTFileLoader::findAsset);
     }
 
     /** Allows development tools to resolve includes with… */
     public static String prepare(String source, String path, java.util.function.Function<String, byte[]> loader) {
-        // KaizPatchX と同じ: スクリプト本文は書き換えない。
+        // KaizPatchX same: script
         return resolveIncludes(source, new HashSet<>(), loader);
     }
 

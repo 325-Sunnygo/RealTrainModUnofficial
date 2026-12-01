@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** スピーカー設定GUI（本家 RTM GuiSpeaker 風のスロット選択方式）。 */
+/** setGUI RTM GuiSpeaker */
 public class SpeakerScreen extends Screen {
     private static final int SLOT_COUNT = 15;
     private static final int SLOT_ROW_H = 16;
@@ -51,7 +51,7 @@ public class SpeakerScreen extends Screen {
         int margin = 12;
         int top = 24;
 
-        // 可聴範囲 (上部)
+        // range (up )
         rangeBox = new EditBox(font, margin, top, 70, 18, Component.literal("可聴範囲(ブロック)"));
         rangeBox.setMaxLength(4);
         rangeBox.setValue(Integer.toString(speakerRange));
@@ -59,7 +59,7 @@ public class SpeakerScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("範囲を設定"), b -> submitRange())
             .bounds(margin + 74, top, 96, 18).build());
 
-        // 左: スロット一覧レイアウト (縦スクロール可)
+        // left: list ( )
         slotTop = top + 28;
         int slotLabelW = 150;
         slotLabelX = margin;
@@ -68,7 +68,7 @@ public class SpeakerScreen extends Screen {
         int bottomLimit = height - 30;                     // 完了ボタンの上まで
         slotRowsVisible = Math.max(1, Math.min(SLOT_COUNT, (bottomLimit - slotTop) / SLOT_ROW_H));
 
-        // 右: サウンド一覧レイアウト
+        // right: list
         soundListX = slotSelectX + slotSelectW + 16;
         soundListW = Math.max(140, width - soundListX - margin);
         searchBox = new EditBox(font, soundListX, top, Math.min(soundListW, 220), 18, Component.literal("音を検索"));
@@ -78,7 +78,7 @@ public class SpeakerScreen extends Screen {
         soundListTop = top + 24;
         soundListRows = Math.max(4, (bottomLimit - soundListTop) / SOUND_ROW_H);
 
-        // 完了
+        // Comment translated.
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
             .bounds(margin, height - 26, 100, 20).build());
 
@@ -97,7 +97,7 @@ public class SpeakerScreen extends Screen {
         return Math.max(0, SLOT_COUNT - slotRowsVisible);
     }
 
-    /** 表示中のスロット窓だけ select ボタンを作る (縦スクロール分だけずらす)。 */
+    /** display select ( ) */
     private void rebuildSlots() {
         for (Button b : slotSelectButtons) {
             removeWidget(b);
@@ -123,7 +123,7 @@ public class SpeakerScreen extends Screen {
         rebuildSoundList();
     }
 
-    /** 検索語でフィルタしたサウンド一覧を、選択スロットがあるときだけ表示する。 */
+    /** search filter list display */
     private void rebuildSoundList() {
         for (Button b : soundButtons) {
             removeWidget(b);
@@ -147,7 +147,7 @@ public class SpeakerScreen extends Screen {
         }
 
         int shown = 0;
-        // 先頭に「（なし / 割り当て解除）」
+        // / unregister
         Button clear = Button.builder(Component.literal("（なし / 解除）"), b -> assignSound(""))
             .bounds(soundListX, soundListTop, soundListW, SOUND_ROW_H - 1).build();
         addRenderableWidget(clear);
@@ -192,14 +192,14 @@ public class SpeakerScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         int dir = -(int) Math.signum(scrollY);
-        // 右のサウンド一覧の上 → サウンドをスクロール
+        // right list up →
         if (selectedSlot >= 0 && mouseX >= soundListX) {
             int max = Math.max(0, filteredSounds.size() - 1);
             soundScroll = Math.max(0, Math.min(max, soundScroll + dir));
             rebuildSoundList();
             return true;
         }
-        // 左のスロット一覧の上 → スロットをスクロール
+        // left list up →
         if (mouseX < soundListX && maxSlotScroll() > 0) {
             slotScroll = Math.max(0, Math.min(maxSlotScroll(), slotScroll + dir));
             rebuildSlots();
@@ -231,7 +231,7 @@ public class SpeakerScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(font, title, width / 2, 8, 0xFFFFFF);
 
-        // 左: 表示中スロットの「N : 現在の音」ラベル
+        // left: display N : current
         for (int row = 0; row < slotRowsVisible; row++) {
             int level = slotScroll + row + 1;
             if (level > SLOT_COUNT) {
@@ -243,13 +243,13 @@ public class SpeakerScreen extends Screen {
             int color = (level == selectedSlot) ? 0xFFFF66 : (snd.isEmpty() ? 0x888888 : 0xFFFFFF);
             graphics.drawString(font, Component.literal(level + " : " + shown), slotLabelX, y, color, false);
         }
-        // スクロール可能なことを示す控えめな表示
+        // possible display
         if (maxSlotScroll() > 0) {
             graphics.drawString(font, Component.literal("[" + (slotScroll + 1) + "-"
                 + Math.min(SLOT_COUNT, slotScroll + slotRowsVisible) + "/" + SLOT_COUNT + " ホイールで移動]"),
                 slotLabelX, slotTop - 11, 0xAAAAAA, false);
         }
-        // 右: 見出し
+        // right:
         if (selectedSlot >= 0) {
             graphics.drawString(font, Component.literal("信号強度 " + selectedSlot + " に割り当てる音"),
                 soundListX, soundListTop - 11, 0xFFFF66, false);
@@ -264,7 +264,7 @@ public class SpeakerScreen extends Screen {
         return false;
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

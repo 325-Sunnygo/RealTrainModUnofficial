@@ -1,6 +1,6 @@
 package com.portofino.realtrainmodunofficial.script;
 
-/** スクリプトの importPackage から参照されるクラス索引ヘルパ (JS からメソッド呼び出し)。 */
+/** script importPackage fromreference class (JS frommethodcall) */
 public final class LegacyPackageIndexHelper {
     public String[] classesOf(String pkg) {
         String[] classes = LegacyPackageIndex.PACKAGES.get(pkg);

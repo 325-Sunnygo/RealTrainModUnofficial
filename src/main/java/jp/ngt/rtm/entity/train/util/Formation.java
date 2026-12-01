@@ -15,13 +15,13 @@ import java.util.Objects;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-/** 本家 jp.ngt.rtm.entity.train.util.Formation (KaizPa… */
+/** original jp.ngt.rtm.entity.train.util.Formation (KaizPa… */
 public class Formation {
     public final long id;
     public FormationEntry[] entries;
 
     final boolean isRemote;
-    /** RTMU: 編成の進行方向 (0/1)。SpawnConsist の台車整列に使用。 */
+ /** RTMU: (0/1)。SpawnConsist 。 */
     public byte getDirection() {return this.direction;}
     private EntityTrainBase controlCar;
     private byte direction;
@@ -101,7 +101,7 @@ public class Formation {
         return this.getFormationEntryStream().filter(entry -> par1.equals(entry.train)).findFirst().orElse(null);
     }
 
-    /** 編成に車両を登録 */
+ /** */
     public void setTrain(EntityTrainBase par1, int par3, int par5) {
         this.setEntry(new FormationEntry(par1, par3, par5), par3);
         this.sendPacket();
@@ -117,7 +117,7 @@ public class Formation {
         }
     }
 
-    /** 車両番号再振り分け */
+ /** */
     private void reallocation() {
         int i = 0;
         for (FormationEntry entry : this.entries) {
@@ -129,11 +129,10 @@ public class Formation {
         this.sendPacket();
     }
 
-    /** 編成を反転 */
+ /** */
     private void reverse() {
         NGTUtil.reverse(this.entries);
-        // 向きを反転
-        this.getFormationEntryStream().forEach(entry -> entry.dir ^= 1);
+ //         this.getFormationEntryStream().forEach(entry -> entry.dir ^= 1);
     }
 
     private void addAll(FormationEntry[] par1) {
@@ -185,9 +184,9 @@ public class Formation {
         FormationManager.getInstance(this.isRemote).removeFormation(par5.id);
     }
 
-    /** 車両を編成から除去 ※Server Only */
+ /** ※Server Only */
     public void onRemovedTrain(EntityTrainBase par1) {
-        // 1両編成の時
+ // 1
         if (this.entries.length <= 1) {
             FormationManager.getInstance(this.isRemote).removeFormation(this.id);
             return;
@@ -215,7 +214,7 @@ public class Formation {
         this.reallocation();
     }
 
-    /** バール右クリックで連結解除時 */
+ /** crowbarright-click */
     public void onDisconnectedTrain(EntityTrainBase par1, int par2) {
         FormationEntry entry = this.getEntry(par1);
         if (entry == null) {
@@ -294,7 +293,7 @@ public class Formation {
         {
             int stateR = data & 1;
             int stateL = (data >> 1) & 1;
-            // data は「操作した車両 (par2) 自身の物理左右」で来る。
+ // data 「 (par2) 」。
             FormationEntry control = this.getEntry(par2);
             int refDir = (control == null) ? 0 : control.dir;
             for (FormationEntry e : this.entries) {
@@ -314,7 +313,7 @@ public class Formation {
     }
 
     public void sendPacket() {
-        // TODO PacketFormation 移植 (クライアントへの編成同期)
+ // TODO PacketFormation port ()
     }
 
     public boolean isFrontCar(EntityTrainBase train) {

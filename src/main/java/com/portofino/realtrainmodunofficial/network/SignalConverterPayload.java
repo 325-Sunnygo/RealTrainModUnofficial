@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** 信号変換機の設定 (本家 PacketSignalConverter 相当)。 */
+/** signalconvert set ( PacketSignalConverter ) */
 public record SignalConverterPayload(BlockPos pos, int onTrue, int onFalse, int comparator)
         implements CustomPacketPayload {
 

@@ -12,17 +12,17 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Equipable;
 
-/** NPC の装備画面。本家 ContainerNPC (guiIdNPC) の簡易移植。 */
+/** NPC ContainerNPC (guiIdNPC) */
 public class NpcMenu extends AbstractContainerMenu {
     private static final EquipmentSlot[] ARMOR = {
         EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
 
     private final EntityNPC npc;
-    /** NPC の装備を映す作業用 (メニュー自身の slots と名前が被らないように)。 */
+    /** NPC for ( slots name ) */
     final Container equipment = new SimpleContainer(5);
 
-    /** クライアント側 (中身はサーバーが同期する)。 */
+    /** client ( server sync ) */
     public NpcMenu(int containerId, Inventory inventory) {
         this(containerId, inventory, null);
     }
@@ -37,9 +37,9 @@ public class NpcMenu extends AbstractContainerMenu {
             }
         }
 
-        // 手持ち
+        // Comment translated.
         this.addSlot(new Slot(this.equipment, 0, 26, 54));
-        // 防具 (頭→足)
+        // ( → )
         for (int i = 0; i < ARMOR.length; ++i) {
             final EquipmentSlot armorSlot = ARMOR[i];
             this.addSlot(new Slot(this.equipment, 1 + i, 80, 18 + i * 18) {
@@ -55,7 +55,7 @@ public class NpcMenu extends AbstractContainerMenu {
                 }
             });
         }
-        // プレイヤー
+        // player
         for (int row = 0; row < 3; ++row) {
             for (int col = 0; col < 9; ++col) {
                 this.addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 102 + row * 18));

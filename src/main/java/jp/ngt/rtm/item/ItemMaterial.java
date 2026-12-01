@@ -6,10 +6,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
-/** 部品。本家 new ItemMultiIcon(RTMItem.MaterialType.valu… */
+/** new ItemMultiIcon(RTMItem.MaterialType.valu */
 public class ItemMaterial extends Item {
 
-    /** 本家のメタ。表示名と絵をこれで決める。 */
+    /** display */
     public final int variant;
 
     public ItemMaterial(int variant) {
@@ -33,7 +33,7 @@ public class ItemMaterial extends Item {
         return Component.translatable("item." + RealTrainModUnofficial.MODID + ".material." + this.variant);
     }
 
-    /** 本家 RTMItem.MaterialType。id は飛び番 (8) も含めてそのまま。 */
+    /** RTMItem.MaterialType id (8) */
     public enum MaterialType {
         SHAFT(0),
         WHEEL(1),

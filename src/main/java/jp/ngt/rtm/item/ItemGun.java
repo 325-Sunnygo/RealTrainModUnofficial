@@ -20,11 +20,11 @@ import net.minecraft.world.level.Level;
 
 import java.util.List;
 
-/** 銃。本家 jp.ngt.rtm.item.ItemGun の移植。 */
+/** jp.ngt.rtm.item.ItemGun */
 public class ItemGun extends Item {
-    /** 本家 ItemGun.INTERVAL。 */
+    /** ItemGun.INTERVAL */
     public static final int INTERVAL = 2;
-    /** 本家 config「Sound / sound gun」の既定 100 (= 1.0)。 */
+    /** config Sound / sound gun 100 (= 1.0) */
     public static final float GUN_SOUND_VOLUME = 1.0F;
 
     public final GunType gunType;
@@ -51,7 +51,7 @@ public class ItemGun extends Item {
         return InteractionResultHolder.success(itemstack);
     }
 
-    /** 本家 setMagazine: インベントリから残弾のある弾倉を 1 つ取り出し、その残弾を返す。 */
+    /** setMagazine: from 1 return */
     private int setMagazine(Player player) {
         Item magazineItem = this.getMagazineFromGunType();
         for (int i = 0; i < player.getInventory().items.size(); ++i) {
@@ -96,7 +96,7 @@ public class ItemGun extends Item {
         return 1;
     }
 
-    /** 本家 onUsingGun: アイテムを使っている間 tick ごとに呼ばれる。 */
+    /** onUsingGun: item tick */
     protected boolean onUsingGun(ItemStack itemstack, Level level, Player player, int count) {
         if (count % INTERVAL > 0) {
             return false;
@@ -113,7 +113,7 @@ public class ItemGun extends Item {
                     RealTrainModUnofficialSounds.GUN.get(), SoundSource.PLAYERS, GUN_SOUND_VOLUME * jp.ngt.rtm.RTMConfig.gunSoundVol, 1.0F);
 
                 if (!player.getAbilities().instabuild) {
-                    // 薬莢ドロップ (本家と同じで メタ = 弾種 * 4 + 2)
+                    // (original same = * 4 + 2)
                     int variant = this.gunType.bulletType.id * 4 + 2;
                     player.drop(ItemAmmunition.create(RealTrainModUnofficialItems.BULLET_ITEM.get(), variant),
                         false, false);
@@ -124,7 +124,7 @@ public class ItemGun extends Item {
         return false;
     }
 
-    /** 本家 PermissionManager.hasPermission(player, RTMCor… */
+    /** PermissionManager.hasPermission(player, RTMCor */
     private static boolean hasPermission(Player player) {
         if (!(player instanceof ServerPlayer serverPlayer)) {
             return false;
@@ -154,7 +154,7 @@ public class ItemGun extends Item {
         };
     }
 
-    /** 本家 ItemGun.GunType。値は一切変えていない。 */
+    /** ItemGun.GunType value */
     public enum GunType {
         handgun(BulletType.handgun_9mm, 10, 16, 4.5F, false),
         rifle(BulletType.rifle_7_62mm, 5, 16, 7.5F, false),

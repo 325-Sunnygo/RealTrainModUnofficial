@@ -117,7 +117,7 @@ public final class PackRequirementWarnings {
                 continue;
             }
             byte[] bytes = zipFile.getInputStream(entry).readAllBytes();
-            // UTF-8 → MS932 → Shift_JIS を厳格に試す共通デコーダに一本化。
+            // UTF-8 → MS932 → Shift_JIS common
             String text = com.portofino.realtrainmodunofficial.util.PackTextDecoder.decodeText(bytes);
             if (text.contains("前提パック")) {
                 return text;

@@ -9,23 +9,23 @@ import net.neoforged.fml.loading.FMLEnvironment;
 
 import javax.script.ScriptEngine;
 
-/** 本家 jp.ngt.rtm.modelpack.modelset.ModelSetBase<T e… */
+/** jp.ngt.rtm.modelpack.modelset.ModelSetBase<T e */
 public abstract class ModelSetBase<T> {
     protected final T cfg;
     private final boolean isDummyModel;
-    /** 本家 ModelSetBase.dataFormatter: defaultValues を Da… */
+    /** ModelSetBase.dataFormatter: defaultValues Da */
     public final jp.ngt.rtm.modelpack.state.DataFormatter dataFormatter;
 
-    /** サーバースクリプト (Server_*.js) のエンジン。全インスタンスで共有。 */
+    /** serverscript (Server_*.js) instance */
     public ScriptEngine serverSE;
-    /** スクリプト読み込みに失敗した理由 (診断用)。成功時は null。 */
+    /** scriptload failure ( for) success null */
     public String scriptLoadError;
 
-    /** GUI スクリプト (Gui_*.js) のエンジン。クライアントのみ。 */
+    /** GUI script (Gui_*.js) client only */
     public ScriptEngine guiSE;
     public ResourceLocation guiTexture;
 
-    /** ダミー用 (本家 ModelSetBase() と同じ)。 */
+    /** for ( ModelSetBase() same) */
     protected ModelSetBase() {
         this.cfg = this.getDummyConfig();
         this.isDummyModel = true;
@@ -88,7 +88,7 @@ public abstract class ModelSetBase<T> {
         return this.isDummyModel;
     }
 
-    /** 本家 ModelSetBase.getSoundResource。 */
+    /** ModelSetBase.getSoundResource */
     protected ResourceLocation getSoundResource(String path) {
         if (path != null && !path.isEmpty()) {
             String domain = "rtm";

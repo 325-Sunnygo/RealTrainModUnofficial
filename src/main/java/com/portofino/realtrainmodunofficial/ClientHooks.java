@@ -15,60 +15,60 @@ public final class ClientHooks {
     private ClientHooks() {
     }
 
-    /** 駅コアの駅名編集画面。 */
+    /** Open station editor. */
     public static void openStationCoreScreen(BlockPos pos) {
         invokeClient("openStationCoreScreen", new Class<?>[]{BlockPos.class}, pos);
     }
 
-    /** 設置済み貨物のモデル選択画面。 */
+    /** Open cargo model selection. */
     public static void openCargoModelScreen(int entityId) {
         invokeClient("openCargoModelScreen", new Class<?>[]{int.class}, entityId);
     }
 
-    /** 貨物アイテムのモデル選択画面。 */
+    /** Open cargo item model selection. */
     public static void openCargoItemModelScreen(boolean offHand) {
         invokeClient("openCargoItemModelScreen", new Class<?>[]{boolean.class}, offHand);
     }
 
-    /** 移動装置の設定画面。 */
+    /** Open moving machine settings. */
     public static void openMovingMachineScreen(BlockPos pos) {
         invokeClient("openMovingMachineScreen", new Class<?>[]{BlockPos.class}, pos);
     }
 
-    /** 設置済み NPC のモデル選択画面。 */
+    /** Open NPC model selection. */
     public static void openNpcModelScreen(int entityId) {
         invokeClient("openNpcModelScreen", new Class<?>[]{int.class}, entityId);
     }
 
-    /** NPC アイテムのモデル選択画面。 */
+    /** Open NPC item model selection. */
     public static void openNpcItemModelScreen(boolean offHand) {
         invokeClient("openNpcItemModelScreen", new Class<?>[]{boolean.class}, offHand);
     }
 
-    /** 信号変換機の設定画面。 */
+    /** Open signal converter settings. */
     public static void openSignalConverterScreen(BlockPos pos) {
         invokeClient("openSignalConverterScreen", new Class<?>[]{BlockPos.class}, pos);
     }
 
-    /** 装飾ブロックの編集画面 (本家 guiIdDecoration)。 */
+    /** Open decoration editor. */
     public static void openDecorationEditScreen() {
         invokeClient("openDecorationEditScreen", new Class<?>[]{});
     }
 
-    /** NPC の商売画面 (本家 GuiSalesperson)。 */
+    /** Open NPC trade screen. */
     public static void openNpcTradeScreen(int entityId) {
         invokeClient("openNpcTradeScreen", new Class<?>[]{int.class}, entityId);
     }
 
 
 
-    /** ペインター設定画面 (neo mcte)。 */
+    /** Open painter settings. */
     public static void openPainterSettingsScreen(ItemStack stack, boolean offHand) {
         invokeClient("openPainterSettingsScreen", new Class<?>[]{ItemStack.class, boolean.class}, stack, offHand);
     }
 
 
-    /** ミニチュア設定画面 (neo mcte)。手を渡して、その手のスタックだけを対象にする。 */
+    /** Open miniature settings for held stack. */
     public static void openMiniatureSettingsScreen(ItemStack stack, boolean offHand) {
         invokeClient("openMiniatureSettingsScreen", new Class<?>[]{ItemStack.class, boolean.class}, stack, offHand);
     }
@@ -93,23 +93,23 @@ public final class ClientHooks {
         invokeClient("openInstalledObjectSelectScreen", new Class<?>[]{Player.class, ItemStack.class, InstalledObjectCategory.class}, player, stack, category);
     }
 
-    /** SignalControllerMod (masa300) 移植: 設定 GUI */
+    /** Open signal controller settings. */
     public static void openSignalControllerScreen(Object controller) {
         invokeClient("openSignalControllerScreen", new Class<?>[]{Object.class}, controller);
     }
 
-    /** 本家 guiIdSelectEntityModel: 設置済み列車をシフト右クリックしたときのモデ… */
+    /** Open train model selection. */
     public static void openEntityModelSelectScreen(Object vehicle) {
         invokeClient("openEntityModelSelectScreen", new Class<?>[]{Object.class}, vehicle);
     }
 
-    /** 本家 GuiChangeOffset: バールで設置物を右クリック → 微調整 GUI */
+    /** Open offset adjustment GUI. */
     public static void openChangeOffsetScreen(Object blockEntity) {
         invokeClient("openChangeOffsetScreen", new Class<?>[]{Object.class}, blockEntity);
     }
 
-    /** レールのカント設定: レンチでマーカーをシフト右クリック */
-    /** マーカーの位置調整 (レンチのモード 12): ブロック未満のずれを入れる */
+    /** Open rail cant settings. */
+    /** Open marker sub-block offset adjustment. */
     public static void openMarkerOffsetScreen(Object marker) {
         invokeClient("openMarkerOffsetScreen", new Class<?>[]{Object.class}, marker);
     }
@@ -118,7 +118,7 @@ public final class ClientHooks {
         invokeClient("openMarkerCantScreen", new Class<?>[]{Object.class}, marker);
     }
 
-    /** 機械の customForm (DataMap) 編集画面。 */
+    /** Open machine DataMap editor. */
     public static void openMachineConfigScreen(BlockPos pos) {
         invokeClient("openMachineConfigScreen", new Class<?>[]{BlockPos.class}, pos);
     }
@@ -127,32 +127,30 @@ public final class ClientHooks {
         invokeClient("openSpeakerScreen", new Class<?>[]{BlockPos.class}, pos);
     }
 
-    /** 看板エディタ: 看板を素手で右クリック (本家 GuiSignboard) */
+    /** Open signboard editor. */
     public static void openSignboardScreen(BlockPos pos) {
         invokeClient("openSignboardScreen", new Class<?>[]{BlockPos.class}, pos);
     }
 
-    /** 列車検知器の設定: 検知器を素手で右クリック */
+    /** Open train detector settings. */
     public static void openDetectorConfigScreen(BlockPos pos) {
         invokeClient("openDetectorConfigScreen", new Class<?>[]{BlockPos.class}, pos);
     }
 
-    /** 券売機: 素手で右クリック (本家 GuiTicketVendor) */
+    /** Open ticket vendor screen. */
     public static void openTicketVendorScreen(BlockPos pos) {
         invokeClient("openTicketVendorScreen", new Class<?>[]{BlockPos.class}, pos);
     }
 
-    /** 標識のテクスチャ変更: 素手で右クリック (本家 guiIdSelectTileEntityTex… */
     public static void openRailroadSignScreen(BlockPos pos) {
         invokeClient("openRailroadSignScreen", new Class<?>[]{BlockPos.class}, pos);
     }
 
-    /** カメラ: 右クリックでファインダーモードを開閉 (本家 GuiCamera 相当) */
+    /** Toggle camera mode. */
     public static void toggleCamera() {
         invokeClient("toggleCamera", new Class<?>[]{});
     }
 
-    /** カメラ: ブロック右クリックで本家 GuiCamera 相当の画面を開く (本家 ItemCame… */
     public static void openCameraScreen() {
         invokeClient("openCameraScreen", new Class<?>[]{});
     }
@@ -169,7 +167,7 @@ public final class ClientHooks {
         invokeClient("showScriptErrorMessage", new Class<?>[]{String.class}, message);
     }
 
-    /** 道床 (レール下の砂利) を焼き直させる。 */
+    /** Rail placement down action. */
     public static void invalidateRailMesh(Level level, int x, int y, int z) {
         invokeClient("invalidateRailMesh",
             new Class<?>[]{Level.class, int.class, int.class, int.class},
@@ -182,7 +180,7 @@ public final class ClientHooks {
             level, x0, y0, z0, x1, y1, z1);
     }
 
-    // 軽量化: 解決済み Class / Method をキャッシュする。
+    // lightweight optimization: Class / Method cache
     private static volatile Class<?> hooksClass;
     private static final java.util.Map<String, java.lang.reflect.Method> METHOD_CACHE =
         new java.util.concurrent.ConcurrentHashMap<>();

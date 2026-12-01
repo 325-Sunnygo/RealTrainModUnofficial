@@ -14,7 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** 本家 GuiTicketVendor / VendorScreenSelectTicket の「切… */
+/** GuiTicketVendor / VendorScreenSelectTicket */
 public record BuyTicketPayload(BlockPos pos, boolean book) implements CustomPacketPayload {
 
     public static final Type<BuyTicketPayload> TYPE = new Type<>(
@@ -37,7 +37,7 @@ public record BuyTicketPayload(BlockPos pos, boolean book) implements CustomPack
             if (!(context.player() instanceof ServerPlayer player)) {
                 return;
             }
-            // 券売機の前にいることを確かめる (GUI を開かずにパケットだけ送られるのを防ぐ)。
+            // front (GUI packet prevent)
             if (!player.level().isLoaded(payload.pos())
                     || player.distanceToSqr(payload.pos().getCenter()) > 64.0D) {
                 return;

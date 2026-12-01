@@ -2,7 +2,7 @@ package jp.ngt.mccompat.nbt;
 
 import net.minecraft.nbt.ListTag;
 
-/** 1.7.10/1.12 NBTTagList のスクリプト互換ラッパー。 */
+/** 1.7.10/1.12 NBTTagList scriptcompatibility */
 public final class NBTTagList {
     public final ListTag list;
     private final java.util.List<Runnable> observers=new java.util.ArrayList<>();

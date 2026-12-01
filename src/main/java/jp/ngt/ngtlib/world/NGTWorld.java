@@ -3,16 +3,16 @@ package jp.ngt.ngtlib.world;
 import jp.ngt.ngtlib.block.BlockSet;
 import jp.ngt.ngtlib.block.NGTObject;
 
-/** 本家 jp.ngt.ngtlib.world.NGTWorld の移植。 */
+/** jp.ngt.ngtlib.world.NGTWorld */
 @SuppressWarnings("unused")
 public class NGTWorld {
     public final Object baseWorld;
     public final Object ngtObject;
-    /** 本家フィールド名。スクリプトは ngtWorld.world / .blockObject と書く。 */
+    /** script ngtWorld.world / .blockObject */
     public final Object world;
     public final NGTObject blockObject;
     public final int posX, posY, posZ;
-    /** 本家: TE を一度読み込んだか (NGTRenderer が見る)。 */
+    /** TE (NGTRenderer ) */
     public boolean tileEntityLoaded;
 
     private final java.util.List<Object> tileEntityList = new java.util.ArrayList<>();
@@ -32,7 +32,7 @@ public class NGTWorld {
         this.posZ = z;
     }
 
-    /** ミニチュア内のブロック。範囲外は null。 */
+    /** inner block rangeouter null */
     public BlockSet getBlockSet(int x, int y, int z) {
         return this.blockObject != null ? this.blockObject.getBlockSet(x, y, z) : null;
     }
@@ -58,7 +58,7 @@ public class NGTWorld {
         return set == null || set.getState().isAir();
     }
 
-    /** ミニチュアの範囲内か。 */
+    /** rangeinner */
     public boolean blockExists(int x, int y, int z) {
         return this.blockObject != null
                 && x >= 0 && y >= 0 && z >= 0
@@ -73,7 +73,7 @@ public class NGTWorld {
         return null;
     }
 
-    /** ミニチュア内の TE。RTMU は BlockSet の NBT のみ保持するため実体は持たない。 */
+    /** inner TE RTMU BlockSet NBT onlykeep */
     public Object getTileEntity(int x, int y, int z) {
         return null;
     }
@@ -116,7 +116,7 @@ public class NGTWorld {
         return true;
     }
 
-    /** ミニチュアはプレビュー専用なので書き込みは無視する。 */
+    /** dedicated write ignore */
     public boolean setBlock(int x, int y, int z, Object block, int meta, int flag) {
         return false;
     }
@@ -125,7 +125,7 @@ public class NGTWorld {
         return false;
     }
 
-    /** ミニチュアは一律に明るく描く (実ワールドの光を持ち込まない)。 */
+    /** ( world ) */
     public float getLightBrightness(int x, int y, int z) {
         return 1.0F;
     }

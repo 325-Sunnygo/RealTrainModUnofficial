@@ -13,20 +13,19 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 元に戻す (neo mcte)。本家 MCTE WorldSnapshot + Editor.hi… */
 public final class PainterUndoHistory {
 
-    /** エディタ 1 個あたりの履歴数。 */
+    /** 1 count */
     private static final int MAX_HISTORY = 16;
 
     private static final Map<UUID, Deque<Snapshot>> HISTORY = new ConcurrentHashMap<>();
-    /** やり直し用。元に戻した内容をここへ積む。新しい編集をしたら捨てる。 */
+    /** for inner new */
     private static final Map<UUID, Deque<Snapshot>> REDO = new ConcurrentHashMap<>();
 
     private PainterUndoHistory() {
     }
 
-    /** 変更前の状態。 */
+    /** changefront state */
     public static final class Snapshot {
         private final List<BlockPos> positions = new ArrayList<>();
         private final List<BlockState> states = new ArrayList<>();
@@ -43,7 +42,7 @@ public final class PainterUndoHistory {
             return positions.size();
         }
 
-        /** いま現在のワールドの状態を、同じ位置ぶんだけ控える (やり直し用)。 */
+        /** current world state sameposition ( for) */
         Snapshot captureCurrent(ServerLevel level) {
             Snapshot now = new Snapshot();
             for (BlockPos p : positions) {
@@ -52,9 +51,9 @@ public final class PainterUndoHistory {
             return now;
         }
 
-        /** 戻す。戻した数を返す。 */
+        /** return count return */
         public int restore(ServerLevel level) {
-            // 後ろから戻す (同じ位置を複数回触っていた場合に最初の状態へ帰る)
+            // rear fromreturn (sameposition multiple first state )
             for (int i = positions.size() - 1; i >= 0; i--) {
                 BlockPos p = positions.get(i);
                 level.setBlock(p, states.get(i), 3);
@@ -64,7 +63,7 @@ public final class PainterUndoHistory {
                         level.getBlockEntity(p).loadWithComponents(tag, level.registryAccess());
                         level.getBlockEntity(p).setChanged();
                     } catch (Exception ignored) {
-                        // 読めなくてもブロック自体は戻っているので続ける
+                        // block
                     }
                 }
             }
@@ -74,12 +73,12 @@ public final class PainterUndoHistory {
 
 
 
-    /** エディタ以外 (ペインター等) からも履歴を積めるようにする。 */
+    /** outer ( ) from */
     public static void push(java.util.UUID key, Snapshot snapshot) {
         if (key == null || snapshot.size() == 0) {
             return;
         }
-        // 新しい編集をしたら、やり直しの先は無くなる (一般的な編集履歴の作法)
+        // new ( )
         REDO.remove(key);
         Deque<Snapshot> stack = HISTORY.computeIfAbsent(key, k -> new ArrayDeque<>());
         stack.push(snapshot);
@@ -88,7 +87,7 @@ public final class PainterUndoHistory {
         }
     }
 
-    /** 直前の編集を戻す。戻したブロック数。無ければ 0。 */
+    /** front return blockcount 0 */
 
 
     public static int undo(ServerLevel level, java.util.UUID key) {
@@ -97,7 +96,7 @@ public final class PainterUndoHistory {
             return 0;
         }
         Snapshot s = stack.pop();
-        // 戻す前の姿を控えておけば、そのまま「やり直し」になる
+        // returnfront
         Snapshot forRedo = s.captureCurrent(level);
         int n = s.restore(level);
         Deque<Snapshot> redo = REDO.computeIfAbsent(key, k -> new ArrayDeque<>());
@@ -108,7 +107,7 @@ public final class PainterUndoHistory {
         return n;
     }
 
-    /** やり直す。やり直した数。無ければ 0。 */
+    /** count 0 */
 
 
     public static int redo(ServerLevel level, java.util.UUID key) {
@@ -117,7 +116,7 @@ public final class PainterUndoHistory {
             return 0;
         }
         Snapshot s = stack.pop();
-        // やり直す前の姿を控えて、元に戻す側へ積み直す
+        // front return
         Snapshot back = s.captureCurrent(level);
         int n = s.restore(level);
         Deque<Snapshot> undo = HISTORY.computeIfAbsent(key, k -> new ArrayDeque<>());
@@ -130,6 +129,6 @@ public final class PainterUndoHistory {
 
 
 
-    /** エディタが消えたら履歴も捨てる (溜め込まない)。 */
+    /** ( ) */
 
 }

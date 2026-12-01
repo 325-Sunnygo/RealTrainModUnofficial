@@ -1,16 +1,16 @@
 package com.portofino.realtrainmodunofficial.signboard;
 
-/** 本家 jp.ngt.rtm.block.tt.SignboardText.AnimeType の移… */
+/** jp.ngt.rtm.block.tt.SignboardText.AnimeType */
 public enum SignboardAnimeType {
-    /** アニメなし。テキストをそのまま表示する。 */
+    /** display */
     NONE,
-    /** 横スクロール。animeSpeed 秒で1周する。 */
+    /** animeSpeed seconds 1 */
     SCROLL,
-    /** '|' で区切った複数テキストを animeSpeed 秒ごとに切り替える。 */
+    /** '|' multiple animeSpeed seconds */
     SWITCH,
-    /** animeSpeed 秒ごとに点滅する。 */
+    /** animeSpeed seconds */
     FLASH,
-    /** 本家では未実装 (パタパタ式)。NONE と同じ扱い。 */
+    /** implementation ( ) NONE same */
     FLAP;
 
     public static SignboardAnimeType byOrdinal(int ordinal) {

@@ -10,7 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** 列車検知器の設定画面。検知器を素手で右クリックすると開く。 */
+/** train set right */
 public class TrainDetectorConfigScreen extends Screen {
     private final InstalledObjectBlockEntity blockEntity;
 
@@ -20,9 +20,9 @@ public class TrainDetectorConfigScreen extends Screen {
     private Button buttonMode;
     private Button buttonEnabled;
 
-    /** true = 検知したら置く / false = 検知したら消す */
+    /** true = / false = */
     private boolean placeOnDetect;
-    /** 出力先を設定するか。false なら検知するだけで何もしない。 */
+    /** output set false if */
     private boolean hasTarget;
 
     public TrainDetectorConfigScreen(InstalledObjectBlockEntity blockEntity) {
@@ -35,7 +35,7 @@ public class TrainDetectorConfigScreen extends Screen {
     @Override
     protected void init() {
         BlockPos target = blockEntity.getDetectorTarget();
-        // 未設定なら検知器の1つ下を初期値にしておく (そこから編集してもらう)
+        // set 1 down initial value ( from )
         BlockPos initial = target != null ? target : blockEntity.getBlockPos().below();
 
         int cx = this.width / 2;
@@ -108,7 +108,7 @@ public class TrainDetectorConfigScreen extends Screen {
         int top = this.height / 2 - 50;
         graphics.drawCenteredString(this.font, this.title, cx, top - 44, 0xFFFFFF);
 
-        // 現在の在線状態 (サーバから同期されている)
+        // current state ( fromsync )
         boolean onRail = blockEntity.isDetectorTrainOnRail();
         graphics.drawCenteredString(this.font, Component.translatable(onRail
                         ? "screen.realtrainmodunofficial.train_detector.detected"
@@ -129,7 +129,7 @@ public class TrainDetectorConfigScreen extends Screen {
         return false;
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

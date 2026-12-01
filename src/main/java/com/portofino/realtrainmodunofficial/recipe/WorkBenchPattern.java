@@ -16,14 +16,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** RTM 専用作業台 (5x5) のレシピ形状。 */
+/** RTM dedicated (5x5) */
 public record WorkBenchPattern(int width, int height, NonNullList<Ingredient> ingredients) {
 
-    /** 本家 RTM の作業台は 5x5。 */
+    /** RTM 5x5 */
     public static final int MAX_WIDTH = 5;
     public static final int MAX_HEIGHT = 5;
 
-    /** json の生データ (pattern の行と key の対応)。 */
+    /** json (pattern key support) */
     private record Raw(List<String> pattern, Map<String, Ingredient> key) {
         private static final MapCodec<Raw> MAP_CODEC = RecordCodecBuilder.mapCodec(instance ->
             instance.group(
@@ -81,12 +81,12 @@ public record WorkBenchPattern(int width, int height, NonNullList<Ingredient> in
         return DataResult.success(new WorkBenchPattern(width, height, ingredients));
     }
 
-    /** データ生成用。RTMU は json を手で持っているので、書き出しは使わない。 */
+    /** generate for RTMU json write */
     private static DataResult<Raw> pack(WorkBenchPattern pattern) {
         return DataResult.error(() -> "WorkBenchPattern の書き出しには未対応");
     }
 
-    /** 盤面に置かれた材料と一致するか。バニラの shaped と同じでずらして照合し、 左右反転も見る… */
+    /** shaped same leftright … */
     public boolean matches(CraftingInput input) {
         if (input.width() < this.width || input.height() < this.height) {
             return false;
@@ -135,7 +135,7 @@ public record WorkBenchPattern(int width, int height, NonNullList<Ingredient> in
         return new WorkBenchPattern(width, height, ingredients);
     }
 
-    /** 空でない材料だけを取り出す (レシピ本 / JEI 用)。 */
+    /** ( / JEI for) */
     public List<Ingredient> nonEmptyIngredients() {
         List<Ingredient> out = new ArrayList<>();
         for (Ingredient ingredient : this.ingredients) {

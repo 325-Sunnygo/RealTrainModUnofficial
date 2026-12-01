@@ -8,7 +8,7 @@ public class Locker {
             try {
                 this.wait();
             } catch (InterruptedException e) {
-                e.printStackTrace();
+                Thread.currentThread().interrupt();
             }
         }
 

@@ -13,7 +13,7 @@ public class CrowbarItem extends Item {
 
     @Override
     public boolean canAttackBlock(BlockState state, Level level, BlockPos pos, Player player) {
-        // legacy同様、バールで通常ブロックを掘れないようにする。
+        // legacy block
         return false;
     }
 }

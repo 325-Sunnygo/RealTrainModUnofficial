@@ -14,7 +14,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
-/** 本家 jp.ngt.rtm.entity.npc.macro.MacroExecutor の移植。 */
+/** jp.ngt.rtm.entity.npc.macro.MacroExecutor */
 public class MacroExecutor {
     private final List<TrainCommand> commands = new ArrayList<>();
     private boolean executing;
@@ -30,7 +30,7 @@ public class MacroExecutor {
             return false;
         }
         this.executing = true;
-        // 本家は worldTime だが、/time set の影響を受けない gameTime を使う…
+        // Legacy behavior.
         this.startTime = level.getGameTime();
         return true;
     }
@@ -69,7 +69,7 @@ public class MacroExecutor {
                 case Door -> this.execDoor(train, TrainState.valueOf(param.toString()));
             }
         } catch (Exception ignored) {
-            // 不正な行はスキップ (本家は printStackTrace)
+            // skip (original printStackTrace)
         }
     }
 

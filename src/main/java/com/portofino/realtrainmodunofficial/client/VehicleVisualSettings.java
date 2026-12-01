@@ -10,7 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** RTM 車両のクライアント描画設定。 RTM.cfg とは別ファイル (`config/realt… */
+/** RTM vehicle clientrenderingset RTM.cfg file (`config/realt… */
 public final class VehicleVisualSettings {
     // ---- detail toggles ----
     public static boolean renderInterior = true;
@@ -51,7 +51,7 @@ public final class VehicleVisualSettings {
     public static float rainColorR = 0.85F;
     public static float rainColorG = 0.95F;
     public static float rainColorB = 1.0F;
-    /** 0: 自動 / 1: 常に自前レイヤー / 2: シェーダー使用時だけ自前レイヤー */
+    /** 0: / 1: front / 2: use front */
     public static boolean rainSplash = true;
     public static boolean rainDoubleSided = true;
     public static boolean rainHideInsideVehicle = true;
@@ -122,7 +122,7 @@ public final class VehicleVisualSettings {
         save();
     }
 
-    /** JSON 用の入れ物。フィールド名をそのまま設定キーにする。 */
+    /** JSON for setkey */
     public static final class Data {
         public boolean renderInterior = true;
         public boolean renderLights = true;

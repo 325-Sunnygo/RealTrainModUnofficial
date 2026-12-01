@@ -10,12 +10,12 @@ public final class ShaderCompat {
 
     private ShaderCompat() {}
 
-    /** 1 フレームに 1 回だけ引いた結果。判定はリフレクションなので描画ループから毎回呼ばない。 */
+    /** 1 frame 1 result check rendering from */
     private static boolean cachedActive;
-    /** シェーダーパックの ON/OFF が切り替わるたびに増える。焼き込みの作り直し判定に使う。 */
+    /** ON/OFF check */
     private static int epoch;
 
-    /** フレーム頭で 1 回呼ぶ。切り替わったら #epoch が動く。 */
+    /** frame 1 call #epoch */
     public static void refresh() {
         // A secondary sky view temporarily uses Iris's vani…
         if(com.portofino.realtrainmodunofficial.client.mirror.MirrorRenderer.rendering())return;
@@ -26,7 +26,7 @@ public final class ShaderCompat {
         }
     }
 
-    /** 直近の #refresh 時点でシェーダーパックが有効か (リフレクション無し)。 */
+    /** #refresh enabled ( ) */
     public static boolean active() {
         return cachedActive&&!com.portofino.realtrainmodunofficial.client.mirror.IrisMirrorView.vanillaView();
     }

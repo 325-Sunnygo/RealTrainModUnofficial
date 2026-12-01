@@ -11,29 +11,29 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/** 立ち乗り (standing-ride): 走行中の列車の床に立っているプレイヤーを、列車の移動・… */
+/** (standing-ride): train player train movement … */
 public final class StandingRideClient {
 
-    /** 取得判定: 床面から上下この範囲に足があれば「乗った」とみなす (歩いて乗り込む用)。 */
+    /** getcheck: fromupdown range ( for) */
     private static final double SURFACE_MARGIN = 0.3D;
-    /** 保持判定: 既に乗っている間は下方向に緩める (段差・小さな揺れで落ちない)。 */
+    /** keepcheck: already downdirection ( ) */
     private static final double RIDE_MARGIN = 1.0D;
-    /** 車体幅方向の余裕。 */
+    /** widthdirection */
     private static final double SIDE_MARGIN = 0.15D;
-    /** 床面 Y への吸着補正係数と 1 tick あたり最大補正量。 */
+    /** Y count 1 tick */
     private static final double Y_CORRECTION_FACTOR = 0.35D;
     private static final double MAX_Y_CORRECTION = 0.6D;
 
-    /** 列車ごとの前 tick 位置 {x, y, z, yaw}。 */
+    /** train front tick position {x, y, z, yaw} */
     private static final Map<EntityTrainBase, double[]> PREV = new WeakHashMap<>();
-    /** この game tick で既にローカルプレイヤーを運んだ車両があるか (二重加算防止)。 */
+    /** game tick already player vehicle ( ) */
     private static long lastCarriedGameTime = -1000L;
-    /** ローカルプレイヤーを最後に運んだ game tick (ヒステリシス判定用)。 */
+    /** player last game tick ( for detection) */
     private static long lastRideGameTime = -1000L;
     private StandingRideClient() {
     }
 
-    /** この車両で、その足元の高さに一番近い車内床の Y。 */
+    /** vehicle height inner Y */
     private static double floorY(EntityTrainBase train, double feetY) {
         double[] levels = train.getInteriorFloorLevels();
         if (levels.length == 0) {
@@ -52,7 +52,7 @@ public final class StandingRideClient {
         return best;
     }
 
-    /** EntityTrainBase#tick (クライアント) から毎 tick 呼ぶ。 */
+    /** EntityTrainBase#tick (client) from tick call */
     public static void tick(EntityTrainBase train) {
         double curX = train.getX();
         double curY = train.getY();
@@ -61,7 +61,7 @@ public final class StandingRideClient {
 
         double[] prev = PREV.get(train);
         if (prev == null) {
-            // 初回は差分ゼロ。次 tick から追従開始。
+            // tick from start
             PREV.put(train, new double[]{curX, curY, curZ, curYaw});
             return;
         }
@@ -90,7 +90,7 @@ public final class StandingRideClient {
         if (!isStandingOn(train, player, rideHold, yMargin)) {
             return;
         }
-        // 連結: 同じ game tick で別車両が既に運んでいたら二重加算しない。
+        // coupling: same game tick vehicle already
         if (lastCarriedGameTime == now) {
             return;
         }
@@ -100,7 +100,7 @@ public final class StandingRideClient {
         carry(player, train, prevX, prevZ, dx, dy, dz, dYaw);
     }
 
-    /** プレイヤーの足が、この車両の床面フットプリント内にあるか。 */
+    /** player vehicle inner */
     private static boolean isStandingOn(EntityTrainBase train, Player player, boolean rideHold, double yMargin) {
         double relX = player.getX() - train.getX();
         double relZ = player.getZ() - train.getZ();
@@ -108,7 +108,7 @@ public final class StandingRideClient {
         double rad = Math.toRadians(train.getYRot());
         double sin = Math.sin(rad);
         double cos = Math.cos(rad);
-        // 車体ローカル座標: length = 進行方向, width = 幅方向
+        // coordinates: length = proceeddirection, width = widthdirection
         double localLength = relX * sin + relZ * cos;
         double localWidth = relX * cos - relZ * sin;
 
@@ -126,7 +126,7 @@ public final class StandingRideClient {
         return feetY >= floorY - yMargin && feetY <= floorY + 0.5D;
     }
 
-    /** 車体中心から端までの長さ (config trainDistance)。 */
+    /** from to length (config trainDistance) */
     private static double getHalfLength(EntityTrainBase train) {
         TrainConfig cfg = train.getConfig();
         if (cfg != null && cfg.trainDistance > 0.0F) {
@@ -135,13 +135,13 @@ public final class StandingRideClient {
         return EntityTrainBase.TRAIN_WIDTH / 2.0D;
     }
 
-    /** 列車の並進・旋回ぶんをローカルプレイヤーに加える (床に吸着＋落下無効化)。 */
+    /** train player ( downdisabled ) */
     private static void carry(Player player, EntityTrainBase train, double prevX, double prevZ,
                              double dx, double dy, double dz, float dYaw) {
         double addX;
         double addZ;
         if (dYaw != 0.0F) {
-            // 車体中心 (前 tick) まわりにプレイヤー相対位置を回す。
+            // (front tick) player position
             double relX = player.getX() - prevX;
             double relZ = player.getZ() - prevZ;
             double rad = Math.toRadians(dYaw);
@@ -160,10 +160,10 @@ public final class StandingRideClient {
         double yError = floorY - player.getY();
         double yCorrection = Mth.clamp(yError * Y_CORRECTION_FACTOR, -MAX_Y_CORRECTION, MAX_Y_CORRECTION);
 
-        // SELF: プレイヤー自身の歩行入力 (別途 travel で適用済み) に上乗せして運ぶ。
+        // SELF: player input ( travel apply ) up
         player.move(MoverType.SELF, new Vec3(addX, dy + yCorrection, addZ));
 
-        // 床に貼り付け: 落下加速を殺し、落下ダメージ・浮遊を防ぐ。
+        // : down down prevent
         Vec3 dm = player.getDeltaMovement();
         player.setDeltaMovement(dm.x, 0.0D, dm.z);
         player.fallDistance = 0.0F;

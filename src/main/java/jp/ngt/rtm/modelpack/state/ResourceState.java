@@ -6,19 +6,19 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
-/** 本家 jp.ngt.rtm.modelpack.state.ResourceState のスクリプ… */
+/** jp.ngt.rtm.modelpack.state.ResourceState */
 public class ResourceState {
-    /** 本家 ResourceState.color の既定値は 16777215 (0xFFFFFF =… */
+    /** ResourceState.color value 16777215 (0xFFFFFF = */
     public int color = 16777215;
 
-    /** 本家は public フィールド。スクリプトが state.dataMap と直接読む。 */
+    /** public script state.dataMap directly */
     public DataMap dataMap = new DataMap();
     private final Supplier<String> nameSupplier;
 
-    /** 本家 ResourceState.getResourceSet が返す ModelSet の供給元。 */
+    /** ResourceState.getResourceSet return ModelSet */
     private final Supplier<? extends jp.ngt.rtm.modelpack.modelset.ModelSetBase<?>> resourceSetSupplier;
 
-    /** 本家 ResourceState.exclusionParts: 「今は描かないパーツ」の名前。 */
+    /** ResourceState.exclusionParts: name */
     private final Set<String> exclusionParts = ConcurrentHashMap.newKeySet();
 
     public ResourceState(Supplier<String> nameSupplier) {
@@ -31,7 +31,7 @@ public class ResourceState {
         this.resourceSetSupplier = resourceSetSupplier == null ? () -> null : resourceSetSupplier;
     }
 
-    /** DataMap を外から差し替える版 (CarEntity が既存の保存先 scriptData… */
+    /** DataMap outer from (CarEntity existing save scriptData… */
     public ResourceState(Supplier<String> nameSupplier,
                          Supplier<? extends jp.ngt.rtm.modelpack.modelset.ModelSetBase<?>> resourceSetSupplier,
                          DataMap dataMap) {
@@ -55,17 +55,17 @@ public class ResourceState {
         return this.dataMap;
     }
 
-    /** 本家 getArg: DataMap の全エントリを key=(Type)value,... */
+    /** getArg: DataMap key=(Type)value,... */
     public String getArg() {
         return this.dataMap.getArg();
     }
 
-    /** 本家 setArg: 同形式の文字列を DataMap へ取り込む。 */
+    /** setArg: string DataMap */
     public void setArg(String arg, boolean overwrite) {
         this.dataMap.setArg(arg, overwrite);
     }
 
-    /** 本家 ResourceState.getResourceSet 互換。 */
+    /** ResourceState.getResourceSet compatibility */
     public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getResourceSet() {
         return this.resourceSetSupplier.get();
     }
@@ -74,10 +74,10 @@ public class ResourceState {
         return this.nameSupplier.get();
     }
 
-    /** 本家 ResourceState.name (モデル選択画面で付けるカスタム名)。 */
+    /** ResourceState.name (model ) */
     private String customName;
 
-    /** 本家 getName: カスタム名が付いていればそれ、無ければモデル名。 */
+    /** getName: model */
     public String getName() {
         if (this.customName != null && !this.customName.isEmpty()) {
             return this.customName;
@@ -85,12 +85,12 @@ public class ResourceState {
         return this.getResourceName();
     }
 
-    /** 本家 setName: 空なら "no_name" に丸める。 */
+    /** setName: "no_name" */
     public void setName(String name) {
         this.customName = (name == null || name.isEmpty()) ? "no_name" : name;
     }
 
-    /** 本家 ResourceState.addExclusionParts */
+    /** ResourceState.addExclusionParts */
     public void addExclusionParts(String... names) {
         if (names == null) {
             return;
@@ -102,7 +102,7 @@ public class ResourceState {
         }
     }
 
-    /** 本家 ResourceState.removeExclusionParts */
+    /** ResourceState.removeExclusionParts */
     public void removeExclusionParts(String... names) {
         if (names == null) {
             return;

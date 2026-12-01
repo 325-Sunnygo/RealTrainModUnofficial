@@ -1,6 +1,6 @@
 package jp.ngt.mccompat;
 
-/** 1.7.10 net.minecraft.util.IIcon のスクリプト互換 (SRG 名)。 */
+/** 1.7.10 net.minecraft.util.IIcon scriptcompatibility (SRG ) */
 public final class IconCompat {
     private final float minU;
     private final float minV;

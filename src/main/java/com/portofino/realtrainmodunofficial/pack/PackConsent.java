@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** パック同意 (README 初回同意) の管理。 */
+/** (README ) */
 public final class PackConsent {
 
     private PackConsent() {
@@ -23,15 +23,15 @@ public final class PackConsent {
 
     public enum State { AGREED, DECLINED }
 
-    /** 1 つの未決パック (README 表示待ち)。 */
+    /** 1 (README display ) */
     public record Pending(String fileName, Path path, String readme) {
     }
 
-    // ファイル名 → 決定。決定済みのみ保持。
+    // file → onlykeep
     private static final Map<String, State> DECISIONS = new ConcurrentHashMap<>();
-    // ファイル名 → 未決パック (README あり・未決定)。タイトル画面で表示する。
+    // file → (README ) display
     private static final Map<String, Pending> PENDING = new ConcurrentHashMap<>();
-    // README を持たないと判明したパック (同一セッションで複数ローダーから何度も zip を開か…
+    // README ( multiple from zip …
     private static final java.util.Set<String> NO_README = ConcurrentHashMap.newKeySet();
     private static volatile boolean loaded;
 
@@ -40,7 +40,7 @@ public final class PackConsent {
                 .resolve("config").resolve("realtrainmodunofficial").resolve("pack_consent.txt");
     }
 
-    /** 保存ファイルから決定を読み込む (初回のみ)。 */
+    /** savefile from ( only) */
     public static synchronized void ensureLoaded() {
         if (loaded) {
             return;
@@ -66,7 +66,7 @@ public final class PackConsent {
                     if ("AGREED".equals(state)) {
                         DECISIONS.put(name, State.AGREED);
                     }
-                    // DECLINED は読み込まない: 「同意しない」は永続しない仕様 (同意するまで毎起動で同意画面…
+                    // DECLINED : persistent specification ( to …
                 }
             }
         } catch (Exception e) {
@@ -80,7 +80,7 @@ public final class PackConsent {
             Files.createDirectories(p.getParent());
             List<String> lines = new ArrayList<>();
             lines.add("# RTMU pack consent — 1 line per agreed pack. Delete a line to be asked again.");
-            // AGREED のみ永続化。「同意しない」は保存せず、次回起動時にまた同意画面を出す。
+            // AGREED onlypersistent save next
             DECISIONS.forEach((name, state) -> {
                 if (state == State.AGREED) {
                     lines.add(state.name() + "\t" + name);
@@ -92,21 +92,21 @@ public final class PackConsent {
         }
     }
 
-    /** このパック zip をロードしてよいか。 同意済み / README 無し → true 同意しな… */
+    /** zip / README → true … */
     public static boolean isAllowed(Path zip) {
         if (zip == null) {
             return true;
         }
-        // 専用サーバーにはタイトル画面 (README 同意 UI) が無いため、同意ゲートを適用すると R…
+        // dedicatedserver (README UI) apply R…
         if (net.neoforged.fml.loading.FMLEnvironment.dist != net.neoforged.api.distmarker.Dist.CLIENT) {
             return true;
         }
-        // ★MOD 自身の規約は出さない。 README 判定が "license" にも一致するため、パッ…
+        // ★MOD README check "license" …
         if (isOwnModJar(zip)) {
             return true;
         }
         String name = zip.getFileName().toString();
-        // ★同意を求めるのはzip のモデルパックだけ。
+        // ★ zip model
         if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) {
             return true;
         }
@@ -121,7 +121,7 @@ public final class PackConsent {
         if (NO_README.contains(name)) {
             return true;
         }
-        // 未決: README があるか調べる。無ければ同意不要でロード。
+        // : README unnecessary
         String readme = readReadme(zip);
         if (readme == null) {
             NO_README.add(name);
@@ -132,17 +132,17 @@ public final class PackConsent {
     }
 
 
-    /** この MOD 自身の jar か。 */
+    /** MOD jar */
     private static boolean isOwnModJar(Path zip) {
         try {
             return com.portofino.realtrainmodunofficial.BundledPackStore.isOwnModJar(zip);
         } catch (Exception e) {
-            // 判定できないときは同意を求める側に倒す (規約を勝手に飛ばさない)
+            // check ( )
             return false;
         }
     }
 
-    /** タイトル画面表示待ちの未決パック一覧。 */
+    /** display list */
     public static List<Pending> getPending() {
         return new ArrayList<>(PENDING.values());
     }
@@ -151,7 +151,7 @@ public final class PackConsent {
         return !PENDING.isEmpty();
     }
 
-    /** 同意/不同意を記録する。未決一覧からは外す。 同意はファイルへ保存され以後表示しない。 */
+    /** / list from outer file save reardisplay */
     public static void decide(String fileName, boolean agreed) {
         if (fileName == null || fileName.isEmpty()) {
             return;
@@ -161,7 +161,7 @@ public final class PackConsent {
         save();
     }
 
-    /** zip 内の README 系ファイルの本文。無ければ null。 */
+    /** zip inner README file null */
     private static String readReadme(Path zip) {
         try (ZipFile zf = new ZipFile(zip.toFile())) {
             ZipEntry best = null;
@@ -174,7 +174,7 @@ public final class PackConsent {
                 if (!isReadmeName(e.getName())) {
                     continue;
                 }
-                // ルート直下 (階層が浅い) の README を優先する。
+                // down ( ) README
                 if (best == null || depth(e.getName()) < depth(best.getName())) {
                     best = e;
                 }
@@ -205,32 +205,32 @@ public final class PackConsent {
     private static boolean isReadmeName(String entryName) {
         String n = entryName.substring(entryName.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
         if (!(n.endsWith(".txt") || n.endsWith(".md") || n.indexOf('.') < 0)) {
-            // 拡張子なし (README) も許可。それ以外の拡張子 (.png 等) は除外。
+            // (README) otherwise (.png ) exclude
             if (!n.equals("readme")) {
                 return false;
             }
         }
-        // 英語系
+        // Comment translated.
         if (n.contains("readme") || n.startsWith("license") || n.contains("terms")) {
             return true;
         }
-        // 日本語系 (ファイル名が日本語のことが多い)
+        // (file )
         String raw = entryName.substring(entryName.lastIndexOf('/') + 1);
         return raw.contains("お読み") || raw.contains("よんで") || raw.contains("読んで")
                 || raw.contains("説明") || raw.contains("利用規約") || raw.contains("規約")
                 || raw.contains("はじめに") || raw.contains("注意");
     }
 
-    /** README を画面表示用に整える。テキストファイルと同じ見た目にする。 */
+    /** README display for file same */
     private static String sanitize(String s) {
         if (s == null) {
             return "";
         }
-        // 改行を LF に統一 (\r を消す)。CRLF/CR の \r が "CR" の箱で表示されるの…
+        // LF (\r ) CRLF/CR \r "CR" display …
         s = s.replace("\r\n", "\n").replace("\r", "\n");
-        // タブは "HT" の箱で表示されるのでスペースへ置き換える。
+        // "HT" display
         s = s.replace("\t", "    ");
-        // 改行以外の制御文字、BOM(U+FEFF)、ゼロ幅文字(U+200B〜U+200F)を除去。
+        // outer BOM(U+FEFF) width (U+200B U+200F)
         StringBuilder sb = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
@@ -247,7 +247,7 @@ public final class PackConsent {
         return sb.toString();
     }
 
-    /** README を UTF-8 → MS932(CP932) → Shift_JIS の順に厳格デコ… */
+    /** README UTF-8 → MS932(CP932) → Shift_JIS … */
     private static String decodeText(byte[] bytes) {
         return com.portofino.realtrainmodunofficial.util.PackTextDecoder.decodeText(bytes);
     }

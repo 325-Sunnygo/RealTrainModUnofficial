@@ -3,13 +3,13 @@ package com.portofino.realtrainmodunofficial.client;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 
-/** 1.12.2 RTM スクリプト(SuperRailBuilder3 の render スクリプト… */
+/** 1.12.2 RTM script(SuperRailBuilder3 render script… */
 public final class ScriptClientCompat {
 
-    /** 現在レンダリング中の partialTick。 */
+    /** currentrendering partialTick */
     public static volatile float currentRenderPartialTick = 1.0F;
 
-    /** エンティティのレンダー補間位置(PoseStack 原点と一致)。 */
+    /** entity position(PoseStack ) */
     public double renderPosX(Object e) { return renderPos(e, 0); }
     public double renderPosY(Object e) { return renderPos(e, 1); }
     public double renderPosZ(Object e) { return renderPos(e, 2); }
@@ -30,7 +30,7 @@ public final class ScriptClientCompat {
         }
     }
 
-    /** クライアントのローカルプレイヤー(なければ null)。 */
+    /** client player( null) */
     public Object getPlayer() {
         try {
             return Minecraft.getInstance().player;
@@ -39,7 +39,7 @@ public final class ScriptClientCompat {
         }
     }
 
-    /** 現在開いている画面(GUI)。開いていなければ null。 */
+    /** current (GUI) null */
     public Object getCurrentScreen() {
         try {
             return Minecraft.getInstance().screen;
@@ -48,7 +48,7 @@ public final class ScriptClientCompat {
         }
     }
 
-    /** クライアントの世界(なければ null)。 */
+    /** client ( null) */
     public Object getLevel() {
         try {
             return Minecraft.getInstance().level;
@@ -57,7 +57,7 @@ public final class ScriptClientCompat {
         }
     }
 
-    /** プレイヤー視線のレイキャスト(SRB の BlockUtil.getMOPFromPlayer 相… */
+    /** player (SRB BlockUtil.getMOPFromPlayer … */
     public RaycastResult raycast(double distance) {
         try {
             Minecraft mc = Minecraft.getInstance();
@@ -65,7 +65,7 @@ public final class ScriptClientCompat {
             if (p == null || mc.level == null) {
                 return null;
             }
-            // 本家NGT(BlockUtil.getMOPFromPlayer)準拠: partialTick=…
+            // originalNGT(BlockUtil.getMOPFromPlayer) : partialTick=…
             net.minecraft.world.phys.Vec3 eye = p.getEyePosition(1.0F);
             net.minecraft.world.phys.Vec3 look = p.getViewVector(1.0F);
             net.minecraft.world.phys.Vec3 end = eye.add(look.x * distance, look.y * distance, look.z * distance);
@@ -77,14 +77,14 @@ public final class ScriptClientCompat {
                 net.minecraft.core.BlockPos bp = hit.getBlockPos();
                 return new RaycastResult(true, loc.x, loc.y, loc.z, bp.getX(), bp.getY(), bp.getZ());
             }
-            // ブロックに当たらなかった(空を見た等)場合は null。
+            // block ( )then null
             return null;
         } catch (Throwable t) {
             return null;
         }
     }
 
-    /** レイキャスト結果ホルダー(JS から hitVec/BlockPos を取り出す)。 */
+    /** result (JS from hitVec/BlockPos ) */
     public static final class RaycastResult {
         private final boolean hit;
         private final double hitX, hitY, hitZ;
@@ -102,7 +102,7 @@ public final class ScriptClientCompat {
         public int getBlockZ() { return blockZ; }
     }
 
-    /** LWJGL2 Mouse.isButtonDown 相当(0=左,1=右,2=中)。 */
+    /** LWJGL2 Mouse.isButtonDown (0=left,1=right,2= ) */
     public boolean isMouseDown(int button) {
         try {
             Minecraft mc = Minecraft.getInstance();
@@ -115,7 +115,7 @@ public final class ScriptClientCompat {
         }
     }
 
-    /** 現在の言語コード(例 "en_us")。RTM の getLanguageManager 系チェー… */
+    /** current ( "en_us") RTM getLanguageManager … */
     public String getLanguageCode() {
         try {
             String code = Minecraft.getInstance().getLanguageManager().getSelected();

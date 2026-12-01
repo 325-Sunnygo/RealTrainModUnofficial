@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** 開発用プリフライト。同梱している全スクリプトを検査する。 */
+/** for script inspect */
 public final class ScriptPreflight {
 
     private ScriptPreflight() {
@@ -53,14 +53,14 @@ public final class ScriptPreflight {
             try {
                 prepared = PackScriptSource.prepare(raw, rel, path -> readInclude(scriptsDir, path));
             } catch (Throwable t) {
-                // prepare は gameDir 等に触るためゲーム外では失敗し得る。
+                // prepare gameDir outer failure
                 prepared = raw;
                 preparedOk = false;
                 prepareFailed++;
                 binds.add(rel + " [prepare-failed] " + t);
             }
 
-            // --- 構文検査 (プリリュード無し) ---
+            // --- inspect ( ) ---
             try {
                 ScriptEngine se = ScriptUtil.createEngine();
                 se.put(ScriptEngine.FILENAME, rel);
@@ -77,7 +77,7 @@ public final class ScriptPreflight {
                 continue;
             }
 
-            // --- 本番同等ロード (プリリュード付き) ---
+            // --- ( ) ---
             try {
                 ScriptEngine se = ScriptUtil.createEngine();
                 se.put(ScriptEngine.FILENAME, rel);
@@ -100,7 +100,7 @@ public final class ScriptPreflight {
                     syntaxFailed++;
                     syntaxFailures.add(rel + " :: load parse error: " + s);
                 } else {
-                    // 実行時エラー: スクリプト側の問題とは限らないため参考表示に留める。
+                    // execute error: script display
                     runtimeSkipped++;
                     Throwable c = t; while (c.getCause() != null && c.getCause() != c) c = c.getCause();
                     binds.add(rel + " [runtime-skipped] " + t + " | root=" + c);
@@ -111,7 +111,7 @@ public final class ScriptPreflight {
             }
         }
 
-        // --- プリリュード自己テスト --- Java.type の代わりに素の java.lang.C…
+        // --- test --- Java.type java.lang.C…
         List<String> bindFailures = new ArrayList<>();
         try {
             ScriptEngine se = ScriptUtil.createEngine();
@@ -174,7 +174,7 @@ public final class ScriptPreflight {
         }
     }
 
-    /** Nashorn のパースエラーかどうか (実行時エラーと区別する)。 */
+    /** Nashorn error (execute error ) */
     private static boolean isParseError(Throwable t) {
         if (t instanceof ScriptException se) {
             Throwable cause = se.getCause();
@@ -188,7 +188,7 @@ public final class ScriptPreflight {
         return false;
     }
 
-    /** ScriptException の行番号から用意済みソースの該当行を出し、原因を追いやすくする。 */
+    /** ScriptException number from for */
     private static String formatSyntaxError(String rel, String prepared, ScriptException e) {
         int line = e.getLineNumber();
         String src = "";

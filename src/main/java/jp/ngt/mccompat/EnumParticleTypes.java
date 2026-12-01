@@ -5,7 +5,7 @@ import net.minecraft.core.particles.ParticleTypes;
 
 import java.util.Map;
 
-/** 1.7.10 net.minecraft.util.EnumParticleTypes の互換。 */
+/** 1.7.10 net.minecraft.util.EnumParticleTypes compatibility */
 public enum EnumParticleTypes {
     EXPLOSION_NORMAL(ParticleTypes.POOF, "explode"),
     EXPLOSION_LARGE(ParticleTypes.EXPLOSION, "largeexplode"),
@@ -42,7 +42,7 @@ public enum EnumParticleTypes {
         BY_LEGACY = java.util.Collections.unmodifiableMap(m);
     }
 
-    /** 1.7.10 の粒子名 ("explode" 等) から ParticleOptions を引く。 */
+    /** 1.7.10 ("explode" ) from ParticleOptions */
     public static ParticleOptions particleByLegacyName(String name) {
         if (name != null) {
             EnumParticleTypes t = BY_LEGACY.get(name.toLowerCase(java.util.Locale.ROOT));

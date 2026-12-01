@@ -1,6 +1,6 @@
 package jp.ngt.ngtlib.renderer;
 
-/** 本家 jp.ngt.ngtlib.renderer.GLHelper のスクリプト互換ファサード。 */
+/** jp.ngt.ngtlib.renderer.GLHelper scriptcompatibility */
 @SuppressWarnings("unused")
 public final class GLHelper {
     private GLHelper() {
@@ -38,7 +38,7 @@ public final class GLHelper {
     public static double getPickedObjDepth(int index) { return LegacySelection.hit(index).depth(); }
     public static int getPickedObjId(int index) { return LegacySelection.hit(index).id(); }
 
-    // ---- ディスプレイリスト (NGTO Builder のミニチュアプレビューが使用) ----…
+    // ---- (NGTO Builder use) ----…
     private static final java.util.Map<Integer, GLRecorder> GL_LISTS =
         new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.Set<DisplayList> LIST_HANDLES=java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -52,7 +52,7 @@ public final class GLHelper {
         return handle(NEXT_LIST_ID.getAndIncrement());
     }
 
-    /** 非 old 分岐は generateGLList(null) と呼ぶ (引数は未使用)。 */
+    /** old generateGLList(null) call (argument unused) */
     public static DisplayList generateGLList(Object previous) {
         return previous instanceof DisplayList list && GL_LISTS.containsKey(list.value) ? handle(list.value) : generateGLList();
     }
@@ -101,7 +101,7 @@ public final class GLHelper {
         }
     }
 
-    // ---- テクスチャ UV スクロール (方向幕/回転計器) ---- テクスチャ行列の平行移動を…
+    // ---- texture UV (direction /rotation ) ---- texture movement …
     public static void preMoveTexUV(float u, float v) {
         LegacyRenderState.current().pushTexture(u,v);
     }
@@ -110,7 +110,7 @@ public final class GLHelper {
         LegacyRenderState.current().popTexture();
     }
 
-    /** 本家setColor: 0xRRGGBB + alpha(0-255) を現在色に設定 (GLRe… */
+    /** originalsetColor: 0xRRGGBB + alpha(0-255) currentcolor set (GLRe… */
     public static void setColor(int rgb, int alpha) {
         float r = (rgb >> 16 & 0xFF) / 255.0F;
         float g = (rgb >> 8 & 0xFF) / 255.0F;
@@ -122,22 +122,22 @@ public final class GLHelper {
         }
     }
 
-    /** 本家clearGLList: 1.21はGLリスト非使用のためno-op。 */
+    /** originalclearGLList: 1.21 GL use forno-op */
     public static void clearGLList() {
     }
 
-    /** リソース再読込時に記録済みリストを破棄する。 */
+    /** discard */
     public static void initGLList() {
         LIST_HANDLES.forEach(list->list.value=0); LIST_HANDLES.clear();
         GL_LISTS.clear();
     }
 
-    /** 現在のスレッドが表示リストを記録しているか。 */
+    /** current display */
     public static boolean isCompiling() {
         return !COMPILATIONS.get().isEmpty();
     }
 
-    /** 本家isValid(DisplayList)。 */
+    /** originalisValid(DisplayList) */
     public static boolean isValid(Object par1) {
         return par1 instanceof DisplayList list ? list.value>0 : par1 instanceof Number number && number.intValue()>0;
     }
@@ -149,8 +149,8 @@ public final class GLHelper {
 
 
 
-    // ==== ★GraalJS 互換オーバーロード (tools/generate_graaljs_overloads.py が生成) ====
-    /** ★GraalJS 互換オーバーロード (生成) */
+    // ==== ★GraalJS compatibility (tools/generate_graaljs_overloads.py generate) ====
+    /** ★GraalJS compatibility (generate) */
     static public void setColor(double rgb, double alpha) {
     setColor((int) rgb, (int) alpha);
     }

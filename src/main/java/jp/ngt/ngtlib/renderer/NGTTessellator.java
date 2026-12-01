@@ -3,7 +3,7 @@ package jp.ngt.ngtlib.renderer;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 本家 jp.ngt.ngtlib.renderer.NGTTessellator (Tessell… */
+/** jp.ngt.ngtlib.renderer.NGTTessellator (Tessell */
 @SuppressWarnings("unused")
 public final class NGTTessellator implements IRenderer {
     public static final NGTTessellator instance = new NGTTessellator();
@@ -13,12 +13,12 @@ public final class NGTTessellator implements IRenderer {
     private final List<float[]> verts = new ArrayList<>();
     private int mode = GL_QUADS;
     private float r = 1.0F, g = 1.0F, b = 1.0F, a = 1.0F;
-    /** setTranslation/addTranslation の頂点オフセット。 */
+    /** setTranslation/addTranslation vertex set */
     private float xOffset, yOffset, zOffset;
-    /** setTextureUV で先に指定された UV (次の addVertex が使う)。 */
+    /** setTextureUV UV ( addVertex ) */
     private float textureU, textureV;
     private boolean hasTexture;
-    /** disableColor 中は色を送らない (白扱い)。 */
+    /** disableColor color ( ) */
     private boolean colorDisabled;
     private boolean hasColor;
     private float normalX, normalY, normalZ = 1.0F;
@@ -65,36 +65,36 @@ public final class NGTTessellator implements IRenderer {
         this.setColorRGBA_F(red, green, blue, 1.0F);
     }
 
-    /** 本家 Tessellator.setColorOpaque_I: パック済み RGB を不透明色と… */
+    /** Tessellator.setColorOpaque_I: RGB opaquecolor */
     public void setColorOpaque_I(int color) {
         this.setColorRGBA((color >>> 16) & 0xFF, (color >>> 8) & 0xFF, color & 0xFF, 255);
     }
 
-    /** 本家 setColorOpaque: 0-255 の RGB を不透明色として設定する。 */
+    /** setColorOpaque: 0-255 RGB opaquecolor set */
     public void setColorOpaque(int red, int green, int blue) {
         this.setColorRGBA(red, green, blue, 255);
     }
 
-    /** 本家 disableColor: 以降の頂点色を無効化する (白で送る)。 */
+    /** disableColor: vertexcolor disabled ( ) */
     public void disableColor() {
         this.colorDisabled = true;
     }
 
-    /** 本家 setTextureUV: 次の addVertex が使う UV を先に指定する。 */
+    /** setTextureUV: addVertex UV */
     public void setTextureUV(double u, double v) {
         this.hasTexture = true;
         this.textureU = (float) u;
         this.textureV = (float) v;
     }
 
-    /** 本家 setTranslation: 以降の全頂点に加算するオフセットを設定する。 */
+    /** setTranslation: vertex set set */
     public void setTranslation(double x, double y, double z) {
         this.xOffset = (float) x;
         this.yOffset = (float) y;
         this.zOffset = (float) z;
     }
 
-    /** 本家 addTranslation: 現在のオフセットに加算する。 */
+    /** addTranslation: current set */
     public void addTranslation(double x, double y, double z) {
         this.xOffset += (float) x;
         this.yOffset += (float) y;
@@ -131,7 +131,7 @@ public final class NGTTessellator implements IRenderer {
                 cr, cg, cb, ca, this.normalX, this.normalY, this.normalZ});
     }
 
-    /** 本家 getVertexState 相当の頂点スナップショット。 */
+    /** getVertexState vertex */
     public static final class TesselatorVertexState {
         private final List<float[]> verts;
         private final int mode;
@@ -172,7 +172,7 @@ public final class NGTTessellator implements IRenderer {
         this.hasColor=s.hasColor;
     }
 
-    /** 本家 draw は積んだバイト数を返す。値を見るスクリプトがあるので合わせる。 */
+    /** draw count return value script */
     public void addVertexWithUV(float x,float y,float z,float u,float v) {
         this.textureU=u;this.textureV=v;this.hasTexture=true;this.addVertex(x,y,z);
     }

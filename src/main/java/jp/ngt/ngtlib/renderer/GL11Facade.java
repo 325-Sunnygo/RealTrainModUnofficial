@@ -1,9 +1,9 @@
 package jp.ngt.ngtlib.renderer;
 
-/** パックスクリプト向け GL11 互換ファサード。 */
+/** script GL11 compatibility */
 @SuppressWarnings("unused")
 public final class GL11Facade {
-    // よく使われる定数 (値は本物の GL11 と同一)
+    // constant (value GL11 )
     public static final int GL_LIGHTING = 0x0B50;
     public static final int GL_BLEND = 0x0BE2;
     public static final int GL_TEXTURE_2D = 0x0DE1;
@@ -113,18 +113,18 @@ public final class GL11Facade {
         return GLRecorder.active();
     }
 
-    /** 記録 (GLRecorder) を通さずに描く経路のための、実際の行列スタック。 */
+    /** (GLRecorder) for stack */
     private static final ThreadLocal<Object> FALLBACK_POSE = new ThreadLocal<>();
-    /** フォールバック側で積んだ push の数。スクリプトが pop し忘れても戻せるように数える。 */
+    /** push count script pop count */
     private static final ThreadLocal<int[]> FALLBACK_DEPTH = ThreadLocal.withInitial(() -> new int[1]);
 
-    /** スクリプト実行の前後で呼ぶ。記録が無いときの変換先を差し替える。 */
+    /** scriptexecute frontrear call convert */
     public static void setFallbackPose(Object poseStack) {
         FALLBACK_POSE.set(poseStack);
         FALLBACK_DEPTH.get()[0] = 0;
     }
 
-    /** 差し替えを解除する。スクリプトが積みっぱなしにした push はここで戻す。 */
+    /** unregister script push return */
     public static void clearFallbackPose() {
         com.mojang.blaze3d.vertex.PoseStack ps = fallback();
         int[] depth = FALLBACK_DEPTH.get();
@@ -143,7 +143,7 @@ public final class GL11Facade {
         return o instanceof com.mojang.blaze3d.vertex.PoseStack ps ? ps : null;
     }
 
-    /** glPushAttrib / glPopAttrib はスクリプトの描画状態を属性マスクごとに保存… */
+    /** glPushAttrib / glPopAttrib script renderingstate attribute save… */
     public static void glPushAttrib(int mask) {
         LegacyRenderState.current().push(mask);
     }
@@ -152,12 +152,12 @@ public final class GL11Facade {
         LegacyRenderState.current().pop();
     }
 
-    /** glIsEnabled: このスクリプトで設定した状態と描画パスの初期状態を返す。 */
+    /** glIsEnabled: script set state renderingpath state return */
     public static boolean glIsEnabled(int cap) {
         return cap==GL_TEXTURE_2D?matrices().textureEnabled.getOrDefault(matrices().activeTexture,LegacyRenderState.current().enabled(cap)):LegacyRenderState.current().enabled(cap);
     }
 
-    /** glMultMatrix(FloatBuffer): 現在の行列に掛ける。 */
+    /** glMultMatrix(FloatBuffer): current */
     public static void glMultMatrix(java.nio.FloatBuffer matrix) {
         GLRecorder r = rec();
         if (r == null || matrix == null) {
@@ -263,7 +263,7 @@ public final class GL11Facade {
         glColor4f(r0, g, b, 1.0D);
     }
 
-    // 状態は各描画コマンドに保存し、再生時に対応する RenderType を選ぶ。
+    // state rendering save play support RenderType
     public static void glEnable(int cap) {
         if(cap==GL_TEXTURE_2D)matrices().textureEnabled.put(matrices().activeTexture,true);
         if(cap!=GL_TEXTURE_2D || matrices().activeTexture==33984)LegacyRenderState.current().enable(cap, true);
@@ -281,7 +281,7 @@ public final class GL11Facade {
     public static void glBindTexture(int target, int tex) {
         matrices().textureBindings.put(matrices().activeTexture,tex);
         if(matrices().activeTexture!=33984)return;
-        // mccompat.TextureUtil の疑似ハンドル → 動的テクスチャ RL に解決して記録
+        // mccompat.TextureUtil → texture RL
         GLRecorder r = rec();
         if (r != null) {
             r.bindTexture(jp.ngt.mccompat.TextureUtil.getTexture(tex));

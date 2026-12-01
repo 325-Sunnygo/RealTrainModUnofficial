@@ -12,7 +12,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** 移動装置の設定。本家 GuiMovingMachine 相当 (大きさ・ずらし・速さ)。 */
+/** movement set GuiMovingMachine ( ) */
 public class MovingMachineScreen extends Screen {
     private final BlockPos pos;
     private final int[] init = new int[6];
@@ -20,7 +20,7 @@ public class MovingMachineScreen extends Screen {
     private boolean guide = true;
     private final EditBox[] boxes = new EditBox[6];
     private EditBox speedBox;
-    /** 乗り物生成器のときだけ出す種類ボタン (0=車/1=船/2=飛行機)。 */
+    /** generate type (0= /1= /2= ) */
     private int vehicleType;
     private boolean generator;
 
@@ -126,7 +126,7 @@ public class MovingMachineScreen extends Screen {
             tile.speed, tile.guideVisibility, generator, tile.vehicleType));
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

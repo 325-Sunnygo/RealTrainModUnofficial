@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** クライアント→サーバの scriptData(DataMap) 同期。 */
+/** client→ scriptData(DataMap) sync */
 public record CarScriptDataPayload(int entityId, String key, String value) implements CustomPacketPayload {
     public static final Type<CarScriptDataPayload> TYPE = new Type<>(
         ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "car_script_data")
@@ -19,7 +19,7 @@ public record CarScriptDataPayload(int entityId, String key, String value) imple
     public static final StreamCodec<ByteBuf, CarScriptDataPayload> STREAM_CODEC = StreamCodec.composite(
         ByteBufCodecs.INT, CarScriptDataPayload::entityId,
         ByteBufCodecs.stringUtf8(256), CarScriptDataPayload::key,
-        // ★既定の STRING_UTF8 は 32767 文字まで。
+        // ★ STRING_UTF8 32767 to
         ByteBufCodecs.stringUtf8(262144), CarScriptDataPayload::value,
         CarScriptDataPayload::new
     );

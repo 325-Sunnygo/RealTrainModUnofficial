@@ -4,9 +4,8 @@ import jp.ngt.ngtlib.block.NGTObject;
 import net.minecraft.nbt.CompoundTag;
 import org.jetbrains.annotations.Nullable;
 
-/** ブロックから作った乗り物のモデル。本家 jp.ngt.rtm.entity.vehicle.Veh… */
 public final class VehicleNGTO {
-    /** 移動装置での一時保存時は null。 */
+    /** movement save null */
     @Nullable
     public final NGTObject ngto;
     public final float scale;
@@ -16,7 +15,7 @@ public final class VehicleNGTO {
     public float riderPosX;
     public float riderPosY;
     public float riderPosZ;
-    /** 0=車 / 1=船 / 2=飛行機。 */
+    /** 0= / 1= / 2= */
     public int type;
 
     public VehicleNGTO(@Nullable NGTObject par1, float par2, float par3, float par4, float par5) {

@@ -2,7 +2,7 @@ package jp.ngt.mccompat.init;
 
 import net.minecraft.world.level.block.Block;
 
-/** 1.7.10 net.minecraft.init.Blocks のスクリプト互換 (SRG フィ… */
+/** 1.7.10 net.minecraft.init.Blocks scriptcompatibility (SRG … */
 public final class Blocks {
     private Blocks() {
     }
@@ -15,9 +15,9 @@ public final class Blocks {
     public static final Block field_150346_d = net.minecraft.world.level.block.Blocks.DIRT;
     /** grass (1.7.10 Blocks.grass) */
     public static final Block field_150349_c = net.minecraft.world.level.block.Blocks.GRASS_BLOCK;
-    /** snow_layer (1.7.10 Blocks.snow_layer, 薄い雪) */
+    /** snow_layer (1.7.10 Blocks.snow_layer, ) */
     public static final Block field_150431_aC = net.minecraft.world.level.block.Blocks.SNOW;
-    /** snow (1.7.10 Blocks.snow, 雪ブロック) */
+    /** snow (1.7.10 Blocks.snow, block) */
     public static final Block field_150433_aE = net.minecraft.world.level.block.Blocks.SNOW_BLOCK;
     /** gravel */
     public static final Block field_150351_n = net.minecraft.world.level.block.Blocks.GRAVEL;
@@ -29,31 +29,31 @@ public final class Blocks {
     public static final Block field_150426_aN = net.minecraft.world.level.block.Blocks.GLOWSTONE;
     /** iron_block */
     public static final Block field_150339_S = net.minecraft.world.level.block.Blocks.IRON_BLOCK;
-    /** stained_hardened_clay (白色ハードクレイ相当) */
+    /** stained_hardened_clay ( color ) */
     public static final Block field_150406_ce = net.minecraft.world.level.block.Blocks.WHITE_TERRACOTTA;
-    /** hardened_clay (無着色テラコッタ、メタ無し) — 信号のブロック検知が向き決めに使う */
+    /** hardened_clay ( color ) — signal block */
     public static final Block field_150405_ch = net.minecraft.world.level.block.Blocks.TERRACOTTA;
-    /** glass_pane (無着色、メタ無し) */
+    /** glass_pane ( color ) */
     public static final Block field_150410_aZ = net.minecraft.world.level.block.Blocks.GLASS_PANE;
 
-    // ---- レッドストーン出力系 (列車検知器のサーバースクリプトが置く) ---- 1.7.10…
+    // ---- output (train serverscript ) ---- 1.7.10…
 
     /** redstone_block */
     public static final Block field_150451_bX = net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK;
-    /** stained_glass (メタ = 色) */
+    /** stained_glass ( = color) */
     public static final Block field_150399_cn = net.minecraft.world.level.block.Blocks.WHITE_STAINED_GLASS;
-    /** stained_glass_pane (メタ = 色) */
+    /** stained_glass_pane ( = color) */
     public static final Block field_150397_co = net.minecraft.world.level.block.Blocks.WHITE_STAINED_GLASS_PANE;
-    /** carpet (メタ = 色) */
+    /** carpet ( = color) */
     public static final Block field_150404_cg = net.minecraft.world.level.block.Blocks.WHITE_CARPET;
-    /** redstone_lamp (消灯) */
+    /** redstone_lamp ( ) */
     public static final Block field_150379_bu = net.minecraft.world.level.block.Blocks.REDSTONE_LAMP;
     /** redstone_torch */
     public static final Block field_150429_aA = net.minecraft.world.level.block.Blocks.REDSTONE_TORCH;
     /** lever */
     public static final Block field_150442_at = net.minecraft.world.level.block.Blocks.LEVER;
 
-    // ---- 1.7.10 メタ互換: 1.21 の色別ブロック → (白色版=基準ブロック, 色メタ…
+    // ---- 1.7.10 compatibility: 1.21 color block → ( color = block, color …
     private static final String[] COLORS_16 = {
         "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
         "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"
@@ -61,8 +61,8 @@ public final class Blocks {
     private static final java.util.Map<Block, Block> CANON = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.Map<Block, Integer> META = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** 色別ブロックを白色版(1.7.10 の基準ブロック)へ正規化。非色ブロックはそのまま返す。 */
-    /** func_149716_u = Block.hasTileEntity。 */
+    /** color block color (1.7.10 block) colorblock return */
+    /** func_149716_u = Block.hasTileEntity */
     public static boolean func_149716_u(Object block) {
         if (block instanceof net.minecraft.world.level.block.EntityBlock) {
             return true;
@@ -80,7 +80,7 @@ public final class Blocks {
         return b;
     }
 
-    /** 色別ブロックの 1.7.10 相当メタ (0-15, DyeColor 順)。非色ブロックは 0。 */
+    /** color block 1.7.10 (0-15, DyeColor ) colorblock 0 */
     public static int colorMeta(Block block) {
         if (block == null) return 0;
         Integer m = META.get(block);
@@ -88,7 +88,7 @@ public final class Blocks {
         return m;
     }
 
-    /** 1.7.10 の (block, meta) を 1.21 の BlockState へ解決する。 */
+    /** 1.7.10 (block, meta) 1.21 BlockState */
     public static net.minecraft.world.level.block.state.BlockState stateFor(Block block, int meta) {
         if (block == null) {
             return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
@@ -117,7 +117,7 @@ public final class Blocks {
             for (int i = 0; i < COLORS_16.length; i++) {
                 String prefix = COLORS_16[i] + "_";
                 if (path.startsWith(prefix)) {
-                    // 同じ系列の白色版が実在するときだけ色ファミリと判定 (orange_tulip 等は除外)。
+                    // same color color check (orange_tulip exclude)
                     Block white = net.minecraft.core.registries.BuiltInRegistries.BLOCK
                         .getOptional(net.minecraft.resources.ResourceLocation.withDefaultNamespace(
                             "white_" + path.substring(prefix.length())))

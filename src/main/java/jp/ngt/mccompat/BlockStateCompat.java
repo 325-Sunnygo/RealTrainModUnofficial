@@ -7,7 +7,7 @@ import java.util.Map;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** IBlockState 互換シム。 信号機のブロック検知スクリプトが、色ガラス等の判定にこの形を使… */
+/** IBlockState compatibility signal block script color check … */
 public final class BlockStateCompat {
 
     private final BlockState state;
@@ -16,12 +16,12 @@ public final class BlockStateCompat {
         this.state = state;
     }
 
-    /** 生の 1.21 BlockState (Java 側から使う)。 */
+    /** 1.21 BlockState (Java from ) */
     public BlockState vanilla() {
         return this.state;
     }
 
-    /** func_177230_c = getBlock。 */
+    /** func_177230_c = getBlock */
     public Block func_177230_c() {
         return this.state == null ? null : jp.ngt.mccompat.init.Blocks.canonical(this.state.getBlock());
     }
@@ -30,7 +30,7 @@ public final class BlockStateCompat {
         return func_177230_c();
     }
 
-    /** func_177228_b = getProperties。 */
+    /** func_177228_b = getProperties */
     public Map<String, MetaValue> func_177228_b() {
         Map<String, MetaValue> map = new LinkedHashMap<>();
         map.put("meta", new MetaValue(
@@ -42,7 +42,7 @@ public final class BlockStateCompat {
         return func_177228_b();
     }
 
-    /** func_177230_c で取った Block と直接比較されることがあるため equals も… */
+    /** func_177230_c Block directly equals … */
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -64,7 +64,7 @@ public final class BlockStateCompat {
         return String.valueOf(this.state);
     }
 
-    /** プロパティ値 1 個ぶん。func_176765_a でメタ (0-15) を返す。 */
+    /** propertyvalue 1 func_176765_a (0-15) return */
     public static final class MetaValue implements Comparable<MetaValue> {
         private final int meta;
 
@@ -72,7 +72,7 @@ public final class BlockStateCompat {
             this.meta = meta;
         }
 
-        /** func_176765_a = EnumDyeColor.getMetadata 相当。 */
+        /** func_176765_a = EnumDyeColor.getMetadata */
         public int func_176765_a() {
             return this.meta;
         }
@@ -102,7 +102,7 @@ public final class BlockStateCompat {
         }
     }
 
-    /** 値だけの Collection が欲しい経路向け。 */
+    /** value Collection */
     public Collection<MetaValue> values() {
         return func_177228_b().values();
     }

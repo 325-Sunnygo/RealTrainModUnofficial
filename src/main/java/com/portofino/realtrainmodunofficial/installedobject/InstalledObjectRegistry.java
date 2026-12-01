@@ -75,7 +75,7 @@ public final class InstalledObjectRegistry {
         return List.copyOf(BY_CATEGORY.getOrDefault(category, List.of()));
     }
 
-    /** bare name (id "category:pack:name" の末尾。 */
+    /** bare name (id "category:pack:name" */
     public static InstalledObjectDefinition getByBareName(String bareName, InstalledObjectCategory preferred) {
         if (bareName == null || bareName.isEmpty()) return null;
         if (preferred != null) {

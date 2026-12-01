@@ -14,12 +14,12 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.phys.AABB;
 import com.mojang.math.Axis;
 
-/** 設置済みミニチュアの描画 (neo mcte)。 */
+/** rendering (neo mcte) */
 public class MiniatureBlockEntityRenderer implements BlockEntityRenderer<MiniatureBlockEntity> {
 
-    /** これより遠い模型は描かない (ブロック)。 */
+    /** (block) */
     private static final double MAX_DISTANCE = 64.0D;
-    /** 1 個の模型で 1 フレームに描くブロック数の上限。 */
+    /** 1 1 frame blockcount up */
     private static final int MAX_BLOCKS_PER_FRAME = 4096;
 
     private final BlockEntityRendererProvider.Context context;
@@ -41,20 +41,20 @@ public class MiniatureBlockEntityRenderer implements BlockEntityRenderer<Miniatu
         }
 
         var dispatcher = Minecraft.getInstance().getBlockRenderer();
-        // 明るさは設定値があればそれを最優先 (本家 MBState.LightValue 相当)。
+        // brightness config value (original MBState.LightValue )
         int light = be.getLightValue() > 0 ? LightTexture.FULL_BRIGHT : packedLight;
 
         float[] off = be.getOffset();
 
         poseStack.pushPose();
-        // ブロック中心へ
+        // block
         poseStack.translate(0.5D, 0.0D, 0.5D);
-        // 設置時のプレイヤー向き
+        // player
         poseStack.mulPose(Axis.YP.rotationDegrees(-be.getRotation()));
-        // 設定オフセット
+        // set set
         poseStack.translate(off[0], off[1], off[2]);
         poseStack.scale(scale, scale, scale);
-        // 模型の中心を合わせる (X/Z は中央、Y は接地)
+        // (X/Z center Y )
         poseStack.translate(-obj.xSize * 0.5D, 0.0D, -obj.zSize * 0.5D);
 
         int drawn = 0;
@@ -70,7 +70,7 @@ public class MiniatureBlockEntityRenderer implements BlockEntityRenderer<Miniatu
             try {
                 dispatcher.renderSingleBlock(set.state, poseStack, buffer, light, OverlayTexture.NO_OVERLAY);
             } catch (Throwable ignored) {
-                // 描けないブロック (専用レンダラ前提の MOD ブロック等) は飛ばす。
+                // block (dedicated front MOD block )
             }
             poseStack.popPose();
         }
@@ -84,7 +84,7 @@ public class MiniatureBlockEntityRenderer implements BlockEntityRenderer<Miniatu
 
     @Override
     public boolean shouldRenderOffScreen(MiniatureBlockEntity be) {
-        // 縮尺次第でブロック境界からはみ出すので、画面外判定に頼らない
+        // block from outercheck
         return true;
     }
 

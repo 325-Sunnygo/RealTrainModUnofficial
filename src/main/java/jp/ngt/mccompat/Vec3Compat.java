@@ -1,6 +1,6 @@
 package jp.ngt.mccompat;
 
-/** 1.7.10 net.minecraft.util.Vec3 のスクリプト互換。 */
+/** 1.7.10 net.minecraft.util.Vec3 scriptcompatibility */
 public final class Vec3Compat {
     /** xCoord */
     public final double field_72450_a;

@@ -11,14 +11,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-/** 駅コアの中身。本家 jp.ngt.rtm.block.tileentity.TileEntityS… */
 public class TileEntityStation extends BlockEntity {
     private String stationName;
     public int maxHeight;
 
     public TileEntityStation(BlockPos pos, BlockState state) {
         super(RealTrainModUnofficialBlockEntities.STATION.get(), pos, state);
-        // 本家と同じで、置いた瞬間は重複しない仮の名前
+        // Legacy behavior.
         this.stationName = String.format("default_%d", System.currentTimeMillis());
     }
 
@@ -61,7 +60,7 @@ public class TileEntityStation extends BlockEntity {
         }
     }
 
-    /** 本家 checkHeight: この駅の上に何ブロック空きがあるか。 */
+    /** checkHeight: station up block */
     public void checkHeight() {
         if (this.level == null) {
             return;

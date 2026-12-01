@@ -6,13 +6,13 @@ import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 
 import jp.ngt.rtm.modelpack.ModelPackManager;
 
-/** 本家 jp.ngt.rtm.render.RTMRenderers の受け皿。 */
+/** jp.ngt.rtm.render.RTMRenderers */
 public final class RTMRenderers {
 
     private RTMRenderers() {
     }
 
-    /** 本家 getRendererWithScript(ResourceLocation par1, S… */
+    /** getRendererWithScript(ResourceLocation par1, S */
     public static PartsRenderer getRendererWithScript(Object resource, String... args) {
         String script = ModelPackManager.INSTANCE.getScript(resource);
         if (script == null || script.isBlank()) {

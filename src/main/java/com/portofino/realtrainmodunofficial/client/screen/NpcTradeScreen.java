@@ -12,7 +12,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
-/** NPC の商売画面。本家 GuiSalesperson の移植。 */
+/** NPC GuiSalesperson */
 public class NpcTradeScreen extends Screen {
 
     private static final int ROWS = 7;
@@ -51,7 +51,7 @@ public class NpcTradeScreen extends Screen {
         int maxPage = Math.max(0, (list.size() - 1) / ROWS);
         this.pageIndex = Math.min(this.pageIndex, maxPage);
 
-        // ページ送り
+        // Comment translated.
         this.addRenderableWidget(Button.builder(Component.literal("<"), b -> {
             if (this.pageIndex > 0) {
                 --this.pageIndex;
@@ -72,7 +72,7 @@ public class NpcTradeScreen extends Screen {
             }
             int y = top + i * rowH;
             int row = i;
-            // 行選択
+            // Comment translated.
             this.addRenderableWidget(Button.builder(Component.literal("選択"), b -> {
                 this.selectedRow = row;
                 this.count = 1;
@@ -81,13 +81,13 @@ public class NpcTradeScreen extends Screen {
                 this.addRenderableWidget(Button.builder(Component.literal("X"), b -> {
                     net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                         new NpcTradePayload(this.npc.getId(), 3, this.pageIndex * ROWS + row, 0, 0));
-                    // エンティティデータの同期を待ってから再読込
+                    // entity sync from
                     this.minecraft.execute(this::rebuild);
                 }).bounds(hw + 78, y, 20, 20).build());
             }
         }
 
-        // 個数 +/-
+        // count +/-
         this.addRenderableWidget(Button.builder(Component.literal("-"), b -> {
             if (this.count > 1) {
                 --this.count;
@@ -100,7 +100,7 @@ public class NpcTradeScreen extends Screen {
             }
         }).bounds(hw - 70, this.height - 56, 20, 20).build());
 
-        // 買う / 売る
+        // /
         String actionKey = this.npc.getRole() == EntityNPC.Role.BUYER ? "gui.npc.sell" : "gui.npc.buy";
         this.addRenderableWidget(Button.builder(Component.translatable(actionKey), b -> {
             int index = this.selectedIndex();
@@ -112,7 +112,7 @@ public class NpcTradeScreen extends Screen {
                 new NpcTradePayload(this.npc.getId(), action, index, this.count, 0));
         }).bounds(hw - 40, this.height - 56, 60, 20).build());
 
-        // 登録 (店主のみ): メインハンドの品を価格つきで
+        // register ( only):
         if (this.isOwner) {
             this.priceField = new EditBox(this.font, hw + 30, this.height - 56, 60, 20, Component.empty());
             this.priceField.setValue("100");
@@ -175,14 +175,14 @@ public class NpcTradeScreen extends Screen {
             graphics.drawString(this.font, String.format("￥%d", entry.price), hw - 4, y + 6, 0xFFFF80);
         }
 
-        // 個数と合計
+        // count total
         MenuEntry entry = this.selectedEntry();
         graphics.drawCenteredString(this.font, String.valueOf(this.count), hw - 95, this.height - 50, 0xFFFFFF);
         if (entry != null) {
             graphics.drawString(this.font, String.format("￥%d", entry.price * this.count),
                 hw + 24, this.height - 76, 0xFFFF80);
         }
-        // 所持金
+        // Comment translated.
         int money = NpcTradePayload.countMoney(this.minecraft.player);
         graphics.drawString(this.font,
             Component.translatable("gui.npc.have_money").getString() + String.format(" ￥%d", money),
@@ -197,7 +197,7 @@ public class NpcTradeScreen extends Screen {
         return false;
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

@@ -9,7 +9,7 @@ import net.minecraft.world.item.TooltipFlag;
 
 import java.util.List;
 
-/** 弾倉。本家 jp.ngt.rtm.item.ItemMagazine の移植。 */
+/** jp.ngt.rtm.item.ItemMagazine */
 public class ItemMagazine extends Item {
     public final GunType magazineType;
 

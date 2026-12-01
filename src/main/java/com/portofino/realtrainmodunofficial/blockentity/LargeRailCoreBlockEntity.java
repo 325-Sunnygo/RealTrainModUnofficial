@@ -34,7 +34,7 @@ public class LargeRailCoreBlockEntity extends BlockEntity {
     private RailPosition[] railPositions;
     private RailMap railMap;
     private String railDefinitionId = "";
-    /** このレールの道床ブロック (砂利など)。 敷いたときのアイテムで決まり、あとから変わらない。 */
+    /** rail block ( etc.) item from */
     private String ballastBlockId = "";
     private int activeSegmentIndex;
     private int previousSegmentIndex;
@@ -145,7 +145,7 @@ public class LargeRailCoreBlockEntity extends BlockEntity {
         this.previousSegmentIndex = tag.getInt("PreviousSegmentIndex");
         this.switchProgress = tag.contains("SwitchProgress") ? tag.getFloat("SwitchProgress") : 1.0F;
         this.lastSignalStrength = tag.contains("LastSignalStrength") ? tag.getInt("LastSignalStrength") : -1;
-        // ロード時は switchType を再構築する(loadAdditwith で null 化)が、…
+        // switchType (loadAdditwith null ) …
         this.switchStateDirty = true;
         clampActiveSegment();
     }
@@ -236,22 +236,22 @@ public class LargeRailCoreBlockEntity extends BlockEntity {
         return railMap;
     }
 
-    /** SRB3 互換(tile.getRailMap(null))。 */
+    /** SRB3 compatibility(tile.getRailMap(null)) */
     public RailMap getRailMap(Object ignored) {
         return getRailMap();
     }
 
-    /** SRB3 互換(tile.getRailCore)。RTMU ではコア自身が tile。 */
+    /** SRB3 compatibility(tile.getRailCore) RTMU tile */
     public LargeRailCoreBlockEntity getRailCore() {
         return this;
     }
 
-    /** 本家 TileEntityLargeRailBase.getRailFromCoordinates… */
+    /** TileEntityLargeRailBase.getRailFromCoordinates */
     public static LargeRailCoreBlockEntity getRailFromCoordinates(Object world, double px, double py, double pz) {
         return getRailFromCoordinates(world, px, py, pz, Integer.MIN_VALUE);
     }
 
-    /** 本家 2.4.24 の 5 引数版 (minY で打ち切り)。 */
+    /** 2.4.24 5 argument (minY ) */
     public static LargeRailCoreBlockEntity getRailFromCoordinates(Object world, double px, double py, double pz, int minY) {
         Level level = unwrapLevel(world);
         if (level == null) {
@@ -261,7 +261,7 @@ public class LargeRailCoreBlockEntity extends BlockEntity {
         int z = Mth.floor(pz);
         int bottom = Math.max(minY, level.getMinBuildHeight());
         for (int y = Mth.floor(py); y > bottom; y--) {
-            // 旧 Remaster コアの走査 (BogieTracker は本家コアへ移行済みのため自前で解決)
+            // Remaster (BogieTracker original for front )
             net.minecraft.world.level.block.entity.BlockEntity be =
                 level.getBlockEntity(new BlockPos(x, y, z));
             LargeRailCoreBlockEntity core = (be instanceof LargeRailCoreBlockEntity c) ? c : null;
@@ -282,7 +282,7 @@ public class LargeRailCoreBlockEntity extends BlockEntity {
         return null;
     }
 
-    /** 本家RTM準拠の分岐レンダリング用: 分岐の Point 配列(分岐でなければ null)。 */
+    /** RTM rendering for: Point array( null) */
     public jp.ngt.rtm.rail.util.Point[] getSwitchPoints() {
         return switchType != null ? switchType.getPoints() : null;
     }
@@ -488,7 +488,7 @@ public class LargeRailCoreBlockEntity extends BlockEntity {
         return Mth.clamp(switchProgress + partialTick * 0.04F, 0.0F, 1.0F);
     }
 
-    /** レンチで手動操作: 次の分岐番線に切り替える。 */
+    /** : */
     public boolean cycleSwitch() {
         RailMap[] maps = getAllRailMaps();
         if (maps == null || maps.length < 2) return false;
@@ -513,7 +513,7 @@ public class LargeRailCoreBlockEntity extends BlockEntity {
         }
         if (be.switchProgress < 1.0F) {
             be.switchProgress = Math.min(1.0F, be.switchProgress + 0.04F);
-            // Fabric に requestModelDataUpdate は無い (NeoForge の M…
+            // Fabric requestModelDataUpdate (NeoForge M…
             if (be.getLevel() != null && be.getLevel().isClientSide()) {
                 be.getLevel().sendBlockUpdated(be.getBlockPos(),
                     be.getBlockState(), be.getBlockState(), net.minecraft.world.level.block.Block.UPDATE_ALL);
@@ -527,7 +527,7 @@ public class LargeRailCoreBlockEntity extends BlockEntity {
         return this.ballastBlockId == null ? "" : this.ballastBlockId;
     }
 
-    /** 敷設時に 1 度だけ入れる。以後は変えない (本家と同じ)。 */
+    /** 1 rear ( same) */
     public void setBallastBlockId(String ballastBlockId) {
         this.ballastBlockId = ballastBlockId == null ? "" : ballastBlockId;
     }

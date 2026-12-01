@@ -17,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
 
 import static com.portofino.realtrainmodunofficial.RealTrainModUnofficial.MODID;
 
-/** 自動車の描画。 エンティティの vehicleId が指す車両定義のモデル/テクスチャ/レンダース… */
+/** rendering entity vehicleId vehicle model/texture/ … */
 @OnlyIn(Dist.CLIENT)
 public final class CarRenderer extends EntityRenderer<CarEntity> {
     private static final ResourceLocation FALLBACK_TEXTURE =
@@ -36,9 +36,9 @@ public final class CarRenderer extends EntityRenderer<CarEntity> {
     @Override
     public void render(@NotNull CarEntity entity, float entityYaw, float partialTick, PoseStack poseStack,
                        @NotNull MultiBufferSource bufferSource, int packedLight) {
-        // SRB のマーカー描画基準(MCWrapper.getPosX → renderPosX)が Po…
+        // SRB rendering (MCWrapper.getPosX → renderPosX) Po…
         com.portofino.realtrainmodunofficial.client.ScriptClientCompat.currentRenderPartialTick = partialTick;
-        // スクリプトが読む Minecraft/Player ラッパー (field_71462_r 等)…
+        // script Minecraft/Player (field_71462_r )…
         jp.ngt.mccompat.Minecraft.refresh();
         VehicleDefinition def = VehicleRegistry.getById(entity.getVehicleId());
         if (def == null) {
@@ -46,13 +46,13 @@ public final class CarRenderer extends EntityRenderer<CarEntity> {
             return;
         }
 
-        // 本家式: rendererPath スクリプトを Nashorn (VehicleScriptRe…
+        // Legacy behavior.
         var scripted = com.portofino.realtrainmodunofficial.client.render.VehicleScriptRenderers.get(def);
         if (scripted != null) {
             poseStack.pushPose();
             try {
                 poseStack.mulPose(Axis.YP.rotationDegrees(-entityYaw));
-                // ボディモデルはスクリプト無しロード (レガシースクリプトを起動させない)
+                // model script ( script )
                 MqoModelLoader.MqoModel bodyModel = MqoModelLoader.loadModelForVehicleNoScript(def);
                 scripted.render(entity, partialTick, poseStack, bufferSource,
                         packedLight, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, bodyModel);
@@ -61,13 +61,13 @@ public final class CarRenderer extends EntityRenderer<CarEntity> {
                 poseStack.popPose();
             }
         }
-        // ★スクリプトを持つ車両は、それが何も描かなくても素モデルへ逃がさない (本家に代替描画は無い)。
+        // ★script vehicle model (original rendering )
         if (scripted == null) {
             MqoModelLoader.MqoModel model = MqoModelLoader.loadModelForVehicle(def);
             if (model != null) {
                 poseStack.pushPose();
                 try {
-                    // 本家 RenderVehicleBase と同じ姿勢: ヨー、ピッチ、ロールの順。
+                    // Legacy behavior.
                     poseStack.mulPose(Axis.YP.rotationDegrees(-entityYaw));
                     poseStack.mulPose(Axis.XP.rotationDegrees(
                         Mth.lerp(partialTick, entity.xRotO, entity.getXRot())));
@@ -77,7 +77,7 @@ public final class CarRenderer extends EntityRenderer<CarEntity> {
                     poseStack.scale(def.getModelScale(), def.getModelScale(), def.getModelScale());
                     MqoModelLoader.renderModel(model, poseStack, bufferSource, packedLight, null, null, entity);
                 } catch (Throwable ignored) {
-                    // 個別車両の描画失敗で他を巻き込まない。
+                    // vehicle renderingfailure
                 } finally {
                     poseStack.popPose();
                 }

@@ -16,26 +16,26 @@ public class RealTrainModUnofficialBlockEntities {
         BLOCK_ENTITY_TYPES.register("mirror",()->BlockEntityType.Builder.of(jp.ngt.rtm.block.tileentity.TileEntityMirror::new,
             RealTrainModUnofficialBlocks.MIRROR.get(),RealTrainModUnofficialBlocks.MIRROR_CUBE.get()).build(null));
 
-    // 旧 Remaster マーカーは本家 BlockMarker/TileEntityMarker へ…
+    // Remaster original BlockMarker/TileEntityMarker …
 
-    /** 設置済みミニチュア (neo mcte)。 */
+    /** (neo mcte) */
     public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
         net.minecraft.world.level.block.entity.BlockEntityType<com.portofino.realtrainmodunofficial.blockentity.MiniatureBlockEntity>> MINIATURE =
         BLOCK_ENTITY_TYPES.register("miniature", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
             com.portofino.realtrainmodunofficial.blockentity.MiniatureBlockEntity::new,
             RealTrainModUnofficialBlocks.MINIATURE.get()).build(null));
 
-    /** レールコア: 起点ブロック1個。 */
+    /** rail : block1 */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LargeRailCoreBlockEntity>> LARGE_RAIL_CORE =
         BLOCK_ENTITY_TYPES.register("legacy_large_rail_core", () -> BlockEntityType.Builder.of(LargeRailCoreBlockEntity::new,
             RealTrainModUnofficialBlocks.LARGE_RAIL_CORE.get()).build(null));
 
-    /** レール当たり判定ブロック: レールコア削除に追従する。 */
+    /** rail checkblock: rail delete */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RailCollisionBlockEntity>> RAIL_COLLISION =
         BLOCK_ENTITY_TYPES.register("legacy_rail_collision", () -> BlockEntityType.Builder.of(RailCollisionBlockEntity::new,
             RealTrainModUnofficialBlocks.RAIL_COLLISION.get()).build(null));
 
-    /** 道床ブロック: 対応レールコア位置を保持する。 */
+    /** block: supportrail position keep */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.portofino.realtrainmodunofficial.blockentity.BallastBlockEntity>> BALLAST =
         BLOCK_ENTITY_TYPES.register("legacy_ballast", () -> BlockEntityType.Builder.of(
             com.portofino.realtrainmodunofficial.blockentity.BallastBlockEntity::new,
@@ -45,35 +45,35 @@ public class RealTrainModUnofficialBlockEntities {
         BLOCK_ENTITY_TYPES.register("installed_object", () -> BlockEntityType.Builder.of(InstalledObjectBlockEntity::new,
             RealTrainModUnofficialBlocks.INSTALLED_OBJECT.get()).build(null));
 
-    /** 本家 decoration: 装飾ブロック */
+    /** decoration: block */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<jp.ngt.rtm.block.tileentity.TileEntityDecoration>> DECORATION =
         BLOCK_ENTITY_TYPES.register("decoration", () -> BlockEntityType.Builder.of(
             jp.ngt.rtm.block.tileentity.TileEntityDecoration::new,
             RealTrainModUnofficialBlocks.DECORATION.get()).build(null));
 
-    /** 本家 electric: 信号変換器 */
+    /** electric: signalconvert */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<jp.ngt.rtm.electric.TileEntitySignalConverter>> SIGNAL_CONVERTER =
         BLOCK_ENTITY_TYPES.register("signal_converter", () -> BlockEntityType.Builder.of(
             jp.ngt.rtm.electric.TileEntitySignalConverter::new,
             RealTrainModUnofficialBlocks.SIGNAL_CONVERTER.get()).build(null));
 
-    /** SignalControllerMod (masa300) 移植: 信号制御器 */
+    /** SignalControllerMod (masa300) : signal */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<jp.masa.signalcontrollermod.TileEntitySignalController>> SIGNAL_CONTROLLER =
         BLOCK_ENTITY_TYPES.register("signal_controller", () -> BlockEntityType.Builder.of(
             jp.masa.signalcontrollermod.TileEntitySignalController::new,
             RealTrainModUnofficialBlocks.SIGNAL_CONTROLLER.get()).build(null));
 
-    /** 本家 TileEntitySlot (液体の吸込口)。 */
+    /** TileEntitySlot ( ) */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<jp.ngt.rtm.block.tileentity.TileEntitySlot>> SLOT =
         BLOCK_ENTITY_TYPES.register("slot", () -> BlockEntityType.Builder.of(
             jp.ngt.rtm.block.tileentity.TileEntitySlot::new,
             RealTrainModUnofficialBlocks.SLOT.get()).build(null));
-    /** 本家 TileEntityStation (駅コア)。 */
+    /** TileEntityStation (station ) */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<jp.ngt.rtm.block.tileentity.TileEntityStation>> STATION =
         BLOCK_ENTITY_TYPES.register("station_core", () -> BlockEntityType.Builder.of(
             jp.ngt.rtm.block.tileentity.TileEntityStation::new,
             RealTrainModUnofficialBlocks.STATION_CORE.get()).build(null));
-    /** 本家 TileEntityMovingMachine (移動装置)。 */
+    /** TileEntityMovingMachine (movement ) */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<jp.ngt.rtm.block.tileentity.TileEntityMovingMachine>> MOVING_MACHINE =
         BLOCK_ENTITY_TYPES.register("moving_machine", () -> BlockEntityType.Builder.of(
             jp.ngt.rtm.block.tileentity.TileEntityMovingMachine::new,

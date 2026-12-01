@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/** 本家 jp.ngt.rtm.entity.ai.EntityAIDrivingWithDiagra… */
+/** jp.ngt.rtm.entity.ai.EntityAIDrivingWithDiagra */
 public class DrivingWithDiagramGoal extends DrivingWithSignalGoal {
 
     private final List<TrainDiagram> diagram = new ArrayList<>();
@@ -70,7 +70,7 @@ public class DrivingWithDiagramGoal extends DrivingWithSignalGoal {
         this.diagram.add(new TrainDiagram(0, "finish", 0, 0, 0));
     }
 
-    /** 本家 ItemUtil.bookToStrings 相当: 本の全ページを行に分解。 */
+    /** ItemUtil.bookToStrings : */
     private static String[] bookToStrings(ItemStack book) {
         WritableBookContent content = book.get(DataComponents.WRITABLE_BOOK_CONTENT);
         if (content == null) {

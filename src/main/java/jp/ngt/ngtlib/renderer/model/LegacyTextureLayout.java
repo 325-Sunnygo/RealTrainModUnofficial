@@ -9,8 +9,22 @@ public final class LegacyTextureLayout {
     public static String resolve(String materialName, Map<String, String> textures) {
         if (textures == null) return null;
         // MQO permits faces without a Material chunk.
+        // 1. Exact match (most common case, fastest path)
         String value = materialName == null ? null : textures.get(materialName);
-        return value == null ? textures.get("default") : value;
+        if (value != null) return value;
+        
+        // 2. Case-insensitive match (RTM compatibility fallback)
+        if (materialName != null) {
+            String lc = materialName.toLowerCase(java.util.Locale.ROOT);
+            for (String key : textures.keySet()) {
+                if (key != null && key.toLowerCase(java.util.Locale.ROOT).equals(lc)) {
+                    return textures.get(key);
+                }
+            }
+        }
+        
+        // 3. Fallback to "default"
+        return textures.get("default");
     }
 
     public static TextureSet[] create(PolygonModel model, Map<String, String> textures) {

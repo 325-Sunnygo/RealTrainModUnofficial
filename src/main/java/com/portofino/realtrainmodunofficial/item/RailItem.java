@@ -31,7 +31,7 @@ public class RailItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (stack.get(RealTrainModUnofficialComponents.RAIL_PREVIEW_START.get()) != null) {
-            // コピー済み/調整済みレールは、空振り右クリックで選択UIへ戻さず、そのまま保持する。
+            // / rail right UI keep
             return InteractionResultHolder.pass(stack);
         }
 
@@ -50,7 +50,7 @@ public class RailItem extends Item {
             return InteractionResult.PASS;
         }
 
-        // 敷設済みのレールを右クリック → そのレールのモデルを、今このアイテムで選んでいる モデルに差し替…
+        // rail right → rail model item model …
         if (level.getBlockEntity(context.getClickedPos()) instanceof TileEntityLargeRailBase railBase) {
             TileEntityLargeRailCore core = railBase.getRailCore();
             if (core != null) {
@@ -61,11 +61,10 @@ public class RailItem extends Item {
             }
         }
 
-        // ★「コピーしたレールを貼り付ける」独自機能は本家に無く、RTMU 独自マーカー (MarkerBl…
+        // ★ rail feature original RTMU (MarkerBl…
         return InteractionResult.PASS;
     }
 
-    /** 敷設済みレールのモデル差し替え。 本家 ItemRail もレールを右クリックするとモデルをいじれ… */
     private static void changeRailModel(TileEntityLargeRailCore core, ItemStack stack, Player player) {
         String selectedId = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge
             .getSelectedModelId(stack);
@@ -77,13 +76,13 @@ public class RailItem extends Item {
         RailDefinition def = RailRegistry.getById(selectedId);
         String name = def != null ? def.getDisplayName() : selectedId;
 
-        // Original ItemRail applies the held item's complet…
+        // Legacy behavior.
         RailProperty next = jp.ngt.rtm.item.ItemRail.getProperty((Object)stack);
         if(next == null) return;
 
-        // 本家と同じ操作。素で重ね、シフトで差し替え。
+        // Legacy behavior.
         if (!player.isShiftKeyDown()) {
-            // 同じ線形に別モデルを重ねる (もう一度で解除)
+            // same model ( unregister)
             boolean had = core.subRails.stream()
                 .anyMatch(p -> p.railModel.equals(selectedId));
             core.addSubRail(next);
@@ -112,7 +111,7 @@ public class RailItem extends Item {
         }
     }
 
-    /** 本家 ItemRail.getItemStackDisplayName と同じ形。 */
+    /** ItemRail.getItemStackDisplayName same */
     @Override
     public net.minecraft.network.chat.Component getName(net.minecraft.world.item.ItemStack stack) {
         net.minecraft.network.chat.Component base = super.getName(stack);

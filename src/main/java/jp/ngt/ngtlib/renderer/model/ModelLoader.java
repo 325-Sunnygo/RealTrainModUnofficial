@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 本家 jp.ngt.ngtlib.renderer.model.ModelLoader のスクリプ… */
+/** jp.ngt.ngtlib.renderer.model.ModelLoader */
 public final class ModelLoader {
     private static final com.portofino.realtrainmodunofficial.util.ConfiguredModelCache<PolygonModel> CACHE =
         new com.portofino.realtrainmodunofficial.util.ConfiguredModelCache<>(ModelLoader::estimateMemoryBytes,model -> {});
@@ -29,7 +29,7 @@ public final class ModelLoader {
         return loadModel(resource, accuracy, new Object[0]);
     }
 
-    /** スクリプト形: ModelLoader.loadModel(resource, VecAccura… */
+    /** script : ModelLoader.loadModel(resource, VecAccura… */
     public static PolygonModel loadModel(Object resource, VecAccuracy accuracy, Object... options) {
         VecAccuracy precision=accuracy==null?VecAccuracy.MEDIUM:accuracy;
         int mode=drawMode(options);
@@ -58,7 +58,7 @@ public final class ModelLoader {
         });
     }
 
-    /** Original InputStream[] overload; */
+    /** InputStream[] overload; */
     public static PolygonModel loadModel(java.io.InputStream[] streams,String name,VecAccuracy accuracy,Object... options) {
         try {
             if(streams==null || streams.length==0 || streams[0]==null)throw new java.io.FileNotFoundException(name);
@@ -69,7 +69,7 @@ public final class ModelLoader {
         finally {if(streams!=null)for(var stream:streams)if(stream!=null)try {stream.close();}catch(IOException ignored) {}}
     }
 
-    /** MQO テキストから直接 (VehicleScriptRenderers が車体モデルグラフ生成に… */
+    /** MQO fromdirectly (VehicleScriptRenderers model generate … */
     public static PolygonModel parse(byte[] bytes, String name) throws IOException {
         return parse(bytes,name,VecAccuracy.MEDIUM,4);
     }
@@ -95,7 +95,7 @@ public final class ModelLoader {
         if (text == null)throw new ModelFormatException("Unreadable model archive: "+name);
         if(!text.contains("Metasequoia Document") || !text.contains("Eof"))throw new ModelFormatException("Invalid MQO document: "+name);
         MqoValidation.validate(text,name);
-        // ★書式の解釈は MqoReader だけが持つ ([[MqoReader]])。
+        // ★ MqoReader ([[MqoReader]])
         MqoReader.read(text, new MqoReader.Handler() {
             private GroupObject current;
             private int mirrorAxis = -1;
@@ -153,14 +153,14 @@ public final class ModelLoader {
                 }
             }
         });
-        // 本家 PolygonModel のコンストラクタは init の直後に calcVertexNor…
+        // Legacy behavior.
         for (GroupObject group : model.groupObjects) {
             group.calcVertexNormals(model.accuracy);
         }
         return model;
     }
 
-    /** 本家 MqoModel.parseFaceQuads は addVertex(3 - i, ...… */
+    /** MqoModel.parseFaceQuads addVertex(3 - i, ... */
     private static void addFace(GroupObject group,List<Vertex> verts,int count,int materialId,
                                 int[] vertexIndices,float[] uvs,VecAccuracy accuracy,int drawMode) {
         int[] order;

@@ -22,19 +22,19 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** RTM pack の buttonTexture を選択画面で再利用するための小さいキャッシュ。 */
+/** RTM pack buttonTexture reuse smallcache */
 public final class PackButtonTextureCache {
     public record ButtonTextureInfo(ResourceLocation location, int width, int height,
                                     int sourceX, int sourceY, int sourceWidth, int sourceHeight) {}
 
     private static final Map<String, ButtonTextureInfo> CACHE = new ConcurrentHashMap<>();
-    /** 表示解像度へニアレスト焼き直し済みテクスチャ (key = pack|path|WxH → loc… */
+    /** display texture (key = pack|path|WxH → loc… */
     private static final Map<String, ResourceLocation> SCALED = new ConcurrentHashMap<>();
 
     private PackButtonTextureCache() {
     }
 
-    /** 「このパスにボタンテクスチャは無い」ことを表す番兵。 */
+    /** path texture */
     private static final ButtonTextureInfo MISSING =
         new ButtonTextureInfo(null, 0, 0, 0, 0, 0, 0);
 
@@ -44,14 +44,14 @@ public final class PackButtonTextureCache {
         }
         String key = packName + "|" + texturePath;
         ButtonTextureInfo info = CACHE.computeIfAbsent(key, ignored -> load(packName, texturePath));
-        // 呼び出し側には「無い = null」で見せる (描画側は車両名の文字にフォールバックする)
+        // call = null (rendering vehicle )
         return info == MISSING ? null : info;
     }
 
     private static ButtonTextureInfo load(String packName, String texturePath) {
-        // 同梱アセット (assets/minecraft/...)。
+        // set (assets/minecraft/...)
         try {
-            // ResourceLocation は大文字不可 → 同梱側はファイル名ごと小文字化してある
+            // ResourceLocation → file
             ResourceLocation direct = ResourceLocation.withDefaultNamespace(
                 texturePath.toLowerCase(java.util.Locale.ROOT));
             var res = Minecraft.getInstance().getResourceManager().getResource(direct);
@@ -91,12 +91,12 @@ public final class PackButtonTextureCache {
         }
     }
 
-    /** テクスチャ欠落。紫黒チェッカーは描かず、欠落であることだけをキャッシュに残す。 */
+    /** texture cache */
     private static ButtonTextureInfo missingButtonInfo() {
         return MISSING;
     }
 
-    /** buttonTexture のソース矩形をニアレストで target サイズへ焼き直したテクスチャ… */
+    /** buttonTexture target size texture… */
     public static ResourceLocation getCrisp(String packName, String texturePath, int targetW, int targetH) {
         ButtonTextureInfo base = get(packName, texturePath);
         if (base == null) {
@@ -125,13 +125,13 @@ public final class PackButtonTextureCache {
                 result = loc;
             }
         } catch (Exception ignored) {
-            // 読み込み/生成不可なら素の location にフォールバック。
+            // load/generate location
         }
         SCALED.put(key, result);
         return result;
     }
 
-    /** #getCrisp の全画像版。 ニアレストで target へ焼き直す。 */
+    /** #getCrisp target */
     public static ResourceLocation getCrispFull(String packName, String texturePath, int targetW, int targetH) {
         ButtonTextureInfo base = get(packName, texturePath);
         if (base == null) {
@@ -164,7 +164,7 @@ public final class PackButtonTextureCache {
         return result;
     }
 
-    /** ソース矩形 (0,0)-(srcW,srcH) をニアレストで dstW×dstH に焼き直した新… */
+    /** (0,0)-(srcW,srcH) dstW×dstH … */
     private static NativeImage nearestScale(NativeImage src, int srcW, int srcH, int dstW, int dstH) {
         NativeImage out = new NativeImage(NativeImage.Format.RGBA, dstW, dstH, false);
         int sw = Math.max(1, srcW);
@@ -179,7 +179,7 @@ public final class PackButtonTextureCache {
         return out;
     }
 
-    /** 本家 RTM のボタンソース矩形。 本家は drawTexturedModalRect(x, y,… */
+    /** RTM drawTexturedModalRect(x, y, */
     private static int[] computeSourceRegion(int width, int height) {
         return new int[]{
             Math.max(1, Math.min(width, Math.round(width * 160.0F / 256.0F))),
@@ -187,7 +187,7 @@ public final class PackButtonTextureCache {
         };
     }
 
-    /** パックから buttonTexture の NativeImage を読み込む (登録しない)。 */
+    /** from buttonTexture NativeImage (register ) */
     public static NativeImage readImage(String packName, String texturePath) throws Exception {
         Path packPath = RailPackLoader.resolvePackPath(packName);
         NativeImage image = null;
@@ -209,11 +209,11 @@ public final class PackButtonTextureCache {
         );
         int width = image.getWidth();
         int height = image.getHeight();
-        // 本家と同じく 256px 空間の UV (0,0)-(160,32) = 左上 62.5% × 1…
+        // Legacy behavior.
         int[] region = computeSourceRegion(width, height);
         int srcW = region[0];
         int srcH = region[1];
-        // GUI ボタンはピクセル等倍で鮮明に見せたい。
+        // GUI
         DynamicTexture dynamicTexture =
             com.portofino.realtrainmodunofficial.client.render.DynamicTextureRegistry.register(location, image);
         if (dynamicTexture != null) {
@@ -223,7 +223,7 @@ public final class PackButtonTextureCache {
         return new ButtonTextureInfo(location, width, height, 0, 0, srcW, srcH);
     }
 
-    /** バインドして MIN/MAG フィルタを GL_NEAREST に固定 (にじみ防止)。 */
+    /** MIN/MAG filter GL_NEAREST ( ) */
     private static void forceNearestFilter(DynamicTexture texture) {
         try {
             com.mojang.blaze3d.systems.RenderSystem.bindTexture(texture.getId());
@@ -234,7 +234,7 @@ public final class PackButtonTextureCache {
                 org.lwjgl.opengl.GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL11.GL_TEXTURE_MAG_FILTER,
                 org.lwjgl.opengl.GL11.GL_NEAREST);
         } catch (Exception ignored) {
-            // 描画スレッド外など不可の場合は setFilter に委ねる。
+            // rendering outer etc. case setFilter
         }
     }
 
@@ -298,7 +298,7 @@ public final class PackButtonTextureCache {
     private static ZipEntry findEntry(ZipFile zipFile, String texturePath) {
         String normalized = normalize(texturePath).toLowerCase(Locale.ROOT);
         String leaf = normalized.substring(normalized.lastIndexOf('/') + 1);
-        // 1) フルパス一致を最優先。button_*.png が normal/ と new/ のように別…
+        // 1) path button_*.png normal/ new/ …
         ZipEntry byFullPath = zipFile.stream()
             .filter(entry -> !entry.isDirectory())
             .filter(entry -> {
@@ -312,7 +312,7 @@ public final class PackButtonTextureCache {
         if (byFullPath != null) {
             return byFullPath;
         }
-        // 2) フルパスで見つからないときだけ、最後の手段としてリーフ名一致にフォールバック。
+        // 2) path from last
         return zipFile.stream()
             .filter(entry -> !entry.isDirectory())
             .filter(entry -> {

@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-/** 本家 jp.ngt.rtm.render.BasicVehiclePartsRenderer (K… */
+/** jp.ngt.rtm.render.BasicVehiclePartsRenderer (K */
 @OnlyIn(Dist.CLIENT)
 public class BasicVehiclePartsRenderer extends VehiclePartsRenderer {
     private Parts body;

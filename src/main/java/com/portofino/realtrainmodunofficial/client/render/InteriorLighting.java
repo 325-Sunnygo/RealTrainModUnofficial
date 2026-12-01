@@ -4,12 +4,12 @@ import java.util.List;
 
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 
-/** 本家 RenderVehicleBase.preRenderBody → RenderUtil.e… */
+/** RenderVehicleBase.preRenderBody → RenderUtil.e */
 public final class InteriorLighting {
 
-    /** 本家 glLight の GL_DIFFUSE。 */
+    /** glLight GL_DIFFUSE */
     private static final float DIFFUSE = 0.7F;
-    /** 本家 glLight の GL_AMBIENT。 */
+    /** glLight GL_AMBIENT */
     private static final float AMBIENT = 0.2F;
 
     private static float[] positions = null;
@@ -47,7 +47,7 @@ public final class InteriorLighting {
         }
         positions = pos;
         if (rainbow) {
-            // 本家: hue = (int)(millis / 50 % 24000 * 15) % 360 /…
+            // Legacy behavior.
             float hue = (float) ((int) ((timeMillis / 50L % 24000L) * 15L) % 360) / 360.0F;
             float[] rgb = hueToRgb(hue);
             colorR = rgb[0];
@@ -79,7 +79,6 @@ public final class InteriorLighting {
         return colorB;
     }
 
-    /** 頂点 1 個分の明るさ係数。本家の GL ライティングと同じく ambient + diffuse… */
     public static float factor(float x, float y, float z, float nx, float ny, float nz) {
         float[] pos = positions;
         if (pos == null) {
@@ -103,7 +102,7 @@ public final class InteriorLighting {
         return sum;
     }
 
-    /** 本家 convertHueToRGB 相当 (彩度・明度 1 の HSV→RGB)。 */
+    /** convertHueToRGB ( 1 HSV→RGB) */
     private static float[] hueToRgb(float hue) {
         float h = (hue - (float) Math.floor(hue)) * 6.0F;
         int sector = (int) h;

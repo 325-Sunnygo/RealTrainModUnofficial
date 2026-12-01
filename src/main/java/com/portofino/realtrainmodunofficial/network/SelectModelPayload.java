@@ -14,7 +14,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** モデル選択画面 → サーバーの確定。 カスタム名 (State.Name) と色 (State.C… */
+/** model → server (State.Name) color (State.C… */
 public record SelectModelPayload(String modelId, String dataMapValue, String customName, int color,boolean autoSplit)
         implements CustomPacketPayload {
     public static final Type<SelectModelPayload> TYPE = new Type<>(
@@ -57,7 +57,7 @@ public record SelectModelPayload(String modelId, String dataMapValue, String cus
             String safeName = payload.customName() == null ? "" : payload.customName();
             int color = payload.color();
 
-            // 専用サーバー保険: アイテムのコンポーネントが同期・保持されなくても選択が効くよう、 サーバー側に…
+            // dedicatedserver : item sync keep server …
             com.portofino.realtrainmodunofficial.vehicle.ServerVehicleSelection.set(player.getUUID(), safeModelId);
 
             for (InteractionHand hand : InteractionHand.values()) {

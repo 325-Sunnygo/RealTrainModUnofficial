@@ -1,5 +1,6 @@
 package jp.ngt.rtm.block.decoration;
 
+import jp.ngt.ngtlib.io.NGTLog;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 
@@ -13,22 +14,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-/** 装飾ブロックのモデル置き場。本家 jp.ngt.rtm.block.decoration.Deco… */
 public final class DecorationStore {
     public static final DecorationStore INSTANCE = new DecorationStore();
 
     public static final String FILE_SUFFIX = ".json";
     public static final String SAVE_DIR = "ngt/rtm/decoration";
 
-    /** クライアント側 (描画・GUI が読む)。 */
+    /** client (rendering GUI ) */
     private final Map<String, DecorationModel> modelMap = new HashMap<>();
-    /** サーバー側。 */
+    /** server */
     private final Map<String, DecorationModel> serverModelMap = new HashMap<>();
 
     private DecorationStore() {
     }
 
-    /** S2C 同期パケットから。 */
+    /** S2C syncpacket from */
     public void setModel(String json) {
         try {
             DecorationModel model = DecorationModel.fromJson(json);
@@ -36,11 +36,11 @@ public final class DecorationStore {
                 this.modelMap.put(model.name, model);
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            NGTLog.debug("[DecorationStore] Sync failed", e);
         }
     }
 
-    /** C2S 登録パケットから (GUI の save)。 */
+    /** C2S registerpacket from (GUI save) */
     public void registerModel(String json, MinecraftServer server) {
         try {
             DecorationModel model = DecorationModel.fromJson(json);
@@ -48,14 +48,14 @@ public final class DecorationStore {
                 this.registerModel(model, server);
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            NGTLog.debug("[DecorationStore] Register parse failed", e);
         }
     }
 
     public void registerModel(DecorationModel model, MinecraftServer server) {
         this.serverModelMap.put(model.name, model);
         this.saveModel(model, server);
-        // 全クライアントへ配布
+        // client
         net.neoforged.neoforge.network.PacketDistributor.sendToAllPlayers(
             new com.portofino.realtrainmodunofficial.network.DecorationSyncPayload(model.toJson()));
     }
@@ -65,11 +65,11 @@ public final class DecorationStore {
             Path folder = this.getSaveFolder(server);
             Files.writeString(folder.resolve(model.name + FILE_SUFFIX), model.toJson());
         } catch (IOException e) {
-            e.printStackTrace();
+            NGTLog.debug("[DecorationStore] Save failed", e);
         }
     }
 
-    /** サーバー起動時。ワールドフォルダから全モデルを読む。 */
+    /** server world from model */
     public void loadModels(MinecraftServer server) {
         this.serverModelMap.clear();
         try {
@@ -81,17 +81,17 @@ public final class DecorationStore {
                         if (model != null && model.name != null) {
                             this.serverModelMap.put(model.name, model);
                         }
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                    }
+        } catch (Exception e) {
+            NGTLog.debug("[DecorationStore] Sync failed", e);
+        }
                 });
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            NGTLog.debug("[DecorationStore] Scan failed", e);
         }
     }
 
-    /** ログイン時: 手持ちの全モデルをこのプレイヤーへ送る。 */
+    /** log : model player */
     public void syncAllTo(net.minecraft.server.level.ServerPlayer player) {
         for (DecorationModel model : this.serverModelMap.values()) {
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
@@ -105,7 +105,7 @@ public final class DecorationStore {
         return folder;
     }
 
-    /** クライアント参照。無ければ既定モデル (本家と同じ)。 */
+    /** clientreference model ( same) */
     public DecorationModel getModel(String name) {
         DecorationModel model = this.modelMap.get(name);
         return model != null ? model : DecorationModel.DEFAULT_MODEL;

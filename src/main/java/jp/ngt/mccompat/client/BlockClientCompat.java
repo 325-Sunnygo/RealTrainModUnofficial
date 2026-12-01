@@ -18,7 +18,7 @@ public final class BlockClientCompat {
     private BlockClientCompat() {
     }
 
-    /** 42 は BakedModel のランダム選択を固定するための種 (どの quad でも spri… */
+    /** 42 BakedModel ( quad spri… */
     private static final long QUAD_RANDOM_SEED = 42L;
 
     @SuppressWarnings("deprecation")
@@ -31,7 +31,7 @@ public final class BlockClientCompat {
             if (mc == null) {
                 return fallback();
             }
-            // 1.7.10 の (block, meta) → 1.21 の BlockState (色メタは色…
+            // 1.7.10 (block, meta) → 1.21 BlockState (color color…
             BlockState state = jp.ngt.mccompat.init.Blocks.stateFor(b, meta);
             BlockModelShaper shaper = mc.getBlockRenderer().getBlockModelShaper();
             BakedModel model = shaper.getBlockModel(state);

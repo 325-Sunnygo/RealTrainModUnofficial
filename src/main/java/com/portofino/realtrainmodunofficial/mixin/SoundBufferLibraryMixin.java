@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.concurrent.CompletableFuture;
 
-/** レガシー音源パックのステレオ音をロード時にモノラルへ変換する (LegacyStereoDownm… */
+/** convert (LegacyStereoDownm… */
 @Mixin(SoundBufferLibrary.class)
 public abstract class SoundBufferLibraryMixin {
 

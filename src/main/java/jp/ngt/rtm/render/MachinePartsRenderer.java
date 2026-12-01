@@ -4,24 +4,24 @@ import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEnti
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCategory;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-/** 本家 jp.ngt.rtm.render.MachinePartsRenderer (KaizPa… */
+/** jp.ngt.rtm.render.MachinePartsRenderer (KaizPa */
 public class MachinePartsRenderer extends TileEntityPartsRenderer {
 
     public MachinePartsRenderer(String... par1) {
         super(par1);
     }
 
-    /** 本家: 踏切=barMoveCount/90 (0..1)、改札=通行可否 */
+    /** crossing=barMoveCount/90 (0..1) = */
     public float getMovingCount(Object tile) {
         if (tile instanceof InstalledObjectBlockEntity be) {
             if (be.getCategory() == InstalledObjectCategory.CROSSING) {
                 return (float) be.getBarMoveCount() / 90.0F;
             }
             if (be.getCategory() == InstalledObjectCategory.TICKET_GATE) {
-                // 本家 MachinePartsRenderer: canThrough ? 0 : 1 — 通れる…
+                // Legacy behavior.
                 return be.isTicketGateOpen() ? 0.0F : 1.0F;
             }
-            // 本家 MachinePartsRenderer: 転轍機は isActivated ? 1 : 0。
+            // Legacy behavior.
             if (be.getCategory() == InstalledObjectCategory.POINT) {
                 return be.isPointActivated() ? 1.0F : 0.0F;
             }
@@ -29,7 +29,7 @@ public class MachinePartsRenderer extends TileEntityPartsRenderer {
         return 0.0F;
     }
 
-    /** 本家: -1:OFF, 0 or 1:ON (踏切の交互点滅) / 照明は電源状態 */
+    /** 1:OFF, 0 or 1:ON (crossing ) / state */
     public int getLightState(Object tile) {
         if (tile instanceof InstalledObjectBlockEntity be) {
             if (be.getCategory() == InstalledObjectCategory.CROSSING) {
@@ -42,7 +42,7 @@ public class MachinePartsRenderer extends TileEntityPartsRenderer {
         return -1;
     }
 
-    /** 本家 MachinePartsRenderer.getLodState: 転轍機だけ move の… */
+    /** MachinePartsRenderer.getLodState: move */
     public int getLodState(Object tile) {
         if (tile instanceof InstalledObjectBlockEntity be
                 && be.getCategory() == InstalledObjectCategory.POINT) {
@@ -51,7 +51,7 @@ public class MachinePartsRenderer extends TileEntityPartsRenderer {
         return 0;
     }
 
-    /** BER 側で回転適用済みのため 0 (本家は TE の向きをここで返す) */
+    /** BER rotationapply for 0 ( TE return) */
     public float getPitch(Object tile) {
         return 0.0F;
     }
@@ -60,7 +60,7 @@ public class MachinePartsRenderer extends TileEntityPartsRenderer {
         return 0.0F;
     }
 
-    /** 本家getTick。 */
+    /** originalgetTick */
     public int getTick(Object tile) {
         markTimeAccessed();
         if (tile instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity io
@@ -70,7 +70,7 @@ public class MachinePartsRenderer extends TileEntityPartsRenderer {
         return 0;
     }
 
-    /** 本家rotateVec: 設置向きに応じてベクトルを回す。 */
+    /** originalrotateVec: */
     public static void rotateVec(jp.ngt.ngtlib.math.Vec3 vec, int dir, float pitch, float yaw) {
         switch (dir) {
             case 0 -> {
@@ -90,7 +90,7 @@ public class MachinePartsRenderer extends TileEntityPartsRenderer {
         }
     }
 
-    /** 本家 TileEntityPartsRenderer.getMetadata = 設置物のブロック… */
+    /** TileEntityPartsRenderer.getMetadata = block */
     @Override
     public int getMetadata(Object tile) {
         if (tile instanceof InstalledObjectBlockEntity) {
@@ -99,7 +99,6 @@ public class MachinePartsRenderer extends TileEntityPartsRenderer {
         return super.getMetadata(tile);
     }
 
-    /** 取付面 (本家 meta)。未設定の古い設置物は BER と同じく 1 (上向き=面回転なし) 扱… */
     private static int mountFaceOf(Object tile) {
         if (tile instanceof InstalledObjectBlockEntity be) {
             int face = be.getMountFace();
@@ -108,14 +107,14 @@ public class MachinePartsRenderer extends TileEntityPartsRenderer {
         return 0;
     }
 
-    /** 本家getNormal: 機器の向きベクトル。 */
+    /** originalgetNormal: */
     public jp.ngt.ngtlib.math.Vec3 getNormal(Object tile, float x, float y, float z, float pitch, float yaw) {
         jp.ngt.ngtlib.math.Vec3 vec = new jp.ngt.ngtlib.math.Vec3(x, y, z);
         rotateVec(vec, mountFaceOf(tile), pitch, yaw);
         return vec;
     }
 
-    /** 本家getLightPos: 機器のライト位置(ワールド座標)。 */
+    /** originalgetLightPos: position(worldcoordinates) */
     public double[] getLightPos(Object tile, float x, float y, float z, float pitch, float yaw) {
         if (!(tile instanceof BlockEntity be)) {
             return new double[3];

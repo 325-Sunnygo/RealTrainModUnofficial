@@ -6,7 +6,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** 本家 jp.ngt.ngtlib.block.BlockSet の 1.21 版。 */
+/** jp.ngt.ngtlib.block.BlockSet 1.21 */
 public class BlockSet {
     public static final BlockSet AIR = new BlockSet(Blocks.AIR, 0);
 
@@ -16,7 +16,7 @@ public class BlockSet {
     public final Block block;
     public final byte metadata;
     public final CompoundTag nbt;
-    /** Remaster 拡張: 実際に設置する状態 */
+    /** Remaster : state */
     public final BlockState state;
 
     public BlockSet(Block block, int meta) {
@@ -50,7 +50,7 @@ public class BlockSet {
         return this.state;
     }
 
-    /** 本家 asKey: 座標を落とした比較用インスタンス (y=-1 が「座標なし」の印)。 */
+    /** asKey: coordinates forinstance (y=-1 coordinates ) */
     public BlockSet asKey() {
         return new BlockSet(0, -1, 0, this.block, this.metadata, this.nbt, this.state);
     }
@@ -59,17 +59,17 @@ public class BlockSet {
         return this.nbt != null;
     }
 
-    /** 本家 setNBT: NBT を差し替えた新しい BlockSet を返す (自身は変えない)。 */
+    /** setNBT: NBT new BlockSet return ( ) */
     public BlockSet setNBT(CompoundTag nbt) {
         return new BlockSet(this.x, this.y, this.z, this.block, this.metadata, nbt, this.state);
     }
 
-    /** 本家 BlockSet.writeToNBT。 */
+    /** BlockSet.writeToNBT */
     public jp.ngt.mccompat.nbt.NBTTagCompound writeToNBT() {
         return new jp.ngt.mccompat.nbt.NBTTagCompound(writeToVanillaNBT());
     }
 
-    /** Java 側で実タグが要るとき用。 */
+    /** Java tag for */
     public CompoundTag writeToVanillaNBT() {
         CompoundTag tag = new CompoundTag();
         tag.putInt("X", this.x);

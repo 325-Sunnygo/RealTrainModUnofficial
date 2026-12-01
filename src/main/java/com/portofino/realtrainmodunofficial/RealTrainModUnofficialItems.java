@@ -25,7 +25,7 @@ public class RealTrainModUnofficialItems {
     public static final DeferredItem<InstalledObjectItem> CROSSING_GATE_ITEM = ITEMS.register(
         "crossing_gate", () -> new InstalledObjectItem(InstalledObjectCategory.CROSSING)
     );
-    // 以下の RTMU オリジナル機能はユーザー要望により完全削除: 受信機(signal_receiv…
+    // or less RTMU feature by delete: receive (signal_receiv…
     public static final DeferredItem<MarkerItem> MARKER_ITEM = ITEMS.register(
         "marker", () -> new MarkerItem(jp.ngt.rtm.rail.RTMRailBlocks.MARKER.get(), false)
     );
@@ -38,7 +38,7 @@ public class RealTrainModUnofficialItems {
     public static final DeferredItem<RailItem> RAIL_ITEM = ITEMS.register(
         "rail", RailItem::new
     );
-    /** 本家 ItemTrain のメタ 0-3/127 を、1.21 ではアイテム 5 つに分ける。 */
+    /** ItemTrain 0-3/127 1.21 item 5 */
     public static final DeferredItem<TrainItem> TRAIN_DIESEL_ITEM = ITEMS.register(
         "diesel_train", () -> new TrainItem(TrainItem.Category.DIESEL)
     );
@@ -54,19 +54,19 @@ public class RealTrainModUnofficialItems {
     public static final DeferredItem<TrainItem> TRAIN_ITEM = ITEMS.register(
         "train", () -> new TrainItem(TrainItem.Category.ELECTRIC)
     );
-    // 試験用車両(test_train)は本家 ItemTrain のメタ127として復活 (ユーザー確…
+    // forvehicle(test_train) original ItemTrain 127 ( …
     public static final DeferredItem<CarItem> CAR_ITEM = ITEMS.register(
         "car", CarItem::new
     );
-    // 本家 itemMotorman (運転士)。
+    // Legacy behavior.
     public static final DeferredItem<com.portofino.realtrainmodunofficial.item.MotormanItem> MOTORMAN_ITEM = ITEMS.register(
         "motorman", com.portofino.realtrainmodunofficial.item.MotormanItem::new
     );
     public static final DeferredItem<IcCardItem> IC_CARD_ITEM = ITEMS.register(
         "ic_card", IcCardItem::new
     );
-    // MCTE 互換ミニチュア (最低限: ブロック範囲キャプチャ。NGTO Builder が使用)
-    /** ペインター (neo mcte)。 */
+    // MCTE compatibility ( : blockrange NGTO Builder use)
+    /** (neo mcte) */
     public static final DeferredItem<com.portofino.realtrainmodunofficial.item.PainterItem> PAINTER_ITEM = ITEMS.register(
         "painter", com.portofino.realtrainmodunofficial.item.PainterItem::new
     );
@@ -78,18 +78,18 @@ public class RealTrainModUnofficialItems {
     public static final DeferredItem<CrowbarItem> CROWBAR_ITEM = ITEMS.register(
         "crowbar", CrowbarItem::new
     );
-    // 本家 ItemWrench 忠実移植版 (旧 WrenchItem はレガシー系の参照維持のため残…
+    // Legacy behavior.
     public static final DeferredItem<RtmWrenchItem> WRENCH_ITEM = ITEMS.register(
         "wrench", RtmWrenchItem::new
     );
     public static final DeferredItem<WireItem> WIRE_ITEM = ITEMS.register(
         "wire", WireItem::new
     );
-    // 照明(light): 本家RTM の照明アイテム。
+    // (light): original RTM item
     public static final DeferredItem<InstalledObjectItem> LIGHT_ITEM = ITEMS.register(
         "light", () -> new InstalledObjectItem(InstalledObjectCategory.LIGHT)
     );
-    // 看板(signboard): 本家RTM の看板アイテム。
+    // (signboard): original RTM item
     public static final DeferredItem<InstalledObjectItem> SIGNBOARD_ITEM = ITEMS.register(
         "signboard", () -> new InstalledObjectItem(InstalledObjectCategory.SIGNBOARD)
     );
@@ -102,7 +102,7 @@ public class RealTrainModUnofficialItems {
     public static final DeferredItem<InstalledObjectItem> SIGNAL_ITEM = ITEMS.register(
         "signal", () -> new InstalledObjectItem(InstalledObjectCategory.SIGNAL)
     );
-    // 列車検知器(train_detector): 本家 RTM の列車検知器 (EntityTrain…
+    // train (train_detector): original RTM train (EntityTrain…
     public static final DeferredItem<InstalledObjectItem> TRAIN_DETECTOR_ITEM = ITEMS.register(
         "train_detector", () -> new InstalledObjectItem(InstalledObjectCategory.TRAIN_DETECTOR)
     );
@@ -118,37 +118,37 @@ public class RealTrainModUnofficialItems {
     public static final DeferredItem<InstalledObjectItem> SPEAKER_ITEM = ITEMS.register(
         "speaker", () -> new InstalledObjectItem(InstalledObjectCategory.SPEAKER)
     );
-    // 本家 electric: 入力/出力コネクタ (配線網⇔レッドストーン)
+    // Legacy behavior.
     public static final DeferredItem<InstalledObjectItem> CONNECTOR_INPUT_ITEM = ITEMS.register(
         "connector_input", () -> new InstalledObjectItem(InstalledObjectCategory.CONNECTOR_INPUT)
     );
     public static final DeferredItem<InstalledObjectItem> CONNECTOR_OUTPUT_ITEM = ITEMS.register(
         "connector_output", () -> new InstalledObjectItem(InstalledObjectCategory.CONNECTOR_OUTPUT)
     );
-    // 本家 electric: 信号変換器
-    /** 本家 signalConverter メタ 0 (RS入力)。 */
+    // Legacy behavior.
+    /** signalConverter 0 (RSinput) */
     public static final DeferredItem<com.portofino.realtrainmodunofficial.item.SignalConverterItem> SIGNAL_CONVERTER_ITEM = ITEMS.register(
         "signal_converter", () -> new com.portofino.realtrainmodunofficial.item.SignalConverterItem(0)
     );
-    /** 本家 signalConverter メタ 1 (RS出力)。 */
+    /** signalConverter 1 (RSoutput) */
     public static final DeferredItem<com.portofino.realtrainmodunofficial.item.SignalConverterItem> SIGNAL_CONVERTER_RS_ITEM = ITEMS.register(
         "signal_converter_rs", () -> new com.portofino.realtrainmodunofficial.item.SignalConverterItem(1)
     );
-    /** 本家 signalConverter メタ 2 (インクリメント)。 */
+    /** signalConverter 2 ( ) */
     public static final DeferredItem<com.portofino.realtrainmodunofficial.item.SignalConverterItem> SIGNAL_CONVERTER_INC_ITEM = ITEMS.register(
         "signal_converter_increment", () -> new com.portofino.realtrainmodunofficial.item.SignalConverterItem(2)
     );
-    /** 本家 signalConverter メタ 3 (デクリメント)。 */
+    /** signalConverter 3 ( ) */
     public static final DeferredItem<com.portofino.realtrainmodunofficial.item.SignalConverterItem> SIGNAL_CONVERTER_DEC_ITEM = ITEMS.register(
         "signal_converter_decrement", () -> new com.portofino.realtrainmodunofficial.item.SignalConverterItem(3)
     );
 
-    /** 本家 signalConverter メタ 4 (無線)。チャンネル一致の変換機同士で信号を飛ばす。 */
+    /** signalConverter 4 ( ) convert signal */
     public static final DeferredItem<com.portofino.realtrainmodunofficial.item.SignalConverterItem> SIGNAL_CONVERTER_WIRELESS_ITEM = ITEMS.register(
         "signal_converter_wireless", () -> new com.portofino.realtrainmodunofficial.item.SignalConverterItem(4)
     );
 
-    // SignalControllerMod (masa300) 移植: 信号制御器 + 位置設定ツール…
+    // SignalControllerMod (masa300) : signal + positionset …
     public static final DeferredItem<net.minecraft.world.item.BlockItem> SIGNAL_CONTROLLER_ITEM = ITEMS.register(
         "signal_controller", () -> new net.minecraft.world.item.BlockItem(
             RealTrainModUnofficialBlocks.SIGNAL_CONTROLLER.get(), new net.minecraft.world.item.Item.Properties())
@@ -160,28 +160,28 @@ public class RealTrainModUnofficialItems {
         "pos_setting_tool_1", () -> new jp.masa.signalcontrollermod.ItemPosSettingTool(1)
     );
 
-    // ---- 本家 ItemInstalledObject のうち未移植だった設置物 ---- 本家…
+    // ---- original ItemInstalledObject ---- original…
     public static final DeferredItem<InstalledObjectItem> FLUORESCENT_ITEM = ITEMS.register(
         "fluorescent", () -> new InstalledObjectItem(InstalledObjectCategory.FLUORESCENT)
     );
-    // 本家 installed_object meta 6: 標識 (BlockRailroadSign…
+    // Legacy behavior.
     public static final DeferredItem<InstalledObjectItem> RAILROAD_SIGN_ITEM = ITEMS.register(
         "railroad_sign", () -> new InstalledObjectItem(InstalledObjectCategory.RAILROAD_SIGN)
     );
-    // 本家 installed_object meta 13: 車止め (EntityBumpingPo…
+    // Legacy behavior.
     public static final DeferredItem<InstalledObjectItem> BUMPING_POST_ITEM = ITEMS.register(
         "bumping_post", () -> new InstalledObjectItem(InstalledObjectCategory.BUMPING_POST)
     );
-    // 本家 installed_object meta 16: 転轍機 (BlockPoint)。
+    // Legacy behavior.
     public static final DeferredItem<InstalledObjectItem> POINT_MACHINE_ITEM = ITEMS.register(
         "point_machine", () -> new InstalledObjectItem(InstalledObjectCategory.POINT)
     );
-    // 本家 installed_object meta 18: 券売機 (BlockTicketVend…
+    // Legacy behavior.
     public static final DeferredItem<InstalledObjectItem> TICKET_VENDOR_ITEM = ITEMS.register(
         "ticket_vendor", () -> new InstalledObjectItem(InstalledObjectCategory.TICKET_VENDOR)
     );
 
-    /** カテゴリに対応する設置物アイテム。中ボタン(ピックブロック)で設置済みの照明/信号/碍子/架線柱な… */
+    /** category support item ( block) /signal/ /catenary … */
     public static net.minecraft.world.item.Item getInstalledObjectItem(InstalledObjectCategory category) {
         if (category == null) {
             return null;
@@ -213,11 +213,11 @@ public class RealTrainModUnofficialItems {
             default -> null;
         };
     }
-    // 本家 ItemCamera: 撮り鉄用カメラ (望遠 / 被写界深度 / 流し撮り / 列車追尾A…
+    // Legacy behavior.
     public static final DeferredItem<com.portofino.realtrainmodunofficial.item.CameraItem> CAMERA_ITEM = ITEMS.register(
         "camera", com.portofino.realtrainmodunofficial.item.CameraItem::new
     );
-    // 本家 ItemTicket: 券売機が発券し改札が消費する。切符=1回, 回数券=11回。
+    // Legacy behavior.
     public static final DeferredItem<com.portofino.realtrainmodunofficial.item.TicketItem> TICKET_ITEM = ITEMS.register(
         "ticket", () -> new com.portofino.realtrainmodunofficial.item.TicketItem(1)
     );
@@ -227,7 +227,7 @@ public class RealTrainModUnofficialItems {
 
     // ─────────────────────────────────────────────────…
 
-    /** 本家 nvd: 暗視装置 (頭防具)。 */
+    /** nvd: ( ) */
     public static final DeferredItem<jp.ngt.rtm.item.ItemNVD> NVD_ITEM = ITEMS.register(
         "nvd", jp.ngt.rtm.item.ItemNVD::new
     );
@@ -249,7 +249,7 @@ public class RealTrainModUnofficialItems {
     public static final DeferredItem<jp.ngt.rtm.item.ItemGun> AMR_ITEM = ITEMS.register(
         "amr", () -> new jp.ngt.rtm.item.ItemGun(jp.ngt.rtm.item.ItemGun.GunType.amr)
     );
-    /** 本家 money: メタ 0〜8 の 9 種。 */
+    /** money: 0 8 9 */
     public static final java.util.Map<Integer, DeferredItem<jp.ngt.rtm.item.ItemMoney>> MONEY_ITEMS =
         new java.util.LinkedHashMap<>();
     static {
@@ -276,7 +276,7 @@ public class RealTrainModUnofficialItems {
     public static final DeferredItem<jp.ngt.rtm.item.ItemMagazine> MAGAZINE_AMR_ITEM = ITEMS.register(
         "magazine_amr", () -> new jp.ngt.rtm.item.ItemMagazine(jp.ngt.rtm.item.ItemGun.GunType.amr)
     );
-    /** 本家 bullet: 弾種 × (弾薬/弾/薬莢) を 1 アイテム + variant で出す。 */
+    /** bullet: × ( / / ) 1 item + variant */
     public static final DeferredItem<jp.ngt.rtm.item.ItemAmmunition> BULLET_ITEM = ITEMS.register(
         "bullet", jp.ngt.rtm.item.ItemAmmunition::new
     );
@@ -294,7 +294,7 @@ public class RealTrainModUnofficialItems {
     public static final DeferredItem<jp.ngt.rtm.item.ItemBellows> BELLOWS_ITEM = ITEMS.register(
         "bellows", jp.ngt.rtm.item.ItemBellows::new
     );
-    /** 本家 ingot_steel: ただの素材アイテム。 */
+    /** ingot_steel: item */
     public static final DeferredItem<net.minecraft.world.item.Item> INGOT_STEEL_ITEM = ITEMS.register(
         "ingot_steel", () -> new net.minecraft.world.item.Item(new net.minecraft.world.item.Item.Properties())
     );
@@ -317,14 +317,14 @@ public class RealTrainModUnofficialItems {
         "hot_stove_brick", () -> new net.minecraft.world.item.BlockItem(
             RealTrainModUnofficialBlocks.HOT_STOVE_BRICK.get(), new net.minecraft.world.item.Item.Properties())
     );
-    /** 本家もタブには出さない (溶けた金属が冷えて生まれるブロック)。 */
+    /** ( block) */
     public static final DeferredItem<net.minecraft.world.item.BlockItem> STEEL_SLAB_ITEM = ITEMS.register(
         "steel_slab", () -> new net.minecraft.world.item.BlockItem(
             RealTrainModUnofficialBlocks.STEEL_SLAB.get(), new net.minecraft.world.item.Item.Properties())
     );
     // ─────────────────────────────────────────────────…
 
-    /** 本家 material: メタ 0/1/2/3/4/8 の部品 6 種。 */
+    /** material: 0/1/2/3/4/8 6 */
     public static final java.util.Map<Integer, DeferredItem<jp.ngt.rtm.item.ItemMaterial>> MATERIAL_ITEMS =
         new java.util.LinkedHashMap<>();
     static {
@@ -335,49 +335,49 @@ public class RealTrainModUnofficialItems {
         MATERIAL_ITEMS.put(4, ITEMS.register("material_powder", () -> new jp.ngt.rtm.item.ItemMaterial(4)));
         MATERIAL_ITEMS.put(8, ITEMS.register("material_sheet_steel", () -> new jp.ngt.rtm.item.ItemMaterial(8)));
     }
-    /** 本家 bogie: 台車 (クラフト材料)。 */
+    /** bogie: bogie ( ) */
     public static final DeferredItem<jp.ngt.rtm.item.ItemBogie> BOGIE_ITEM = ITEMS.register(
         "bogie", jp.ngt.rtm.item.ItemBogie::new
     );
-    /** 本家 iron_pillar: 鉄柱 (登れる)。 */
+    /** iron_pillar: ( ) */
     public static final DeferredItem<net.minecraft.world.item.BlockItem> IRON_PILLAR_ITEM = ITEMS.register(
         "iron_pillar", () -> new net.minecraft.world.item.BlockItem(
             RealTrainModUnofficialBlocks.IRON_PILLAR.get(), new net.minecraft.world.item.Item.Properties())
     );
-    /** 本家 installedObject の PLANT(1)。 */
+    /** installedObject PLANT(1) */
     public static final DeferredItem<InstalledObjectItem> PLANT_ITEM = ITEMS.register(
         "plant", () -> new InstalledObjectItem(InstalledObjectCategory.PLANT)
     );
-    /** 本家 installedObject の STAIR(21)。 */
+    /** installedObject STAIR(21) */
     public static final DeferredItem<InstalledObjectItem> STAIR_ITEM = ITEMS.register(
         "stair", () -> new InstalledObjectItem(InstalledObjectCategory.STAIR)
     );
-    /** 本家 installedObject の SCAFFOLD(22)。 */
+    /** installedObject SCAFFOLD(22) */
     public static final DeferredItem<InstalledObjectItem> SCAFFOLD_ITEM = ITEMS.register(
         "scaffold", () -> new InstalledObjectItem(InstalledObjectCategory.SCAFFOLD)
     );
-    /** 本家 installedObject の FLAG(20)。 */
+    /** installedObject FLAG(20) */
     public static final DeferredItem<InstalledObjectItem> FLAG_ITEM = ITEMS.register(
         "flag", () -> new InstalledObjectItem(InstalledObjectCategory.FLAG)
     );
-    /** 本家 installedObject の MECHANISM(24)。 */
+    /** installedObject MECHANISM(24) */
     public static final DeferredItem<InstalledObjectItem> MECHANISM_ITEM = ITEMS.register(
         "mechanism", () -> new InstalledObjectItem(InstalledObjectCategory.MECHANISM)
     );
-    /** 本家 station_core: 駅コア。 */
+    /** station_core: station */
     public static final DeferredItem<net.minecraft.world.item.BlockItem> STATION_CORE_ITEM = ITEMS.register(
         "station_core", () -> new net.minecraft.world.item.BlockItem(
             RealTrainModUnofficialBlocks.STATION_CORE.get(), new net.minecraft.world.item.Item.Properties())
     );
-    /** 本家 item_cargo: メタ 0=コンテナ / 1=火砲 / 2=貨物用枕木。 */
+    /** item_cargo: 0= / 1= / 2= for */
     public static final DeferredItem<jp.ngt.rtm.item.ItemCargo> ITEM_CARGO = ITEMS.register(
         "item_cargo", jp.ngt.rtm.item.ItemCargo::new
     );
-    /** 本家 framework: 鉄骨 (IronFrame01 を置く。 */
+    /** framework: (IronFrame01 */
     public static final DeferredItem<com.portofino.realtrainmodunofficial.item.FrameworkItem> FRAMEWORK_ITEM = ITEMS.register(
         "framework", com.portofino.realtrainmodunofficial.item.FrameworkItem::new
     );
-    /** 本家 item_decoration: 装飾ブロック (registerItemModel は "… */
+    /** item_decoration: block (registerItemModel " */
     public static final DeferredItem<jp.ngt.rtm.item.ItemDecoration> ITEM_DECORATION = ITEMS.register(
         "item_decoration", jp.ngt.rtm.item.ItemDecoration::new
     );
@@ -397,7 +397,7 @@ public class RealTrainModUnofficialItems {
         "brick_slab", () -> new net.minecraft.world.item.BlockItem(
             RealTrainModUnofficialBlocks.BRICK_SLAB.get(), new net.minecraft.world.item.Item.Properties())
     );
-    /** 本家 item_motorman メタ 1: モデル付き NPC (運転士はメタ 0 = MOTO… */
+    /** item_motorman 1: model NPC (driving 0 = MOTO */
     public static final DeferredItem<com.portofino.realtrainmodunofficial.item.NpcItem> NPC_ITEM = ITEMS.register(
         "npc", com.portofino.realtrainmodunofficial.item.NpcItem::new
     );

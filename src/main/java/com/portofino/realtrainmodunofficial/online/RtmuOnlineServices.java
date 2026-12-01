@@ -11,22 +11,22 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 
-/** RTMU のオンライン連携 (クライアント専用・起動時に1回、バックグラウンドで実行)。 */
+/** RTMU (clientdedicated 1 execute) */
 public final class RtmuOnlineServices {
 
     private RtmuOnlineServices() {
     }
 
-    /** GitHub リポジトリ (最新リリースの取得先)。 */
+    /** GitHub ( get ) */
     private static final String GITHUB_LATEST_API =
             "https://api.github.com/repos/325-Sunnygo/RealTrainModUnofficial/releases/latest";
 
-    // --- 結果 (バックグラウンドスレッドが書き、描画/イベントスレッドが読む) ---
+    // --- result ( rendering/ ) ---
     private static volatile String updateLatestVersion; // 新しいバージョンがある時のみ非null
     private static volatile String updateUrl = "https://github.com/325-Sunnygo/RealTrainModUnofficial/releases";
     private static volatile boolean started;
 
-    /** クライアントセットアップから 1 回呼ぶ。ネットワークはバックグラウンドで行う。 */
+    /** clientset from 1 call */
     public static void init() {
         if (started || !jp.ngt.rtm.RTMConfig.versionCheck) {
             return;
@@ -38,7 +38,7 @@ public final class RtmuOnlineServices {
         t.start();
     }
 
-    /** 新しいバージョンがあるか。あればバージョン文字列、なければ null。 */
+    /** new string null */
     public static String getUpdateLatestVersion() {
         return jp.ngt.rtm.RTMConfig.versionCheck?updateLatestVersion:null;
     }
@@ -91,7 +91,7 @@ public final class RtmuOnlineServices {
         }
     }
 
-    /** 先頭の v や空白を除き、数字とドット以外で打ち切る ("v1.0.7-beta" → "1.0.… */
+    /** v count outer ("v1.0.7-beta" → "1.0.… */
     private static String normalizeVersion(String v) {
         if (v == null) {
             return "";
@@ -112,7 +112,7 @@ public final class RtmuOnlineServices {
         return sb.toString();
     }
 
-    /** "1.0.7" 形式の数値セグメント比較。a>b なら正。 */
+    /** "1.0.7" numeric a>b */
     private static int compareVersions(String a, String b) {
         String[] as = a.split("\\.");
         String[] bs = b.split("\\.");

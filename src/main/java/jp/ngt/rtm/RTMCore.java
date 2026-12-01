@@ -1,16 +1,16 @@
 package jp.ngt.rtm;
 
-/** 本家 jp.ngt.rtm.RTMCore の段階的移植。 */
+/** jp.ngt.rtm.RTMCore */
 @SuppressWarnings("unused")
 public final class RTMCore {
     public static final String MODID = "RTM";
     public static final String NAME = "RealTrainMod";
     public static final String VERSION = "1.7.10.41 KaizPatchX/remaster-1.21.1";
 
-    /** 本家 RTMCore.proxy (CommonProxy/ClientProxy)。 */
+    /** RTMCore.proxy (CommonProxy/ClientProxy) */
     public static final RTMProxy proxy = new RTMProxy();
 
-    /** 運転操作のキー種別 (スクリプトがキー入力で分岐する)。 */
+    /** driving key (script keyinput ) */
     public static final byte KEY_Forward = 0;
     public static final byte KEY_Back = 1;
     public static final byte KEY_Horn = 2;
@@ -24,18 +24,18 @@ public final class RTMCore {
     public static final byte KEY_SNEAK = 10;
     public static final byte KEY_EB = 11;
 
-    /** 権限チェック用のアクション名。 */
+    /** for */
     public static final String EDIT_VEHICLE = "editVehicle";
     public static final String EDIT_RAIL = "editRail";
     public static final String DRIVE_TRAIN = "driveTrain";
     public static final String CHANGE_MODEL = "changeModel";
     public static final String EDIT_ORNAMENT = "editOrnament";
 
-    /** 分割送信のパケット単位 (本家のモデルパック配信で使用)。 */
+    /** send packet ( model use) */
     public static final int PacketSize = 512;
     public static final int ATOMIC_BOM_META = 2;
 
-    // GUI ID。本家は起動時に連番で振る。参照だけするスクリプトのため同順で固定値を置く
+    // GUI ID original reference script for value
     public static short guiIdSelectEntityModel = 0;
     public static short guiIdSelectTileEntityModel = 1;
     public static short guiIdSelectItemModel = 2;

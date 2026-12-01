@@ -2,7 +2,7 @@ package jp.ngt.rtm.entity.train.util;
 
 import java.util.Arrays;
 
-/** 本家 jp.ngt.rtm.entity.train.util.EnumNotch の忠実移植。 */
+/** jp.ngt.rtm.entity.train.util.EnumNotch */
 public enum EnumNotch {
     accelerate_5(5, 1.80F, 0.002F),
     accelerate_4(4, 1.44F, 0.002F),

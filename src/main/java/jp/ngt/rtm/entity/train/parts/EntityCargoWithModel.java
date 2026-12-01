@@ -12,7 +12,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
-/** モデルを選べる貨物の基底。本家 EntityCargoWithModel の移植。 */
+/** model EntityCargoWithModel */
 public abstract class EntityCargoWithModel extends EntityCargo {
     private static final EntityDataAccessor<String> MODEL_ID =
         SynchedEntityData.defineId(EntityCargoWithModel.class, EntityDataSerializers.STRING);
@@ -35,7 +35,7 @@ public abstract class EntityCargoWithModel extends EntityCargo {
         this.entityData.set(MODEL_ID, id == null ? "" : id);
     }
 
-    /** 選ばれているモデル。未設定なら先頭 (本家も既定を返す)。 */
+    /** model set ( return) */
     public CargoDefinition getDefinition() {
         CargoDefinition def = CargoRegistry.getById(this.getModelId());
         return def != null ? def : CargoRegistry.getDefault(this.getKind());
@@ -53,7 +53,7 @@ public abstract class EntityCargoWithModel extends EntityCargo {
         nbt.putString("ModelId", this.getModelId());
     }
 
-    /** 本家: スニーク右クリックでモデル選択画面。 */
+    /** right model */
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
         if (player.isShiftKeyDown()) {

@@ -2,7 +2,7 @@ package jp.ngt.ngtlib.renderer;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 
-/** 1.7.10/1.12 の net.minecraft.client.renderer.OpenG… */
+/** 1.7.10/1.12 net.minecraft.client.renderer.OpenG… */
 public final class OpenGlHelperCompat {
 
     private OpenGlHelperCompat() {
@@ -13,7 +13,7 @@ public final class OpenGlHelperCompat {
         LegacyRenderState.current().blendSeparate(srcRgb,dstRgb,srcAlpha,dstAlpha);
     }
 
-    /** func_148824_a = glBlendFunc の後始末 (既定へ戻す)。 */
+    /** func_148824_a = glBlendFunc rear ( return) */
     public static void func_148824_a() {
         LegacyRenderState.current().blendSeparate(770,771,1,0);
     }

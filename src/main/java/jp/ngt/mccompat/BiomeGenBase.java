@@ -4,7 +4,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biomes;
 
-/** 1.7.10 net.minecraft.world.biome.BiomeGenBase のスク… */
+/** 1.7.10 net.minecraft.world.biome.BiomeGenBase … */
 public final class BiomeGenBase {
     private BiomeGenBase() {
     }
@@ -14,7 +14,7 @@ public final class BiomeGenBase {
     /** icePlains (1.7.10 biomeID=12) */
     public static final LegacyBiome field_76774_n = new LegacyBiome(12);
 
-    /** 1.7.10 BiomeGenBase のスクリプト互換 (field_76756_M = bio… */
+    /** 1.7.10 BiomeGenBase scriptcompatibility (field_76756_M = bio… */
     public static final class LegacyBiome {
         /** biomeID */
         public final int field_76756_M;
@@ -24,7 +24,7 @@ public final class BiomeGenBase {
         }
     }
 
-    /** 1.21 のバイオーム → 1.7.10 の biomeID。未知は plains(1)。 */
+    /** 1.21 → 1.7.10 biomeID plains(1) */
     public static int idOf(Holder<net.minecraft.world.level.biome.Biome> biome) {
         if (biome == null) {
             return 1;
@@ -36,7 +36,7 @@ public final class BiomeGenBase {
         return 1;
     }
 
-    /** 1.7.10 の biomeID → 1.21 のバイオーム。未知は plains。 */
+    /** 1.7.10 biomeID → 1.21 plains */
     public static ResourceKey<net.minecraft.world.level.biome.Biome> keyOf(int id) {
         return id == 12 ? Biomes.SNOWY_PLAINS : Biomes.PLAINS;
     }

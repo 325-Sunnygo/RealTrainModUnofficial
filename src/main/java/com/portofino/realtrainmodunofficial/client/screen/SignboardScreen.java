@@ -23,10 +23,10 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 本家 GuiSignboard の 1.21.1 移植。看板を素手で右クリックすると開く。 */
+/** GuiSignboard 1.21.1 right */
 public class SignboardScreen extends Screen {
     private static final int PANEL_W = 130;
-    /** 掴み判定の太さ(px)。 */
+    /** check (px) */
     private static final float GRAB = 3.0F;
     private static final int COLOR_ON = 0xFFFFFF;
     private static final int COLOR_OFF = 0xA0A0A0;
@@ -52,23 +52,23 @@ public class SignboardScreen extends Screen {
     private EditBox fieldAnimeSpeed;
     private EditBox fieldStation;
 
-    /** 編集中の文字のフォント名/スタイル。EditBox に出さないのでここで持つ。 */
+    /** / EditBox */
     private String fontName = "Meiryo UI";
     private int style;
     private SignboardAnimeType animeType = SignboardAnimeType.SWITCH;
 
-    /** プレビューの倍率 (px / ブロック)。 */
+    /** (px / block) */
     private float scale = 1.0F;
     private int previewW;
     private int previewH;
 
     private boolean dragging;
-    /** 掴んでいる辺のビット: 8=左, 4=右, 2=上, 1=下。0 なら移動。 */
+    /** : 8=left, 4=right, 2=up, 1=down 0 movement */
     private int dragState;
     private double prevDragX;
     private double prevDragY;
 
-    /** ウィジェットの作り直し要求。 ボタンの onPress の中で直接 rebuildWidgets… */
+    /** onPress directly rebuildWidgets… */
     private boolean pendingRebuild;
 
     public SignboardScreen(InstalledObjectBlockEntity blockEntity) {
@@ -93,7 +93,7 @@ public class SignboardScreen extends Screen {
         float cfgHeight = def == null ? 1.0F : def.getHeight();
         int backTexture = def == null ? 0 : def.getBackTexture();
 
-        // 本家: backTexture==1 はテクスチャに表裏が並んでいるので、プレビューは倍幅になる。
+        // Legacy behavior.
         float boardWidth = backTexture == 1 ? cfgWidth * 2.0F : cfgWidth;
         int areaW = this.width - PANEL_W;
         int areaH = this.height - 30;
@@ -197,9 +197,9 @@ public class SignboardScreen extends Screen {
                 s.withColor((style & 2) != 0 ? COLOR_ON : COLOR_OFF)));
     }
 
-    // ---- 編集操作 ----
+    // ---- ----
 
-    /** 入力欄の内容を選択中の文字に反映する (本家 updateText)。 */
+    /** input inner reflect ( updateText) */
     private void applyFields() {
         if (selected == null || fieldText == null) {
             return;
@@ -272,7 +272,7 @@ public class SignboardScreen extends Screen {
                 infos,
                 selection -> {
                     this.definitionId = selection.modelId();
-                    // ModelSelectScreen は選択直後に自分を閉じる (setScreen(null))…
+                    // ModelSelectScreen rear (setScreen(null))…
                     mc.tell(() -> mc.setScreen(this));
                 },
                 definitionId,
@@ -308,7 +308,7 @@ public class SignboardScreen extends Screen {
         }
     }
 
-    // ---- プレビュー上の操作 ----
+    // ---- up ----
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
@@ -330,7 +330,7 @@ public class SignboardScreen extends Screen {
         }
         boolean wasSelected = selected == clicked;
         if (wasSelected) {
-            // 本家: 選択済みの文字をもう一度掴むとドラッグ開始。
+            // Legacy behavior.
             dragging = true;
             dragState = grabState(clicked, mouseX, mouseY);
             prevDragX = mouseX;
@@ -401,7 +401,7 @@ public class SignboardScreen extends Screen {
         return x >= minX - GRAB && x <= maxX + GRAB && y >= minY - GRAB && y <= maxY + GRAB;
     }
 
-    /** 本家 getClickState: 掴んだ辺 (8=左, 4=右, 2=上, 1=下)。 */
+    /** getClickState: (8=left, 4=right, 2=up, 1=down) */
     private int grabState(SignboardText text, double x, double y) {
         float minX = text.posU * scale;
         float minY = text.posV * scale;
@@ -427,18 +427,18 @@ public class SignboardScreen extends Screen {
         return target >= center - GRAB && target <= center + GRAB;
     }
 
-    // ---- 描画 ----
+    // ---- rendering ----
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // ウィジェットの作り直しはここで消化する (クリック処理の途中でやるとフォーカスが 破棄済みボタンに…
+        // ( processing discard …
         if (pendingRebuild) {
             pendingRebuild = false;
             rebuildWidgets();
         }
         renderBackground(graphics, mouseX, mouseY, partialTick);
 
-        // 板のテクスチャ (backTexture==1 なら表裏が並んで写る)
+        // texture (backTexture==1 )
         InstalledObjectDefinition def = definition();
         ResourceLocation texture = def == null || def.getSignTexture().isBlank()
                 ? null
@@ -456,7 +456,7 @@ public class SignboardScreen extends Screen {
             }
         }
 
-        // ★super.render は renderBackground をもう一度呼び、描いた内容の上に…
+        // ★super.render renderBackground inner up …
         for (net.minecraft.client.gui.components.Renderable renderable : this.renderables) {
             renderable.render(graphics, mouseX, mouseY, partialTick);
         }
@@ -492,7 +492,6 @@ public class SignboardScreen extends Screen {
                 imgW, imgH);
     }
 
-    /** 本家: 選択中の文字を赤枠 + 掴みハンドルで示す。 */
     private void drawSelection(GuiGraphics graphics, SignboardText text, int mouseX, int mouseY) {
         int minX = (int) (text.posU * scale);
         int minY = (int) (text.posV * scale);
@@ -511,13 +510,13 @@ public class SignboardScreen extends Screen {
         boolean top = (state & 2) != 0;
         boolean bottom = (state & 1) != 0;
         if ((left || right) && (top || bottom)) {
-            // 角: 4隅すべてにハンドルを出す
+            // : 4 all
             handle(graphics, minX, minY, g, red);
             handle(graphics, maxX, minY, g, red);
             handle(graphics, minX, maxY, g, red);
             handle(graphics, maxX, maxY, g, red);
         } else if (left || right || top || bottom) {
-            // 辺: 各辺の中点にハンドルを出す
+            // :
             int cx = (minX + maxX) / 2;
             int cy = (minY + maxY) / 2;
             handle(graphics, minX, cy, g, red);
@@ -536,7 +535,7 @@ public class SignboardScreen extends Screen {
         return false;
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

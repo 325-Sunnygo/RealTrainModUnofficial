@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** NGTO ファイルの選択 / 書き出し画面 (neo mcte)。 */
+/** NGTO file / write (neo mcte) */
 public class MiniatureFileScreen extends Screen {
 
     private final MiniatureSettingsScreen parent;
@@ -153,7 +153,7 @@ public class MiniatureFileScreen extends Screen {
         }
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

@@ -38,17 +38,17 @@ public class TrainScriptSystem {
 
     private static final String SCRIPT_PATH_KEY = "__ptScriptPath";
 
-    /** ユーザースクリプト先頭にprependするJS。NGTText等を純JSで定義する。 */
+    /** JavaScript prelude prepended to user scripts. Defines NGTText and other helpers in pure JS. */
     private static final String SCRIPT_MODEL_KEY = "__ptScriptModel";
     private static TrainScriptSystem instance;
     private ScriptEngine engine;
-    /** スクリプトに見せるRTMCore.VERSION。実クラスを唯一の出所にする。 */
+    /** Exposes RTMCore.VERSION to scripts. The real class is the single source of truth. */
     private static final String SCRIPT_CORE_VERSION = jp.ngt.rtm.RTMCore.VERSION;
     private static final Set<String> REPORTED_SCRIPT_ERRORS = ConcurrentHashMap.newKeySet();
 
-    // ★JS 再実装の受け皿だった互換クラス群は撤去 (実シム + PRELUDE へ一本化)。
+    // Compatibility shim classes previously used as JS reimplementation targets were removed (unified into real classes + PRELUDE).
 
-    // ★JS 再実装の受け皿だった互換クラス群は撤去 (実シム + PRELUDE へ一本化)。
+    // Compatibility shim classes previously used as JS reimplementation targets were removed (unified into real classes + PRELUDE).
 
     private TrainScriptSystem() {
     }
@@ -77,7 +77,7 @@ public class TrainScriptSystem {
         return createScriptEngine();
     }
 
-    /** スクリプトエンジンは本家 jp.ngt.ngtlib.io.ScriptUtil の 1 本だけを… */
+    /** Script engine uses only the jp.ngt.ngtlib.io.ScriptUtil implementation. */
     private static ScriptEngine createScriptEngine() {
         return jp.ngt.ngtlib.io.ScriptUtil.createEngine();
     }
@@ -95,12 +95,12 @@ public class TrainScriptSystem {
         }
         try {
             ScriptModelRenderer renderer = new ScriptModelRenderer(null, modelName);
-            // ★本家の契約と同じく束縛は renderer だけ (KaizPatchX ScriptUtil:…
+            // Binding is renderer-only, matching the original contract (KaizPatchX ScriptUtil:…
             scriptEngine.put("renderer", renderer);
             scriptEngine.put("model", renderer.getModel());
             scriptEngine.put(SCRIPT_PATH_KEY, scriptPath == null ? "" : scriptPath);
             scriptEngine.put(SCRIPT_MODEL_KEY, modelName == null ? "" : modelName);
-            // サーバー/サウンドスクリプトは描画しない (GL を触らない) ので、車両描画側と 同じ Pack…
+            // Server/sound scripts do not render (no GL calls), so they share the same pack-side context as vehicle rendering.
             scriptEngine.eval(PackScriptSource.PRELUDE + PackScriptSource.prepare(script, scriptPath));
             invokeScriptInit(scriptEngine, renderer);
             return scriptEngine;
@@ -120,7 +120,7 @@ public class TrainScriptSystem {
 
     private static void invokeScriptInit(ScriptEngine scriptEngine, ScriptModelRenderer renderer) {
         Object initModel = renderer.getModel();
-        // 無音終了 (ネイティブ/メモリ由来) の切り分け用。モデル1つにつき1回だけ出る。
+        // Used to distinguish silent exits (native/memory related). Emitted once per model.
         RealTrainModUnofficial.LOGGER.info("[RTMU] model script init: {}", renderer.getModelName());
         if (scriptEngine instanceof Invocable invocable) {
             try {
@@ -149,11 +149,11 @@ public class TrainScriptSystem {
             }
         }
 
-        // ★init() (0引数) フォールバックは撤去した。
+        // The init() (no-arg) fallback was removed.
     }
 
 
-    /** 本家 jp.ngt.ngtlib.io.ScriptUtil#doScriptIgnoreErro… */
+    /** Faithful to the jp.ngt.ngtlib.io.ScriptUtil#doScriptIgnoreError behavior. */
     private static void reportScriptFailure(ScriptEngine scriptEngine, String phase, Throwable error) {
         if (scriptEngine == null) {
             return;
@@ -167,13 +167,13 @@ public class TrainScriptSystem {
 
     // -------------------------------------------------…
 
-    /** 本家と同じく、失敗したスクリプトも次の tick で必ず呼び直す。 */
+    /** Like the , failed scripts are always retried on the next tick. */
     private static void noteScriptFailure(String key, ScriptEngine scriptEngine, String phase,
                                           Throwable error) {
-        // ログは reportScriptFailure が (engine, phase) ごとに 1 回…
+        // reportScriptFailure logs once per (engine, phase).
     }
 
-    /** 本家に停止状態は無い。常に false。 */
+    /** The has no stopped state. Always returns false. */
     private static boolean isScriptDisabled(ScriptEngine scriptEngine, String phase) {
         return false;
     }
@@ -181,7 +181,7 @@ public class TrainScriptSystem {
     private static void noteScriptSuccess(ScriptEngine scriptEngine, String phase) {
     }
 
-    /** 既に 1 度ログした (engine, phase) の組。 */
+    /** Set of (engine, phase) pairs that have already been logged. */
     private static final java.util.Set<String> LOGGED_SCRIPT_FAILURES =
         java.util.concurrent.ConcurrentHashMap.newKeySet();
 
@@ -205,7 +205,7 @@ public class TrainScriptSystem {
         }
     }
 
-    /** サウンドスクリプトを1tick回す。SoundScriptExecutorを必ず渡す。 */
+    /** Runs the sound script once per tick. A SoundScriptExecutor must be provided. */
     public static void invokeSoundScript(ScriptEngine scriptEngine, net.minecraft.world.entity.Entity train) {
         if (scriptEngine == null || train == null) {
             return;
@@ -218,14 +218,14 @@ public class TrainScriptSystem {
         try {
             scriptEngine.put("executer", su);
             scriptEngine.put("executor", su);
-            // 本家では su がグローバルにも見える。onUpdate を引数なしで定義したり、 ヘルパー関数が…
+            // In the original, su is also visible globally. Scripts may define onUpdate with no args or reference su from helper functions.
             scriptEngine.put("su", su);
         } catch (Throwable ignored) {
         }
         if (!(scriptEngine instanceof Invocable invocable)) {
             return;
         }
-        // 本家 SoundUpdaterVehicle.update:45 は 1 本だけ: ScriptU…
+        // Legacy behavior.
         if (isScriptDisabled(scriptEngine, "onUpdate(su) [sound]")) {
             return;
         }
@@ -233,13 +233,13 @@ public class TrainScriptSystem {
             invocable.invokeFunction("onUpdate", su);
             noteScriptSuccess(scriptEngine, "onUpdate(su) [sound]");
         } catch (NoSuchMethodException ignored) {
-            // onUpdate を持たないサウンドスクリプト = 本家では何も鳴らない
+            // A sound script without onUpdate produces no sound in the original.
         } catch (Throwable e) {
             reportScriptFailure(scriptEngine, "onUpdate(su) [sound]", e);
         }
     }
 
-    /** RS ブロック (RTMU 独自のスクリプトブロック) 用。本家 RTM には無い機能。 */
+    /** For RS blocks (RTMU-specific script blocks). This feature does not exist in the RTM. */
     public boolean executeBlockScript(ServerLevel level, BlockPos pos, String script, boolean powered, TrainEntity train) {
         if (engine == null || script == null || script.isBlank()) {
             return false;
@@ -285,7 +285,7 @@ public class TrainScriptSystem {
         public final net.minecraft.world.entity.Entity field_70153_n; // riding/driver compat Door animation state (access…
         public final float doorMoveL;
         public final float doorMoveR;
-        /** 転換クロスシートの生値 (-45〜45)。本家と同じ公開フィールド。 */
+        /** Raw value for convertible cross seats (-45 to 45). Public field matching the . */
         public final float seatRotation;
         public final float pantograph_F;
         public final float pantograph_B;
@@ -322,7 +322,7 @@ public class TrainScriptSystem {
             this.xCoord = train == null ? 0.0 : train.getX();
             this.yCoord = train == null ? 0.0 : train.getY();
             this.zCoord = train == null ? 0.0 : train.getZ();
-            // 走行距離ベースの累積回転角(TrainEntity.tick で毎tick加算)。
+            // Cumulative rotation angle based on travel distance (added every tick in TrainEntity.tick).
             this.wheelRotationR = train == null ? 0.0F : train.getWheelRotationDegrees();
         }
 
@@ -508,7 +508,7 @@ public class TrainScriptSystem {
             return train == null ? 0.0F : train.getSeatRotationRaw();
         }
 
-        /** 転換クロスシートの向き。0=前向き/1=後ろ向き。 */
+        /** Convertible cross-seat orientation. 0=forward, 1=backward. */
         public float getSeatDirection() {
             return train == null ? 0.0F : train.getSeatDirection();
         }
@@ -693,7 +693,7 @@ public class TrainScriptSystem {
         public double getZ() { return train == null ? 0 : train.getZ(); }
         public float getYaw() { return train == null ? 0 : train.getYRot(); }
         public float getPitch() { return train == null ? 0 : train.getXRot(); }
-        // 旧 RTM Render スクリプトは entity.getRotation で yaw を取得す…
+        // Legacy RTM render scripts obtain yaw via entity.getRotation.
         public float getRotation() { return getYaw(); }
 
         // ---- Speed (km/h, RTM compat alias) ----
@@ -951,15 +951,15 @@ public class TrainScriptSystem {
         private int renderedBatchCount = 0;
         private final Set<String> scriptedOpaqueGroups = new LinkedHashSet<>();
         private final Set<String> scriptedTranslucentGroups = new LinkedHashSet<>();
-        // emissive pass (pass>=2) の発光描画はライトON状態のときに行う別系統。
+        // Emissive rendering (pass>=2) is a separate path used when lights are ON.
         private final Set<String> scriptedEmissiveGroups = new LinkedHashSet<>();
-        // translucentを最初に描画したパスだけに限定するための記録(-1=未描画)
+        // Tracks the first pass that rendered translucency (-1 = not rendered yet).
         private int firstTranslucentPass = -1;
         // Groups registered via registerParts during init —…
         private final Set<String> scriptRegisteredGroups = new LinkedHashSet<>();
-        /** registerParts へ渡された Parts/ActionParts (ActionPart… */
+        /** Parts/ActionParts passed to registerParts. */
         private final List<jp.ngt.rtm.render.Parts> scriptTargets = new ArrayList<>();
-        /** 本家 PartsRenderer.hittedEntity / hittedParts (スクリプ… */
+        /** PartsRenderer.hittedEntity / hittedParts (script-accessible hit state). */
         public Object hittedEntity;
         public final Map<Object, jp.ngt.rtm.render.Parts> hittedParts = new java.util.HashMap<>();
         private final Map<Long, Object> scriptData = new HashMap<>();
@@ -992,7 +992,7 @@ public class TrainScriptSystem {
             }
         }
 
-        // 半透明遅延描画: 半透明をキューに溜め、全parts終了後に一括描画して順序を正す
+        // Deferred translucent rendering: queue translucent draws and flush after all opaque parts for correct ordering.
         private boolean deferTranslucent = false;
         private final List<DeferredTranslucent> deferredTranslucents = new ArrayList<>();
 
@@ -1005,7 +1005,7 @@ public class TrainScriptSystem {
             final net.minecraft.resources.ResourceLocation boundTexture;
             final org.joml.Matrix4f pose;
             final org.joml.Matrix3f normal;
-            // UV ウィンドウ状態(方向幕など CustomAnimator が setUvWindow したま…
+            // UV window state (e.g. destination signs where CustomAnimator left setUvWindow active).
             final boolean uvWindowActive;
             final float uvU0, uvV0, uvU1, uvV1;
             DeferredTranslucent(Set<String> groups, int pass, int packedLight, int overlay,
@@ -1026,7 +1026,7 @@ public class TrainScriptSystem {
             if (!v) this.deferredTranslucents.clear();
         }
 
-        /** 溜めた半透明描画を「全不透明の後」に一括描画する。 */
+        /** Flush queued translucent rendering after all opaque rendering. */
         public void flushDeferredTranslucent(PoseStack poseStack, MultiBufferSource buffer) {
             if (deferredTranslucents.isEmpty() || mqoModel == null) return;
             boolean prevDefer = this.deferTranslucent;
@@ -1043,7 +1043,7 @@ public class TrainScriptSystem {
                     this.overlay = d.overlay;
                     this.colorRed = d.r; this.colorGreen = d.g; this.colorBlue = d.b; this.colorAlpha = d.a;
                     this.boundTexture = d.boundTexture;
-                    // UV ウィンドウを復元(方向幕など setUvWindow した状態でキューに入ったエントリのため)
+                    // Restore UV window (for entries queued while setUvWindow was active, e.g. destination signs)
                     this.uvWindowActive = d.uvWindowActive;
                     this.uvU0 = d.uvU0; this.uvV0 = d.uvV0; this.uvU1 = d.uvU1; this.uvV1 = d.uvV1;
                     poseStack.pushPose();
@@ -1056,7 +1056,7 @@ public class TrainScriptSystem {
                     }
                 }
             } finally {
-                // コンテキスト復元
+                // Restore context
                 this.currentPass = sPass; this.packedLight = sLight; this.overlay = sOverlay;
                 this.colorRed = sr; this.colorGreen = sg; this.colorBlue = sb; this.colorAlpha = sa;
                 this.boundTexture = sTex;
@@ -1067,7 +1067,7 @@ public class TrainScriptSystem {
             }
         }
 
-        /** 半透明描画を即時 or 遅延キューへ。戻り値 true=遅延した(即描画しない)。 */
+        /** Render translucent immediately or enqueue for deferred pass. Returns true if deferred. */
         private boolean enqueueOrDrawTranslucent(PoseStack poseStack, MultiBufferSource buffer,
                                                  int pass, Set<String> groups) {
             if (!deferTranslucent) return false;
@@ -1081,7 +1081,7 @@ public class TrainScriptSystem {
             return true;
         }
 
-        // Script Replay Cache: 状態が同じフレームは記録したOp列を再生しJS実行を省く
+        // Script Replay Cache: replay recorded op list for identical-state frames to skip JS execution.
         public static final int OP_TRANSLATE = 1;
         public static final int OP_ROTATE_AXIS = 2;   // rotate(angle, axis, x, y, z)
         public static final int OP_ROTATE_FREE = 3;   // rotate(angle, x, y, z)
@@ -1125,7 +1125,7 @@ public class TrainScriptSystem {
             void clear() { size = 0; }
         }
 
-        // (passKey, stateHash) → 録画。
+        // (passKey, stateHash) -> recording.
         private static final int REPLAY_CACHE_MAX = 256;
         private final Map<Long, OpList> replayCache = new java.util.LinkedHashMap<>(64, 0.75f, true) {
             @Override protected boolean removeEldestEntry(Map.Entry<Long, OpList> e) {
@@ -1144,7 +1144,7 @@ public class TrainScriptSystem {
             }
         }
 
-        /** pass+entity状態をlongに圧縮。分岐に影響する値のみ含める。 */
+        /** Compress pass+entity state into a long. Includes only values that affect branching. */
         public long computeReplaySignature(int pass, Object entity) {
             if (!(entity instanceof TrainEntity t)) return 0L;
             if (Math.abs(t.getSpeed()) > 0.001F) {
@@ -1254,13 +1254,17 @@ public class TrainScriptSystem {
             bindScriptTexture(parts[0], parts[1], frameIndex);
         }
 
-        // renderParts入力→解析結果のキャッシュ。同一String前提でヒット率ほぼ100%
+        // Cache for renderParts input -> parsed result. Near 100% hit rate assuming identical String instances.
         private final Map<String, ParsedGroupSet> renderPartsParseCache = new HashMap<>();
 
-        // emissive pass で、lightMode ごとの presentGroupNames を…
+        // For emissive pass: track presentGroupNames per lightMode.
 
-        // isEmissiveGroup のコンパイル済み regex (毎回コンパイルするコストを排除)
+        // Precompiled regex for isEmissiveGroup (avoids recompiling on every call).
         private static final java.util.regex.Pattern DEST_N_PATTERN = java.util.regex.Pattern.compile("dest\\d+");
+    // Cached reflection for SoundManager.playSoundScript (avoid lookup every call)
+    private static volatile Class<?> CACHED_SOUND_MANAGER_CLASS;
+    private static volatile java.lang.reflect.Method CACHED_PLAY_SOUND_SCRIPT_V3;
+    private static volatile java.lang.reflect.Method CACHED_PLAY_SOUND_SCRIPT_V4;
         private static final java.util.regex.Pattern TYPE_N_PATTERN = java.util.regex.Pattern.compile("type\\d+");
 
         private static final class ParsedGroupSet {
@@ -1296,35 +1300,34 @@ public class TrainScriptSystem {
             this.defaultModelName = defaultModelName == null ? "" : defaultModelName;
         }
 
-        // ---- 実 PartsRenderer と同じ API (経路によって欠けないようにする) --…
+        // ---- API parity with the real PartsRenderer (to avoid missing methods on any path) ----
 
-        /** 本家 preRender: 既定は何もしない。 */
+        /** preRender: default is no-op. */
         public void preRender(Object t, boolean smoothing, boolean culling, float partialTick) {
         }
 
-        /** 本家 postRender: 既定は何もしない。 */
+        /** postRender: default is no-op. */
         public void postRender(Object t, boolean smoothing, boolean culling, float partialTick) {
         }
 
-        /** 本家 getViewerVec: 対象座標から視点へのベクトル。 */
+        /** getViewerVec: vector from target to viewer. */
         public static jp.ngt.ngtlib.math.Vec3 getViewerVec(double x, double y, double z) {
             return jp.ngt.rtm.render.PartsRenderer.getViewerVec(x, y, z);
         }
 
-        /** 本家 validPath: そのアセットが存在するか。 */
+        /** validPath: checks whether the asset exists. */
         public boolean validPath(String path) {
             return path != null && !path.isBlank()
                     && jp.ngt.ngtlib.io.NGTFileLoader.findAsset(path) != null;
         }
 
-        /** 実行中の車レンダラ (OpList 経路)。 */
+        /** Active vehicle renderer (OpList path). */
         private static ScriptModelRenderer activeLightTarget;
 
         public static void setActiveLightTarget(ScriptModelRenderer renderer) {
             activeLightTarget = renderer;
         }
 
-        /** 本家 renderLightEffectS: 車経路では実行中レンダラへ、無ければ jp.ngt… */
         public static void renderLightEffectS(Object normal, double x, double y, double z,
                                               float rL, float rS, float length,
                                               int color, int type, boolean reverse) {
@@ -1337,7 +1340,7 @@ public class TrainScriptSystem {
                 normal, x, y, z, rL, rS, length, color, type, reverse);
         }
 
-        /** 本家 PartsRenderer.renderLightEffect と同じ引数形。 */
+        /** Same argument signature as PartsRenderer.renderLightEffect. */
         public void renderLightEffect(Object normal, double[] pos, float rL, float rS,
                                       float length, int color, int type, boolean reverse) {
             if (pos == null || pos.length < 3 || poseStack == null || buffer == null) {
@@ -1357,7 +1360,7 @@ public class TrainScriptSystem {
             }
         }
 
-        /** ライト幾何 (stride 9) を即時頂点へ流す。加算合成 + フルブライト。 */
+        /** Emit light geometry (stride 9) as immediate vertices. Additive blend + fullbright. */
         private void emitLightPiece(com.mojang.blaze3d.vertex.VertexConsumer vc,
                                     org.joml.Matrix4f mat,
                                     com.portofino.realtrainmodunofficial.client.render.LightEffectGeometry.Piece piece) {
@@ -1390,7 +1393,7 @@ public class TrainScriptSystem {
                 .setNormal(0.0F, 0.0F, 1.0F);
         }
 
-        /** 本家 spawnParticle。 */
+        /** spawnParticle. */
         public void spawnParticle(Object entity, String name, double posX, double posY, double posZ,
                                   double speedX, double speedY, double speedZ) {
             net.minecraft.world.entity.Entity e =
@@ -1405,7 +1408,7 @@ public class TrainScriptSystem {
             jp.ngt.ngtlib.io.NGTLog.debug(msg);
         }
 
-        /** 本家 getModelObj (フィールド名アクセス用の getter)。 */
+        /** getModelObj: getter for field-name access. */
         public Object getModelObj() {
             return this.getModelObject();
         }
@@ -1422,7 +1425,7 @@ public class TrainScriptSystem {
             return getModel();
         }
 
-        // ---- ActionPartsHost (車経路の ActionParts 対話を列車経路と同じ…
+        // ---- ActionPartsHost (ActionParts interaction on vehicle path, aligned with train path).
 
         @Override
         public List<jp.ngt.rtm.render.Parts> getTargetsList() {
@@ -1452,7 +1455,7 @@ public class TrainScriptSystem {
             }
         }
 
-        /** 本家 ActionParts.renderOutline: ホバー中パーツの輪郭を即時描画する。 */
+        /** ActionParts.renderOutline: render outline of hovered part immediately. */
         public void renderActionOutline(jp.ngt.rtm.render.ActionParts ap, int color) {
             if (ap == null || poseStack == null || buffer == null) {
                 return;
@@ -1461,7 +1464,7 @@ public class TrainScriptSystem {
             if (outline == null || outline.length == 0) {
                 return;
             }
-            // 本家 glCullFace(GL_FRONT)。
+            // Legacy behavior.
             com.mojang.blaze3d.systems.RenderSystem.enableCull();
             org.lwjgl.opengl.GL11.glCullFace(org.lwjgl.opengl.GL11.GL_FRONT);
             com.mojang.blaze3d.vertex.VertexConsumer vc = buffer.getBuffer(
@@ -1486,7 +1489,7 @@ public class TrainScriptSystem {
                     }
                 }
             }
-            // 前面カリングは flush 時の GL 状態で決まるので即時 flush してから戻す。
+            // Front-face culling is determined by GL state at flush time, so flush immediately then restore.
             if (buffer instanceof net.minecraft.client.renderer.MultiBufferSource.BufferSource bs) {
                 bs.endBatch(com.portofino.realtrainmodunofficial.client.render.VehicleScriptRenderers.OUTLINE_TESS);
             }
@@ -1499,7 +1502,7 @@ public class TrainScriptSystem {
         }
 
         public Object registerParts(Object parts) {
-            // ActionPartsPicker が onRightClick/onRightDrag を送れる…
+            // Allows ActionPartsPicker to dispatch onRightClick/onRightDrag.
             if (parts instanceof jp.ngt.rtm.render.Parts rtmParts) {
                 this.scriptTargets.add(rtmParts);
             }
@@ -1517,15 +1520,15 @@ public class TrainScriptSystem {
                     }
                 }
             }
-            // RTM 原作の Parts は .render(renderer) で対応グループを描画する。
+            // Legacy behavior.
             return new ScriptParts(this, usable, parts);
         }
 
-        /** スクリプトが bogieF.render(renderer) を呼ぶと現在の poseStack… */
+        /** When script calls bogieF.render(renderer), use the current poseStack... */
         public static final class ScriptParts {
             private final ScriptModelRenderer renderer;
             private final List<String> groupNames;
-            /** registerParts へ渡された元の Parts/ActionParts (輪郭描画に使う)。 */
+            /** Parts/ActionParts passed to registerParts (used for outline rendering). */
             private final Object sourceParts;
 
             public ScriptParts(ScriptModelRenderer renderer, List<String> groupNames) {
@@ -1542,14 +1545,14 @@ public class TrainScriptSystem {
                 return groupNames;
             }
 
-            /** RTM 原作互換: 与えた renderer の現在の poseStack でグループを描画する。 */
+            /** RTM compatible: render group with the given renderer's current poseStack. */
             public void render(Object rendererArg) {
                 ScriptModelRenderer target = (rendererArg instanceof ScriptModelRenderer smr) ? smr : renderer;
                 if (target == null) {
                     return;
                 }
                 target.renderRegisteredGroups(groupNames);
-                // 本家 ActionParts.render: LIGHT パスでホバー中のパーツに輪郭線を描く。
+                // Legacy behavior.
                 if (this.sourceParts instanceof jp.ngt.rtm.render.ActionParts ap
                         && target.currentPass == jp.ngt.rtm.render.RenderPass.LIGHT.id
                         && target.hittedParts.get(target.hittedEntity) == ap) {
@@ -1559,14 +1562,14 @@ public class TrainScriptSystem {
                 }
             }
 
-            /** 引数なし変種 (一部 RTM スクリプトで使われる) */
+            /** No-arg variant (used by some RTM scripts). */
             public void render() {
                 if (renderer != null) {
                     renderer.renderRegisteredGroups(groupNames);
                 }
             }
 
-            /** 本家Parts.getObjects互換。 */
+            /** Compatible with Parts.getObjects. */
             public jp.ngt.ngtlib.renderer.model.GroupObject[] getObjects(Object model) {
                 if (!(model instanceof jp.ngt.ngtlib.renderer.model.PolygonModel pm)) {
                     return new jp.ngt.ngtlib.renderer.model.GroupObject[0];
@@ -1587,8 +1590,8 @@ public class TrainScriptSystem {
             }
         }
 
-        /** 指定グループ名のリストを現在の poseStack で描画する。 */
-        /** 台車・車輪(走り装置)グループ名か。.class台車車両でスクリプト描画を抑制する判定用。 */
+        /** Render the specified group-name list with the current poseStack. */
+        /** Whether the group name is a bogie/wheel (running gear) group. Used to suppress script rendering on .class bogie vehicles. */
         private static boolean isBogieGroupName(String x) {
             if (x == null) return false;
             return x.contains("bogie") || x.contains("truck") || x.contains("wheel")
@@ -1613,27 +1616,27 @@ public class TrainScriptSystem {
                 normalized = filterLegacyScriptEmissiveGroups(normalized);
                 if (normalized.isEmpty()) return;
             }
-            // 連結曲げ用の角度変種フィルタ。0°本体があるときだけ曲げ変種を除外
+            // Angle-variant filter for coupling bend. Exclude bent variants only when a 0-degree base exists.
             if (!shouldKeepNumberedVariantGroups(normalized)) {
                 normalized = filterAngleVariantGroups(normalized);
             }
             if (normalized.isEmpty()) return;
             try {
                 int renderPackedLight = effectivePackedLightForScriptParts(normalized);
-                // RTM 本家の vehicle script は pass0=不透明(alpha==255)、pa…
+                // Legacy behavior.
                 if (currentPass != 1) {
                     mqoModel.renderNamedGroups(poseStack, buffer, renderPackedLight, overlay, false, normalized, this);
                     scriptedOpaqueGroups.addAll(normalized);
                 }
 
                 if (currentPass >= 2) {
-                    // emissive pass: renderSelectedBatches が「emissiveTe…
+                    // Emissive pass: renderSelectedBatches handles emissive textures...
                     if (!enqueueOrDrawTranslucent(poseStack, buffer, currentPass, normalized)) {
                         mqoModel.renderNamedGroups(poseStack, buffer, renderPackedLight, overlay, true, normalized, this);
                     }
                     scriptedTranslucentGroups.addAll(normalized);
                 } else {
-                    // 通常 translucent (AlphaBlend = 車体/窓/内装) は本家RTMと同様に…
+                    // Normal translucent (AlphaBlend = body/windows/interior) follows original RTM behavior.
                     if (currentPass == 1) {
                         if (!enqueueOrDrawTranslucent(poseStack, buffer, currentPass, normalized)) {
                             mqoModel.renderNamedGroups(poseStack, buffer, renderPackedLight, overlay, true, normalized, this);
@@ -1641,22 +1644,22 @@ public class TrainScriptSystem {
                         scriptedTranslucentGroups.addAll(normalized);
                     }
                 }
-                // replay キャッシュに記録する。記録しないと2フレーム目以降は JS を skip した結果…
+                // Record into replay cache. Without recording, JS-skipped frames after the first would miss this.
                 if (!replaying) {
                     String joined = String.join(",", normalized);
                     recordOp(OP_RENDER_PARTS, 0, 0, 0, 0, 0, joined, ' ');
                 }
             } catch (Throwable ignored) {
-                // 個別グループの描画失敗で他の処理を巻き込まない
+                // Prevent one group rendering failure from affecting others.
             }
         }
 
-        // 角度サフィックスのしきい値。これ以上の「-数字」は連結曲げ用の角度バリアント(度数)、 これ未満…
+        // Angle suffix threshold. "-number" at or above this is a coupling bend angle variant (degrees); below this is not.
         private static final int ANGLE_SUFFIX_THRESHOLD = 10;
 
-        /** 連結曲げ用の角度/ミラー変種を除外する。角度数字付きだけを落とし、(mx)鏡像とセクションは残す。 */
+        /** Exclude coupling bend angle/mirror variants. Drop only angle-numbered variants; keep (mx) mirror and sections. */
         private java.util.Set<String> filterAngleVariantGroups(java.util.Set<String> names) {
-            // 曲げ変種(角度数字付き)は描かない。素/(mx)鏡像/セクションのみ残す
+            // Do not draw bent variants (with angle numbers). Keep only base/(mx) mirror/sections.
             java.util.Set<String> out = new java.util.LinkedHashSet<>(names.size());
             for (String n : names) {
                 if (!isBendVariant(n)) {
@@ -1667,7 +1670,7 @@ public class TrainScriptSystem {
         }
 
         private static String stripMirrorSuffix(String n) {
-            // 末尾括弧が鏡像/向きトークンなら全て剥がしてから角度判定する
+            // Strip trailing parens that are mirror/direction tokens before angle detection.
             String s = n;
             while (s.length() >= 3 && s.endsWith(")")) {
                 int open = s.lastIndexOf('(');
@@ -1688,7 +1691,7 @@ public class TrainScriptSystem {
             return s;
         }
 
-        /** 末尾「-数字」の数値を返す ((mx) は先に剥がす)。無ければ -1。 */
+        /** Return trailing "-number" value ((mx) stripped first). Returns -1 if none. */
         private static int angleSuffixValue(String n) {
             String s = stripMirrorSuffix(n);
             int dash = s.lastIndexOf('-');
@@ -1703,7 +1706,7 @@ public class TrainScriptSystem {
             }
         }
 
-        /** 角度サフィックス(-NN, NN≥THRESHOLD)を持つ → 連結曲げ用変種。 */
+        /** Has angle suffix (-NN, NN>=THRESHOLD) -> coupling bend variant. */
         private static boolean isBendVariant(String n) {
             return angleSuffixValue(n) >= ANGLE_SUFFIX_THRESHOLD;
         }
@@ -1717,7 +1720,7 @@ public class TrainScriptSystem {
                 return false;
             }
             String lowerId = id.toLowerCase(Locale.ROOT);
-            // TTP/TkmTP は body-35/body-90/common-35/bogie-35 等を…
+            // TTP/TkmTP body-35/body-90/common-35/bogie-35
             return lowerId.startsWith("ttp_");
         }
 
@@ -1789,7 +1792,7 @@ public class TrainScriptSystem {
             restoreMatrixDepth(0);
             this.poseStack = poseStack;
             this.buffer = buffer;
-            // pass2+でもパス全体はフルブライトにしない(明示指定と発光バッチのみ)
+            // pass2+ ( )
             this.packedLight = packedLight;
             this.basePackedLight = packedLight;
             this.lightmapMaxForced = false;
@@ -1921,7 +1924,7 @@ public class TrainScriptSystem {
             recordOp(OP_CLEAR_UV_WINDOW, 0, 0, 0, 0, 0, null, ' ');
         }
 
-        /** UVウィンドウ/オフセットが有効か。有効フレームはCPU経路を使う。 */
+        /** UV / CPU */
         public boolean hasUvWindow() {
             return uvWindowActive || uvOffsetActive;
         }
@@ -2185,7 +2188,7 @@ public class TrainScriptSystem {
                 }
                 for (int c = 0; c < 4; c++) {
                     TessVertex vtx = tessellatorVertices.get(i + c);
-                    // addVertex(Matrix4f,..) はバニラ実装が頂点ごとに new Vector3f…
+                    // addVertex(Matrix4f,..) new Vector3f
                     com.portofino.realtrainmodunofficial.client.render.VertexWriter.addVertex(vc, mat,
                             vtx.x + nx * overlayBias,
                             vtx.y + ny * overlayBias,
@@ -2200,7 +2203,7 @@ public class TrainScriptSystem {
             tessellatorVertices.clear();
         }
 
-        /** 指定グループの面にgif/画像テクスチャを貼って描画する。 */
+        /** gif/ rendering */
         public void renderGifOnGroup(String groupsCsv, String domain, String path, int frameIndex) {
             if (mqoModel == null || poseStack == null || buffer == null || groupsCsv == null) return;
             java.util.Set<String> groups = new java.util.HashSet<>();
@@ -2293,7 +2296,7 @@ public class TrainScriptSystem {
             int light = packedLight;
             for (float[] q : quads) {
                 q = orientOverlayQuad(q);
-                // 面法線(隅0→1, 0→3 の外積)方向へ微小オフセットして z-fight 回避
+                // ( 0 1, 0 3 ) z-fight
                 float e1x = q[3] - q[0], e1y = q[4] - q[1], e1z = q[5] - q[2];
                 float e2x = q[9] - q[0], e2y = q[10] - q[1], e2z = q[11] - q[2];
                 float nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
@@ -2502,7 +2505,7 @@ public class TrainScriptSystem {
                 return;
             }
             renderPartsCalls++;
-            // ActionParts ピッキング用: この時点のパーツローカル→カメラ行列を記録する。
+            // ActionParts :
             if (groups instanceof java.util.Collection<?> coll) {
                 java.util.Set<String> norm = new java.util.LinkedHashSet<>();
                 for (Object o : coll) {
@@ -2514,7 +2517,7 @@ public class TrainScriptSystem {
                         norm.add(n);
                     }
                 }
-                // 色ピッキング FBO 用: ActionParts を ID 色で専用バッファへ流す。
+                // FBO : ActionParts ID
                 com.portofino.realtrainmodunofficial.client.render.ActionPartsPickBuffer.emitGroups(
                     norm, this.poseStack, this.packedLight, this.overlay);
             }
@@ -2522,7 +2525,7 @@ public class TrainScriptSystem {
             int savedPackedLight = packedLight;
             boolean savedLightmapMaxForced = lightmapMaxForced;
             try {
-                // 文字列入力時はキャッシュ参照。SL の動軸スクリプト等で 毎フレーム同じ groupsStr が来…
+                // cache SL script groupsStr
                 List<String> groupNames;
                 Set<String> normalizedNames;
                 Set<String> presentGroupNames;
@@ -2558,7 +2561,7 @@ public class TrainScriptSystem {
                     if (cached.empty) {
                         return;
                     }
-                    // pass 2 に録画する OP_RENDER_PARTS は emissive グループを持つもの…
+                    // pass 2 OP_RENDER_PARTS emissive
                     if (currentRecording != null) {
                         recordOp(OP_RENDER_PARTS, 0, 0, 0, 0, 0, s, ' ');
                     }
@@ -2580,7 +2583,7 @@ public class TrainScriptSystem {
                         presentGroupNames = cached.presentGroupNames;
                     }
                 } else {
-                    // Collection/配列入力はキャッシュ非対応
+                    // Collection/ cache
                     groupNames = extractGroupNames(groups);
                     groupNames = stripLegacyPlaceholderGroups(groupNames);
                     groupNames = groupNames.stream()
@@ -2669,7 +2672,7 @@ public class TrainScriptSystem {
             } finally {
                 packedLight = savedPackedLight;
                 lightmapMaxForced = savedLightmapMaxForced;
-                // このrenderParts呼び出し内で増えた分だけ戻す
+                // renderParts
                 while (matrixDepth > baseDepth) {
                     poseStack.popPose();
                     matrixDepth--;
@@ -2681,7 +2684,7 @@ public class TrainScriptSystem {
             if (!(currentEntity instanceof TrainEntity train)) {
                 return packedLight;
             }
-            // pass 3/4 = 前照灯/尾灯の発光パス。
+            // pass 3/4 = /
             if (currentPass >= 3) {
                 return 0xF000F0;
             }
@@ -2828,7 +2831,7 @@ public class TrainScriptSystem {
             }
             String lower = groupName.toLowerCase(Locale.ROOT);
             if (lower.equals("lightf") || lower.equals("lightb")) {
-                // 旧RTM系 script は lightF/lightB の選択自体を JS 側で行うことがあるの…
+                // RTM script lightF/lightB JS
                 return true;
             }
             boolean head = lower.contains("hlight") || lower.contains("headlight") || lower.contains("head_light") || lower.equals("lightf");
@@ -2881,11 +2884,11 @@ public class TrainScriptSystem {
             }
             String lower = groupName.toLowerCase(Locale.ROOT);
             if (train != null) {
-                // 発光パスはマテリアルのLightフラグだけで絞る(グループ名では絞らない)
+                // Light ( )
                 if (currentPass >= 3) {
                     return true;
                 }
-                // pass 2 = 室内灯。車体を明るくしないよう内装グループだけ。
+                // pass 2 =
                 return interiorOn && isInteriorEmissionGroup(lower);
             }
             if (isLegacyDisplayGroup(lower)) {
@@ -2894,7 +2897,7 @@ public class TrainScriptSystem {
             if (isInteriorEmissionGroup(lower)) {
                 return interiorOn;
             }
-            // 自動改札の通行可/不可の表示 (sign_F / sign_B)。本家は pass 2 で描く。
+            // Automatic gate pass/fail display (sign_F / sign_B). The original renders this in pass 2.
             if (lower.startsWith("sign_") || lower.equals("sign")) {
                 return true;
             }
@@ -2904,7 +2907,7 @@ public class TrainScriptSystem {
             if (lower.contains("doorlamp")) {
                 return false;
             }
-            // ★名前で絞るのは本家に無い仕組みだが、RTMU はグループ単位で描くため必要。
+            // Name-based filtering does not exist in the original, but RTMU needs it for per-group rendering.
             if (lower.contains("light") || lower.contains("lamp") || lower.contains("marker")) {
                 return shouldRenderLightGroup(train, lower) && !isLightOffGroup(lower);
             }
@@ -2973,7 +2976,7 @@ public class TrainScriptSystem {
                 || !scriptedTranslucentGroups.isEmpty();
         }
 
-        /** スクリプトが恒久無効化されたときにグループ所有権をクリアする。 */
+        /** script */
         public void clearScriptRegisteredGroups() {
             scriptRegisteredGroups.clear();
             scriptedOpaqueGroups.clear();
@@ -2986,11 +2989,11 @@ public class TrainScriptSystem {
             if (normalized.isEmpty()) {
                 return true;
             }
-            // 角度曲げ変種は描かない(原点姿勢だと散乱する)
+            // Do not draw angle-bent variants (they scatter at origin pose).
             if (isBendVariant(normalized)) {
                 return false;
             }
-            // 台車・車輪グループは常にベイクド描画もする(消えるより重なる方を優先)
+            // Bogie/wheel groups also always render baked (prefer overlap over disappearing).
             boolean isBogieLike = isBogieLikeGroup(normalized);
             if (isBogieLike) {
                 return !scriptedOpaqueGroups.contains(normalized)
@@ -3000,11 +3003,11 @@ public class TrainScriptSystem {
             if (scriptRegisteredGroups.contains(normalized)) {
                 return false;
             }
-            // 切替ファミリーを登録済みなら未登録の兄弟もbakedから落とす
+            // If a switch family is registered, drop unregistered siblings from baked rendering too.
             if (scriptRegisteredAnyInSelectorFamily(normalized)) {
                 return false;
             }
-            // type*を1つでも登録済みなら未登録のtype*は描かない
+            // If any type* is registered, do not draw unregistered type* variants.
             if (normalized.startsWith("type") && scriptRegisteredAnyWithPrefix("type")) {
                 return false;
             }
@@ -3012,7 +3015,7 @@ public class TrainScriptSystem {
                 && !scriptedTranslucentGroups.contains(normalized);
         }
 
-        /** scriptRegisteredGroups に指定 prefix で始まるグループが 1 つでも… */
+        /** True if scriptRegisteredGroups contains at least one group starting with the given prefix. */
         private boolean scriptRegisteredAnyWithPrefix(String prefix) {
             for (String g : scriptRegisteredGroups) {
                 if (g.startsWith(prefix)) {
@@ -3115,10 +3118,10 @@ public class TrainScriptSystem {
             }
         }
 
-        /** レガシースクリプト用の車輪回転角(度)を返す。 */
+        /** script ( ) */
         public float getWheelRotationR(Object entity) {
             if (entity instanceof TrainEntity train) {
-                // 走行距離ベースの累積回転角(TrainEntity.tick で毎tick加算)を使う。
+                // (TrainEntity.tick tick )
                 return train.getWheelRotationDegrees();
             }
             if (entity instanceof LegacyScriptExecutor exec && exec.getTrain() != null) {
@@ -3198,7 +3201,7 @@ public class TrainScriptSystem {
 
         public int getLightState(Object entity) {
             if (entity instanceof InstalledObjectBlockEntity blockEntity) {
-                // 本家getLightState準拠: 照明=RS電力で±1、踏切=点滅カウンタ、信号=現示
+                // Follows original getLightState: light = RS power +/-1, crossing = blink counter, signal = aspect.
                 if (blockEntity.getCategory()
                         == com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCategory.LIGHT) {
                     return blockEntity.isPowered() ? 1 : -1;
@@ -3297,7 +3300,7 @@ public class TrainScriptSystem {
         }
 
         public void translate(float x, float y, float z) {
-            // NaN/Infinite ガード: スクリプトが undefined を渡すと NaN になり p…
+            // NaN/Infinite : script undefined NaN p
             if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) return;
             Vec3 applied = adjustLegacyScriptBogieTranslate(x, y, z);
             if (poseStack != null) {
@@ -3341,13 +3344,13 @@ public class TrainScriptSystem {
         }
 
         public void rotate(float angle, float x, float y, float z) {
-            // NaN/Infinite ガード
+            // NaN/Infinite
             if (!Float.isFinite(angle) || !Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) return;
             recordOp(OP_ROTATE_FREE, angle, x, y, z, 0, null, ' ');
             if (poseStack == null) {
                 return;
             }
-            // 角度 0 はノーオペ - SL の rod 計算が 0 度になるフレームが多い
+            // 0 - SL rod 0
             if (angle == 0.0f) return;
             if (x == 1.0f && y == 0.0f && z == 0.0f) {
                 poseStack.mulPose(Axis.XP.rotationDegrees(angle));
@@ -3356,14 +3359,14 @@ public class TrainScriptSystem {
             } else if (x == 0.0f && y == 0.0f && z == 1.0f) {
                 poseStack.mulPose(Axis.ZP.rotationDegrees(angle));
             }
-            // 任意軸は未サポート (RTM スクリプトでは使われない)
+            // (RTM script )
         }
 
         public void rotate(double angle, String axis, double originX, double originY, double originZ) {
             if (poseStack == null || axis == null || axis.isBlank()) {
                 return;
             }
-            // NaN/Infinite ガード
+            // NaN/Infinite
             if (!Double.isFinite(angle) || !Double.isFinite(originX)
                 || !Double.isFinite(originY) || !Double.isFinite(originZ)) return;
 
@@ -3371,7 +3374,7 @@ public class TrainScriptSystem {
             float x = (float) originX;
             float y = (float) originY;
             float z = (float) originZ;
-            // 内部で translate + rotate(float, ...) + translate を呼…
+            // translate + rotate(float, ...) + translate
 
             translate(x, y, z);
             switch (axis.trim().toUpperCase()) {
@@ -3386,7 +3389,7 @@ public class TrainScriptSystem {
         }
 
         public void scale(float x, float y, float z) {
-            // NaN/Infinite/Zero ガード: スケール 0 や NaN は matrix を壊す
+            // NaN/Infinite/Zero : 0 NaN matrix
             if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) return;
             if (x == 0.0f || y == 0.0f || z == 0.0f) return;
             if (poseStack != null) {
@@ -3395,6 +3398,10 @@ public class TrainScriptSystem {
             recordOp(OP_SCALE, x, y, z, 0, 0, null, ' ');
         }
 
+        private static final int EXPAND_GROUP_CACHE_MAX = 256;
+        private static final java.util.concurrent.ConcurrentHashMap<String, List<String>> EXPAND_GROUP_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
         private static List<String> extractGroupNames(Object groups) {
             if (groups == null) {
                 return Collections.emptyList();
@@ -3402,74 +3409,137 @@ public class TrainScriptSystem {
             if (groups instanceof String s) {
                 return expandSerializedGroupNames(s);
             }
+            if (groups instanceof List<?> list) {
+                // fast path for Java List (common)
+                if (list.isEmpty()) return Collections.emptyList();
+                boolean allStrings = true;
+                for (int i = 0, n = list.size(); i < n; i++) {
+                    if (!(list.get(i) instanceof String)) { allStrings = false; break; }
+                }
+                if (allStrings) {
+                    // Many scripts pass a pre-split list of group names
+                    List<String> out = new ArrayList<>(list.size());
+                    for (int i = 0, n = list.size(); i < n; i++) {
+                        String v = (String) list.get(i);
+                        List<String> expanded = expandSerializedGroupNames(v);
+                        if (expanded.isEmpty()) continue;
+                        if (expanded.size() == 1) out.add(expanded.get(0));
+                        else out.addAll(expanded);
+                    }
+                    return out.isEmpty() ? Collections.emptyList() : out;
+                }
+                List<String> out = new ArrayList<>(list.size());
+                for (int i = 0, n = list.size(); i < n; i++) {
+                    Object value = list.get(i);
+                    if (value == null) continue;
+                    List<String> expanded = expandSerializedGroupNames(String.valueOf(value));
+                    if (expanded.isEmpty()) continue;
+                    if (expanded.size() == 1) out.add(expanded.get(0));
+                    else out.addAll(expanded);
+                }
+                return out.isEmpty() ? Collections.emptyList() : out;
+            }
             if (groups instanceof java.util.Collection<?> collection) {
-                return collection.stream()
-                    .flatMap(value -> expandSerializedGroupNames(String.valueOf(value)).stream())
-                    .collect(Collectors.toList());
+                if (collection.isEmpty()) return Collections.emptyList();
+                List<String> out = new ArrayList<>(collection.size());
+                for (Object value : collection) {
+                    if (value == null) continue;
+                    List<String> expanded = expandSerializedGroupNames(String.valueOf(value));
+                    if (expanded.isEmpty()) continue;
+                    if (expanded.size() == 1) out.add(expanded.get(0));
+                    else out.addAll(expanded);
+                }
+                return out.isEmpty() ? Collections.emptyList() : out;
             }
             if (groups.getClass().isArray()) {
-                Object[] arr = (Object[]) groups;
-                return java.util.Arrays.stream(arr)
-                    .flatMap(value -> expandSerializedGroupNames(String.valueOf(value)).stream())
-                    .collect(Collectors.toList());
+                int len = java.lang.reflect.Array.getLength(groups);
+                if (len == 0) return Collections.emptyList();
+                List<String> out = new ArrayList<>(len);
+                for (int i = 0; i < len; i++) {
+                    Object value = java.lang.reflect.Array.get(groups, i);
+                    if (value == null) continue;
+                    List<String> expanded = expandSerializedGroupNames(String.valueOf(value));
+                    if (expanded.isEmpty()) continue;
+                    if (expanded.size() == 1) out.add(expanded.get(0));
+                    else out.addAll(expanded);
+                }
+                return out.isEmpty() ? Collections.emptyList() : out;
             }
             if (groups instanceof Map<?, ?> map) {
                 Object lengthValue = map.get("length");
                 if (lengthValue instanceof Number lengthNumber) {
                     int length = lengthNumber.intValue();
-                    List<String> result = new ArrayList<>();
+                    List<String> result = new ArrayList<>(Math.max(0, length));
                     for (int i = 0; i < length; i++) {
                         Object value = map.get(String.valueOf(i));
                         if (value != null) {
-                            result.addAll(expandSerializedGroupNames(String.valueOf(value)));
+                            List<String> expanded = expandSerializedGroupNames(String.valueOf(value));
+                            if (expanded.size() == 1) result.add(expanded.get(0));
+                            else result.addAll(expanded);
                         }
                     }
-                    return result;
+                    return result.isEmpty() ? Collections.emptyList() : result;
                 }
-                return map.values().stream()
-                    .flatMap(value -> expandSerializedGroupNames(String.valueOf(value)).stream())
-                    .collect(Collectors.toList());
+                if (map.isEmpty()) return Collections.emptyList();
+                List<String> result = new ArrayList<>(map.size());
+                for (Object value : map.values()) {
+                    if (value == null) continue;
+                    List<String> expanded = expandSerializedGroupNames(String.valueOf(value));
+                    if (expanded.size() == 1) result.add(expanded.get(0));
+                    else result.addAll(expanded);
+                }
+                return result.isEmpty() ? Collections.emptyList() : result;
             }
+
             List<String> scriptObjectGroups = extractScriptObjectGroupNames(groups);
-            if (!scriptObjectGroups.isEmpty()) {
-                return scriptObjectGroups;
-            }
-            return expandSerializedGroupNames(groups.toString());
+            return scriptObjectGroups == null ? Collections.emptyList() : scriptObjectGroups;
         }
 
-        private static List<String> expandSerializedGroupNames(String raw) {
-            if (raw == null) {
-                return Collections.emptyList();
-            }
-            String trimmed = raw.trim();
-            if (trimmed.isEmpty()) {
-                return Collections.emptyList();
-            }
-            if (!trimmed.contains(",") && !(trimmed.startsWith("[") && trimmed.endsWith("]"))) {
-                return List.of(trimmed);
-            }
-            String normalized = trimmed;
-            if (normalized.startsWith("[") && normalized.endsWith("]")) {
-                normalized = normalized.substring(1, normalized.length() - 1);
-            }
-            List<String> result = new ArrayList<>();
-            for (String token : normalized.split("\\s*,\\s*")) {
-                String candidate = token.trim();
-                if ((candidate.startsWith("\"") && candidate.endsWith("\""))
-                    || (candidate.startsWith("'") && candidate.endsWith("'"))) {
-                    candidate = candidate.substring(1, candidate.length() - 1).trim();
+        private static List<String> expandSerializedGroupNames(String groups) {
+            if (groups == null) return Collections.emptyList();
+            String raw = groups.trim();
+            if (raw.isEmpty()) return Collections.emptyList();
+
+            List<String> cached = EXPAND_GROUP_CACHE.get(raw);
+            if (cached != null) return cached;
+
+            List<String> result;
+            if (raw.indexOf(',') < 0 && raw.indexOf('\n') < 0 && raw.indexOf('\r') < 0) {
+                String single = normalizeLegacyGroupName(raw);
+                result = single.isEmpty() ? Collections.emptyList() : Collections.singletonList(single);
+            } else {
+                // split on comma, newline, or carriage return without regex
+                ArrayList<String> tmp = new ArrayList<>(4);
+                int len = raw.length();
+                int start = 0;
+                for (int i = 0; i <= len; i++) {
+                    char c = (i == len) ? ',' : raw.charAt(i);
+                    if (c == ',' || c == '\n' || c == '\r') {
+                        if (i > start) {
+                            String token = raw.substring(start, i).trim();
+                            if (!token.isEmpty()) {
+                                String normalized = normalizeLegacyGroupName(token);
+                                if (!normalized.isEmpty()) tmp.add(normalized);
+                            }
+                        }
+                        start = i + 1;
+                    }
                 }
-                if (!candidate.isEmpty()) {
-                    result.add(candidate);
-                }
+                if (tmp.isEmpty()) result = Collections.emptyList();
+                else if (tmp.size() == 1) result = Collections.singletonList(tmp.get(0));
+                else result = Collections.unmodifiableList(tmp);
             }
-            return result.isEmpty() ? List.of(trimmed) : result;
+
+            if (EXPAND_GROUP_CACHE.size() > EXPAND_GROUP_CACHE_MAX) {
+                EXPAND_GROUP_CACHE.clear();
+            }
+            EXPAND_GROUP_CACHE.put(raw, result);
+            return result;
         }
 
         private static List<String> extractScriptObjectGroupNames(Object groups) {
             try {
                 Class<?> type = groups.getClass();
-                // First: try to read groupsStr from a Parts JS obje…
                 try {
                     java.lang.reflect.Method hasMember = type.getMethod("hasMember", String.class);
                     java.lang.reflect.Method getMember = type.getMethod("getMember", String.class);
@@ -3492,30 +3562,26 @@ public class TrainScriptSystem {
                 } catch (NoSuchMethodException ignored) {
                 }
                 if (isArrayMethod != null && Boolean.TRUE.equals(isArrayMethod.invoke(groups))) {
-                    Integer length = getScriptObjectLength(groups);
-                    if (length != null) {
-                        return getScriptObjectElements(groups, length);
+                    Integer length = getScriptObjectLength(groups, type);
+                    if (length != null && length >= 0) {
+                        List<String> out = getScriptObjectElements(groups, length);
+                        return out.isEmpty() ? Collections.emptyList() : out;
                     }
-                }
-
-                Integer length = getScriptObjectLength(groups);
-                if (length != null) {
-                    return getScriptObjectElements(groups, length);
                 }
             } catch (Exception ignored) {
             }
-            return Collections.emptyList();
+
+            return null;
         }
 
-        private static Integer getScriptObjectLength(Object groups) {
+        private static Integer getScriptObjectLength(Object groups, Class<?> type) {
             try {
-                Class<?> type = groups.getClass();
                 java.lang.reflect.Method hasMember = type.getMethod("hasMember", String.class);
                 java.lang.reflect.Method getMember = type.getMethod("getMember", String.class);
                 if (Boolean.TRUE.equals(hasMember.invoke(groups, "length"))) {
                     Object lengthValue = getMember.invoke(groups, "length");
-                    if (lengthValue instanceof Number number) {
-                        return number.intValue();
+                    if (lengthValue instanceof Number lengthNumber) {
+                        return lengthNumber.intValue();
                     }
                 }
             } catch (NoSuchMethodException ignored) {
@@ -3523,12 +3589,10 @@ public class TrainScriptSystem {
             }
 
             try {
-                Class<?> type = groups.getClass();
-                java.lang.reflect.Method get = type.getMethod("get", Object.class);
-                java.lang.reflect.Method lengthMethod = type.getMethod("length");
-                Object lengthValue = lengthMethod.invoke(groups);
-                if (lengthValue instanceof Number number) {
-                    return number.intValue();
+                java.lang.reflect.Method getSize = type.getMethod("getSize");
+                Object sizeValue = getSize.invoke(groups);
+                if (sizeValue instanceof Number lengthNumber) {
+                    return lengthNumber.intValue();
                 }
             } catch (NoSuchMethodException ignored) {
             } catch (Exception ignored) {
@@ -3538,14 +3602,16 @@ public class TrainScriptSystem {
         }
 
         private static List<String> getScriptObjectElements(Object groups, int length) {
-            List<String> result = new ArrayList<>();
+            List<String> result = new ArrayList<>(Math.max(0, length));
             try {
                 Class<?> type = groups.getClass();
                 java.lang.reflect.Method getMember = type.getMethod("getMember", String.class);
                 for (int i = 0; i < length; i++) {
                     Object value = getMember.invoke(groups, String.valueOf(i));
                     if (value != null) {
-                        result.add(value.toString());
+                        List<String> expanded = expandSerializedGroupNames(String.valueOf(value));
+                        if (expanded.size() == 1) result.add(expanded.get(0));
+                        else result.addAll(expanded);
                     }
                 }
                 return result;
@@ -3556,7 +3622,9 @@ public class TrainScriptSystem {
                     for (int i = 0; i < length; i++) {
                         Object value = get.invoke(groups, i);
                         if (value != null) {
-                            result.add(value.toString());
+                            List<String> expanded = expandSerializedGroupNames(String.valueOf(value));
+                            if (expanded.size() == 1) result.add(expanded.get(0));
+                            else result.addAll(expanded);
                         }
                     }
                     return result;
@@ -3680,7 +3748,7 @@ public class TrainScriptSystem {
 
         public int getLodState(Object entity) { return 0; }
 
-        /** 本家の設置物 meta = クリックした面 (0-5)。 */
+        /** fixture meta = clicked face (0-5). */
         public int getMetadata(Object entity) {
             if (entity instanceof InstalledObjectBlockEntity be) {
                 int face = be.getMountFace();
@@ -3710,7 +3778,7 @@ public class TrainScriptSystem {
             }
         }
 
-        // ★本家 (KaizPatchX) の renderLightEffect は (normal, d…
+        // Legacy behavior.
 
         public void renderRailMapStatic(Object... args) {}
 
@@ -3733,7 +3801,7 @@ public class TrainScriptSystem {
             double ex = getX(entity) + offX;
             double ey = getY(entity) + offY;
             double ez = getZ(entity) + offZ;
-            // ★renderLightEffect(Object, double[] pos, ...) にその…
+            // Forward renderLightEffect(Object, double[] pos, ...) to the matching implementation.
             return new double[]{ ex, ey, ez };
         }
 
@@ -3824,21 +3892,21 @@ public class TrainScriptSystem {
         public int getColor(Object entity) { return 0xFFFFFF; }
     }
 
-    /** GL11即時モード関数の最小シム。poseStack操作へブリッジする。 */
-    // ★JS 再実装の受け皿だった互換クラス群は撤去 (実シム + PRELUDE へ一本化)。
+    /** GL11 poseStack */
+    // Compatibility shim classes previously used as JS reimplementation targets were removed (unified into real classes + PRELUDE).
 
-    /** new Parts(...)用ビルダー。registerParts時にグループ名を抽出する。 */
-    // ★JS 再実装の受け皿だった互換クラス群は撤去 (実シム + PRELUDE へ一本化)。
+    /** new Parts(...) registerParts */
+    // Compatibility shim classes previously used as JS reimplementation targets were removed (unified into real classes + PRELUDE).
 
-    /** NGTTextスタブ。各メソッドを1個の定義に統一する。 */
-    // ★JS 再実装の受け皿だった互換クラス群は撤去 (実シム + PRELUDE へ一本化)。
+    /** NGTText stub. Each method is unified into a single definition. */
+    // Compatibility shim classes previously used as JS reimplementation targets were removed (unified into real classes + PRELUDE).
 
-    /** RTM 原作の jp.ngt.ngtlib.io.NGTLog スタブ。 */
-    // ★JS 再実装の受け皿だった互換クラス群は撤去 (実シム + PRELUDE へ一本化)。
+    /** RTM jp.ngt.ngtlib.io.NGTLog */
+    // Compatibility shim classes previously used as JS reimplementation targets were removed (unified into real classes + PRELUDE).
 
-    /** RTM 原作の jp.ngt.ngtlib.util.NGTUtil スタブ。 */
-    // ★JS 再実装の受け皿だった互換クラス群は撤去 (実シム + PRELUDE へ一本化)。
+    /** RTM jp.ngt.ngtlib.util.NGTUtil */
+    // Compatibility shim classes previously used as JS reimplementation targets were removed (unified into real classes + PRELUDE).
 
-    /** RTM 原作の jp.ngt.ngtlib.math.NGTMath スタブ。 */
-    // ★JS 再実装の受け皿だった互換クラス群は撤去 (実シム + PRELUDE へ一本化)。
+    /** RTM jp.ngt.ngtlib.math.NGTMath */
+    // Compatibility shim classes previously used as JS reimplementation targets were removed (unified into real classes + PRELUDE).
 }

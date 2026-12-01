@@ -2,18 +2,18 @@ package jp.ngt.rtm.modelpack.cfg;
 
 
 public abstract class ModelConfig extends ResourceConfig {
-    /** 選択ボタンのテクスチャのパス */
+    /** texture path */
     public String buttonTexture;
 
-    /** ngto専用 */
+    /** ngtodedicated */
     public float scale;
     public float[] offset;
 
-    /** スムージング */
+    /** */
     public boolean smoothing;
-    /** 片面表示を行う(Obj, MqoではONのほうが軽くなる) */
+    /** display (Obj, Mqo ON ) */
     public boolean doCulling;
-    /** ポリゴンの精度 "LOW":+-16.000の範囲のみ正常に描画される "MEDIUM":通常 */
+    /** polygon "LOW":+-16.000 range only rendering "MEDIUM": */
     public String accuracy;
 
     public String serverScriptPath;
@@ -25,7 +25,7 @@ public abstract class ModelConfig extends ResourceConfig {
 
     public String customIconTexture;
 
-    /** Configの初期化時に呼ばれる */
+    /** Config initialization */
     public void init() {
         super.init();
 
@@ -46,13 +46,13 @@ public abstract class ModelConfig extends ResourceConfig {
         }
     }
 
-    /** ModelSetのタイプ */
+    /** ModelSet */
     public abstract String getModelType();
 
     public static class Parts {
-        /** パーツを構成するオブジェクトの名前 */
+        /** object name */
         public String[] objects;
-        /** 中心座標 */
+        /** coordinates */
         public float[] pos;
 
         public void initParts() {
@@ -67,10 +67,10 @@ public abstract class ModelConfig extends ResourceConfig {
     }
 
     public static class ModelSource {
-        /** モデルファイルのパス(拡張子つきで) */
+        /** modelfile path( ) */
         public String modelFile;
 
-        /** マテリアル名と、それに対応するテクスチャファイルのパス {マテリアル名, テクスチャパス, ("L… */
+        /** material support texturefile path {material , texturepath, ("L… */
         public String[][] textures;
 
         public String rendererPath;

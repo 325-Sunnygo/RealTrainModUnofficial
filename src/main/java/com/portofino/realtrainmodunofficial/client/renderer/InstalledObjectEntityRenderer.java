@@ -12,7 +12,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 
-/** 本家 EntityInstalledObject 系 (ATC / 列車検知器 / 車止め) の描… */
+/** EntityInstalledObject (ATC / train / ) */
 public class InstalledObjectEntityRenderer<T extends jp.ngt.rtm.entity.EntityInstalledObject>
         extends EntityRenderer<T> {
 
@@ -23,7 +23,7 @@ public class InstalledObjectEntityRenderer<T extends jp.ngt.rtm.entity.EntityIns
         super(context);
     }
 
-    /** 本家 RenderElectricalWiring.renderAllWire: root かつ可… */
+    /** RenderElectricalWiring.renderAllWire: root */
     private void renderConnectionWires(jp.ngt.rtm.entity.EntityElectricalWiring wiring,
                                        float partialTick, PoseStack poseStack,
                                        MultiBufferSource buffer, int packedLight, int packedOverlay) {
@@ -70,7 +70,7 @@ public class InstalledObjectEntityRenderer<T extends jp.ngt.rtm.entity.EntityIns
                     : null;
             var wire = com.portofino.realtrainmodunofficial.client.render.WireScriptRenderers.get(wireDef);
             if (wire != null) {
-                // poseStack の原点はエンティティ位置。
+                // poseStack entityposition
                 wire.render(wiring, Vec3.ZERO, toWorld.subtract(entityPos), partialTick,
                         poseStack, buffer, packedLight, packedOverlay, model);
             }
@@ -116,21 +116,21 @@ public class InstalledObjectEntityRenderer<T extends jp.ngt.rtm.entity.EntityIns
                 def.getPackName(), def.getModelFile(), def.getTextureOverrides(), null, def.isSmoothing());
             if (model != null) {
                 poseStack.pushPose();
-                // 本家 RenderEntityInstalledObject: precise spawn dat…
+                // Legacy behavior.
                 poseStack.translate(
                         entity.getPreciseRenderPosX() - entity.getX(),
                         entity.getPreciseRenderPosY() - entity.getY(),
                         entity.getPreciseRenderPosZ() - entity.getZ());
                 float renderYaw = entity.getPreciseRenderYaw();
                 float renderPitch = entity.getPreciseRenderPitch();
-                // 本家 RenderEntityInstalledObject: ワイヤーは entity.rota…
+                // Legacy behavior.
                 if (entity instanceof jp.ngt.rtm.entity.EntityElectricalWiring wiring) {
                     renderConnectionWires(wiring, partialTick, poseStack, buffer,
                             packedLight, OverlayTexture.NO_OVERLAY);
                 }
-                // 本家 RenderEntityInstalledObject: GL11.glRotatef(en…
+                // Legacy behavior.
                 poseStack.mulPose(Axis.YP.rotationDegrees(renderYaw));
-                // 本家 RenderEntityInstalledObject: cfg.followRailAng…
+                // Legacy behavior.
                 if (def.isFollowRailAngle()) {
                     poseStack.mulPose(Axis.XP.rotationDegrees(renderPitch));
                     poseStack.mulPose(Axis.ZP.rotationDegrees(entity.rotationRoll));
@@ -139,7 +139,7 @@ public class InstalledObjectEntityRenderer<T extends jp.ngt.rtm.entity.EntityIns
                 poseStack.translate(off.x, off.y, off.z);
                 float s = def.getModelScale();
                 poseStack.scale(s, s, s);
-                // ★本家準拠: rendererPath があればスクリプトが pass 0/1 を担当する。
+                // ★original : rendererPath script pass 0/1
                 com.portofino.realtrainmodunofficial.client.render.MachineScriptRenderers.Scripted scripted =
                     com.portofino.realtrainmodunofficial.client.render.MachineScriptRenderers.get(def);
                 if (scripted == null

@@ -13,7 +13,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import java.util.HashMap;
 import java.util.Map;
 
-/** サーバ→クライアントの CarEntity scriptData(DataMap) 同期。 */
+/** →client CarEntity scriptData(DataMap) sync */
 public record CarScriptDataSyncPayload(int entityId, Map<String, String> data) implements CustomPacketPayload {
     public static final Type<CarScriptDataSyncPayload> TYPE = new Type<>(
         ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "car_script_data_sync")

@@ -6,10 +6,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
-/** 紙幣・硬貨。本家 new ItemMultiIcon(RTMItem.MoneyType.valu… */
+/** new ItemMultiIcon(RTMItem.MoneyType.valu */
 public class ItemMoney extends Item {
 
-    /** 本家のメタ (MoneyType.id)。 */
+    /** (MoneyType.id) */
     public final int variant;
 
     public ItemMoney(int variant) {
@@ -22,7 +22,7 @@ public class ItemMoney extends Item {
         return Component.translatable("item." + RealTrainModUnofficial.MODID + ".money." + this.variant);
     }
 
-    /** 本家 RTMItem.MoneyType。 */
+    /** RTMItem.MoneyType */
     public enum MoneyType {
         Y1(0, 1),
         Y5(1, 5),

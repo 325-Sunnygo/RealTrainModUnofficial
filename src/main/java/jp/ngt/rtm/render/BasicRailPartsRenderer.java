@@ -4,7 +4,7 @@ import jp.ngt.rtm.rail.TileEntityLargeRailCore;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
-/** 本家 jp.ngt.rtm.render.BasicRailPartsRenderer (Kaiz… */
+/** jp.ngt.rtm.render.BasicRailPartsRenderer (Kaiz */
 @OnlyIn(Dist.CLIENT)
 public class BasicRailPartsRenderer extends RailPartsRenderer {
     public BasicRailPartsRenderer() {

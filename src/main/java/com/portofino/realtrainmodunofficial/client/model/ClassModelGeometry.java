@@ -16,21 +16,21 @@ import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.util.Mth;
 
-/** 本家 RTM が Java で持っている車両モデル (*.class) の移植。 */
+/** RTM Java vehiclemodel (*.class) */
 public final class ClassModelGeometry {
 
-    /** 1 頂点あたり x, y, z, nx, ny, nz, u, v。 */
+    /** 1 vertex x, y, z, nx, ny, nz, u, v */
     public static final int STRIDE = 8;
 
     private ClassModelGeometry() {
     }
 
-    /** 移植済みの *.class モデルか。 */
+    /** *.class model */
     public static boolean isSupported(String modelFile) {
         return builtinName(modelFile) != null;
     }
 
-    /** 既定テクスチャ (パック側の textures 指定が無い場合)。 */
+    /** texture ( textures ) */
     public static String defaultTexture(String modelFile) {
         String name = builtinName(modelFile);
         if (name == null) {
@@ -39,13 +39,13 @@ public final class ClassModelGeometry {
         return switch (name) {
             case "modelbogie.class" -> "textures/train/bogie.png";
             case "modeltrain_kiha600.class" -> "textures/train/kiha600/kiha600.png";
-            // バニラの minecart テクスチャ。本家もこれを使う。
+            // minecart texture original
             case "modeltrain_minecart.class" -> "minecraft:textures/entity/minecart.png";
             default -> null;
         };
     }
 
-    /** モデルの表示名 (バッチのグループ名)。スクリプトからの参照は無いので固定で良い。 */
+    /** model display ( group ) script from reference */
     public static String groupName(String modelFile) {
         String name = builtinName(modelFile);
         if (name == null) {
@@ -54,7 +54,7 @@ public final class ClassModelGeometry {
         return name.startsWith("modelbogie") ? "bogie" : "body";
     }
 
-    /** 四角形 (4 頂点/面) の頂点配列を組み立てる。未対応なら null。 */
+    /** (4 vertex/ ) vertexarray support null */
     public static float[] build(String modelFile) {
         String name = builtinName(modelFile);
         if (name == null) {
@@ -63,7 +63,7 @@ public final class ClassModelGeometry {
         return switch (name) {
             case "modelbogie.class" -> capture(bakeBogie(), 1.0F, false);
             case "modeltrain_kiha600.class" -> capture(bakeKiha600(), 1.0F, true);
-            // 本家 ModelTrain_Minecart は 0.1875 スケール = 1/16 の 3 倍。
+            // Legacy behavior.
             case "modeltrain_minecart.class" -> capture(MinecartModel.createBodyLayer().bakeRoot(), 3.0F, true);
             default -> null;
         };
@@ -82,10 +82,10 @@ public final class ClassModelGeometry {
         };
     }
 
-    /** バニラに焼かせた ModelPart を描かせて頂点を掴む。 */
+    /** ModelPart vertex */
     private static float[] capture(ModelPart root, float extraScale, boolean rotateY90) {
         PoseStack pose = new PoseStack();
-        // 本家 MCModel.renderAll の glScalef(1, -1, -1)。
+        // Legacy behavior.
         pose.scale(extraScale, -extraScale, -extraScale);
         if (rotateY90) {
             pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(90.0F));
@@ -98,7 +98,7 @@ public final class ClassModelGeometry {
     private static ModelPart bakeKiha600() {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition root = mesh.getRoot();
-        // 本家 ModelTrain_kiha600.init。テクスチャは 1024x1024。
+        // Legacy behavior.
         addBox(root, "yukasita", 0, 208, -158.0F, 0.0F, -21.0F, 316, 16, 42);
         addBox(root, "yukasita2", 0, 351, -157.0F, 0.0F, -20.0F, 314, 10, 40);
         addBox(root, "yuka", 0, 266, -159.0F, -41.0F, -22.0F, 318, 41, 44);
@@ -112,7 +112,7 @@ public final class ClassModelGeometry {
     private static ModelPart bakeBogie() {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition root = mesh.getRoot();
-        // 本家 ModelBogie.init。全 44 箱・回転は全てゼロ・テクスチャは 256x256。
+        // Legacy behavior.
         int[] i = {0};
         for (float[] b : BOGIE_BOXES) {
             root.addOrReplaceChild("p" + i[0]++,
@@ -179,7 +179,7 @@ public final class ClassModelGeometry {
         {0, 0, 0, -2, -7, 1, 4, 14, -9, 10, 18},
     };
 
-    /** ModelPart#render が投げてくる頂点を掴むだけの VertexConsumer。 */
+    /** ModelPart#render vertex VertexConsumer */
     private static final class Capture implements VertexConsumer {
         private final List<float[]> vertices = new ArrayList<>();
         private float[] current;
@@ -239,7 +239,7 @@ public final class ClassModelGeometry {
         }
 
         float[] toArray() {
-            // 4 頂点 1 面。端数が出たら面として成立しないので切り捨てる。
+            // 4 vertex 1 count
             int faces = this.vertices.size() / 4;
             float[] out = new float[faces * 4 * STRIDE];
             for (int i = 0; i < faces * 4; i++) {

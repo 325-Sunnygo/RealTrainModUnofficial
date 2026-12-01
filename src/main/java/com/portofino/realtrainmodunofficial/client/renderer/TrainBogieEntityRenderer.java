@@ -23,7 +23,7 @@ public final class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEnt
     @Override
     public boolean shouldRender(TrainBogieEntity entity, Frustum frustum, double camX, double camY, double camZ) {
         if (entity == null || entity.isRemoved()) return false;
-        // 台車のフラスタムカリングは AABB が小さすぎて誤って消えやすい。
+        // bogie AABB
         TrainEntity train = entity.getTrain();
         if (frustum.isVisible(entity.getBoundingBoxForCulling().inflate(2.0D))) {
             return true;

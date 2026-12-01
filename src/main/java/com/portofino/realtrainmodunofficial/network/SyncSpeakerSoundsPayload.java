@@ -11,7 +11,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.List;
 
-/** サーバー → クライアント。 スピーカーの音源ID→音名マッピング全体を同期する。 */
+/** server → client ID→ sync */
 public record SyncSpeakerSoundsPayload(List<String> sounds) implements CustomPacketPayload {
     public static final Type<SyncSpeakerSoundsPayload> TYPE = new Type<>(
         ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "sync_speaker_sounds")

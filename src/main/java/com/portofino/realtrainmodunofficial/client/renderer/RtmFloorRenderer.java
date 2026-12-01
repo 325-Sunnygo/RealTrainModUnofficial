@@ -18,11 +18,11 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /**
- * 本家 RenderSeat + ModelCrossSeat (1.7.10) の忠実移植。
+ * original RenderSeat + ModelCrossSeat (1.7.10)
  *
- * <p>本家と同じ変換パイプライン:
+ * <p>original sameconvert :
  * translate(entity pos) → yaw → pitch → roll → scale(1,-1,-1) →
- * ModelRenderer (rotation point + rotateAngleX + 1/16 scale + バニラボックスUV)。</p>
+ * ModelRenderer (rotation point + rotateAngleX + 1/16 scale + UV) </p>
  */
 public class RtmFloorRenderer extends EntityRenderer<EntityFloor> {
     private static final ResourceLocation TEXTURE =
@@ -48,30 +48,30 @@ public class RtmFloorRenderer extends EntityRenderer<EntityFloor> {
             return;
         }
         poseStack.pushPose();
-        // 本家 RenderSeat: 車両の yaw/pitch/roll に追従
+        // Legacy behavior.
         float yaw = Mth.rotLerp(partialTicks, vehicle.yRotO, vehicle.getYRot());
         poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
         float pitch = Mth.lerp(partialTicks, vehicle.xRotO, vehicle.getXRot());
         poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
         float roll = Mth.lerp(partialTicks, vehicle.prevRotationRoll, vehicle.rotationRoll);
         poseStack.mulPose(Axis.ZP.rotationDegrees(roll));
-        // 本家 GL11.glScalef(1, -1, -1)
+        // Legacy behavior.
         poseStack.scale(1.0F, -1.0F, -1.0F);
 
         VertexConsumer vc = buffer.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
         Matrix4f mat = poseStack.last().pose();
         Matrix3f norm = poseStack.last().normal();
 
-        // seatRotation (-45..45) → 背もたれ角度 -17..+17 度 (本家と同じ式)
+        // seatRotation (-45..45) → angle -17..+17 (original same )
         float backAngle = Mth.clamp(vehicle.seatRotation * 17.0F / 45.0F, -17.0F, 17.0F);
 
-        // Shape1 (座面): rotation point (0,0,-1)
+        // Shape1 ( ): rotation point (0,0,-1)
         drawBox(vc, mat, norm, ModelCrossSeat.SEAT_BOX, ModelCrossSeat.SEAT_POINT,
                 ModelCrossSeat.SEAT_U, ModelCrossSeat.SEAT_V, 0.0F, packedLight);
-        // Shape2 (クッション): rotation point (0,-5,-2)
+        // Shape2 ( ): rotation point (0,-5,-2)
         drawBox(vc, mat, norm, ModelCrossSeat.CUSHION_BOX, ModelCrossSeat.CUSHION_POINT,
                 ModelCrossSeat.CUSHION_U, ModelCrossSeat.CUSHION_V, 0.0F, packedLight);
-        // Shape3 (背もたれ): rotation point (0,6,4) + 基本角 -0.296706 + seatRotation 角度
+        // Shape3 ( ): rotation point (0,6,4) + -0.296706 + seatRotation angle
         drawBox(vc, mat, norm, ModelCrossSeat.BACK_BOX, ModelCrossSeat.BACK_POINT,
                 ModelCrossSeat.BACK_U, ModelCrossSeat.BACK_V,
                 (float) Math.toRadians(backAngle) + ModelCrossSeat.BACK_BASE_ANGLE_X, packedLight);
@@ -80,9 +80,9 @@ public class RtmFloorRenderer extends EntityRenderer<EntityFloor> {
     }
 
     /**
-     * 1.7.10 ModelRenderer の描画を再現する:
-     * rotation point 分の平行移動 → rotateAngleX(X軸回転、rotation point ピボット) →
-     * addBox のローカル座標でボックスを描く。スケールは 1/16。
+     * 1.7.10 ModelRenderer rendering :
+     * rotation point movement → rotateAngleX(X rotation rotation point ) →
+     * addBox coordinates 1/16
      */
     private static void drawBox(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
                                 float[] box, float[] point, int texU, int texV,
@@ -91,7 +91,7 @@ public class RtmFloorRenderer extends EntityRenderer<EntityFloor> {
         try {
             Matrix4f m = poseStackForBox.mat;
             Matrix3f n = poseStackForBox.norm;
-            // バニラ ModelRenderer.addBox と同じ UV 割り当て
+            // ModelRenderer.addBox same UV
             float w = box[3], h = box[4], d = box[5];
             float x0 = box[0] * PIXEL, y0 = box[1] * PIXEL, z0 = box[2] * PIXEL;
             float x1 = (box[0] + w) * PIXEL, y1 = (box[1] + h) * PIXEL, z1 = (box[2] + d) * PIXEL;
@@ -132,7 +132,7 @@ public class RtmFloorRenderer extends EntityRenderer<EntityFloor> {
         }
     }
 
-    /** drawBox 内で使う一時スタック (アロケーション削減)。 */
+    /** drawBox inner stack ( ) */
     private static final BoxPose poseStackForBox = new BoxPose();
 
     private static final class BoxPose {

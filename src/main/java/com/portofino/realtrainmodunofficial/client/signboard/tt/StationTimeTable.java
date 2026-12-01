@@ -4,7 +4,7 @@ import net.minecraft.client.Minecraft;
 
 import javax.annotation.Nullable;
 
-/** 本家 jp.ngt.rtm.block.tt.StationTimeTable の移植。 */
+/** jp.ngt.rtm.block.tt.StationTimeTable */
 public final class StationTimeTable {
     private static final int SECONDS_PER_DAY = 86400;
 
@@ -12,7 +12,7 @@ public final class StationTimeTable {
     public final TimeTable timeTable;
     public final String station;
     public final byte track;
-    /** 駅名に対応する行。見つからなければ -1。 */
+    /** station support from -1 */
     private final int rowIndex;
 
     public StationTimeTable(String ttName, String station, int track) {
@@ -20,11 +20,11 @@ public final class StationTimeTable {
         this.station = station == null ? "" : station;
         this.track = (byte) track;
         Integer row = this.timeTable == null ? null : this.timeTable.stationAxis.get(this.station);
-        // 本家は get の結果をそのまま int にアンボックスしていて、駅名が違うと NPE で落ちた。
+        // Legacy behavior.
         this.rowIndex = row == null ? -1 : row;
     }
 
-    /** 本家形式の設定文字列を解析する。壊れていても既定値で動くようにする。 */
+    /** setstring parse value */
     public static StationTimeTable parse(String setting) {
         String ttName = TimeTableManager.SAMPLE;
         String station = "西京";
@@ -45,11 +45,11 @@ public final class StationTimeTable {
                         try {
                             track = Integer.parseInt(value);
                         } catch (NumberFormatException ignored) {
-                            // 既定 (-1 = 番線を問わない) のまま
+                            // (-1 = )
                         }
                     }
                     default -> {
-                        // 未知のキーは無視
+                        // key ignore
                     }
                 }
             }
@@ -66,12 +66,12 @@ public final class StationTimeTable {
         return timeTable != null && rowIndex >= 0 && rowIndex < timeTable.ttData.length;
     }
 
-    /** この駅の列車本数。 */
+    /** station train count */
     public int getSize() {
         return isValid() ? timeTable.ttData[rowIndex].length : 0;
     }
 
-    /** 本家 getMatchTrainIndex: 現在時刻以降に発車する最初の列車の index。 */
+    /** getMatchTrainIndex: current departure first train index */
     public int getMatchTrainIndex(int trackFilter) {
         if (!isValid()) {
             return 0;
@@ -81,7 +81,7 @@ public final class StationTimeTable {
         for (int i = 0; i < row.length; i++) {
             TimeTable.TTEntry entry = row[i];
             if (entry == null) {
-                // 通過 (ﾚ) / 設定なし (･･)
+                // pass ( ) / set ( )
                 continue;
             }
             if (time <= entry.departureTime && (trackFilter < 0 || trackFilter == entry.trackNum)) {
@@ -91,7 +91,6 @@ public final class StationTimeTable {
         return getSize();
     }
 
-    /** 本家: useRealTime なら現実時間、そうでなければマイクラ時間 (6000tick ずら… */
     private int currentTimeOfDaySeconds() {
         if (timeTable != null && timeTable.useRealTime) {
             return (int) (System.currentTimeMillis() / 1000L % SECONDS_PER_DAY);
@@ -101,7 +100,7 @@ public final class StationTimeTable {
         return (int) (mcTime * SECONDS_PER_DAY / 24000L);
     }
 
-    /** この駅・この列車の指定列の値。col=-1 は列車名。 */
+    /** station train value col=-1 train */
     public String getData(int trainIndex, int col) {
         if (!isValid()) {
             return "";

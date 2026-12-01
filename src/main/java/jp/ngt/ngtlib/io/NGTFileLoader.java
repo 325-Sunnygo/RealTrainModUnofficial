@@ -15,35 +15,35 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** 本家 jp.ngt.ngtlib.io.NGTFileLoader のスクリプト互換ファサード。 */
+/** jp.ngt.ngtlib.io.NGTFileLoader scriptcompatibility */
 public final class NGTFileLoader {
-    /** 本家 NO_ZIP: 「zip の中ではなく素のファイル」を表す ScanResult のキー。 */
+    /** NO_ZIP: zip file ScanResult key */
     public static final String NO_ZIP = "no_zip";
 
-    /** 正規化パス (assets/minecraft/ 以降, 小文字) → コンテナ */
+    /** path (assets/minecraft/ , ) → */
     private static Map<String, AssetRef> index;
     private static Map<String, AssetRef> suffixIndex;
     private static final Map<String, byte[]> CONTENT_CACHE = new ConcurrentHashMap<>();
-    /** 索引に無いと確定したキー。全走査の再実行を防ぐ。 */
+    /** key execute prevent */
     private static final java.util.Set<String> MISSING_CACHE = ConcurrentHashMap.newKeySet();
     private static final Map<String, net.minecraft.resources.ResourceLocation> TEXTURE_CACHE = new ConcurrentHashMap<>();
 
     private record AssetRef(Path container, String entryName) {
     }
 
-    /** 資産索引のエントリ (本家 findFile 相当の資産検索結果)。 */
+    /** ( findFile searchresult) */
     public record PackEntry(String entryName, java.nio.file.Path container) {
     }
 
-    /** findPackEntries 用のエントリ名マッチャ。 */
+    /** findPackEntries for */
     public interface PackEntryMatcher {
         boolean match(String entryName);
     }
 
     /**
-     * 本家 NGTFileLoader.findFile の資産索引版: NGTFileLoader が索引済みの
-     * 全パック資産 (zip / jar / ディレクトリ) から、エントリ名が条件に合うものを集める。
-     * (ModelPackLoadThread.loadModelFromConfig がこの経路で Model*.json を集める)
+     * original NGTFileLoader.findFile : NGTFileLoader
+     * (zip / jar / directory) from
+     * (ModelPackLoadThread.loadModelFromConfig Model*.json )
      */
     public static List<PackEntry> findPackEntries(PackEntryMatcher matcher) {
         List<PackEntry> out = new ArrayList<>();
@@ -55,7 +55,7 @@ public final class NGTFileLoader {
         return out;
     }
 
-    /** findPackEntries で得たエントリの内容を読む。 */
+    /** findPackEntries inner */
     public static byte[] readPackEntry(PackEntry entry) throws IOException {
         Path container = entry.container();
         if (Files.isDirectory(container)) {
@@ -76,7 +76,7 @@ public final class NGTFileLoader {
     private NGTFileLoader() {
     }
 
-    /** スクリプト用: ResourceLocation (mccompat/実物) からパックアセットの… */
+    /** script for: ResourceLocation (mccompat/ ) from set … */
     public static InputStream getInputStream(Object resource) {
         String path = pathOf(resource);
         if (path == null) {
@@ -101,7 +101,7 @@ public final class NGTFileLoader {
         Map<String, AssetRef> idx = getIndex();
         AssetRef ref = idx.get(key);
         if (ref == null && !key.startsWith("assets/")) {
-            // サフィックス一致 (suffixIndex は初期化時に 1 度だけ作る。毎回走査しない)。
+            // (suffixIndex initialization 1 )
             if (suffixIndex != null) {
                 ref = suffixIndex.get(key);
                 if (ref != null) {
@@ -110,7 +110,7 @@ public final class NGTFileLoader {
             }
         }
         if (ref == null) {
-            // mod 自身の同梱アセット (assets/minecraft/scripts/... 等)。
+            // mod set (assets/minecraft/scripts/... )
             byte[] bundled = findBundledAsset(key);
             if (bundled != null) {
                 if (bundled.length < 4 * 1024 * 1024) {
@@ -145,7 +145,7 @@ public final class NGTFileLoader {
         }
     }
 
-    /** mod jar (= クラスパス) に同梱しているアセットを探す。 */
+    /** mod jar (= classpath) set */
     private static byte[] findBundledAsset(String key) {
         if(key.startsWith("assets/")) {
             try(var stream=com.portofino.realtrainmodunofficial.util.BundledResourceStreams.open(NGTFileLoader.class,"/"+key)) {
@@ -169,7 +169,7 @@ public final class NGTFileLoader {
         return null;
     }
 
-    /** パックアセットをテキスト行として読む安定 API (単一引数・オーバーロード無し)。 */
+    /** set API (singleargument ) */
     public static List<String> readAssetLines(String path) {
         List<String> lines = new ArrayList<>();
         byte[] bytes = findAsset(path);
@@ -183,7 +183,7 @@ public final class NGTFileLoader {
         return lines;
     }
 
-    /** パック内画像を動的テクスチャとして登録し RL を返す (NGTUtilClient.bindTe… */
+    /** inner texture register RL return (NGTUtilClient.bindTe… */
     public static net.minecraft.resources.ResourceLocation resolvePackTexture(String path) {
         if (path == null) {
             return null;
@@ -240,7 +240,7 @@ public final class NGTFileLoader {
         return p;
     }
 
-    /** zip を開く。UTF-8 で開けないエントリ名 (Windows 製の Shift_JIS パッ… */
+    /** zip UTF-8 (Windows Shift_JIS … */
     private static ZipFile openZip(Path container) throws IOException {
         try {
             return new ZipFile(container.toFile());
@@ -297,7 +297,7 @@ public final class NGTFileLoader {
         return index;
     }
 
-    /** 本家 getModsDir: パックを探すディレクトリ一覧。 */
+    /** getModsDir: directorylist */
     public static List<java.io.File> getModsDir() {
         List<java.io.File> out = new ArrayList<>();
         Path gameDir = FMLPaths.GAMEDIR.get();
@@ -311,7 +311,7 @@ public final class NGTFileLoader {
         return out;
     }
 
-    /** 本家 getArchiveSuffix: 絶対パスに含まれるアーカイブ拡張子 (".zip"/".… */
+    /** getArchiveSuffix: path (".zip"/". */
     public static String getArchiveSuffix(String absPath) {
         if (absPath == null) {
             return "";
@@ -325,13 +325,13 @@ public final class NGTFileLoader {
         return "";
     }
 
-    /** 本家 getArchivePath: "…/pack.zip/scripts/a.js" から "… */
+    /** getArchivePath: "…/pack.zip/scripts/a.js" from " */
     public static String getArchivePath(String absPath, String suffix) {
         int index = absPath.indexOf(suffix);
         return index < 0 ? absPath : absPath.substring(0, index + suffix.length());
     }
 
-    /** 本家 getArchive: zip/jar を開く。encoding が空なら UTF-8。 */
+    /** getArchive: zip/jar encoding UTF-8 */
     public static ZipFile getArchive(java.io.File file, String encoding) throws IOException {
         if (file == null || !file.isFile()) {
             return null;
@@ -346,7 +346,7 @@ public final class NGTFileLoader {
         return new ZipFile(file, cs);
     }
 
-    /** 本家 getStreamFromArchive: アーカイブ内の同名エントリを開く。 */
+    /** getStreamFromArchive: inner */
     public static InputStream getStreamFromArchive(java.io.File file, String suffix) throws IOException {
         String zipPath = getArchivePath(file.getAbsolutePath(), suffix);
         ZipFile zip = getArchive(new java.io.File(zipPath), "");
@@ -363,7 +363,7 @@ public final class NGTFileLoader {
             int slash = entryName.lastIndexOf('/');
             String base = slash < 0 ? entryName : entryName.substring(slash + 1);
             if (base.equals(file.getName())) {
-                // ZipFile は close するとストリームも閉じるので、内容を読み切って返す
+                // ZipFile close stream inner return
                 byte[] bytes = zip.getInputStream(ze).readAllBytes();
                 zip.close();
                 return new ByteArrayInputStream(bytes);
@@ -373,7 +373,7 @@ public final class NGTFileLoader {
         throw new java.io.FileNotFoundException("On get stream : " + file.getName());
     }
 
-    /** 本家 getInputStreamFromFile: 素のファイルでもアーカイブ内でも開ける。 */
+    /** getInputStreamFromFile: file inner */
     public static InputStream getInputStreamFromFile(java.io.File file) throws IOException {
         String suffix = getArchiveSuffix(file.getAbsolutePath());
         if (!suffix.isEmpty() && !file.isFile()) {
@@ -382,12 +382,12 @@ public final class NGTFileLoader {
         return Files.newInputStream(file.toPath());
     }
 
-    /** 本家 readBytes。 */
+    /** readBytes */
     public static byte[] readBytes(java.io.File file) throws IOException {
         return Files.readAllBytes(file.toPath());
     }
 
-    /** 本家 findFile: 探索ディレクトリ以下から条件に合うファイルを集める。 */
+    /** findFile: directory or less from file */
     public static List<java.io.File> findFile(Object matcher) {
         List<java.io.File> out = new ArrayList<>();
         for (java.io.File dir : getModsDir()) {
@@ -396,7 +396,7 @@ public final class NGTFileLoader {
         return out;
     }
 
-    /** 本家 findFileInDirectory: 1 ディレクトリ以下を再帰的に探す。 */
+    /** findFileInDirectory: 1 directory or less */
     public static List<java.io.File> findFileInDirectory(java.io.File dir, Object matcher) {
         List<java.io.File> out = new ArrayList<>();
         findFileInDirectory(out, dir, matcher);
@@ -420,7 +420,7 @@ public final class NGTFileLoader {
         }
     }
 
-    /** matcher.match(file) を呼ぶ。呼べない matcher は「全て一致」とみなす。 */
+    /** matcher.match(file) call matcher all */
     private static boolean matches(Object matcher, java.io.File file) {
         if (matcher == null) {
             return true;
@@ -463,7 +463,7 @@ public final class NGTFileLoader {
         Path gameDir;
         try{gameDir=FMLPaths.GAMEDIR.get();}catch(IllegalStateException notInitialized){gameDir=null;}
         if(gameDir==null){
-            // FML 起動環境外 (テスト等)。-Drtmu.gameDir=... でゲームディレクトリを指定できる。
+            // FML outer (test ) -Drtmu.gameDir=... directory
             String prop=System.getProperty("rtmu.gameDir");
             gameDir=prop!=null?java.nio.file.Paths.get(prop):java.nio.file.Paths.get(System.getProperty("user.dir"));
         }
@@ -498,12 +498,12 @@ public final class NGTFileLoader {
         } catch (IOException ignored) {
         }
     }
-    /** 本家 NGTFileLoader.log。 */
+    /** NGTFileLoader.log */
     public static void log(String message, Object... args) {
         jp.ngt.ngtlib.io.NGTLog.debug("[NGTFileLoader] " + String.format(message.replace("%s", "%s"), args));
     }
 
-    /** 本家 createTempFile。 */
+    /** createTempFile */
     public static java.nio.file.Path createTempFile(java.io.InputStream is, String name) {
         try {
             java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("rtmu");
@@ -515,12 +515,12 @@ public final class NGTFileLoader {
         }
     }
 
-    /** 本家 saveFile: ゲーム内では使用しない (null)。 */
+    /** saveFile: inner use (null) */
     public static String saveFile(String[] extensions) {
         return null;
     }
 
-    /** 本家 selectFile: ゲーム内では使用しない (null)。 */
+    /** selectFile: inner use (null) */
     public static String selectFile(String[][] extensions) {
         return null;
     }

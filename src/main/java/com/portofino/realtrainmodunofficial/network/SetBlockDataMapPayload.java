@@ -13,7 +13,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import java.util.HashMap;
 import java.util.Map;
 
-/** 機械 (設置物) の DataMap を client → server で更新する。 */
+/** ( ) DataMap client → server update */
 public record SetBlockDataMapPayload(BlockPos pos, Map<String, String> values) implements CustomPacketPayload {
 
     public static final Type<SetBlockDataMapPayload> TYPE = new Type<>(

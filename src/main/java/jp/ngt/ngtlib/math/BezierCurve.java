@@ -3,10 +3,10 @@ import net.minecraft.util.Mth;
 
 public final class BezierCurve implements ILine {
     public static final int QUANTIZE = 32;
-    /** レンダラの max と同一にし、max > split による重複サンプル（スパイク）を防ぐ。 */
+    /** max max > split due to prevent */
     public static final int MAX_CURVE_RENDER_SPLIT = 384;
 
-    /** 等間隔化テーブルの分割数。描画用の上限を掛けてはいけない。 */
+    /** interval count rendering for up */
     public static int tableSplitForLength(double arcLength) {
         if (arcLength < 1.0e-4) {
             return 64;
@@ -14,7 +14,7 @@ public final class BezierCurve implements ILine {
         return Mth.clamp((int) (arcLength * 128.0), 64, 32768);
     }
 
-    /** 描画用の分割数。レンダラの max と揃えて重複サンプルを防ぐ。 */
+    /** rendering for count max prevent */
     public static int splitForLength(double arcLength) {
         if (arcLength < 1.0e-4) {
             return 32;
@@ -33,7 +33,7 @@ public final class BezierCurve implements ILine {
     private final CubicBezier2D curve;
     private final BezierArcLength arcLength;
 
-    /** ベジェ曲線 */
+    /** */
     public BezierCurve(double p1, double p2, double p3, double p4, double p5, double p6, double p7, double p8) {
         this.sp = new double[]{p1, p2};
         this.cpS = new double[]{p3, p4};

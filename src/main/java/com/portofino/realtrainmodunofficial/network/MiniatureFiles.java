@@ -5,7 +5,7 @@ import net.neoforged.fml.loading.FMLPaths;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** ミニチュア (NGTO) の保存先。本家 MCTE と同じく専用フォルダに置く。 */
+/** (NGTO) save MCTE same dedicated */
 public final class MiniatureFiles {
 
     public static final String EXTENSION = ".ngto";
@@ -13,13 +13,13 @@ public final class MiniatureFiles {
     private MiniatureFiles() {
     }
 
-    /** <ゲームフォルダ>/mcte/miniature。無ければ作る。 */
+    /** < >/mcte/miniature */
     public static Path dir() {
         Path p = FMLPaths.GAMEDIR.get().resolve("mcte").resolve("miniature");
         try {
             Files.createDirectories(p);
         } catch (Exception ignored) {
-            // 作れなくても読み書き時に失敗するだけなので、ここでは黙って進む
+            // failure
         }
         return p;
     }

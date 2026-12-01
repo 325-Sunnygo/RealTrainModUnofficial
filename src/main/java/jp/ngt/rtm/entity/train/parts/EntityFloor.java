@@ -13,7 +13,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
-/** 本家 jp.ngt.rtm.entity.train.parts.EntityFloor (Kai… */
+/** jp.ngt.rtm.entity.train.parts.EntityFloor (Kai */
 public class EntityFloor extends EntityVehiclePart {
     private static final EntityDataAccessor<Byte> DATA_SEAT_TYPE =
             SynchedEntityData.defineId(EntityFloor.class, EntityDataSerializers.BYTE);
@@ -50,7 +50,7 @@ public class EntityFloor extends EntityVehiclePart {
 
     @Override
     public void onLoadVehicle() {
-        // setupFloors が新しいフロアを常にスポーンし直すため、旧セーブのフロアは破棄する
+        // setupFloors new discard
         if (!this.level().isClientSide) {
             this.discard();
         }
@@ -70,10 +70,10 @@ public class EntityFloor extends EntityVehiclePart {
     @Override
     public void tick() {
         super.tick();
-        // 車体側の一覧へ自分を登録しておく (車体が移動後に位置を押し出すため)。
+        // list register ( movementrear position )
         this.registerToVehicle();
         if (!this.level().isClientSide) {
-            // スニークで降車 (バニラ経路が効かない場合の保険)
+            // ( )
             for (Entity rider : new java.util.ArrayList<>(this.getPassengers())) {
                 if (rider instanceof Player player && player.isShiftKeyDown()) {
                     player.stopRiding();
@@ -82,10 +82,10 @@ public class EntityFloor extends EntityVehiclePart {
         }
     }
 
-    /** 当たり判定ボックスの持ち上げ量。 同じ高さになるため、そのままだと台車をクリックしても座席が先に当… */
+    /** check up sameheight not yet bogie … */
     private static final double HITBOX_LIFT = 0.55D;
 
-    /** 座席はプレイヤーを素通しにする。 立ち乗りで車内を歩くとき、座席の当たり判定が壁になって通れなかっ… */
+    /** player inner check … */
     @Override
     public boolean canBeCollidedWith() {
         return false;
@@ -105,7 +105,7 @@ public class EntityFloor extends EntityVehiclePart {
         if (this.getSeatType() == 0 || player.isShiftKeyDown()) {
             return InteractionResult.PASS;
         }
-        // バール所持中は着席しない。台車を狙ったクリックが手前の座席に吸われて 連結モードに入れなくなるため…
+        // bogie front couplingmode …
         if (player.getMainHandItem().getItem() instanceof com.portofino.realtrainmodunofficial.item.CrowbarItem) {
             EntityVehicleBase<?> parentVehicle = this.getVehicle();
             if (parentVehicle instanceof jp.ngt.rtm.entity.train.EntityTrainBase train) {
@@ -127,7 +127,7 @@ public class EntityFloor extends EntityVehiclePart {
             }
             return InteractionResult.PASS;
         }
-        // 作り直し: EntityFloor に乗せる旧方式は視点固定バグの温床だったため、 列車本体へ座席…
+        // : EntityFloor train …
         EntityVehicleBase<?> vehicle = this.getVehicle();
         if (vehicle instanceof jp.ngt.rtm.entity.train.EntityTrainBase train) {
             jp.ngt.ngtlib.math.Vec3 pv = this.getPartVec();
@@ -136,7 +136,7 @@ public class EntityFloor extends EntityVehiclePart {
             }
             return InteractionResult.PASS;
         }
-        // 列車以外の親 (保険): 従来方式
+        // train outer ( ):
         if (this.getPassengers().isEmpty()) {
             player.startRiding(this);
             return InteractionResult.CONSUME;
@@ -147,14 +147,14 @@ public class EntityFloor extends EntityVehiclePart {
     @Override
     protected void positionRider(Entity rider, Entity.MoveFunction move) {
         if (this.hasPassenger(rider)) {
-            // 本家: posY + height + 0.25 (1.21 は着座姿勢分を引く)
+            // Legacy behavior.
             move.accept(rider, this.getX(), this.getY() + this.getBbHeight() + 0.25D - 0.45D, this.getZ());
         }
     }
 
     @Override
     public net.minecraft.world.phys.Vec3 getDismountLocationForPassenger(net.minecraft.world.entity.LivingEntity rider) {
-        // 車体の外 (左右) に降ろす
+        // outer (leftright)
         EntityVehicleBase<?> vehicle = this.getVehicle();
         float yaw = vehicle != null ? vehicle.getYRot() : this.getYRot();
         double side = 2.0D;

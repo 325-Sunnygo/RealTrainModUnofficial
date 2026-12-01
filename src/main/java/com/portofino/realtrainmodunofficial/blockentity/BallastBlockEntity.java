@@ -8,7 +8,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** 道床(バラスト)ブロックのブロックエンティティ。 */
+/** ( )block blockentity */
 public class BallastBlockEntity extends BlockEntity {
     private BlockPos corePos;
 
@@ -21,7 +21,7 @@ public class BallastBlockEntity extends BlockEntity {
         setChanged();
     }
 
-    /** チャンクを組み立てるときに、道床の形 (4 隅の高さと貼るブロック) を渡す。 */
+    /** chunk (4 height block) pass */
     @Override
     public net.neoforged.neoforge.client.model.data.ModelData getModelData() {
         if (this.level == null) {

@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public class RailCollisionBlockEntity extends BlockEntity {
     private BlockPos corePos;
-    // ブロック内のレール面の高さ(0.0=底, 1.0=上面)。
+    // blockinner rail height(0.0= , 1.0=up )
     private float surfaceY = 0.0f;
 
     public RailCollisionBlockEntity(BlockPos pos, BlockState state) {
@@ -26,7 +26,7 @@ public class RailCollisionBlockEntity extends BlockEntity {
         return corePos;
     }
 
-    /** ブロック内のレール面高さ(0..1)。坂で薄い当たり判定をレール面に合わせるために使う。 */
+    /** blockinner rail height(0..1) check rail */
     public float getSurfaceY() {
         return surfaceY;
     }

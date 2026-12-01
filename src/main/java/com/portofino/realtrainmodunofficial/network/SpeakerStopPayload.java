@@ -9,7 +9,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** スピーカーブロックが壊された等で、指定座標で再生中の音を止めるパケット。 */
+/** block coordinates play packet */
 public record SpeakerStopPayload(double x, double y, double z) implements CustomPacketPayload {
 
     public static final Type<SpeakerStopPayload> TYPE = new Type<>(

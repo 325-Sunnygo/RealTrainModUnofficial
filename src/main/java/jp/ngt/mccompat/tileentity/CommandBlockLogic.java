@@ -4,9 +4,9 @@ package jp.ngt.mccompat.tileentity;
 @SuppressWarnings("unused")
 public final class CommandBlockLogic {
 
-    /** 1.7.10 の難読化前フィールド名 */
+    /** 1.7.10 front */
     public final String Command;
-    /** 1.7.10 の SRG フィールド名 */
+    /** 1.7.10 SRG */
     public final String field_145763_e;
 
     public CommandBlockLogic(String command) {

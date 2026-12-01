@@ -122,7 +122,7 @@ public class LargeRailCoreBlock extends BaseEntityBlock {
 
     @Override
     public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
-        // 中ボタン(ピックブロック): レールコアから種類+形状(長さ)をコピーした RailItem を返…
+        // ( block): rail fromtype+ (length) RailItem …
         if (level.getBlockEntity(pos) instanceof LargeRailCoreBlockEntity core) {
             return createRailCloneStack(pos, core);
         }
@@ -200,7 +200,7 @@ public class LargeRailCoreBlock extends BaseEntityBlock {
         preview.putInt("X", corePos.getX());
         preview.putInt("Y", corePos.getY());
         preview.putInt("Z", corePos.getZ());
-        // placeRailFromItem がコピー元の実ブロック不在でも復元できるように、 レンチ由来と…
+        // placeRailFromItem block …
         preview.putBoolean("WrenchMode", true);
         preview.put("StartRP", positions[0].writeToNBT());
 

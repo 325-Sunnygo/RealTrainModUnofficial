@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** 本家 jp.ngt.rtm.modelpack.state.DataFormatter (Kaiz… */
+/** jp.ngt.rtm.modelpack.state.DataFormatter (Kaiz */
 public final class DataFormatter {
     private final ResourceConfig.DMInitValue[] initValues;
     private final Map<String, String> typeMap = new HashMap<>();
@@ -24,7 +24,7 @@ public final class DataFormatter {
         }
     }
 
-    /** 本家 initDataMap: 未設定キーだけ既定値で埋める。 */
+    /** initDataMap: setkey value */
     public void initDataMap(DataMap dataMap) {
         if (dataMap == null) {
             return;
@@ -36,7 +36,7 @@ public final class DataFormatter {
             try {
                 this.apply(dataMap, value);
             } catch (RuntimeException ignored) {
-                // 本家も不正な既定値はログして続行する。
+                // Legacy behavior.
             }
         }
     }
@@ -65,7 +65,7 @@ public final class DataFormatter {
                 }
             }
             default -> {
-                // 不明な型は本家も無視する。
+                // Legacy behavior.
             }
         }
     }

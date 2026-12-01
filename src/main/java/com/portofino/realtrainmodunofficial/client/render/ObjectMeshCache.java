@@ -10,32 +10,32 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-/** 設置オブジェクト (標識/看板/信号/踏切) の焼き込みキャッシュ。 */
+/** object ( / /signal/crossing) cache */
 public final class ObjectMeshCache {
 
-    /** 保持する焼き込みの上限。超えたら古いものから VBO を解放する。 */
+    /** keep up old from VBO */
     private static final int MAX_ENTRIES = 1024;
-    /** 1 つの焼き込みで許す頂点数。異常に大きいものは焼かず CPU 経路に任せる。 */
+    /** 1 vertexcount large CPU */
     private static final int MAX_VERTICES = 1 << 20;
-    /** 1 フレームに焼く数の上限。視界に大量の設置物が入った瞬間のスパイクを散らす (レール側 Rail… */
+    /** 1 frame count up (rail Rail… */
     private static final int MAX_BAKES_PER_FRAME = 8;
 
 
     private static int bakesThisFrame;
     private static int frameCounter;
 
-    /** 1 つの設置物が保持できる「向き違いの焼き込み」の数。 */
+    /** 1 keep count */
     private static final int POSES_PER_ENTRY = 1024;
 
-    /** これより頂点が多いモデルは「向き別キャッシュ」の対象外にする。 */
+    /** vertex model cache outer */
     private static final int MAX_POSES_VERTICES = 16384;
 
-    /** 何フレーム連続で内容が変わったら「可動物」と見なすか。 */
+    /** frame inner */
     private static final int DYNAMIC_AFTER = 4;
-    /** 可動物と判定した後、再び焼けるか試すまでのフレーム数。 */
+    /** check rear to framecount */
     private static final int DYNAMIC_RETRY_FRAMES = 200;
 
-    /** 焼いたセクションの総頂点数。 */
+    /** vertexcount */
     private static int vertexCountOf(List<MeshCapture.Section> sections) {
         int n = 0;
         for (MeshCapture.Section s : sections) {
@@ -45,7 +45,6 @@ public final class ObjectMeshCache {
     }
 
     private static final class Entry {
-        /** 内容キー → 焼き込み。本家のディスプレイリストは「形を焼いて回転は行列」なので 同じ形の向き違い… */
         final Map<Integer, List<MeshCapture.Section>> poses =
             new LinkedHashMap<>(8, 0.75F, true) {
                 @Override
@@ -59,13 +58,13 @@ public final class ObjectMeshCache {
                     return false;
                 }
             };
-        /** 焼いたメッシュが大きすぎる (巨大モデル) なら true。向き別キャッシュにしない。 */
+        /** mesh ( model) true cache */
         boolean big;
-        /** 連続で内容が変わった回数。 */
+        /** inner count */
         int churn;
-        /** 可動物と判定した (焼かない)。 */
+        /** check ( ) */
         boolean dynamic;
-        /** 可動物判定を解除して再挑戦するフレーム。 */
+        /** check unregister frame */
         int retryAtFrame;
 
         void close() {
@@ -78,7 +77,7 @@ public final class ObjectMeshCache {
         }
     }
 
-    /** 焼き込みの置き場。本家は te.glLists だが、RTMU はブロックエンティティに手を入れず… */
+    /** te.glLists RTMU blockentity */
     private static final Map<BlockEntity, Entry> CACHE =
         new LinkedHashMap<>(64, 0.75F, true) {
             @Override
@@ -94,21 +93,21 @@ public final class ObjectMeshCache {
     private ObjectMeshCache() {
     }
 
-    /** 焼き込みを描く。本家 renderRailStatic と同じ流れ。 */
+    /** renderRailStatic same */
     public static boolean draw(BlockEntity be, PoseStack poseStack, int key,
                                Consumer<MultiBufferSource> baker) {
         if (be == null || poseStack == null || baker == null) {
             return false;
         }
 
-        // ★ シェーダーパック使用中は焼き込み VBO を使わない。
+        // ★ in use VBO
         if (com.portofino.realtrainmodunofficial.client.ShaderCompat.active()) {
             return false;
         }
 
         Entry entry = CACHE.computeIfAbsent(be, k -> new Entry());
 
-        // 可動物と判定済み: 焼かずに CPU 経路へ返す。ときどき再挑戦する。
+        // check : CPU return
         if (entry.dynamic) {
             if (frameCounter - entry.retryAtFrame < 0) {
                 return false;
@@ -117,7 +116,7 @@ public final class ObjectMeshCache {
             entry.churn = 0;
         }
 
-        // ★本家の要点そのもの: キーが同じなら焼き直さない。
+        // ★original : key same
         List<MeshCapture.Section> sections = entry.poses.get(key);
         if (sections == null || !isUsable(sections)) {
             if (bakesThisFrame >= MAX_BAKES_PER_FRAME) {
@@ -137,13 +136,13 @@ public final class ObjectMeshCache {
             bakesThisFrame++;
             List<MeshCapture.Section> baked = bake(baker);
             if (baked == null) {
-                // 焼けなかった (頂点ゼロ/大きすぎ)。CPU 経路に任せる。
+                // (vertex / ) CPU
                 entry.dynamic = true;
                 entry.retryAtFrame = frameCounter + DYNAMIC_RETRY_FRAMES;
                 return false;
             }
             if (vertexCountOf(baked) > MAX_POSES_VERTICES) {
-                // 巨大モデル: これ以降は向き別キャッシュせず 1 ポーズだけ持つ。
+                // model: cache 1
                 entry.close();
                 entry.big = true;
             }
@@ -152,7 +151,7 @@ public final class ObjectMeshCache {
         } else {
             entry.churn = 0;
         }
-        // 本家 renderStaticDisplayList: push → translate → bi…
+        // Legacy behavior.
         boolean drewAny = false;
         for (MeshCapture.Section s : sections) {
             if (RailDrawQueue.enqueue(s.vbo(), s.renderType(), poseStack)) {
@@ -162,17 +161,17 @@ public final class ObjectMeshCache {
         return drewAny;
     }
 
-    /** 1 フレームの焼き込み枠をリセットする (描画開始時に 1 回)。 */
+    /** 1 frame reset (renderingstart 1 ) */
     public static void beginFrame() {
         bakesThisFrame = 0;
         frameCounter++;
-        // ワールドを移ったら全部捨てる。ここは BlockEntity を強参照で持つので、 捨てないと前の…
+        // world BlockEntity reference front …
         net.minecraft.world.level.Level level = net.minecraft.client.Minecraft.getInstance().level;
         if (level != lastLevel) {
             clear();
             lastLevel = level;
         }
-        // 壊された設置物を落とす。毎フレーム全部見ると重いので少しずつ。
+        // every frame
         if ((frameCounter & 63) == 0) {
             CACHE.entrySet().removeIf(e -> {
                 if (e.getKey().isRemoved()) {
@@ -186,10 +185,10 @@ public final class ObjectMeshCache {
 
     private static net.minecraft.world.level.Level lastLevel;
 
-    /** 焼く。呼び出し元の描画をそのまま捕まえて RenderType ごとの VBO にする。 */
+    /** call rendering RenderType VBO */
     private static List<MeshCapture.Section> bake(Consumer<MultiBufferSource> baker) {
         MeshCapture.Source source = new MeshCapture.Source();
-        // ★レール側 (RailMeshCache.bake) と同じ。
+        // ★rail (RailMeshCache.bake) same
         boolean prevCapture = com.portofino.realtrainmodunofficial.client.model.MqoModelLoader.captureMode;
         com.portofino.realtrainmodunofficial.client.model.MqoModelLoader.captureMode = true;
         try {
@@ -221,7 +220,7 @@ public final class ObjectMeshCache {
         return true;
     }
 
-    /** 明示的に捨てる (設置物が壊された/モデルが差し替わった等)。 */
+    /** explicit ( /model ) */
     public static void invalidate(BlockEntity be) {
         Entry entry = CACHE.remove(be);
         if (entry != null) {
@@ -229,7 +228,7 @@ public final class ObjectMeshCache {
         }
     }
 
-    /** リソースリロード時などに全部捨てる。 */
+    /** etc. */
     public static void clear() {
         for (Entry e : CACHE.values()) {
             e.close();

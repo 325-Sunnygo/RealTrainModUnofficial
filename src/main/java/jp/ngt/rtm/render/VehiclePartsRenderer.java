@@ -5,9 +5,9 @@ import jp.ngt.rtm.entity.train.EntityBogie;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 
-/** 本家 jp.ngt.rtm.render.VehiclePartsRenderer の忠実移植。 */
+/** jp.ngt.rtm.render.VehiclePartsRenderer */
 public class VehiclePartsRenderer extends EntityPartsRenderer {
-    /** 台車の場合はfalse */
+    /** bogie case false */
     private boolean isvehicle;
 
     public VehiclePartsRenderer(String... par1) {
@@ -21,10 +21,10 @@ public class VehiclePartsRenderer extends EntityPartsRenderer {
         }
     }
 
-    /** 本家 PartsRenderer.render: スクリプトの render(entity, pa… */
+    /** PartsRenderer.render: script render(entity, pa */
     public void render(Object t, int pass, float partialTick) {
         this.currentPass = pass;
-        // スクリプトが落ちたらフラグを立てる (呼び出し側が素のモデル描画へ戻せるように)。
+        // script flag (call modelrendering )
         this.execRenderScript(t, pass, partialTick);
     }
 
@@ -83,8 +83,8 @@ public class VehiclePartsRenderer extends EntityPartsRenderer {
     }
 
 
-    // ==== ★GraalJS 互換オーバーロード (tools/generate_graaljs_overloads.py が生成) ====
-    /** ★GraalJS 互換オーバーロード (生成) */
+    // ==== ★GraalJS compatibility (tools/generate_graaljs_overloads.py generate) ====
+    /** ★GraalJS compatibility (generate) */
     public void render(Object t, double pass, double partialTick) {
     this.render(t, (int) pass, (float) partialTick);
     }

@@ -16,7 +16,7 @@ import net.minecraft.world.phys.BlockHitResult;
 
 import javax.annotation.Nullable;
 
-/** SignalControllerMod (作者: masa300, https://github.… */
+/** SignalControllerMod ( : masa300, https://github.… */
 public class SignalController extends BaseEntityBlock {
     public static final MapCodec<SignalController> CODEC = simpleCodec(props -> new SignalController(props));
 

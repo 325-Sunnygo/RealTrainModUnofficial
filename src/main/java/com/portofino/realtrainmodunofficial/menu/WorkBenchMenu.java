@@ -21,7 +21,7 @@ import net.minecraft.world.level.Level;
 
 import java.util.Optional;
 
-/** RTM 専用作業台の中身。本家 ContainerRTMWorkBench の移植。 */
+/** RTM dedicated ContainerRTMWorkBench */
 public class WorkBenchMenu extends AbstractContainerMenu {
     public static final int GRID = 5;
 
@@ -39,7 +39,7 @@ public class WorkBenchMenu extends AbstractContainerMenu {
         this.access = access;
         this.player = inventory.player;
 
-        // 出力
+        // output
         this.addSlot(new ResultSlot(inventory.player, this.craftSlots, this.resultSlots, 0, 143, 53));
         // 5x5
         for (int row = 0; row < GRID; ++row) {
@@ -47,7 +47,7 @@ public class WorkBenchMenu extends AbstractContainerMenu {
                 this.addSlot(new Slot(this.craftSlots, col + row * GRID, 12 + col * 18, 17 + row * 18));
             }
         }
-        // プレイヤー
+        // player
         for (int row = 0; row < 3; ++row) {
             for (int col = 0; col < 9; ++col) {
                 this.addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 122 + row * 18));
@@ -58,7 +58,7 @@ public class WorkBenchMenu extends AbstractContainerMenu {
         }
     }
 
-    /** 5x5 のクラフト枠。バニラの TransientCraftingContainer は 3x3… */
+    /** 5x5 TransientCraftingContainer 3x3… */
     public static class CraftingContainer extends SimpleContainer implements net.minecraft.world.inventory.CraftingContainer {
         private final WorkBenchMenu menu;
 
@@ -102,7 +102,7 @@ public class WorkBenchMenu extends AbstractContainerMenu {
         }
         CraftingInput input = CraftingInput.of(GRID, GRID, this.craftSlots.getItems());
         ItemStack result = ItemStack.EMPTY;
-        // まず 5x5 の専用レシピ、無ければバニラの作業台レシピ
+        // 5x5 dedicated
         Optional<RecipeHolder<WorkBenchRecipeMarker>> unused = Optional.empty();
         var recipeManager = level.getRecipeManager();
         Optional<RecipeHolder<com.portofino.realtrainmodunofficial.recipe.WorkBenchRecipe>> custom =
@@ -122,7 +122,7 @@ public class WorkBenchMenu extends AbstractContainerMenu {
             this.containerId, this.incrementStateId(), 0, result));
     }
 
-    /** 型合わせのためのダミー (未使用)。 */
+    /** for (unused) */
     private interface WorkBenchRecipeMarker extends net.minecraft.world.item.crafting.Recipe<CraftingInput> {
     }
 

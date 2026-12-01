@@ -2,7 +2,7 @@ package jp.ngt.rtm;
 
 import net.minecraft.world.level.block.Block;
 
-/** 本家 jp.ngt.rtm.RTMBlock のスクリプト互換 (マーカー参照等)。 */
+/** jp.ngt.rtm.RTMBlock scriptcompatibility ( reference ) */
 @SuppressWarnings("unused")
 public final class RTMBlock {
     private RTMBlock() {
@@ -11,10 +11,10 @@ public final class RTMBlock {
     public static Block marker;
     public static Block markerSwitch;
     public static Block markerStraight;
-    // NGTO Builder の Wire ツールが setBlock(..., RTMBlock.i…
+    // NGTO Builder Wire setBlock(..., RTMBlock.i…
     public static Block insulator;
 
-    // 本家の renderId* は 1.7.10 の ISimpleBlockRenderingHan…
+    // Legacy behavior.
     public static int renderIdBlockRail;
     public static int renderIdLiquid = 1;
     public static int renderIdScaffold = 2;
@@ -33,5 +33,5 @@ public final class RTMBlock {
         }
     }
 
-    // 本家の signal / speaker / turnstile / fluorescent 等の…
+    // Legacy behavior.
 }

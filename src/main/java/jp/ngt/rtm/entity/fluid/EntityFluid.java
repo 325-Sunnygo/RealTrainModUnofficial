@@ -34,7 +34,6 @@ import net.minecraft.util.Mth;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 溶けた金属 / コークスの粒。本家 jp.ngt.rtm.entity.fluid.EntityF… */
 public class EntityFluid extends Entity {
     private static final EntityDataAccessor<String> TYPE =
         SynchedEntityData.defineId(EntityFluid.class, EntityDataSerializers.STRING);
@@ -46,10 +45,10 @@ public class EntityFluid extends Entity {
     public static final float METABALL_RANGE = SIZE * 4.0F;
     private static final float METABALL_RANGE_SQ = METABALL_RANGE * METABALL_RANGE;
 
-    /** メタボール計算用 */
+    /** calculate for */
     public final List<EntityFluid> nearFluids = new ArrayList<>();
 
-    /** クライアント: 色グラデーション用、最下層の fluid との位置差分 */
+    /** client: color for down fluid position */
     public float posDif;
 
     private int counter;
@@ -122,7 +121,7 @@ public class EntityFluid extends Entity {
 
         float f = 0.98F;
         if (this.onGround()) {
-            // 摩擦処理
+            // processing
             BlockPos underPos = BlockPos.containing(this.getX(), this.getBoundingBox().minY - 1.0D, this.getZ());
             f *= this.level().getBlockState(underPos).getBlock().getFriction();
         }
@@ -306,7 +305,7 @@ public class EntityFluid extends Entity {
         return false;
     }
 
-    /** 本家 fixPosByBlockCollision: 接地面からはみ出していれば横へずらして落とす。 */
+    /** fixPosByBlockCollision: from */
     protected void fixPosByBlockCollision() {
         this.airCount = 0;
         Vec3 m = this.getDeltaMovement();
@@ -380,7 +379,7 @@ public class EntityFluid extends Entity {
         return InteractionResult.PASS;
     }
 
-    /** 本家 attackEntityFrom: 金ノコで冷えた塊を切り出す / 柄杓で押す。 */
+    /** attackEntityFrom: / */
     @Override
     public boolean hurt(DamageSource source, float strength) {
         if (this.level().isClientSide() || !(source.getEntity() instanceof Player player)) {
@@ -470,7 +469,7 @@ public class EntityFluid extends Entity {
         return this.airCount;
     }
 
-    /** 本家は setSize(SIZE, SIZE)。 */
+    /** setSize(SIZE, SIZE) */
     public static BlockState airState() {
         return Blocks.AIR.defaultBlockState();
     }

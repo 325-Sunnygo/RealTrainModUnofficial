@@ -21,7 +21,7 @@ import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
-/** 本家 RTMKeyHandlerClient と同じキー操作。 */
+/** RTMKeyHandlerClient samekey */
 @EventBusSubscriber(modid = RealTrainModUnofficial.MODID, value = Dist.CLIENT)
 public final class TrainControlKeyHandler {
     private static final int HOLD_REPEAT_INITIAL_DELAY_TICKS = 7;
@@ -49,14 +49,14 @@ public final class TrainControlKeyHandler {
         if (FreeCameraController.isActive()) {
             return;
         }
-        // 自動車: インベントリキーで車両 GUI (バニラのインベントリは消費して開かない)
+        // : key vehicle GUI ( )
         if (mc.player.getVehicle() instanceof com.portofino.realtrainmodunofficial.entity.CarEntity car
                 && TrainControlKeyMappings.matchesInventory(mc, event.getKey(), event.getScanCode())) {
             mc.options.keyInventory.consumeClick();
             mc.setScreen(new com.portofino.realtrainmodunofficial.client.screen.CarControlScreen(car));
             return;
         }
-        // 本家と同じ: W/S の押下直後に 1 段動かす (長押しリピートは tick 側)。
+        // Legacy behavior.
         if (mc.player.getVehicle() instanceof jp.ngt.rtm.entity.train.EntityTrainBase rtmTrainPress
                 && !rtmTrainPress.hasSeat(mc.player)) {
             if (mc.options.keyDown.matches(event.getKey(), event.getScanCode())) {
@@ -83,7 +83,7 @@ public final class TrainControlKeyHandler {
                 return;
             }
         }
-        // ドアは Space + ←/→ (本家と同じチャord)
+        // Space + ←/→ (original same ord)
         if (mc.options.keyJump.isDown()) {
             TrainEntity train = getControlledTrain(mc);
             if (train != null && train.isLikelyDriverPassenger(mc.player)) {
@@ -120,7 +120,7 @@ public final class TrainControlKeyHandler {
         }
     }
 
-    /** 運転席乗車中にインベントリキー → 運転台 GUI (バニラのインベントリを差し替え)。 */
+    /** driving key → driving GUI ( ) */
     @SubscribeEvent
     public static void onScreenOpening(net.neoforged.neoforge.client.event.ScreenEvent.Opening event) {
         Minecraft mc = Minecraft.getInstance();
@@ -167,7 +167,7 @@ public final class TrainControlKeyHandler {
             return;
         }
 
-        // jp.ngt 本家忠実列車: W/S 長押しでマスコン連打
+        // jp.ngt original train: W/S
         if (mc.player.getVehicle() instanceof jp.ngt.rtm.entity.train.EntityTrainBase rtmTrain
                 && !rtmTrain.hasSeat(mc.player)) {
             tickMasconHold(mc, rtmTrain.getId());
@@ -204,13 +204,13 @@ public final class TrainControlKeyHandler {
         tickTrainKeys(train.getId());
     }
 
-    /** 本家 RTM: W=ブレーキ方向(ノッチ減)、S=力行方向(ノッチ増)。 */
+    /** RTM: W= direction( ) S= direction( ) */
     private static void tickMasconHold(Minecraft mc, int trainId) {
         boolean wHeld = mc.options.keyUp.isDown();
         boolean sHeld = mc.options.keyDown.isDown();
         if (wHeld && !sHeld) {
             if (brakeHoldTicks < 0) {
-                // 押下直後は onKeyInput で送信済み。カウンタだけ進める。
+                // down rear onKeyInput send
                 brakeHoldTicks = 0;
                 powerHoldTicks = -1;
             }
@@ -235,7 +235,7 @@ public final class TrainControlKeyHandler {
         }
     }
 
-    /** 本家 RTMKeyHandlerClient.keyDown 相当 (1 回押しのキー)。 */
+    /** RTMKeyHandlerClient.keyDown (1 key) */
     private static void tickTrainKeys(int trainId) {
         sendIfPressed(TrainControlKeyMappings.KEY_HORN, trainId, "play_horn");
         sendIfPressed(TrainControlKeyMappings.KEY_CHIME, trainId, "play_selected_announcement");

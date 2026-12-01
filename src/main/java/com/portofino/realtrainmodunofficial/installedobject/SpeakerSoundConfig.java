@@ -10,14 +10,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** スピーカーの「音源ID(1〜64) → ogg 音名」マッピングを保持する。 */
+/** ID(1 64) → ogg keep */
 public final class SpeakerSoundConfig {
     public static final int MAX_SOUND_ID = 64;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "speaker_sounds.json";
 
-    // sounds[id-1] = 音名（"rtm:..." 等の namespace 付き、または o…
+    // sounds[id-1] = "rtm:..." namespace o…
     private static final String[] SOUNDS = new String[MAX_SOUND_ID];
 
     private static boolean loaded = false;
@@ -32,7 +32,7 @@ public final class SpeakerSoundConfig {
             .resolve(FILE_NAME);
     }
 
-    /** サーバー起動時などに 1 度呼ぶ。config から読み込む。 */
+    /** server etc. 1 call config from */
     public static synchronized void load() {
         loaded = true;
         Path file = configFile();
@@ -62,7 +62,7 @@ public final class SpeakerSoundConfig {
         }
     }
 
-    /** 音源ID(1〜64)に対応する音名を返す。未設定なら null。 */
+    /** ID(1 64) support return set null */
     public static synchronized String getSound(int id) {
         if (!loaded) {
             load();
@@ -77,7 +77,7 @@ public final class SpeakerSoundConfig {
         return s;
     }
 
-    /** 音源ID(1〜64)に音名を設定し、サーバー側では config に保存する。 */
+    /** ID(1 64) set server config save */
     public static synchronized void setSound(int id, String sound, boolean saveToDisk) {
         if (id < 1 || id > MAX_SOUND_ID) {
             return;
@@ -88,7 +88,7 @@ public final class SpeakerSoundConfig {
         }
     }
 
-    /** 全マッピングのスナップショット（同期パケット用）。長さは MAX_SOUND_ID。 */
+    /** syncpacket for length MAX_SOUND_ID */
     public static synchronized String[] snapshot() {
         if (!loaded) {
             load();
@@ -100,7 +100,7 @@ public final class SpeakerSoundConfig {
         return copy;
     }
 
-    /** 同期パケット受信時にクライアント側で全マッピングを上書きする（保存はしない）。 */
+    /** syncpacketreceive client up save */
     public static synchronized void replaceAll(String[] incoming) {
         loaded = true;
         for (int i = 0; i < MAX_SOUND_ID; i++) {

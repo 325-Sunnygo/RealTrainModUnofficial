@@ -30,16 +30,16 @@ public final class ClientItemHelper {
 
     private ClientItemHelper() {}
 
-    /** 選択を サーバーへペイロード送信するだけ。クライアント側の手持ちスタックには書かない。 */
+    /** server send client stack */
     private static void commitSelection(ItemStack stack, ModelSelectScreen.SelectionResult selection) {
         PacketDistributor.sendToServer(new SelectModelPayload(
             selection.modelId(), selection.dataMapValue(), selection.customName(), selection.color(),selection.autoSplit()));
         prewarmModels(selection.modelId());
     }
 
-    // ---- 選択直後のモデル/スクリプト事前読み込み ----
-    // ポリゴンが多い・スクリプトもりもりの列車でも、レールに置いた瞬間に即座に
-    // 召喚・描画できるよう、モデル決定の時点でバックグラウンドで読み込んでおく。
+    // ---- rear model/script frontload ----
+    // polygon script train rail
+    // rendering model
     private static final java.util.concurrent.ExecutorService MODEL_PREWARM =
         java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "RTMU-Model-Prewarm");
@@ -56,9 +56,9 @@ public final class ClientItemHelper {
                 try {
                     VehicleDefinition def = VehicleRegistry.getById(id);
                     if (def == null) return;
-                    // MQO パース + テクスチャ登録 (GL は DynamicTextureRegistry が描画スレッドへ回す)
+                    // MQO + textureregister (GL DynamicTextureRegistry rendering )
                     com.portofino.realtrainmodunofficial.client.model.MqoModelLoader.loadModelForVehicle(def);
-                    // 描画スクリプト (rendererPath) のコンパイルと init
+                    // renderingscript (rendererPath) compile init
                     com.portofino.realtrainmodunofficial.client.render.VehicleScriptRenderers.get(def);
                 } catch (Throwable t) {
                     com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
@@ -68,7 +68,7 @@ public final class ClientItemHelper {
         }
     }
 
-    /** 手持ち (メイン→オフ) から選択式アイテムのスタックを探す。引数なし選択画面用。 */
+    /** ( → ) from item stack argument for */
     private static ItemStack findHeldSelectableStack() {
         Player p = Minecraft.getInstance().player;
         if (p == null) {
@@ -108,9 +108,9 @@ public final class ClientItemHelper {
         ).withRailOptions(jp.ngt.rtm.item.ItemRail.getProperty(stack)==null || jp.ngt.rtm.item.ItemRail.getProperty(stack).autoSplit));
     }
 
-    /** 本家 guiIdSelectEntityModel: 設置済み車両をシフト右クリックしたときのモデ… */
+    /** guiIdSelectEntityModel: vehicle right */
     public static void openEntityModelSelectScreen(Object vehicleObj) {
-        // 本家 guiIdSelectEntityModel は列車だけでなく設置済み EntityInst…
+        // Legacy behavior.
         if (vehicleObj instanceof jp.ngt.rtm.entity.EntityInstalledObject installed) {
             var definition = com.portofino.realtrainmodunofficial.installedobject.InstalledObjectRegistry
                     .getById(installed.getModelId());
@@ -148,7 +148,7 @@ public final class ClientItemHelper {
         jp.ngt.rtm.modelpack.state.ResourceState state = vehicle.getResourceState();
         String currentArg = state != null ? state.getArg() : "";
         int currentColor = state != null ? state.color : 0xFFFFFF;
-        // カスタム名が未設定のときは名前欄を空にする (getName はモデル名を返すため)
+        // set name (getName model return )
         String currentName = "";
 
         List<ModelSelectScreen.ModelInfo> infos = getVisibleTrainModels();
@@ -201,7 +201,7 @@ public final class ClientItemHelper {
     }
 
     private static List<ModelSelectScreen.ModelInfo> getVisibleTrainModels() {
-        // basic_train は初期確認用の内蔵車両なので、通常の選択画面には出さない。
+        // basic_train check for inner vehicle
         return VehicleRegistry.getAll().stream()
             .filter(ClientItemHelper::shouldShowTrainModel)
             .sorted(Comparator
@@ -222,17 +222,17 @@ public final class ClientItemHelper {
         if (definition.isCarType()) {
             return false;
         }
-        // 列車判定の本質: 台車(bogies)を持つこと。
+        // traincheck : bogie(bogies)
         if (definition.getBogies() == null || definition.getBogies().isEmpty()) {
             return false;
         }
-        // 内蔵の basic_train 系は packName だけでなく id / displayNam…
+        // inner basic_train packName id / displayNam…
         String packName = definition.getPackName() == null ? "" : definition.getPackName();
         String id = definition.getId() == null ? "" : definition.getId().toLowerCase(Locale.ROOT);
         String displayName = definition.getDisplayName() == null ? "" : definition.getDisplayName();
         String displayNameLower = displayName.toLowerCase(Locale.ROOT);
         String buttonTexture = definition.getButtonTexture() == null ? "" : definition.getButtonTexture().toLowerCase(Locale.ROOT);
-        // 一部のパックはボタン画像を同梱しない古い定義を残している。
+        // old
         if ((id.startsWith("dd51-498") || displayNameLower.startsWith("dd51-498"))
                 && buttonTexture.contains("button_dd51-498")) {
             return false;
@@ -261,7 +261,7 @@ public final class ClientItemHelper {
     }
 
     public static void openInstalledObjectSelectScreen(Player player, ItemStack stack, InstalledObjectCategory category) {
-        // 標識/看板は本家式のテクスチャ・グリッド選択画面。
+        // / original texture
         if (category == InstalledObjectCategory.SIGNBOARD || category == InstalledObjectCategory.RAILROAD_SIGN) {
             List<SignSelectGridScreen.Item> items = InstalledObjectRegistry.getByCategory(category).stream()
                 .map(d -> new SignSelectGridScreen.Item(d.getId(), d.getDisplayName(), d.getPackName(), d.getButtonTexture()))
@@ -274,7 +274,7 @@ public final class ClientItemHelper {
             ));
             return;
         }
-        // 旗は本家 GuiSelectTexture (4x2 の升目にテクスチャそのものを並べる)。
+        // Legacy behavior.
         if (category == InstalledObjectCategory.FLAG) {
             Minecraft.getInstance().setScreen(new FlagSelectScreen(
                 Component.translatable(getInstalledObjectTitleKey(category)),
@@ -295,7 +295,7 @@ public final class ClientItemHelper {
         ));
     }
 
-    /** 本家 guiIdSelectTileEntityTexture: 設置済みの標識を素手で右クリック… */
+    /** guiIdSelectTileEntityTexture: right */
     public static void openRailroadSignScreen(
             com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity blockEntity) {
         List<SignSelectGridScreen.Item> items =
@@ -339,7 +339,7 @@ public final class ClientItemHelper {
             case MECHANISM -> "screen.realtrainmodunofficial.select_mechanism";
         };
     }
-    /** 貨物のモデル選択。entityId >= 0 なら設置済みの貨物、負なら手持ちのアイテム。 */
+    /** model entityId >= 0 item */
     public static void openCargoModelScreen(int entityId, boolean offHand) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
@@ -382,7 +382,7 @@ public final class ClientItemHelper {
                 new com.portofino.realtrainmodunofficial.network.CargoModelPayload(id, off, selection.modelId())),
             current, ""));
     }
-    /** NPC のモデル選択。entityId >= 0 なら設置済み、負なら手持ちのアイテム。 */
+    /** NPC model entityId >= 0 item */
     public static void openNpcModelScreen(int entityId, boolean offHand) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {

@@ -24,9 +24,9 @@ import net.minecraft.world.phys.AABB;
 import java.util.List;
 import java.util.UUID;
 
-/** 本家 jp.ngt.rtm.entity.train.EntityBogie (KaizPatch… */
+/** jp.ngt.rtm.entity.train.EntityBogie (KaizPatch */
 public class EntityBogie extends Entity {
-    /** ベジェ曲線の分割精度(1m当たり) */
+    /** (1m ) */
     private static final int SPLITS_PER_METER = 360;
 
     private static final EntityDataAccessor<Integer> DATA_TRAIN_ID =
@@ -37,9 +37,9 @@ public class EntityBogie extends Entity {
             SynchedEntityData.defineId(EntityBogie.class, EntityDataSerializers.BYTE);
 
     private EntityTrainBase parentTrain;
-    /** 連結可能かどうか */
+    /** couplingpossible */
     public boolean isActivated = false;
-    /** 走る向き（≠ rotationYaw） */
+    /** ≠ rotationYaw */
     public float movingYaw;
     private UUID unloadedTrain;
 
@@ -52,27 +52,27 @@ public class EntityBogie extends Entity {
     private int split = -1;
     private int prevPosIndex;
     private float jointDelay;
-    /** 何本目の継ぎ目か (jointDelay 配列のインデックス)。レール変更で 0 に戻る。 */
+    /** (jointDelay array index) railchange 0 */
     private int jointIndex;
-    /** 今いるレールが反響音指定か (トンネル/高架下)。 */
+    /** rail ( / down) */
     private boolean reverbSound;
 
     public float rotationRoll;
     public float prevRotationRoll;
 
-    // パックスクリプト互換 (1.7.10 SRG フィールド、tick 毎更新)
+    // scriptcompatibility (1.7.10 SRG tick update)
     public float field_70177_z;
     public float field_70125_A;
     public int field_70173_aa;
 
-    // クライアント補間
+    // client
     private int carPosRotationInc;
     private float carYaw, carPitch, carRoll;
 
     public EntityBogie(EntityType<?> type, Level level) {
         super(type, level);
         this.noPhysics = true;
-        // 本家 EntityBogie:89 this.ignoreFrustumCheck = true;
+        // Legacy behavior.
         this.noCulling = true;
     }
 
@@ -133,18 +133,17 @@ public class EntityBogie extends Entity {
         return !this.isRemoved();
     }
 
-    /** 当たり判定をレール面まで下げる。 本家の台車は getYOffset == 0 でレール高さそのも… */
     @Override
     protected AABB makeBoundingBox() {
         return super.makeBoundingBox().move(0.0D, -EntityTrainBase.TRAIN_HEIGHT, 0.0D);
     }
 
-    /** レールに乗っているか (currentRailMap 保持)。停車中のピッチ維持判定に使用。 */
+    /** rail (currentRailMap keep) stop maintaincheck use */
     public boolean hasRailMap() {
         return this.currentRailMap != null;
     }
 
-    /** 現在乗っているレールコア (WebCTC の RailGroup 在線判定などが使う)。 */
+    /** current rail (WebCTC RailGroup check etc. ) */
     public TileEntityLargeRailCore getCurrentRailObj() {
         return this.currentRailObj;
     }
@@ -170,15 +169,15 @@ public class EntityBogie extends Entity {
 
         RailMap rm = this.currentRailMap;
         int pIndex = 0;
-        // 本家 KaizPatchX と同じ分岐処理。
-        // frontBogie が無いときだけ周囲探索、prevPosIndex==-1 のときは全体最近点、
-        // それ以外は前回位置の近傍で台車間距離が一致する点を探す。
+        // Legacy behavior.
+        // frontBogie prevPosIndex==-1
+        // otherwise previousposition bogie distance
         if (frontBogie == null) {
             pIndex = jp.kaiz.kaizpatch.rtm.rail.util.RailTransitionResolver.findNearestPointAround(rm,this.split,this.prevPosIndex,px,pz,speed);
         } else if (this.prevPosIndex == -1) {
             pIndex = rm.getNearlestPoint(this.split, px, pz);
         } else {
-            // 移動範囲を制限して、「台車からの距離は同じでも位置は真逆」な点の検出を防ぐ
+            // movementrange bogie from distance same position prevent
             int indexInc = (int) ((Math.abs(speed) + 0.25F) * (float) SPLITS_PER_METER);
             int indexMin = Math.max(this.prevPosIndex - indexInc, 0);
             int indexMax = Math.min(this.prevPosIndex + indexInc, this.split);
@@ -230,12 +229,12 @@ public class EntityBogie extends Entity {
 
     
     /**
-     * 移動先にレールがあれば true。
-     * 本家 KaizPatchX EntityBogie.resetRailObj と同じ:
-     * - core を getRail で決める (跨ぎ済み接続コア / その場レール / 接続コア)
-     * - 分岐器では getNearestPoint(this).getActiveRailMap(level) の開通側を使う
-     * - 別ロジカルレールへの移行で接続できなければ切り替えず、true を返す
-     * - ロジカル上同じレールなら接続可否に関わらず切り替える
+     * movement rail true
+     * original KaizPatchX EntityBogie.resetRailObj same:
+     * - core getRail ( connection / rail / connection )
+     * - getNearestPoint(this).getActiveRailMap(level)
+     * - rail connection true return
+     * - upsamerail connection
      */
     private boolean resetRailObj(double px, double py, double pz) {
         TileEntityLargeRailCore coreObj = this.getRail(px, py, pz);
@@ -279,20 +278,20 @@ public class EntityBogie extends Entity {
         return true;
     }
 
-    /** 別レールに移動した際呼び出し */
+    /** rail movement call */
     protected void onChangeRail(TileEntityLargeRailCore newRail) {
-        // 新しいレールの反響音指定を引き継ぎ、継ぎ目カウントを最初から数え直す
+        // newrail count first fromcount
         this.reverbSound = newRail != null && newRail.isReberbSound();
         this.jointIndex = 0;
-        // 継ぎ目は音だけ。車体を揺らす入力は持たない (上を参照)
+        // input (up reference)
         this.playJointSound();
     }
 
-    /** 既定のジョイント音 (パックが sound_Joint を指定しない場合)。 */
+    /** ( sound_Joint ) */
     private static final String JOINT_SOUND = "rtm:train/joint";
     private static final String JOINT_SOUND_REVERB = "rtm:train/joint_reverb";
 
-    /** 本家 playJointSound: レール継ぎ目の「ガタン」を鳴らし、次の継ぎ目までの距離を決め… */
+    /** playJointSound: rail to distance */
     protected void playJointSound() {
         EntityTrainBase train = this.getTrain();
         if (train == null) {
@@ -310,7 +309,7 @@ public class EntityBogie extends Entity {
         if (!this.level().isClientSide()) {
             float maxSpeed = cfg.maxSpeed != null && cfg.maxSpeed.length > 0
                     ? cfg.maxSpeed[cfg.maxSpeed.length - 1] : 1.8F;
-            // 速いほど高いピッチ (1.0〜1.5)
+            // (1.0 1.5)
             float pitch = maxSpeed > 0.0F
                     ? (Math.abs(train.getSpeed()) / maxSpeed) * 0.5F + 1.0F : 1.0F;
             String sound;
@@ -319,7 +318,7 @@ public class EntityBogie extends Entity {
             } else {
                 sound = this.reverbSound ? JOINT_SOUND_REVERB : JOINT_SOUND;
             }
-            // 継ぎ目音は離散イベント: 登録制ラッチを通さず毎回鳴らす
+            // : register
             com.portofino.realtrainmodunofficial.network.TrainSoundPayload.broadcast(this,sound,1.0F,pitch,jp.ngt.rtm.RTMConfig.trainJointSoundRange);
         }
 
@@ -332,7 +331,7 @@ public class EntityBogie extends Entity {
         }
     }
 
-    /** 本家 reverseJointArray: 進行方向と台車位置の組み合わせで、 jointDela… */
+    /** reverseJointArray: proceeddirection bogieposition jointDela */
     protected boolean reverseJointArray() {
         EntityTrainBase train = this.getTrain();
         if (train == null) {
@@ -341,13 +340,13 @@ public class EntityBogie extends Entity {
         return (train.getTrainDirection() == 0) ^ (this.getBogieId() == 0);
     }
 
-    /** 本家 setBogieSize: 台車の当たり判定サイズ。 */
+    /** setBogieSize: bogie checksize */
     public void setBogieSize(float width, float height) {
         this.setBoundingBox(this.getBoundingBox().inflate(0.0D));
         this.refreshDimensions();
     }
 
-    /** 本家 Lockable: 施錠対象は親車両。 */
+    /** Lockable: vehicle */
     public Object getTarget(Object world, int x, int y, int z) {
         return this.getTrain();
     }
@@ -360,7 +359,7 @@ public class EntityBogie extends Entity {
         return true;
     }
 
-    /** 本家 getProhibitedAction: 1 = 破壊禁止。 */
+    /** getProhibitedAction: 1 = */
     public int getProhibitedAction() {
         return 1;
     }
@@ -433,7 +432,6 @@ public class EntityBogie extends Entity {
         }
     }
 
-    /** BogieController.updateBogies から毎 tick (本家 updateB… */
     public void updateBogie() {
         this.prevRotationRoll = this.rotationRoll;
         this.xo = this.getX();
@@ -446,7 +444,7 @@ public class EntityBogie extends Entity {
     }
 
     protected void updatePosAndRotationClient() {
-        // ★ここに遅延バッファを入れてはいけない。 バニラは移動パケットに回転が無いとき lerpTo へ…
+        // ★ delaybuffer movementpacket rotation lerpTo …
         if (this.carPosRotationInc > 0) {
             float d0 = 1.0F / (float) this.carPosRotationInc;
             this.setYRot(this.getYRot() + Mth.wrapDegrees(this.carYaw - this.getYRot()) * d0);
@@ -458,7 +456,7 @@ public class EntityBogie extends Entity {
         if (train != null) {
             TrainConfig cfg = train.getConfig();
             if (cfg != null) {
-                // Clientでの台車エンティティ位置は車両位置から (弦 = 車体位置 + bogiePos を直…
+                // Client bogieentityposition vehicleposition from ( = position + bogiePos …
                 float[][] pos = cfg.getBogiePos();
                 int bogieIndex = this.getBogieId();
                 Vec3 v31 = new Vec3(pos[bogieIndex][0], pos[bogieIndex][1], pos[bogieIndex][2]);
@@ -481,13 +479,13 @@ public class EntityBogie extends Entity {
             }
         }
 
-        // パックスクリプト互換 SRG フィールドの更新
+        // scriptcompatibility SRG update
         this.field_70177_z = this.getYRot();
         this.field_70125_A = this.getXRot();
         this.field_70173_aa = this.tickCount;
     }
 
-    /** getBrightnessForRender 互換 (スクリプト用) */
+    /** getBrightnessForRender compatibility (script for) */
     public int func_70070_b() {
         net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.containing(this.getX(), this.getY() + 0.5D, this.getZ());
         return net.minecraft.client.renderer.LevelRenderer.getLightColor(this.level(), pos);
@@ -519,17 +517,17 @@ public class EntityBogie extends Entity {
     
     private boolean updateCollision() {
         double dis = this.getBbWidth() * 2.0F;
-        List<Entity> list = this.level().getEntities(this,
-                new AABB(this.getX() - dis, this.getY() - EntityTrainBase.TRAIN_HEIGHT, this.getZ() - dis,
-                        this.getX() + dis, this.getY() + EntityTrainBase.TRAIN_HEIGHT, this.getZ() + dis));
+        AABB searchBox = new AABB(this.getX() - dis, this.getY() - EntityTrainBase.TRAIN_HEIGHT, this.getZ() - dis,
+                        this.getX() + dis, this.getY() + EntityTrainBase.TRAIN_HEIGHT, this.getZ() + dis);
+        List<Entity> list = this.level().getEntities(this, searchBox);
         this.collideWithBumpingPost();
         return this.collideWithEntities(list);
     }
 
-    /** 本家 EntityBogie.collideWithBumpingPost の移植。 */
+    /** EntityBogie.collideWithBumpingPost */
     private void collideWithBumpingPost() {
         EntityTrainBase train = this.getTrain();
-        // 本家: 先頭台車のときだけ判定する。動いていない列車は調べる必要が無い。
+        // Legacy behavior.
         if (train == null || train.getTrainDirection() != this.getBogieId() || train.getSpeed() == 0.0F) {
             return;
         }
@@ -547,7 +545,7 @@ public class EntityBogie extends Entity {
                                 != com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCategory.BUMPING_POST) {
                         continue;
                     }
-                    // 車止めはレールに吸着して置かれる。実際の位置はブロックの (x+0.5, y, z+0.5) にレ…
+                    // rail position block (x+0.5, y, z+0.5) …
                     net.minecraft.world.phys.Vec3 offset = be.getRenderOffset();
                     double px = pos.getX() + 0.5D + offset.x;
                     double py = pos.getY() + offset.y;
@@ -593,29 +591,29 @@ public class EntityBogie extends Entity {
         EntityTrainBase train2 = bogie.getTrain();
 
         if (train != null && train2 != null && !train.equals(train2)) {
-            // 連結してるのは無視
+            // coupling ignore
             if (train.getFormation() != null && train.getFormation().containBogie(bogie)) {
                 return false;
             }
 
-            // 範囲外
+            // rangeouter
             if (!train.inConnectableRange(train2)) {
                 return false;
             }
 
-            // 違う線路上なら無視
+            // trackup ignore
             RailMap rm0 = TileEntityLargeRailBase.getRailMapFromCoordinates(this.level(), this, this.getX(), this.getY(), this.getZ());
             RailMap rm1 = TileEntityLargeRailBase.getRailMapFromCoordinates(this.level(), bogie, bogie.getX(), bogie.getY(), bogie.getZ());
             if (!(rm0 != null && rm0.canConnect(rm1))) {
                 return false;
             }
 
-            // 連結可能
+            // couplingpossible
             if (this.isActivated || bogie.isActivated) {
                 return true;
             }
 
-            // 衝突処理 (弾性)
+            // collisionprocessing ( )
             float speed0 = train.getSpeed();
             float speed1 = train2.getSpeed();
             boolean b0 = train.getTrainDirection() == this.getBogieId();

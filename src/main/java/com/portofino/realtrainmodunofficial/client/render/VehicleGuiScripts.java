@@ -15,13 +15,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 本家 ModelConfig.guiScriptPath (KaizPatchX ModelSet… */
+/** ModelConfig.guiScriptPath (KaizPatchX ModelSet */
 public final class VehicleGuiScripts {
 
     private VehicleGuiScripts() {
     }
 
-    /** guiScriptPath の engine。 */
+    /** guiScriptPath engine */
     public static ScriptEngine get(VehicleDefinition def) {
         if (def == null || !def.hasGuiScript()) {
             return null;
@@ -33,25 +33,24 @@ public final class VehicleGuiScripts {
         return null;
     }
 
-    /** 診断コマンド用: ModelSet を作り直す。 */
+    /** for: ModelSet */
     public static void forget(String id) {
         if (id != null) {
             jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.forgetModelSet(id);
         }
     }
 
-    /** スクリプトへ渡す gui オブジェクト。本家では GuiIngameCustom (GuiScre… */
     public static final class Gui {
         private final GuiGraphics graphics;
         private final Font font;
-        /** スクリプトが gui.width / gui.height を直接読むことがある。 */
+        /** script gui.width / gui.height directly */
         public final int width;
         public final int height;
-        /** 本家 Gui.zLevel。 */
+        /** Gui.zLevel */
         public final float zLevel = 0.0F;
-        /** 本家 GuiScreen.mc (1.21 の Minecraft)。 */
+        /** GuiScreen.mc (1.21 Minecraft) */
         public final Object mc = net.minecraft.client.Minecraft.getInstance();
-        /** 本家 GuiScreen.fontRendererObj。 */
+        /** GuiScreen.fontRendererObj */
         public final FontRendererCompat fontRendererObj;
         private ResourceLocation texture;
 
@@ -72,14 +71,14 @@ public final class VehicleGuiScripts {
             return this.height;
         }
 
-        /** 本家 GuiScreen.bindTexture / 1.7.10 TextureManager。 */
+        /** GuiScreen.bindTexture / 1.7.10 TextureManager */
         public void bindTexture(ResourceLocation rl) {
             if (rl != null) {
                 this.texture = rl;
             }
         }
 
-        /** 本家 (1.12 系) GuiScreen.drawRectangle(x, y, u, v, w… */
+        /** (1.12 ) GuiScreen.drawRectangle(x, y, u, v, w */
         public void drawRectangle(int x, int y, int u, int v, int w, int h, int pxl) {
             if (this.texture == null || w <= 0 || h <= 0) {
                 return;
@@ -88,7 +87,7 @@ public final class VehicleGuiScripts {
             this.graphics.blit(this.texture, x, y, (float) u, (float) v, w, h, tex, tex);
         }
 
-        /** 1.7.10 drawTexturedModalRect。テクスチャ実寸は 256 想定。 */
+        /** 1.7.10 drawTexturedModalRect texture 256 */
         public void drawTexturedModalRect(int x, int y, int u, int v, int w, int h) {
             this.drawRectangle(x, y, u, v, w, h, 256);
         }
@@ -101,7 +100,7 @@ public final class VehicleGuiScripts {
             this.graphics.drawCenteredString(this.font, s == null ? "" : s, x, y, color);
         }
 
-        /** 本家 GuiScreen.drawRect。 */
+        /** GuiScreen.drawRect */
         public void drawRect(int x1, int y1, int x2, int y2, int color) {
             this.graphics.fill(x1, y1, x2, y2, color);
         }
@@ -114,24 +113,24 @@ public final class VehicleGuiScripts {
             return this.font;
         }
 
-        // ---- 本家 GuiScreen/Gui の主要メソッド (gui スクリプト互換) ----
+        // ---- original GuiScreen/Gui method (gui scriptcompatibility) ----
 
-        /** 本家 GuiScreen.drawHorizontalLine。 */
+        /** GuiScreen.drawHorizontalLine */
         public void drawHorizontalLine(int x1, int x2, int y, int color) {
             this.graphics.hLine(Math.min(x1, x2), Math.max(x1, x2), y, color);
         }
 
-        /** 本家 GuiScreen.drawVerticalLine。 */
+        /** GuiScreen.drawVerticalLine */
         public void drawVerticalLine(int x, int y1, int y2, int color) {
             this.graphics.vLine(x, Math.min(y1, y2), Math.max(y1, y2), color);
         }
 
-        /** 本家 GuiScreen.drawGradientRect。 */
+        /** GuiScreen.drawGradientRect */
         public void drawGradientRect(int x1, int y1, int x2, int y2, int color1, int color2) {
             this.graphics.fillGradient(x1, y1, x2, y2, color1, color2);
         }
 
-        /** 本家 Gui.drawModalRectWithCustomSizedTexture。 */
+        /** Gui.drawModalRectWithCustomSizedTexture */
         public void drawModalRectWithCustomSizedTexture(int x, int y, float u, float v,
                                                         int w, int h, float tw, float th) {
             if (this.texture == null || w <= 0 || h <= 0) {
@@ -140,22 +139,22 @@ public final class VehicleGuiScripts {
             this.graphics.blit(this.texture, x, y, u, v, w, h, (int) tw, (int) th);
         }
 
-        /** 本家 GuiScreen.drawTexturedModalRect(float,float,in… */
+        /** GuiScreen.drawTexturedModalRect(float,float,in */
         public void drawTexturedModalRect(float x, float y, int u, int v, int w, int h) {
             this.drawTexturedModalRect((int) x, (int) y, u, v, w, h);
         }
 
-        /** 本家 GuiScreen.mc 相当 (限定的)。 */
+        /** GuiScreen.mc ( ) */
         public Object getMinecraft() {
             return net.minecraft.client.Minecraft.getInstance();
         }
 
-        /** 本家 GuiScreen.fontRendererObj 相当の別名。 */
+        /** GuiScreen.fontRendererObj */
         public Font getFontRendererObj() {
             return this.font;
         }
 
-        /** パックテクスチャを動的登録して bind する (スクリプトがパスで指定する用)。 */
+        /** texture register bind (script path for) */
         public void bindTexture(String path) {
             ResourceLocation rl = jp.ngt.ngtlib.io.NGTFileLoader.resolvePackTexture(path);
             if (rl != null) {
@@ -163,50 +162,50 @@ public final class VehicleGuiScripts {
             }
         }
 
-        // ---- 1.7.10 GuiScreen/Gui の MCP 名を再現するブリッジ (面を揃える…
+        // ---- 1.7.10 GuiScreen/Gui MCP ( …
 
-        /** 本家 Gui.drawTexturedModalRect(int,int,int,int,int,… */
+        /** Gui.drawTexturedModalRect(int,int,int,int,int, */
         public void drawTexturedModalRect(int x, int y, int u, int v, int w, int h, float zLevel) {
             this.drawTexturedModalRect(x, y, u, v, w, h);
         }
 
-        /** 本家 Gui.drawTexturedModalRect(float,float,int,int,… */
+        /** Gui.drawTexturedModalRect(float,float,int,int, */
         public void drawTexturedModalRect(float x, float y, int u, int v, int w, int h, float zLevel) {
             this.drawTexturedModalRect((int) x, (int) y, u, v, w, h);
         }
 
-        /** 本家 Gui.drawModalRectWithCustomSizedTexture (float… */
+        /** Gui.drawModalRectWithCustomSizedTexture (float */
         public void drawModalRectWithCustomSizedTexture(float x, float y, float u, float v,
                                                         float w, float h, float tw, float th) {
             this.drawModalRectWithCustomSizedTexture((int) x, (int) y, u, v, (int) w, (int) h, tw, th);
         }
 
-        /** 本家 GuiScreen.drawString(FontRenderer, String, int… */
+        /** GuiScreen.drawString(FontRenderer, String, int */
         public void drawString(Object fontRenderer, String s, int x, int y, int color) {
             this.graphics.drawString(this.font, s == null ? "" : s, x, y, color, false);
         }
 
-        /** 本家 GuiScreen.drawString(FontRenderer, String, int… */
+        /** GuiScreen.drawString(FontRenderer, String, int */
         public void drawString(Object fontRenderer, String s, int x, int y, int color, boolean shadow) {
             this.graphics.drawString(this.font, s == null ? "" : s, x, y, color, shadow);
         }
 
-        /** 本家 Gui.drawCenteredString(FontRenderer, String, i… */
+        /** Gui.drawCenteredString(FontRenderer, String, i */
         public void drawCenteredString(Object fontRenderer, String s, int x, int y, int color) {
             this.graphics.drawCenteredString(this.font, s == null ? "" : s, x, y, color);
         }
 
-        /** 本家 Gui.drawHorizontalLine(int x1, int x2, int y)… */
+        /** Gui.drawHorizontalLine(int x1, int x2, int y) */
         public void drawHorizontalLine(int x1, int x2, int y) {
             this.drawHorizontalLine(x1, x2, y, -16777216);
         }
 
-        /** 本家 Gui.drawVerticalLine(int x, int y1, int y2)。 */
+        /** Gui.drawVerticalLine(int x, int y1, int y2) */
         public void drawVerticalLine(int x, int y1, int y2) {
             this.drawVerticalLine(x, y1, y2, -16777216);
         }
 
-        /** 本家 FontRenderer 相当のファサード (fontRendererObj)。 */
+        /** FontRenderer (fontRendererObj) */
         public static final class FontRendererCompat {
             public static final int FONT_HEIGHT = 9;
             private final GuiGraphics graphics;
@@ -232,7 +231,7 @@ public final class VehicleGuiScripts {
             }
 
             public void drawSplitString(String s, int x, int y, int wrapWidth, int color) {
-                // 1.21 の Font.split は FormattedText を要求する。
+                // 1.21 Font.split FormattedText
                 String text = s == null ? "" : s;
                 if (text.indexOf('\n') < 0) {
                     this.graphics.drawString(this.font, text, x, y, color, false);
@@ -246,7 +245,7 @@ public final class VehicleGuiScripts {
         }
     }
 
-    /** guiTexture を解決する (空なら null を返し、呼び出し側が既定 cab を使う)。 */
+    /** guiTexture ( null call cab ) */
     public static ResourceLocation resolveGuiTexture(VehicleDefinition def) {
         if (def == null || def.getGuiTexture() == null || def.getGuiTexture().isBlank()) {
             return null;

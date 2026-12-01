@@ -17,10 +17,10 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** 有限セル式の液体。本家 (ngtlib) BlockLiquidBase の移植。 */
+/** (ngtlib) BlockLiquidBase */
 public abstract class BlockLiquidBase extends Block {
 
-    /** 本家のメタ。量 (0 = 1 単位 … 15 = 満杯)。 */
+    /** (0 = 1 … 15 = ) */
     public static final IntegerProperty AMOUNT = IntegerProperty.create("amount", 0, 15);
 
     public BlockLiquidBase(Properties properties) {
@@ -35,12 +35,12 @@ public abstract class BlockLiquidBase extends Block {
         builder.add(AMOUNT);
     }
 
-    /** 本家 tickRate。 */
+    /** tickRate */
     protected int tickRate() {
         return 5;
     }
 
-    /** 当たり判定なし・見た目は量に応じた高さ。 */
+    /** check height */
     @Override
     protected VoxelShape getCollisionShape(BlockState state, net.minecraft.world.level.BlockGetter level,
                                            BlockPos pos, CollisionContext context) {
@@ -67,7 +67,7 @@ public abstract class BlockLiquidBase extends Block {
         }
     }
 
-    /** 本家 updateTick。 */
+    /** updateTick */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (!level.getBlockState(pos).is(this)) {
@@ -105,7 +105,7 @@ public abstract class BlockLiquidBase extends Block {
         }
     }
 
-    /** 本家 canFlowLiquid: 空気=15、自分=残り容量、その他=-1。 */
+    /** canFlowLiquid: =15 = =-1 */
     protected int canFlowLiquid(Level level, int x, int y, int z) {
         BlockPos pos = new BlockPos(x, y, z);
         BlockState state = level.getBlockState(pos);
@@ -115,7 +115,7 @@ public abstract class BlockLiquidBase extends Block {
         return state.is(this) ? 14 - state.getValue(AMOUNT) : -1;
     }
 
-    /** 本家 setLiquid: 1 単位を相手へ移す。返り値 = 自分の新しいメタ (-1 = 消滅)。 */
+    /** setLiquid: 1 value = new (-1 = ) */
     protected int setLiquid(Level level, int x, int y, int z, int targetX, int targetY, int targetZ, int myMetadata) {
         int i0 = this.canFlowLiquid(level, targetX, targetY, targetZ);
         if (i0 < 0) {
@@ -134,7 +134,7 @@ public abstract class BlockLiquidBase extends Block {
         return -1;
     }
 
-    /** 本家 addLiquid: amount 単位を注ぐ。返り値 = 入りきらなかった量。 */
+    /** addLiquid: amount value = */
     public static int addLiquid(Level level, int x, int y, int z, Block block, int amount, boolean checkBlock) {
         BlockPos pos = new BlockPos(x, y, z);
         BlockState state = level.getBlockState(pos);
@@ -158,10 +158,10 @@ public abstract class BlockLiquidBase extends Block {
         this.meltBlock(level, pos.relative(face));
     }
 
-    /** 本家 meltBlock。1.21 に Material が無いので同等の分類で移植: 可燃物/土… */
+    /** meltBlock 1.21 Material : / */
     protected void meltBlock(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        // 本家 RTMMaterial.fireproof = 耐火レンガ/熱風炉レンガ
+        // Legacy behavior.
         if (state.isAir() || state.is(Blocks.BEDROCK)
                 || state.is(Blocks.WATER) || state.is(Blocks.LAVA)
                 || state.getBlock() instanceof BlockLiquidBase

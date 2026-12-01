@@ -16,7 +16,7 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
-/** 駅コア。本家 jp.ngt.rtm.block.BlockStation の移植。 */
+/** station jp.ngt.rtm.block.BlockStation */
 public class BlockStation extends BaseEntityBlock {
     public static final MapCodec<BlockStation> CODEC = simpleCodec(p -> new BlockStation());
 
@@ -44,7 +44,7 @@ public class BlockStation extends BaseEntityBlock {
         return new jp.ngt.rtm.block.tileentity.TileEntityStation(pos, state);
     }
 
-    /** 本家 onBlockActivated: クライアント側で駅名編集画面を開く。 */
+    /** onBlockActivated: client station */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {

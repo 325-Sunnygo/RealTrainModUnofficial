@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** パックスクリプト互換: 1.7.10 の net.minecraft.client.rendere… */
+/** scriptcompatibility: 1.7.10 net.minecraft.client.rendere… */
 public final class TextureUtil {
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
     private static final Map<Integer, net.minecraft.resources.ResourceLocation> HANDLE_TO_RL = new ConcurrentHashMap<>();
@@ -17,7 +17,7 @@ public final class TextureUtil {
     private TextureUtil() {
     }
 
-    /** 1.7.10 SRG: glGenTextures 相当 (疑似ハンドル) */
+    /** 1.7.10 SRG: glGenTextures ( ) */
     public static int func_110996_a() {
         return NEXT_ID.getAndIncrement();
     }

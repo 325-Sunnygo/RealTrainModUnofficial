@@ -13,7 +13,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** 金ノコ。本家 jp.ngt.rtm.item.ItemHacksaw の移植。 */
+/** jp.ngt.rtm.item.ItemHacksaw */
 public class ItemHacksaw extends Item {
     public ItemHacksaw() {
         super(new Properties().stacksTo(1).durability(Tiers.IRON.getUses()));
@@ -43,7 +43,7 @@ public class ItemHacksaw extends Item {
         return InteractionResult.FAIL;
     }
 
-    /** 本家 canDestroyBlockInCreative=false 相当。 */
+    /** canDestroyBlockInCreative=false */
     @Override
     public boolean canAttackBlock(BlockState state, Level level, BlockPos pos, Player player) {
         return false;

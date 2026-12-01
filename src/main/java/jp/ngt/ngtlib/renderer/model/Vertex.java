@@ -2,9 +2,9 @@ package jp.ngt.ngtlib.renderer.model;
 
 import jp.ngt.ngtlib.math.Vec3;
 
-/** 本家 jp.ngt.ngtlib.renderer.model.Vertex のスクリプト互換移植。 */
+/** jp.ngt.ngtlib.renderer.model.Vertex scriptcompatibility */
 public class Vertex {
-    // 本家の Vertex は setVec/add/expand/normalize で書き換わるため…
+    // Legacy behavior.
     public float x;
     public float y;
     public float z;
@@ -23,7 +23,6 @@ public class Vertex {
         this((float) x, (float) y, (float) z);
     }
 
-    /** 本家 Vertex.create。LOW は本家どおり floor → short → 0.000… */
     public static Vertex create(float x, float y, float z, VecAccuracy accuracy) {
         return new Vertex(x, y, z, accuracy);
     }
@@ -44,26 +43,26 @@ public class Vertex {
         return this.z;
     }
 
-    /** 本家 setVec: 座標を書き換える。 */
+    /** setVec: coordinates */
     public void setVec(float x, float y, float z) {
         this.x = encode(x);
         this.y = encode(y);
         this.z = encode(z);
     }
 
-    /** 本家 add: 自身に加算して自身を返す。 */
+    /** add: return */
     public Vertex add(Vertex vertex) {
         this.setVec(this.x + vertex.getX(), this.y + vertex.getY(), this.z + vertex.getZ());
         return this;
     }
 
-    /** 本家 expand: 自身を定数倍して自身を返す。 */
+    /** expand: constant return */
     public Vertex expand(float scale) {
         this.setVec(this.x * scale, this.y * scale, this.z * scale);
         return this;
     }
 
-    /** 本家 normalize: 単位ベクトル化する (長さ0なら何もしない)。 */
+    /** normalize: (length0 if ) */
     public void normalize() {
         double length = Math.sqrt((double) this.x * this.x + (double) this.y * this.y + (double) this.z * this.z);
         if (length < 1.0e-9D) {

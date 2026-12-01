@@ -23,7 +23,7 @@ public final class RealTrainModUnofficialClientModEvents {
     private RealTrainModUnofficialClientModEvents() {
     }
 
-    /** 本家 KaizPatchX の customIconTexture を効かせる。 */
+    /** KaizPatchX customIconTexture */
     @SubscribeEvent
     public static void wrapCustomIconModels(net.neoforged.neoforge.client.event.ModelEvent.ModifyBakingResult event) {
         int wrapped = 0;
@@ -32,7 +32,7 @@ public final class RealTrainModUnofficialClientModEvents {
             if (!RealTrainModUnofficial.MODID.equals(key.id().getNamespace())) {
                 continue;
             }
-            // アイテムのモデルだけ (ブロックの状態モデルは対象外)
+            // item model (block statemodel outer)
             if (!"inventory".equals(key.getVariant())) {
                 continue;
             }
@@ -46,8 +46,8 @@ public final class RealTrainModUnofficialClientModEvents {
             "[RTMU] customIconTexture 用にアイテムモデルを {} 個包みました", wrapped);
     }
 
-    /** 弾薬 / 紙幣の絵を variant で切り替える。 */
-    /** 作業台の画面を紐づける。 */
+    /** / variant */
+    /** */
     @SubscribeEvent
     public static void registerScreens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
         event.register(RealTrainModUnofficialMenus.WORK_BENCH.get(),
@@ -64,7 +64,7 @@ public final class RealTrainModUnofficialClientModEvents {
             net.minecraft.resources.ResourceLocation key =
                 net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
                     RealTrainModUnofficial.MODID, "variant");
-            // ★ClampedItemPropertyFunction にすると値が 0〜1 に丸められ、var…
+            // ★ClampedItemPropertyFunction value 0 1 var…
             net.minecraft.client.renderer.item.ItemPropertyFunction fn =
                 (stack, level, entity, seed) -> {
                     Integer v = stack.get(
@@ -81,7 +81,7 @@ public final class RealTrainModUnofficialClientModEvents {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        // ブロック製の乗り物 (乗り物生成機)
+        // block ( generate )
         event.registerEntityRenderer(jp.ngt.rtm.entity.RTMEntities.NGTO_CAR.get(),
             com.portofino.realtrainmodunofficial.client.renderer.NgtoVehicleRenderer::new);
         event.registerEntityRenderer(jp.ngt.rtm.entity.RTMEntities.NGTO_SHIP.get(),
@@ -89,13 +89,13 @@ public final class RealTrainModUnofficialClientModEvents {
         event.registerEntityRenderer(jp.ngt.rtm.entity.RTMEntities.NGTO_PLANE.get(),
             com.portofino.realtrainmodunofficial.client.renderer.NgtoVehicleRenderer::new);
 
-        // NPC (本家 RenderNPC)
+        // NPC (original RenderNPC)
         event.registerEntityRenderer(
             jp.ngt.rtm.entity.RTMEntities.NPC.get(),
             com.portofino.realtrainmodunofficial.client.renderer.NpcRenderer::new
         );
 
-        // 貨物 (本家 RenderContainer / RenderArtillery)
+        // (original RenderContainer / RenderArtillery)
         event.registerEntityRenderer(
             jp.ngt.rtm.entity.RTMEntities.CONTAINER.get(),
             com.portofino.realtrainmodunofficial.client.renderer.CargoRenderer::new
@@ -104,19 +104,19 @@ public final class RealTrainModUnofficialClientModEvents {
             jp.ngt.rtm.entity.RTMEntities.ARTILLERY.get(),
             com.portofino.realtrainmodunofficial.client.renderer.CargoRenderer::new
         );
-        // 貨物用枕木 (本家 RenderTie: 2.5x0.125x2.5 の板)
+        // for (original RenderTie: 2.5x0.125x2.5 )
         event.registerEntityRenderer(
             jp.ngt.rtm.entity.RTMEntities.TIE.get(),
             com.portofino.realtrainmodunofficial.client.renderer.TieRenderer::new
         );
 
-        // 溶けた金属 / コークスの粒 (本家 RenderFluid)
+        // / (original RenderFluid)
         event.registerEntityRenderer(
             jp.ngt.rtm.entity.RTMEntities.FLUID.get(),
             com.portofino.realtrainmodunofficial.client.renderer.FluidRenderer::new
         );
 
-        // 銃の弾 (本家 RenderBullet)
+        // (original RenderBullet)
         event.registerEntityRenderer(
             jp.ngt.rtm.entity.RTMEntities.BULLET.get(),
             com.portofino.realtrainmodunofficial.client.renderer.BulletRenderer::new
@@ -124,19 +124,19 @@ public final class RealTrainModUnofficialClientModEvents {
 
 
         event.registerBlockEntityRenderer(RealTrainModUnofficialBlockEntities.MIRROR.get(),com.portofino.realtrainmodunofficial.client.mirror.MirrorBlockRenderer::new);
-        // 装飾ブロック (本家 RenderDecoration)
+        // block (original RenderDecoration)
         event.registerBlockEntityRenderer(
             com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlockEntities.DECORATION.get(),
             com.portofino.realtrainmodunofficial.client.renderer.DecorationRenderer::new
         );
 
-        // 設置済みミニチュア (neo mcte)
+        // (neo mcte)
         event.registerBlockEntityRenderer(
             com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlockEntities.MINIATURE.get(),
             com.portofino.realtrainmodunofficial.client.renderer.MiniatureBlockEntityRenderer::new
         );
 
-        // レールコアのブロックエンティティレンダラーを登録（MQOモデル描画） jp.ngt.rtm.rai…
+        // rail blockentity register MQOmodelrendering jp.ngt.rtm.rai…
         event.registerBlockEntityRenderer(
             jp.ngt.rtm.rail.RTMRailBlockEntities.LARGE_RAIL_NORMAL_CORE.get(),
             RailCoreBlockEntityRenderer::new
@@ -153,7 +153,7 @@ public final class RealTrainModUnofficialClientModEvents {
             jp.ngt.rtm.rail.RTMRailBlockEntities.TURNTABLE_CORE.get(),
             RailCoreBlockEntityRenderer::new
         );
-        // マーカーの距離 (メートル) 表示
+        // distance ( ) display
         event.registerBlockEntityRenderer(
             jp.ngt.rtm.rail.RTMRailBlockEntities.MARKER.get(),
             com.portofino.realtrainmodunofficial.client.renderer.MarkerBlockEntityRenderer::new
@@ -162,7 +162,7 @@ public final class RealTrainModUnofficialClientModEvents {
             RealTrainModUnofficialBlockEntities.INSTALLED_OBJECT.get(),
             InstalledObjectBlockEntityRenderer::new
         );
-        // jp.ngt.rtm.entity: 本家忠実移植の列車/台車 (Phase 2 フリップ)
+        // jp.ngt.rtm.entity: original train/bogie (Phase 2 )
         event.registerEntityRenderer(
             jp.ngt.rtm.entity.RTMEntities.TRAIN.get(),
             RtmTrainRenderer::new
@@ -197,7 +197,7 @@ public final class RealTrainModUnofficialClientModEvents {
             com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.CAR.get(),
             CarRenderer::new
         );
-        // 本家 EntityInstalledObject 系 (ATC / 列車検知器 / 車止め)。
+        // Legacy behavior.
         event.registerEntityRenderer(
             com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.ATC.get(),
             com.portofino.realtrainmodunofficial.client.renderer.InstalledObjectEntityRenderer::new
@@ -211,7 +211,7 @@ public final class RealTrainModUnofficialClientModEvents {
                 .BUMPING_POST_ENTITY.get(),
             com.portofino.realtrainmodunofficial.client.renderer.InstalledObjectEntityRenderer::new
         );
-        // 本家 EntityMotorman (運転士): プレイヤーモデル + 同梱スキン
+        // Legacy behavior.
         event.registerEntityRenderer(
             jp.ngt.rtm.entity.RTMEntities.MOTORMAN.get(),
             com.portofino.realtrainmodunofficial.client.renderer.MotormanRenderer::new
@@ -221,10 +221,10 @@ public final class RealTrainModUnofficialClientModEvents {
     @SubscribeEvent
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         TrainControlKeyMappings.register(event);
-        // カメラのキーは固定 (キーコンフィグに出さない)。CameraKeyMappings 参照。
+        // key (keyconfig ) CameraKeyMappings reference
     }
 
-    /** カメラの被写界深度 / 流し撮り用コアシェーダー */
+    /** / for */
     @SubscribeEvent
     public static void registerShaders(net.neoforged.neoforge.client.event.RegisterShadersEvent event)
             throws java.io.IOException {
@@ -236,11 +236,11 @@ public final class RealTrainModUnofficialClientModEvents {
     @SubscribeEvent
     public static void registerPackFinders(AddPackFindersEvent event) {
         ExternalSoundPackBridge.register(event);
-        // mods フォルダの 1.7.10 建材ブロックぶんの blockstate/model/text…
+        // mods 1.7.10 block blockstate/model/text…
         com.portofino.realtrainmodunofficial.client.building.ExternalBuildingPackBridge.register(event);
     }
 
-    // 本家RTM同様、テクスチャ(白の marker_0 等)は変えず tint 色だけ変える。
+    // Legacy behavior.
     private static final int MARKER_COLOR = 0xFF3B30;        // 赤
     private static final int MARKER_SWITCH_COLOR = 0x0028C8; // 濃い青(本家寄り)
 

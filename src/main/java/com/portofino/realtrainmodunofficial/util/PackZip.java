@@ -9,28 +9,28 @@ import java.nio.charset.MalformedInputException;
 import java.nio.charset.StandardCharsets;
 import java.nio.charset.UnmappableCharacterException;
 
-/** モデルパック (zip) を開くときの文字コード対策。 */
+/** model (zip) */
 public final class PackZip {
 
-    /** Windows で作られた日本語ファイル名の zip のエントリ名。 */
+    /** Windows file zip */
     public static final Charset SHIFT_JIS = Charset.forName("windows-31j");
 
     private PackZip() {
     }
 
-    /** zip を開き直せる供給元 (ファイルパス / バイト列)。 */
+    /** zip (filepath / ) */
     @FunctionalInterface
     public interface Opener {
         InputStream open() throws IOException;
     }
 
-    /** 与えられた文字コードで zip を読む処理。 */
+    /** zip processing */
     @FunctionalInterface
     public interface Reader {
         void read(InputStream in, Charset charset) throws Exception;
     }
 
-    /** UTF-8 で読み、エントリ名が壊れていたら Shift-JIS で読み直す。 */
+    /** UTF-8 Shift-JIS */
     public static void readWithFallback(Opener opener, String packName, Reader reader) throws Exception {
         try (InputStream in = opener.open()) {
             reader.read(in, StandardCharsets.UTF_8);
@@ -45,7 +45,7 @@ public final class PackZip {
         }
     }
 
-    /** 例外が「zip のエントリ名をデコードできなかった」ものか。 */
+    /** exception zip decode */
     public static boolean isMalformedEntryName(Throwable t) {
         for (Throwable c = t; c != null; c = c.getCause()) {
             if (c instanceof MalformedInputException || c instanceof UnmappableCharacterException) {

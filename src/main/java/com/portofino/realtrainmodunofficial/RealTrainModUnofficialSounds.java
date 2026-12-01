@@ -6,13 +6,13 @@ import net.minecraft.sounds.SoundEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-/** mod が自前で持つ音。 車両やパックの音は生成サウンドパック (ExternalSoundPac… */
+/** mod front vehicle generate (ExternalSoundPac… */
 public final class RealTrainModUnofficialSounds {
 
     public static final DeferredRegister<SoundEvent> SOUNDS =
         DeferredRegister.create(Registries.SOUND_EVENT, RealTrainModUnofficial.MODID);
 
-    /** 銃声。本家 RTMSound.GUN = rtm:sounds/item/gun.ogg。 */
+    /** RTMSound.GUN = rtm:sounds/item/gun.ogg */
     public static final DeferredHolder<SoundEvent, SoundEvent> GUN = register("item.gun");
 
     private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {

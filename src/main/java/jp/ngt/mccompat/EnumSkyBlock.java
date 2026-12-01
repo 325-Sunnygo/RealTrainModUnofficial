@@ -2,7 +2,7 @@ package jp.ngt.mccompat;
 
 import net.minecraft.world.level.LightLayer;
 
-/** パックスクリプト互換: 1.7.10/1.12 の net.minecraft.world.Enu… */
+/** scriptcompatibility: 1.7.10/1.12 net.minecraft.world.Enu… */
 public enum EnumSkyBlock {
     Sky(LightLayer.SKY),
     Block(LightLayer.BLOCK);

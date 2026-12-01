@@ -1,6 +1,6 @@
 package jp.ngt.rtm.render;
 
-/** fixRTM 系スクリプトが非 legacy パスで参照するクラス (RailPartsRende… */
+/** fixRTM script legacy path reference class (RailPartsRende… */
 public class RailPartsRendererBase extends PartsRenderer {
     public int currentRailIndex;
 }

@@ -15,7 +15,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.Arrays;
 
-/** クライアント → サーバー。 スピーカーGUIからの設定送信。 */
+/** client → server GUI from setsend */
 public record ConfigureSpeakerPayload(BlockPos pos, int soundSlot, String soundName, int range)
         implements CustomPacketPayload {
 
@@ -46,7 +46,7 @@ public record ConfigureSpeakerPayload(BlockPos pos, int soundSlot, String soundN
                 return;
             }
             if (payload.soundSlot() >= 1 && payload.soundSlot() <= SpeakerSoundConfig.MAX_SOUND_ID) {
-                // 本家 TileEntitySpeaker.setSound 準拠: 音の登録はスピーカーごと (グ…
+                // Legacy behavior.
                 if (player.level().getBlockEntity(payload.pos()) instanceof InstalledObjectBlockEntity speakerBe
                         && speakerBe.isSpeaker()) {
                     speakerBe.setSpeakerSound(payload.soundSlot(), payload.soundName());

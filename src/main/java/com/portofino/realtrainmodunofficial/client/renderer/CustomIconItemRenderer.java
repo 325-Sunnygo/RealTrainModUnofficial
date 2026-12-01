@@ -23,7 +23,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** 本家 KaizPatchX の customIconTexture — アイテムの絵をモデル定義の… */
+/** KaizPatchX customIconTexture — item model */
 public class CustomIconItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     public CustomIconItemRenderer() {
@@ -38,24 +38,24 @@ public class CustomIconItemRenderer extends BlockEntityWithoutLevelRenderer {
         if (texture == null) {
             return;
         }
-        // 持ち物欄は影を付けたくないのでフルブライト。手元/地面は周囲の明るさに従う。
+        // shadow / brightness
         int light = context == ItemDisplayContext.GUI ? 0x00F000F0 : packedLight;
         VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentCull(texture));
         Matrix4f m = poseStack.last().pose();
         var normal = poseStack.last();
 
-        // バニラの item/generated と同じ 0..1 の枠に収める。z は板の中心。
+        // item/generated same 0..1 z
         final float z = 0.5F;
-        // 表 (+Z 向き)
+        // (+Z )
         quad(vc, m, normal, z, 0.0F, 0.0F, 1.0F, 1.0F, light, packedOverlay, 1.0F);
-        // 裏 (-Z 向き)。平面 1 枚だと真横や裏から見えなくなる
+        // (-Z ) 1 from
         quad(vc, m, normal, z, 1.0F, 0.0F, 0.0F, 1.0F, light, packedOverlay, -1.0F);
     }
 
     private static void quad(VertexConsumer vc, Matrix4f m, PoseStack.Pose pose, float z,
                              float x0, float v0, float x1, float v1, int light, int overlay,
                              float nz) {
-        // UV は左上原点。x0>x1 のときは裏面なので巻き順が反転する
+        // UV leftup x0>x1
         float u0 = nz > 0 ? 0.0F : 1.0F;
         float u1 = nz > 0 ? 1.0F : 0.0F;
         vc.addVertex(m, x0, 0.0F, z).setColor(0xFFFFFFFF).setUv(u0, 1.0F)
@@ -72,7 +72,7 @@ public class CustomIconItemRenderer extends BlockEntityWithoutLevelRenderer {
           .setLight(light).setNormal(pose, 0.0F, 0.0F, nz);
     }
 
-    /** その ItemStack が指すモデル定義の customIconTexture。無ければ空。 */
+    /** ItemStack model customIconTexture */
     public static String iconPathOf(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return "";
@@ -86,7 +86,7 @@ public class CustomIconItemRenderer extends BlockEntityWithoutLevelRenderer {
         if (def != null && !def.getCustomIconTexture().isEmpty()) {
             return def.getCustomIconTexture();
         }
-        // 自動車・列車も同じ仕組み (1 つのアイテムで中身のモデルを選ぶ形は同じ)
+        // train same (1 item model same)
         com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition vehicle =
             com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(id);
         if (vehicle != null && !vehicle.getCustomIconTexture().isEmpty()) {
@@ -101,7 +101,7 @@ public class CustomIconItemRenderer extends BlockEntityWithoutLevelRenderer {
     private static final ResourceLocation NONE =
         ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "dynamic/icon/none");
 
-    /** "rtm:textures/items/itemLinePole_1.png" のような指定を実テ… */
+    /** "rtm:textures/items/itemLinePole_1.png" … */
     private static synchronized ResourceLocation resolve(String path) {
         if (path == null || path.isBlank()) {
             return null;
@@ -135,7 +135,7 @@ public class CustomIconItemRenderer extends BlockEntityWithoutLevelRenderer {
                 "dynamic/icon/" + sanitize(path));
             DynamicTexture tex = new DynamicTexture(image);
             Minecraft.getInstance().getTextureManager().register(loc, tex);
-            // アイコンはピクセル等倍で見せたい (拡大でにじむと本家と違う見え方になる)
+            // ( original )
             tex.setFilter(false, false);
             CACHE.put(path, loc);
             return loc;
@@ -151,7 +151,7 @@ public class CustomIconItemRenderer extends BlockEntityWithoutLevelRenderer {
         return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9/._-]", "_");
     }
 
-    /** リソースリロードで作り直す。 */
+    /** */
     public static synchronized void clear() {
         CACHE.clear();
     }

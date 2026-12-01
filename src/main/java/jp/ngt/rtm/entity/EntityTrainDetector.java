@@ -5,11 +5,11 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-/** 本家 jp.ngt.rtm.entity.EntityTrainDetector の 1.21 移… */
+/** jp.ngt.rtm.entity.EntityTrainDetector 1.21 */
 public class EntityTrainDetector extends EntityElectricalWiring {
-    /** 本家 SignalLevel.PROCEED.level */
+    /** SignalLevel.PROCEED.level */
     private static final int PROCEED = 5;
-    /** 本家 SignalLevel.STOP.level */
+    /** SignalLevel.STOP.level */
     private static final int STOP = 0;
 
     private boolean findTrain;
@@ -26,7 +26,7 @@ public class EntityTrainDetector extends EntityElectricalWiring {
         }
     }
 
-    /** 本家 onUpdate: 真下 8 マス以内のレールの在線を見る。 */
+    /** onUpdate: down 8 inner rail */
     private boolean detectTrainOnRail() {
         for (int i = 0; i < 8; ++i) {
             BlockPos pos = BlockPos.containing(this.getX(), this.getY() - i, this.getZ());
@@ -45,7 +45,7 @@ public class EntityTrainDetector extends EntityElectricalWiring {
 
     @Override
     public void setElectricity(int value) {
-        // 本家 EntityTrainDetector.setElectricity は空 (入力は無視、出…
+        // Legacy behavior.
     }
 
     @Override

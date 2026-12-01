@@ -24,7 +24,7 @@ import net.minecraft.world.level.Level;
 
 import java.util.Base64;
 
-/** 本家 jp.ngt.rtm.entity.train.EntityTrainBase (KaizP… */
+/** jp.ngt.rtm.entity.train.EntityTrainBase (KaizP */
 public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     private static final EntityDataAccessor<Integer> DATA_BOGIE0 =
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.INT);
@@ -38,18 +38,18 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<String> DATA_MODEL_NAME =
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.STRING);
-    /** 本家 PacketVehicleMovement (setRollAndSpeed) 代替: 振子… */
+    /** PacketVehicleMovement (setRollAndSpeed) : */
     private static final EntityDataAccessor<Float> DATA_ROLL =
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.FLOAT);
-    /** 本家 PacketVehicleMovement 代替: ヨー/ピッチの float 同期。 */
+    /** PacketVehicleMovement : / float sync */
     private static final EntityDataAccessor<Float> DATA_YAW =
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> DATA_PITCH =
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.FLOAT);
-    /** 客席 (slotPos): 列車に直接乗せて座席オフセットで配置する方式。 */
+    /** (slotPos): train directly set */
     private static final EntityDataAccessor<String> DATA_SEATS =
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.STRING);
-    /** 編成 (Formation) のクライアント同期。本家 PacketFormation 相当。 */
+    /** formation (Formation) clientsync PacketFormation */
     private static final EntityDataAccessor<String> DATA_FORMATION =
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.STRING);
 
@@ -57,20 +57,20 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     public static final short MIN_AIR_COUNT = 2480;
     public static final float TRAIN_WIDTH = 2.75F;
     public static final float TRAIN_HEIGHT = 1.25F - 0.0625F;// レールに合わせ高さ修正
-    /** 客席 (slotPos) を持たない車両だけで使う、車内床の Y オフセットの控え。 */
+    /** (slotPos) vehicle inner Y set */
     public static final double INTERIOR_FLOOR_OFFSET = -0.875D;
-    /** 運転席の座り高さ補正。JSON playerPos_Y に足すオフセット。 */
+    /** driving height JSON playerPos_Y set */
     public static final double DRIVER_SEAT_Y_OFFSET = -0.2D;
 
     public BogieController bogieController = new BogieController();
     private Formation formation;
 
     private float trainSpeed;
-    /** 実際に車体へ効かせている加減速度 (tick 毎)。 */
+    /** speed (tick ) */
     private float appliedAccel;
-    /** 制動の加加速度上限 (tick 毎の加速度変化量)。小さいほどブレーキがじんわり効く。 */
+    /** speedup (tick speed ) small */
     private static final float BRAKE_JERK = 0.00018F;
-    /** 力行の加加速度上限。制動よりやや速く立ち上げる。 */
+    /** speedup up */
     private static final float POWER_JERK = 0.00026F;
     /** notch x -18 */
     public int brakeCount = 72;
@@ -85,11 +85,11 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         super(type, level);
     }
 
-    /** TrainConfig の供給。暫定: VehicleDefinition アダプタ (Phase… */
+    /** TrainConfig : VehicleDefinition (Phase… */
     @Override
     public TrainConfig getConfig() {
         if (this.configCache == null) {
-            // ★速度性能はパックの JSON (KaizPatchX TrainConfig の maxSpee…
+            // ★speed JSON (KaizPatchX TrainConfig maxSpee…
             this.configCache = jp.ngt.rtm.modelpack.cfg.TrainConfigAdapter.get(this.getModelName());
         }
         return this.configCache;
@@ -104,12 +104,12 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return this.getModelName();
     }
 
-    /** 本家 getModelSet 互換 (スクリプトが getConfig を参照)。 */
+    /** getModelSet compatibility (script getConfig reference) */
     public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getModelSet() {
         return jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getTrainModelSet(this.getModelName());
     }
 
-    /** 本家 ModelSetBase.serverSE 相当。 */
+    /** ModelSetBase.serverSE */
     private com.portofino.realtrainmodunofficial.script.SoundScriptExecutor legacySoundUpdater;
 
     @net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
@@ -120,11 +120,11 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     }
 
     public javax.script.ScriptEngine getServerScriptEngine() {
-        // 本家 ModelSetBase.serverSE 相当。モデルセットは定義ごとに 1 個。
+        // Legacy behavior.
         return this.getModelSet().serverSE;
     }
 
-    /** スクリプト entity.getResourceState.getResourceSet.getC… */
+    /** script entity.getResourceState.getResourceSet.getC… */
     @Override
     protected jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getResourceSetForScript() {
         return this.getModelSet();
@@ -145,11 +145,11 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return 1.0F;
     }
 
-    // クライアント側ドア開閉音 (sound_DoorOpen/sound_DoorClose) の状態…
+    // client (sound_DoorOpen/sound_DoorClose) state…
     private int prevDoorStateForSound;
     private boolean doorSoundStateInitialized;
 
-    /** 本家 updateAnimation (Client): 座席/ドア/パンタのアニメカウンタ。 */
+    /** updateAnimation (Client): / / */
     @Override
     protected void updateAnimation() {
         super.updateAnimation();
@@ -161,7 +161,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
             ++this.seatRotation;
         }
 
-        // 幕回し (方向幕スクロール): 目標フレーム = 行先 index、そこへ rollsignAni…
+        // (direction ): frame = index rollsignAni…
         this.setRollsignAnimation(this.getTrainStateData(TrainStateType.State_Destination.id));
         if (this.rollsignAnimation > this.rollsignV) {
             --this.rollsignAnimation;
@@ -170,7 +170,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
 
         int doorState = this.getTrainStateData(TrainStateType.State_Door.id);
-        // ドアカット: この車両がカット指定なら開扉指令を無視 (閉じたまま/閉じる方向へ)。
+        // : vehicle ignore ( / direction )
         if (this.getTrainStateData(TrainStateType.State_DoorCut.id) != 0) {
             doorState = 0;
         }
@@ -189,7 +189,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
             --this.doorMoveL;
         }
 
-        // クライアント側: ドア状態 (State_Door, bit0=右/bit1=左) の変化を検出し…
+        // client : state (State_Door, bit0=right/bit1=left) …
         if (this.level().isClientSide()) {
             if (!this.doorSoundStateInitialized) {
                 this.prevDoorStateForSound = doorState;
@@ -202,7 +202,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
                 com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition def =
                         com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(this.getModelName());
                 if (def != null) {
-                    // ドア開閉は離散イベント音: 登録制ラッチを通すと 2 回目以降が鳴らなくなるため bypass=t…
+                    // : register 2 bypass=t…
                     if (opened && !def.getSoundDoorOpen().isBlank()) {
                         com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager
                                 .playLegacyId(this, def.getSoundDoorOpen(), 1.0F, 1.0F, false, true);
@@ -224,7 +224,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
                 ++this.pantograph_B;
             }
         } else {
-            // 上昇は架線の高さで止める。架線が無ければ 0 (＝完全上昇) まで戻す
+            // up catenary height catenary 0 ( up ) toreturn
             int[] ia = this.getPantographMaxHeight();
             if (this.pantograph_F > ia[0]) {
                 --this.pantograph_F;
@@ -241,13 +241,21 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
 
     private static final int[] PANTO_POS_ZERO = new int[]{0, 0};
 
-    /** 本家 getPantographMaxHeight: 各パンタが上がれる高さ (0=全上昇)。 */
+    /** cached max pantograph height, reused across calls */
+    private int[] pantoMaxCache = new int[2];
+
+    /** getPantographMaxHeight: up height (0= up ) */
     protected int[] getPantographMaxHeight() {
         TrainConfig config = this.getConfig();
         if (config == null || config.pantoPos == null) {
             return PANTO_POS_ZERO;
         }
-        int[] ia = new int[Math.max(2, config.pantoPos.length)];
+        // Reuse cache array; minimum size is 2
+        int size = Math.max(2, config.pantoPos.length);
+        if (this.pantoMaxCache.length < size) {
+            this.pantoMaxCache = new int[size];
+        }
+        int[] ia = this.pantoMaxCache;
         for (int i = 0; i < config.pantoPos.length; ++i) {
             float[] fa = config.pantoPos[i];
             if (fa == null || fa.length < 4 || fa[3] <= 0.0F || fa[2] == fa[3]) {
@@ -264,7 +272,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return ia;
     }
 
-    /** 本家 updateATS: ATS 確認をしないまま 100tick 経つと非常停止する。 */
+    /** updateATS: ATS check 100tick stop */
     protected void updateATS() {
         if (this.atsCount > 0) {
             ++this.atsCount;
@@ -275,7 +283,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
     }
 
-    /** 本家 spawnSmoke: SL 等の煙を出す (クライアント側のみ)。 */
+    /** spawnSmoke: SL (client only) */
     protected void spawnSmoke() {
         TrainConfig config = this.getConfig();
         if (config == null || config.smoke == null || !this.level().isClientSide()) {
@@ -295,7 +303,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
                     .rotateAroundY(this.getYRot());
             double min = toDouble(entry[4]);
             double max = toDouble(entry[5]);
-            // 走行中は max、停車中でも力行していれば少し多め
+            // max stop
             int amount = speed > 0.05F ? (int) max : (notch > 0 ? (int) min + 3 : (int) min);
             net.minecraft.core.particles.ParticleOptions particle = resolveParticle(entry[3]);
             if (particle == null) {
@@ -317,7 +325,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return o instanceof Number n ? n.doubleValue() : 0.0D;
     }
 
-    /** 1.7.10 の粒子名 ("largesmoke" 等) を 1.21 の ParticleOpt… */
+    /** 1.7.10 ("largesmoke" ) 1.21 ParticleOpt… */
     private static net.minecraft.core.particles.ParticleOptions resolveParticle(Object name) {
         String s = name == null ? "" : String.valueOf(name).toLowerCase(java.util.Locale.ROOT);
         return switch (s) {
@@ -332,14 +340,14 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         };
     }
 
-    /** 本家 moveTrain: 先頭車だけが編成全体の移動を進める。 */
+    /** moveTrain: formation movement */
     protected void moveTrain() {
         if (this.formation != null && this.formation.isFrontCar(this)) {
             this.formation.updateTrainMovement();
         }
     }
 
-    // ---- 運転席GUI (ドアタブ) で設定する速度性能 ---- JSON からは読まなくなった…
+    // ---- driving GUI ( ) setspeed ---- JSON from …
 
     public void setModelName(String name) {
         this.entityData.set(DATA_MODEL_NAME, name == null ? "" : name);
@@ -347,18 +355,18 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     }
 
     public void spawnTrain(Level world) {
-        // DATA_YAW/PITCH の初期値を実姿勢に (デフォルト 0 のまま初期同期されると クライ…
+        // DATA_YAW/PITCH initial value (default 0 sync …
         if (!world.isClientSide) {
             this.entityData.set(DATA_YAW, this.getYRot());
             this.entityData.set(DATA_PITCH, this.getXRot());
         }
-        // spawnの順番は「先に台車」
+        // spawn bogie
         this.bogieController.createBogie(world, this);
         this.bogieController.setupBogiePos(this);
         this.bogieController.spawnBogies(world, this);
         world.addFreshEntity(this);
         this.formation = FormationManager.getInstance(world.isClientSide).createNewFormation(this);
-        // カーブ上スポーン対策: setupBogiePos は直線配置 (弦) のため、カーブでは 台車が…
+        // up : setupBogiePos ( ) for bogie …
         if (!world.isClientSide) {
             this.bogieController.moveTrainWithBogie(this, null, 0.0F, true);
         }
@@ -411,7 +419,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         this.entityData.set(DATA_BYTE_ARRAY, nbt.getString("byteArray"));
         this.entityData.set(DATA_CAB_DIR, nbt.getByte("cabDir"));
         this.setModelName(nbt.getString("modelName"));
-        // セーブからのロードでも初期同期のヨー/ピッチを実姿勢に合わせる
+        // from sync /
         this.entityData.set(DATA_YAW, this.getYRot());
         this.entityData.set(DATA_PITCH, this.getXRot());
     }
@@ -438,7 +446,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     @Override
     public void remove(RemovalReason reason) {
         super.remove(reason);
-        // チャンクローダーのチケットを解放 (残すと空チャンクを永久ロードする)
+        // chunk ( chunk )
         if (!this.level().isClientSide && this.chunkLoaderLastChunk != Long.MIN_VALUE) {
             com.portofino.realtrainmodunofficial.world.TrainChunkLoader.release(this, this.chunkLoaderLastChunk);
             this.chunkLoaderLastChunk = Long.MIN_VALUE;
@@ -456,11 +464,11 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
     }
 
-    // ---- サウンド (クライアント側) ---- 列車アイテムが出すのはこのクラス (本家系) だ…
+    // ---- (client ) ---- trainitem class (original ) …
 
-    /** 車両パックのサウンドスクリプト (sound_*.js)。クライアント専用。 */
+    /** vehicle script (sound_*.js) clientdedicated */
     private javax.script.ScriptEngine soundScriptEngine;
-    /** スクリプトの読み込みを 1 度だけ試すためのフラグ (無い車両で毎 tick 探しに行かない)。 */
+    /** script load 1 flag ( vehicle tick ) */
     private boolean attemptedSoundScriptLoad;
 
 
@@ -471,21 +479,21 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
 
         if (this.level().isClientSide()) {
             this.tickSound();
-            // 立ち乗り: 床に立つローカルプレイヤーを車両の移動・旋回に追従させる (動く床)。
+            // : player vehicle movement ( )
             com.portofino.realtrainmodunofficial.client.StandingRideClient.tick(this);
-            // ★クライアントのスクリプトが flag=1 で書いた値をサーバーへ送る。
+            // ★client script flag=1 value server
             this.syncDataMapToServer();
         } else {
-            // DataMap を書き換えるサーバースクリプトを先に回してから同期する。
+            // DataMap serverscript fromsync
             this.tickServerScript();
-            // ATS 基礎: 車両の下にあるレールの signal を State_Signal に拾う (本家…
+            // ATS : vehicle down rail signal State_Signal (original…
             this.updateRailSignalPickup();
             this.syncFormationData();
             this.syncDataMap();
         }
     }
 
-    /** ATS 基礎 (Phase 1): 車両直下のレール (jp.ngt.rtm.rail.TileE… */
+    /** ATS (Phase 1): vehicle down rail (jp.ngt.rtm.rail.TileE… */
     private void updateRailSignalPickup() {
         jp.ngt.rtm.rail.TileEntityLargeRailBase rail =
                 jp.ngt.rtm.rail.TileEntityLargeRailBase.getRailFromCoordinates(
@@ -498,16 +506,16 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
     }
 
-    /** 本家 serverScriptPath (Server_*.js) を毎 tick 実行する。 */
+    /** serverScriptPath (Server_*.js) tick execute */
     private void tickServerScript() {
-        // 本家 EntityVehicleBase (サーバー側 tick): executer.execS…
+        // Legacy behavior.
         this.scriptExecuter.execScript(this);
     }
 
 
 
-    /** サーバー: DataMap の flag=1 書き込み (ATSA の HUD 情報等) をクライ… */
-    /** クライアント → サーバー。スクリプトが flag=1 で書いた値を持ち主の車両へ反映させる。 */
+    /** server: DataMap flag=1 write (ATSA HUD info ) … */
+    /** client → server script flag=1 value vehicle reflect */
     private void syncDataMapToServer() {
         java.util.Map<String, Object> pending = this.getResourceState().getDataMap().drainPendingSync();
         if (pending.isEmpty()) {
@@ -530,7 +538,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
                 new com.portofino.realtrainmodunofficial.network.DataMapSyncPayload(this.getId(), encoded));
     }
 
-    /** サーバー: 編成の位置情報をクライアントへ流す (値が変わった時だけ同期が走る)。 */
+    /** server: formation positioninfo client (value sync ) */
     private void syncFormationData() {
         String data = "";
         if (this.formation != null) {
@@ -544,7 +552,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
     }
 
-    /** クライアント: 受け取った編成データから Formation を組み立て直す。 */
+    /** client: formation from Formation */
     private void applyClientFormationData(String data) {
         if (data == null || data.isEmpty()) {
             this.formation = null;
@@ -572,17 +580,17 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         FormationManager fm = FormationManager.getInstance(true);
         Formation f = fm.getFormation(id);
         if (f == null) {
-            // この編成の 1 両目がクライアントに届いた
+            // formation 1 client
             this.formation = fm.createNewFormation(this, id, pos, dir, size);
             return;
         }
-        // 両数が変わった (連結/解放) → 配列を作り直して既存の車両を引き継ぐ
+        // count (coupling/ ) → array existing vehicle
         if (f.size() != size) {
             FormationEntry[] resized = new FormationEntry[size];
             System.arraycopy(f.entries, 0, resized, 0, Math.min(f.entries.length, size));
             f.entries = resized;
         }
-        // 自分が別の位置に居座っていたら消してから登録し直す (二重登録の防止)
+        // position fromregister ( register )
         for (int i = 0; i < f.entries.length; ++i) {
             FormationEntry e = f.entries[i];
             if (e != null && this.equals(e.train) && i != pos) {
@@ -593,14 +601,14 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         this.formation = f;
     }
 
-    /** 走行音を鳴らす。サウンドスクリプトがある車両はそれを回し、無ければ 車両 JSON の runni… */
+    /** script vehicle vehicle JSON runni… */
     private void tickSound() {
-        // 軽量化: カメラから遠い (可聴距離外の) 列車はサウンド処理を毎tick回さない。
+        // lightweight optimization: from ( distanceouter ) train processing every tick
         if (com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager.beyondCameraRange(
                 this, Math.max(96.0, jp.ngt.rtm.RTMConfig.trainRunningSoundRange))) {
             return;
         }
-        // 本家 SoundUpdaterTrain.update: ATS + スクリプト onUpdate…
+        // Legacy behavior.
         this.getSoundUpdater().update();
     }
 
@@ -612,7 +620,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
             this.bogieController.updateBogies();
         }
 
-        // ブレーキ空気圧 (本家はクライアント側アニメ)
+        // (original client )
         if (this.level().isClientSide) {
             if (this.complessorActive) {
                 ++this.brakeAirCount;
@@ -640,16 +648,16 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
     }
 
-    /** チャンクローダーの前回チャンク (ChunkPos.toLong)。 */
+    /** chunk previouschunk (ChunkPos.toLong) */
     private long chunkLoaderLastChunk = Long.MIN_VALUE;
 
     @Override
     protected void applyPhysicalEffect() {
-        // ヨー/ピッチの float 同期 (updateMovement で確定した姿勢を毎tick送る)
+        // / float sync (updateMovement every tick )
         if (!this.level().isClientSide) {
             this.entityData.set(DATA_YAW, this.getYRot());
             this.entityData.set(DATA_PITCH, this.getXRot());
-            // 本家 ChunkLoader (TrainState State_ChunkLoader): ON…
+            // Legacy behavior.
             if (this.tickCount % 10 == 0) {
                 boolean loaderOn = this.getTrainStateData(TrainState.TrainStateType.State_ChunkLoader.id) != 0
                         && this.formation != null && this.formation.isFrontCar(this);
@@ -659,7 +667,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
         this.setDeltaMovement(this.getDeltaMovement().scale(0.99D));
 
-        // 本家はピッチを無条件で毎tick水平へ減衰させるが、坂に停車した列車まで 水平になって片方が浮いて…
+        // Legacy behavior.
         boolean onRail = this.existBogies()
                 && ((this.getBogie(0) != null && this.getBogie(0).hasRailMap())
                     || (this.getBogie(1) != null && this.getBogie(1).hasRailMap()));
@@ -683,16 +691,16 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
     }
 
-    // BCから呼び出し
+    // BC fromcall
         public void updateRoll(float par1) {
-        // ★車体傾斜 (カント・振子・横揺れ) は全て削除。 車体は常に水平。
+        // ★ ( ) alldelete horizontal
         this.rotationRoll = 0.0F;
         if (!this.level().isClientSide) {
             this.entityData.set(DATA_ROLL, this.rotationRoll);
         }
     }
 
-    /** 残ブレーキ量の割合 (0.0 = 完全に緩解, 1.0 = 最大ブレーキ)。 */
+    /** rate (0.0 = , 1.0 = ) */
     public float getBrakeRatio() {
         int maxBrakeCount = (this.getConfig().deccelerations.length - 1) * 18;
         if (maxBrakeCount <= 0) {
@@ -706,10 +714,10 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         int notch = this.getNotch();
 
         float speed = this.trainSpeed;
-        // 停車中に残っているブレーキ (brakeCount) が加速をどれだけ殺すか。1.0=緩解済み。
+        // stop (brakeCount) 1.0=
         float brakeReleaseFactor = 1.0F;
 
-        // ブレーキ処理, 全ての車両で
+        // processing, all vehicle
         if (notch < 0) {
             int max = notch * -18;
             if (this.brakeCount < max) {
@@ -731,7 +739,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
             }
         }
 
-        // 速度処理, 先頭車のみ
+        // speedprocessing, only
         if (this.isControlCar()) {
             if (!this.level().isClientSide) {
                 TrainConfig cfg = this.getConfig();
@@ -745,12 +753,12 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
                     targetAccel *= -1;
                 }
 
-                // 現実的な加減速: 目標加速度へ上限ジャークで漸近させる。
+                // : speed up
                 float maxJerk = notch < 0 ? BRAKE_JERK : POWER_JERK;
                 this.appliedAccel += Mth.clamp(targetAccel - this.appliedAccel, -maxJerk, maxJerk);
                 float prevSpeed = speed;
                 speed += this.appliedAccel;
-                // 制動で 0 を跨いだら停止させる (ジャーク制限で行き過ぎても逆走しない)
+                // 0 stop ( )
                 if (notch < 0 && prevSpeed != 0.0F
                         && Math.signum(speed) != Math.signum(prevSpeed)) {
                     speed = 0.0F;
@@ -777,22 +785,22 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
     }
 
-    /** 連結時の車両同士の距離 */
+    /** coupling vehicle distance */
     public double getDefaultDistanceToConnectedTrain(EntityTrainBase par1) {
         double d0 = this.getConfig().trainDistance;
         double d1 = par1.getConfig().trainDistance;
         return d0 + d1;
     }
 
-    /** 車両同士が連結可能な距離内にあるか */
+    /** vehicle couplingpossible distanceinner */
     public boolean inConnectableRange(EntityTrainBase par1) {
         double d0 = this.getDefaultDistanceToConnectedTrain(par1);
         return this.distanceToSqr(par1) <= d0 * d0;
     }
 
-    // ===== 客席 (座席オフセット搭乗) =====
+    // ===== ( set ) =====
 
-    /** 乗客 UUID → 座席オフセット。サーバーが正、DATA_SEATS でクライアントへ同期。 */
+    /** UUID → set server DATA_SEATS client sync */
     private final java.util.Map<java.util.UUID, float[]> seatOffsets = new java.util.HashMap<>();
 
     public boolean hasSeat(Entity rider) {
@@ -808,12 +816,12 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return false;
     }
 
-    /** 客席への着席 (Server Only)。 */
+    /** (Server Only) */
     public boolean mountToSeat(Player player, float[] partPos) {
         return this.mountEntityToSeat(player, partPos);
     }
 
-    /** 任意のエンティティを客席に着席させる (Server Only)。 */
+    /** optional entity (Server Only) */
     public boolean mountEntityToSeat(net.minecraft.world.entity.Entity entity, float[] partPos) {
         if (this.level().isClientSide || this.isSeatOccupied(partPos) || this.hasPassenger(entity)) {
             return false;
@@ -828,7 +836,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return ok;
     }
 
-    /** 指定の乗員が座っている座席オフセット (車体ローカル)。座席なし乗車/非乗車は null。 */
+    /** set ( ) / null */
     @javax.annotation.Nullable
     public float[] getSeatOffset(net.minecraft.world.entity.Entity rider) {
         float[] s = this.seatOffsets.get(rider.getUUID());
@@ -871,8 +879,12 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         if (this.seatOffsets.containsKey(passenger.getUUID())) {
             return true;
         }
-        // 運転士 (座席なし乗車) は 1 人のみ
-        return this.getPassengers().stream().allMatch(p -> this.seatOffsets.containsKey(p.getUUID()));
+        // driving ( ) 1 only
+        // avoid stream allocation on hot path
+        for (Entity p : this.getPassengers()) {
+            if (!this.seatOffsets.containsKey(p.getUUID())) return false;
+        }
+        return true;
     }
 
     @Override
@@ -883,7 +895,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
     }
 
-    /** 立ち乗り・乗客が立つ車内床の Y (ワールド)。 */
+    /** inner Y (world) */
     public double getInteriorFloorY() {
         double[] levels = this.getInteriorFloorLevels();
         if (levels.length > 0) {
@@ -892,21 +904,33 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return this.getY() + TRAIN_HEIGHT + INTERIOR_FLOOR_OFFSET;
     }
 
-    /** 車内の床の高さ (車体ローカル Y) を低い順に。 */
+    /** cached interior floor levels, invalidated on config change */
+    private transient double[] cachedFloorLevels = null;
+    private transient int cachedFloorConfigHash = 0;
+
+    /** inner height ( Y) */
     public double[] getInteriorFloorLevels() {
         TrainConfig cfg = this.getConfig();
+        int cfgHash = cfg != null ? cfg.hashCode() : 0;
+        if (this.cachedFloorLevels != null && this.cachedFloorConfigHash == cfgHash) {
+            return this.cachedFloorLevels;
+        }
         float[][] slots = cfg == null ? null : cfg.getSlotPos();
         if (slots == null || slots.length == 0) {
+            this.cachedFloorLevels = EMPTY_FLOOR_LEVELS;
+            this.cachedFloorConfigHash = cfgHash;
             return EMPTY_FLOOR_LEVELS;
         }
         java.util.TreeSet<Double> set = new java.util.TreeSet<>();
         for (float[] slot : slots) {
             if (slot != null && slot.length >= 2 && Float.isFinite(slot[1])) {
-                // 1/16 に丸めてから集める。誤差だけ違う席で段が増えないように。
+                // 1/16 from
                 set.add(Math.round(slot[1] * 16.0F) / 16.0D);
             }
         }
         if (set.isEmpty()) {
+            this.cachedFloorLevels = EMPTY_FLOOR_LEVELS;
+            this.cachedFloorConfigHash = cfgHash;
             return EMPTY_FLOOR_LEVELS;
         }
         double[] out = new double[set.size()];
@@ -914,12 +938,14 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         for (double d : set) {
             out[i++] = d;
         }
+        this.cachedFloorLevels = out;
+        this.cachedFloorConfigHash = cfgHash;
         return out;
     }
 
     private static final double[] EMPTY_FLOOR_LEVELS = new double[0];
 
-    /** 車体ローカル座標 (x=幅, y=高, z=長) をワールド座標へ変換する。 */
+    /** coordinates (x=width, y= , z= ) worldcoordinates convert */
     public net.minecraft.world.phys.Vec3 localToWorldVec(double lx, double ly, double lz) {
         Vec3 v = new Vec3(lx, ly, lz);
         v = v.rotateAroundZ(-this.rotationRoll);
@@ -929,7 +955,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
                 this.getX() + v.getX(), this.getY() + v.getY(), this.getZ() + v.getZ());
     }
 
-    /** #localToWorldVec の逆。ワールド座標を車体ローカル座標へ。 */
+    /** #localToWorldVec worldcoordinates coordinates */
     public net.minecraft.world.phys.Vec3 worldToLocalVec(double wx, double wy, double wz) {
         Vec3 v = new Vec3(wx - this.getX(), wy - this.getY(), wz - this.getZ());
         v = v.rotateAroundY(-this.getYRot());
@@ -938,7 +964,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return new net.minecraft.world.phys.Vec3(v.getX(), v.getY(), v.getZ());
     }
 
-    /** 座席オフセットのワールド位置 (#positionRider が着席させる位置と同じ、Y は座面+… */
+    /** set worldposition (#positionRider position same Y +… */
     public net.minecraft.world.phys.Vec3 getSeatWorldPos(float[] seat) {
         net.minecraft.world.phys.Vec3 w = localToWorldVec(seat[0], seat[1], seat[2]);
         return new net.minecraft.world.phys.Vec3(w.x, w.y + 0.15D, w.z);
@@ -947,14 +973,14 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     @Override
     protected void positionRider(Entity rider, Entity.MoveFunction move) {
         if (this.hasPassenger(rider)) {
-            // 客席 (座席オフセット): EntityVehiclePart.updatePartPos と同じ…
+            // ( set): EntityVehiclePart.updatePartPos same…
             float[] seat = this.seatOffsets.get(rider.getUUID());
             if (seat != null) {
                 Vec3 sv = new Vec3(seat[0], seat[1], seat[2]);
                 sv = sv.rotateAroundZ(-this.rotationRoll);
                 sv = sv.rotateAroundX(this.getXRot());
                 sv = sv.rotateAroundY(this.getYRot());
-                // 旧 EntityFloor 搭乗時の実効高さ (floorY + 0.15) に合わせる。
+                // EntityFloor height (floorY + 0.15)
                 double seatY = this.getY() + sv.getY() + 0.15D;
                 move.accept(rider,
                         this.getX() + sv.getX(),
@@ -968,13 +994,13 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
                 return;
             }
             int dir = this.entityData.get(DATA_CAB_DIR);
-            // playerPos が 1 つしか無い車両 (E257 等) は前後どちらも同じ位置を使う
+            // playerPos 1 vehicle (E257 ) frontrear sameposition
             int index = dir < pos.length ? dir : 0;
             Vec3 v31 = new Vec3(pos[index][0], pos[index][1], pos[index][2]);
             v31 = v31.rotateAroundZ(-this.rotationRoll);
             v31 = v31.rotateAroundX(this.getXRot());
             v31 = v31.rotateAroundY(this.getYRot());
-            // 座位の高さ補正。playerPos (JSON, 列車ごとに Y が異なる) を基準にした一定オフ…
+            // height playerPos (JSON, train Y different) …
             move.accept(rider,
                     this.getX() + v31.getX(),
                     this.getY() + v31.getY() + DRIVER_SEAT_Y_OFFSET,
@@ -982,15 +1008,15 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
     }
 
-    /** 本家 updateRiderPosition。RTMU は座席エンティティで処理済み。 */
+    /** updateRiderPosition RTMU entity processing */
     public void updateRiderPosition() {
     }
 
-    /** 本家 func_145781_i (KaizPatchX は no-op)。 */
+    /** func_145781_i (KaizPatchX no-op) */
     public void func_145781_i(int par1) {
     }
 
-    /** 本家 attackEntityFrom 相当: バール/クリエイティブで撤去 */
+    /** attackEntityFrom : / */
     @Override
     public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
         if (this.level().isClientSide || this.isRemoved()) {
@@ -1006,8 +1032,8 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return false;
     }
 
-    /** EntityBogieで呼ばれる (乗車・連結棒) */
-    /** 本家 interactFirst: シフト右クリックでモデル選択画面を開く。 */
+    /** EntityBogie ( coupling ) */
+    /** interactFirst: right model */
     @Override
     public InteractionResult interact(Player player, net.minecraft.world.InteractionHand hand) {
         if (player.isShiftKeyDown()) {
@@ -1045,7 +1071,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
                 }
             } else if (!itemstack.isEmpty()
                     && itemstack.getItem() instanceof com.portofino.realtrainmodunofficial.item.MotormanItem) {
-                // 本家: 運転士アイテムで列車を右クリック → 運転士がスポーンして運転台に乗車
+                // Legacy behavior.
                 boolean driverSeatFree = this.getPassengers().stream().allMatch(this::hasSeat);
                 if (id1 >= 0 && driverSeatFree) {
                     jp.ngt.rtm.entity.npc.EntityMotorman motorman =
@@ -1067,12 +1093,12 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return InteractionResult.SUCCESS;
     }
 
-    /** 運転台へ乗せる (本家の運転士アイテムと同じ処理)。 */
+    /** driving ( driving item sameprocessing) */
     public void boardDriverSeat(Entity entity, int direction) {
         this.mountEntityToTrain(entity, direction);
     }
 
-    /** この編成が終点に着いているか。自動運転アドオンが立てる。 */
+    /** formation driving */
     private boolean terminating;
 
     public boolean isTerminating() {
@@ -1083,9 +1109,12 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         this.terminating = value;
     }
 
-    /** 運転台が空いているか (本家 interactTrain の driverSeatFree と同じ… */
     public boolean isDriverSeatFree() {
-        return this.getPassengers().stream().allMatch(this::hasSeat);
+        // avoid stream allocation on hot path
+        for (Entity p : this.getPassengers()) {
+            if (!this.hasSeat(p)) return false;
+        }
+        return true;
     }
 
     private void mountEntityToTrain(Entity entity, int direction) {
@@ -1098,11 +1127,11 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
             }
         }
         this.entityData.set(DATA_CAB_DIR, (byte) direction);
-        // 本家 KaizPatchX と同じ: 運転席が空いていれば playerPos[dir] へ、
-        // 埋まっている (または客) なら空いている EntityFloor (slotPos 座席) へ乗せる。
+        // Legacy behavior.
+        // ( ) EntityFloor (slotPos )
         if (entity instanceof net.minecraft.world.entity.player.Player player
                 && this.hasPassenger(entity)) {
-            // すでに乗員
+            // Comment translated.
             return;
         }
         if (this.isDriverSeatFree()) {
@@ -1110,7 +1139,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
             entity.startRiding(this);
             return;
         }
-        // 空いている EntityFloor を探す (本家 EntityFloor.interactFirst 相当)
+        // EntityFloor (original EntityFloor.interactFirst )
         for (jp.ngt.rtm.entity.train.parts.EntityFloor floor : this.vehicleFloors) {
             if (floor == null || !floor.isAlive()) {
                 continue;
@@ -1122,7 +1151,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
                 return;
             }
         }
-        // 空席が無ければ運転台に乗せる (本家 driverSeatFree が false のまま動く)
+        // driving (original driverSeatFree false )
         this.seatOffsets.remove(entity.getUUID());
         entity.startRiding(this);
     }
@@ -1187,7 +1216,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return this.bogieController.getBogie(bogieId);
     }
 
-    /** EntityBogieから呼び出し */
+    /** EntityBogie fromcall */
     public void setBogie(int id, EntityBogie bogie) {
         this.bogieController.setBogie(id, bogie);
         this.entityData.set(id == 0 ? DATA_BOGIE0 : DATA_BOGIE1, bogie.getId());
@@ -1257,7 +1286,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return this.entityData.get(DATA_CAB_DIR);
     }
 
-    /** 0:前, 1:後 */
+    /** 0:front, 1:rear */
     public int getTrainDirection() {
         return this.getByteFromDataWatcher(TrainStateType.State_TrainDir.id);
     }
@@ -1283,10 +1312,10 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return this.getByteFromDataWatcher(TrainStateType.State_Notch.id);
     }
 
-    /** 本家 rtm:sounds/train/lever.ogg (マスコン/ブレーキハンドルの操作音)。 */
+    /** rtm:sounds/train/lever.ogg ( / ) */
     private static final String SOUND_LEVER = "rtm:sounds/train/lever.ogg";
 
-    /** 本家 EntityTrainBase.atsCount (ATS 確認カウンタ)。 */
+    /** EntityTrainBase.atsCount (ATS check ) */
     public int atsCount;
 
     public boolean addNotch(Entity driver, int par2) {
@@ -1294,11 +1323,11 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
             int i = this.getNotch();
             if (this.setNotch(i + par2)) {
                 this.playNotchSound();
-                // ブレーキ → 力行に入れた瞬間の緩解音 (ノッチ -1 からなら強い音)
+                // → ( -1 from )
                 if (i < 0 && par2 > 0 && !this.level().isClientSide()) {
                     this.playBrakeReleaseSound(i == -1);
                 }
-                // 本家: マクロ録画中ならノッチ増分を記録 (/rtm macro start)
+                // Legacy behavior.
                 jp.ngt.rtm.entity.npc.macro.MacroRecorder.recNotch(driver, par2);
                 return true;
             }
@@ -1306,7 +1335,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return false;
     }
 
-    /** 本家 EntityTrainBase.addNotch の操作音 (sound_Notch / 既… */
+    /** EntityTrainBase.addNotch (sound_Notch / */
     public void playNotchSound() {
         String sound = this.getModelSet().getConfig() instanceof jp.ngt.rtm.modelpack.cfg.TrainConfig cfg
                 ? cfg.sound_Notch : null;
@@ -1314,7 +1343,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
                 this, sound == null || sound.isBlank() ? SOUND_LEVER : sound, 1.0F, 1.0F);
     }
 
-    /** 本家 sound_Reversal: レバーサ操作音。 */
+    /** sound_Reversal: */
     public void playReversalSound() {
         String sound = this.getModelSet().getConfig() instanceof jp.ngt.rtm.modelpack.cfg.TrainConfig cfg
                 ? cfg.sound_Reversal : null;
@@ -1322,7 +1351,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
                 this, sound == null || sound.isBlank() ? SOUND_LEVER : sound, 1.0F, 1.0F);
     }
 
-    /** 本家 playBrakeReleaseSound: 車両側 JSON の sound_BrakeR… */
+    /** playBrakeReleaseSound: vehicle JSON sound_BrakeR */
     protected void playBrakeReleaseSound(boolean isStrong) {
         com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition def =
                 com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(this.getModelName());
@@ -1348,7 +1377,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return false;
     }
 
-    /** 非常ブレーキのノッチ番号 (最も深いブレーキ)。車両ごとの段数で決まる。 */
+    /** number ( ) vehicle count */
     public int getEmergencyBrakeNotch() {
         try {
             int steps = this.getConfig().deccelerations.length;
@@ -1356,7 +1385,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
                 return -(steps - 1);
             }
         } catch (Throwable ignored) {
-            // パック未読込など
+            // etc.
         }
         return -8;   // 本家 EnumNotch.emergency_brake と同じ既定
     }
@@ -1399,45 +1428,45 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         this.setByteToDataWatcher(id, data);
     }
 
-    // ---- 本家スクリプト互換 API ---- RTM 標準のレンダースクリプトが entity…
+    // ---- originalscriptcompatibility API ---- RTM script entity…
 
-    /** 本家 EntityVehicleBase.getVehicleState。 */
+    /** EntityVehicleBase.getVehicleState */
     public byte getVehicleState(TrainState.TrainStateType type) {
         return type == null ? 0 : this.getTrainStateData(type.id);
     }
 
-    /** getVehicleState の int オーバーロード。 */
+    /** getVehicleState int */
     public byte getVehicleState(int stateTypeId) {
         return this.getTrainStateData(stateTypeId);
     }
 
-    /** 本家 EntityVehicleBase.setVehicleState。 */
+    /** EntityVehicleBase.setVehicleState */
     public void setVehicleState(TrainState.TrainStateType type, byte data) {
         if (type != null) {
             this.setTrainStateData(type.id, data);
         }
     }
 
-    /** setVehicleState の int オーバーロード (スクリプトが id で呼ぶ場合)。 */
+    /** setVehicleState int (script id call ) */
     public void setVehicleState(int stateTypeId, int data) {
         this.setTrainStateData(stateTypeId, (byte) data);
     }
 
-    /** 本家 EntityVehicleBase.syncVehicleState: クライアントの操作を… */
+    /** EntityVehicleBase.syncVehicleState: client */
     public void syncVehicleState(TrainState.TrainStateType type, byte data) {
         if (type != null && !this.level().isClientSide) {
             this.setTrainStateData(type.id, data);
         }
     }
 
-    /** 本家 EntityTrainBase.syncNotch: ノッチを相対値で動かす。 */
+    /** EntityTrainBase.syncNotch: value */
     public void syncNotch(int notchInc) {
         if (notchInc != 0 && !this.level().isClientSide) {
             this.addNotch(null, notchInc);
         }
     }
 
-    /** 本家 EntityTrainBase.getCouplerYaw: 連結器が隣の車両を向く角度 (… */
+    /** EntityTrainBase.getCouplerYaw: coupling vehicle angle ( */
     public float getCouplerYaw(int dir) {
         EntityTrainBase conTrain = this.getConnectedTrain(dir);
         if (conTrain == null) {
@@ -1448,7 +1477,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return angle + (Math.abs(angle) > 90.0F ? 180.0F : 0.0F);
     }
 
-    /** サーバー同期後にクライアントで speed を反映 */
+    /** serversyncrear client speed reflect */
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
@@ -1463,7 +1492,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
             float yaw = this.entityData.get(DATA_YAW);
             this.vehicleYaw = yaw;
             this.motionBuffer.setLatestRotation(this.vehicleYaw, this.vehiclePitch, this.vehicleRoll);
-            // ★実姿勢が届いた時点で即座に向ける。tick を待つと 1 フレームだけ スポーンパケットの粗い…
+            // ★ tick 1 frame packet …
             if (!this.isClientRotInit()) {
                 this.snapClientRotation(yaw, this.entityData.get(DATA_PITCH));
             }
@@ -1483,32 +1512,32 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
     }
 
-    /** 本家syncTrainStateData: クライアントからの状態同期要求。 */
+    /** originalsyncTrainStateData: client from statesync */
     public void syncTrainStateData(int id, byte data) {
         this.setTrainStateData(id, data);
     }
 
-    /** 本家setSignal2: State_Signalへ直接書き込む。 */
+    /** originalsetSignal2: State_Signal directly */
     public void setSignal2(int par1) {
         this.setTrainStateData(TrainStateType.State_Signal.id, (byte) par1);
     }
 
-    /** 本家getMountedYOffset。 */
+    /** originalgetMountedYOffset */
     public double getMountedYOffset() {
         return this.getBbHeight() - 0.93F;
     }
 
-    /** 本家isChunkLoaderEnable。 */
+    /** originalisChunkLoaderEnable */
     public boolean isChunkLoaderEnable() {
         return this.getTrainStateData(TrainStateType.State_ChunkLoader.id) > 0;
     }
 
-    /** 本家getModelType。 */
+    /** originalgetModelType */
     public String getModelType() {
         return "ModelTrain";
     }
 
-    /** 本家getSubType。 */
+    /** originalgetSubType */
     public String getSubType() {
         TrainConfig cfg = this.getConfig();
         return cfg != null ? cfg.getSubType() : "";
@@ -1516,8 +1545,8 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
 
 
 
-    // ==== ★GraalJS 互換オーバーロード (tools/generate_graaljs_overloads.py が生成) ====
-    /** ★GraalJS 互換オーバーロード (生成) */
+    // ==== ★GraalJS compatibility (tools/generate_graaljs_overloads.py generate) ====
+    /** ★GraalJS compatibility (generate) */
     public float getCouplerYaw(double dir) {
     return this.getCouplerYaw((int) dir);
     }

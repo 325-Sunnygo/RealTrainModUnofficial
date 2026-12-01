@@ -2,7 +2,7 @@ package jp.ngt.rtm.item;
 
 import net.minecraft.world.item.Item;
 
-/** 本家 jp.ngt.rtm.item.ItemInstalledObject のスクリプト互換シム。 */
+/** jp.ngt.rtm.item.ItemInstalledObject scriptcompatibility */
 public class ItemInstalledObject extends Item {
     public ItemInstalledObject(Properties properties) {
         super(properties);

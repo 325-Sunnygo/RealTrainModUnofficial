@@ -3,7 +3,7 @@ package jp.ngt.rtm.entity.npc.macro;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** 本家 jp.ngt.rtm.entity.npc.macro.TrainCommand の移植。 */
+/** jp.ngt.rtm.entity.npc.macro.TrainCommand */
 public class TrainCommand {
     public static final String SEPARATOR = "//";
     private static final String FORMAT = "%s %s:%s";

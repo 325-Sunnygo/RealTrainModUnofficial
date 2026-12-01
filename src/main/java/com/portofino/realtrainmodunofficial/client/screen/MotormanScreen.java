@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** 本家 GuiMotorman の移植 + スキン選択。運転士を素手で右クリックで開く。 */
+/** GuiMotorman + driving right */
 public class MotormanScreen extends Screen {
 
     private final int entityId;
@@ -28,7 +28,7 @@ public class MotormanScreen extends Screen {
     private int page;
     private static final int PER_PAGE = 6;
 
-    // スキン: 内部値と表示名 (index を合わせる)
+    // : internalvalue display (index )
     private final List<String> skinValues = new ArrayList<>();
     private final List<String> skinNames = new ArrayList<>();
     private int skinIndex;
@@ -45,7 +45,7 @@ public class MotormanScreen extends Screen {
 
     @Override
     protected void init() {
-        // --- スキン一覧 (同梱 + npc_skins/) ---
+        // --- list ( + npc_skins/) ---
         skinValues.clear();
         skinNames.clear();
         skinValues.add("");        skinNames.add("既定 (季節)");
@@ -56,7 +56,7 @@ public class MotormanScreen extends Screen {
             skinValues.add(custom);
             skinNames.add(custom);
         }
-        // 現在のスキンを初期選択にする
+        // current
         skinIndex = 0;
         if (Minecraft.getInstance().level != null
                 && Minecraft.getInstance().level.getEntity(entityId) instanceof EntityMotorman motorman) {
@@ -66,7 +66,7 @@ public class MotormanScreen extends Screen {
             }
         }
 
-        // --- マクロ一覧 ---
+        // --- list ---
         List<Path> found = new ArrayList<>();
         try {
             Path folder = macroFolder();
@@ -86,7 +86,7 @@ public class MotormanScreen extends Screen {
     private void rebuild() {
         clearWidgets();
 
-        // スキン切替 (◀ 名前 ▶) — 押した瞬間にサーバーへ送って見た目に反映
+        // (◀ name ▶) — server reflect
         int sy = 34;
         addRenderableWidget(Button.builder(Component.literal("◀"), b -> cycleSkin(-1))
                 .bounds(this.width / 2 - 130, sy, 20, 20).build());
@@ -95,7 +95,7 @@ public class MotormanScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("▶"), b -> cycleSkin(1))
                 .bounds(this.width / 2 + 110, sy, 20, 20).build());
 
-        // マクロリスト
+        // Comment translated.
         int y = sy + 32;
         int from = page * PER_PAGE;
         int to = Math.min(macros.size(), from + PER_PAGE);
@@ -144,7 +144,7 @@ public class MotormanScreen extends Screen {
         onClose();
     }
 
-    /** ブラー無効化 (既定の renderBackground はぼかしを掛けて文字まで読めなくなる)。 */
+    /** disabled ( renderBackground to ) */
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         g.fill(0, 0, this.width, this.height, 0xC0101010);
@@ -169,7 +169,7 @@ public class MotormanScreen extends Screen {
         return false;
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

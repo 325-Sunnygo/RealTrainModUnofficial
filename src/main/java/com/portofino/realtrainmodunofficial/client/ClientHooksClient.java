@@ -43,7 +43,7 @@ public final class ClientHooksClient {
         ClientItemHelper.openTrainSelectScreen(player, stack, category);
     }
 
-    /** 設置済み列車のモデル差し替え (本家 guiIdSelectEntityModel)。 */
+    /** train model ( guiIdSelectEntityModel) */
     public static void openEntityModelSelectScreen(Object vehicle) {
         ClientItemHelper.openEntityModelSelectScreen(vehicle);
     }
@@ -60,7 +60,7 @@ public final class ClientHooksClient {
         ClientItemHelper.openInstalledObjectSelectScreen(player, stack, category);
     }
 
-    /** SignalControllerMod (masa300) 移植: 設定 GUI */
+    /** SignalControllerMod (masa300) : set GUI */
     public static void openSignalControllerScreen(Object controller) {
         if (controller instanceof jp.masa.signalcontrollermod.TileEntitySignalController te) {
             Minecraft.getInstance().setScreen(
@@ -68,7 +68,7 @@ public final class ClientHooksClient {
         }
     }
 
-    /** 本家 GuiChangeOffset: バールで設置物を右クリック → 微調整 GUI */
+    /** GuiChangeOffset: right → GUI */
     public static void openChangeOffsetScreen(Object blockEntity) {
         if (blockEntity instanceof InstalledObjectBlockEntity be) {
             Minecraft.getInstance().setScreen(
@@ -76,7 +76,7 @@ public final class ClientHooksClient {
         }
     }
 
-    /** レールのカント設定: レンチでマーカーをシフト右クリック */
+    /** rail set: right */
     public static void openMarkerOffsetScreen(Object marker) {
         if (marker instanceof jp.ngt.rtm.rail.TileEntityMarker te) {
             Minecraft.getInstance().setScreen(
@@ -91,7 +91,7 @@ public final class ClientHooksClient {
         }
     }
 
-    /** 機械の customForm (DataMap) 編集画面。本家 DataForm GUI の移植。 */
+    /** customForm (DataMap) DataForm GUI */
     public static void openMachineConfigScreen(BlockPos pos) {
         var mc = Minecraft.getInstance();
         if (mc.level == null
@@ -128,24 +128,23 @@ public final class ClientHooksClient {
         }
     }
 
-    /** カメラ: 右クリックでファインダーモードを開閉 */
+    /** : right mode */
     public static void toggleCamera() {
         com.portofino.realtrainmodunofficial.client.camera.RtmCamera.INSTANCE.toggle();
     }
 
-    /** カメラ: ブロック右クリックで本家 GuiCamera 相当の画面を開く (本家 ItemCame… */
     public static void openCameraScreen() {
         Minecraft.getInstance().setScreen(
             new com.portofino.realtrainmodunofficial.client.screen.CameraScreen());
     }
 
-    /** 券売機 (本家 GuiTicketVendor): 切符 / 回数券 の2ボタン */
+    /** ( GuiTicketVendor): / count 2 */
     public static void openTicketVendorScreen(BlockPos pos) {
         Minecraft.getInstance().setScreen(
             new com.portofino.realtrainmodunofficial.client.screen.TicketVendorScreen(pos));
     }
 
-    /** 標識のテクスチャ変更 (本家 guiIdSelectTileEntityTexture) */
+    /** texturechange ( guiIdSelectTileEntityTexture) */
     public static void openRailroadSignScreen(BlockPos pos) {
         if (Minecraft.getInstance().level != null
             && Minecraft.getInstance().level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be) {
@@ -169,7 +168,7 @@ public final class ClientHooksClient {
         ClientItemHelper.openCargoModelScreen(-1, offHand);
     }
 
-    /** NPC の商売画面 (本家 GuiSalesperson)。 */
+    /** NPC ( GuiSalesperson) */
     public static void openNpcTradeScreen(int entityId) {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.level != null
@@ -178,7 +177,7 @@ public final class ClientHooksClient {
         }
     }
 
-    /** 装飾ブロックの編集画面 (本家 guiIdDecoration)。 */
+    /** block ( guiIdDecoration) */
     public static void openDecorationEditScreen() {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.player != null) {
@@ -214,8 +213,8 @@ public final class ClientHooksClient {
         minecraft.player.displayClientMessage(Component.literal("[RTMU Script] " + message), false);
     }
 
-    /** 指定範囲のレールベースに道床を焼き直させる。 */
-    /** レール 1 本ぶんの焼き込みメッシュを捨てる (線形が変わった時)。 */
+    /** range rail */
+    /** rail 1 mesh ( ) */
     public static void invalidateRailMesh(Level level, int x, int y, int z) {
         if (level == null || !level.isClientSide()) {
             return;
@@ -235,7 +234,7 @@ public final class ClientHooksClient {
                 if (!level.hasChunk(cx, cz)) {
                     continue;
                 }
-                // ブロック総当たりではなくチャンクの BlockEntity 一覧を見る (敷設範囲は最大 64m)
+                // block chunk BlockEntity list ( range 64m)
                 for (var be : level.getChunk(cx, cz).getBlockEntities().values()) {
                     if (!(be instanceof jp.ngt.rtm.rail.TileEntityLargeRailBase rail)) {
                         continue;

@@ -2,7 +2,7 @@ package jp.ngt.rtm.block.decoration;
 
 import jp.ngt.rtm.block.decoration.Face.FaceType;
 
-/** 装飾ブロックの要素 (面の束)。本家 Element の移植。 */
+/** block ( ) Element */
 public class Element implements Cloneable {
     public String name;
     public Face[] faces;
@@ -24,7 +24,7 @@ public class Element implements Cloneable {
         }
     }
 
-    /** 本家 getDefaultElement: 各面に別テクスチャを貼った立方体。 */
+    /** getDefaultElement: texture */
     public static Element getDefaultElement() {
         Element element = new Element();
         element.name = "default";

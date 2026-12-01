@@ -14,7 +14,7 @@ public final class LegacyExecutionIncludes {
     }
     private LegacyExecutionIncludes() {}
     public static Prepared prepare(String source,String path,Function<String,byte[]> loader,String prelude) {
-        // KaizPatchX と同じ: //include を展開した本文をそのまま評価する。
+        // KaizPatchX same: //include decompress evaluate
         String literal=PackScriptSource.prepare(source,path,loader);
         return new Prepared(prelude+literal,null,Map.of(),literal.length());
     }

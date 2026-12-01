@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 本家 jp.ngt.rtm.entity.npc.macro.MacroRecorder の移植… */
+/** jp.ngt.rtm.entity.npc.macro.MacroRecorder */
 public final class MacroRecorder {
 
     private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd_HH.mm.ss");
@@ -45,7 +45,7 @@ public final class MacroRecorder {
         return player != null && SESSIONS.containsKey(player.getUUID());
     }
 
-    /** 録画開始。 */
+    /** start */
     public static boolean start(Player player) {
         if (player == null || SESSIONS.containsKey(player.getUUID())) {
             return false;
@@ -55,7 +55,7 @@ public final class MacroRecorder {
         return true;
     }
 
-    /** 録画停止 + 保存。 */
+    /** stop + save */
     public static boolean stop(Player player) {
         if (player == null) {
             return false;
@@ -94,7 +94,7 @@ public final class MacroRecorder {
         session.commands.add(new TrainCommand(time, type, param));
     }
 
-    /** 本家 recNotch: ノッチの増分を記録 (EntityTrainBase.addNotch… */
+    /** recNotch: (EntityTrainBase.addNotch */
     public static void recNotch(Entity driver, int notchInc) {
         record(driver, CommandType.Notch, notchInc);
     }

@@ -11,7 +11,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 
-/** 列車に乗っているときだけ、三人称視点の距離をホイールで遠ざけられるようにする。 */
+/** train distance */
 @EventBusSubscriber(modid = RealTrainModUnofficial.MODID, value = Dist.CLIENT)
 public final class RideCameraEvents {
 
@@ -31,7 +31,7 @@ public final class RideCameraEvents {
         return !mc.options.getCameraType().isFirstPerson();
     }
 
-    /** 乗車中 + 三人称のときだけ、ホイールでカメラ距離を調整する。 */
+    /** + distance */
     @SubscribeEvent
     public static void onScroll(InputEvent.MouseScrollingEvent event) {
         Minecraft mc = Minecraft.getInstance();
@@ -43,13 +43,13 @@ public final class RideCameraEvents {
         }
         double dy = event.getScrollDeltaY();
         if (dy != 0.0D) {
-            // ホイール奥 (up, dy>0) = 引く (遠ざける)、手前 (down) = 寄る。
+            // (up, dy>0) = ( ) front (down) =
             distance = Mth.clamp(distance + (float) dy * STEP, MIN_DISTANCE, MAX_DISTANCE);
             event.setCanceled(true);
         }
     }
 
-    /** 乗車中は三人称カメラの最大距離を上書きする (壁での寄りはバニラのレイキャストに任せる)。 */
+    /** distance up ( ) */
     @SubscribeEvent
     public static void onCameraDistance(CalculateDetachedCameraDistanceEvent event) {
         Minecraft mc = Minecraft.getInstance();

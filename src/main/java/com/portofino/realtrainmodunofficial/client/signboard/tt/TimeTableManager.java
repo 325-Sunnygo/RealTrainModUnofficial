@@ -19,7 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 本家 jp.ngt.rtm.block.tt.TimeTableManager の移植。 */
+/** jp.ngt.rtm.block.tt.TimeTableManager */
 public final class TimeTableManager {
     public static final String SAMPLE = "tt_sample.csv";
     public static final TimeTableManager INSTANCE = new TimeTableManager();
@@ -30,12 +30,12 @@ public final class TimeTableManager {
     private TimeTableManager() {
     }
 
-    /** config/realtrainmodunofficial/timetable/ (ユーザーが t… */
+    /** config/realtrainmodunofficial/timetable/ ( t… */
     public static Path userDir() {
         return FMLPaths.CONFIGDIR.get().resolve(RealTrainModUnofficial.MODID).resolve("timetable");
     }
 
-    /** 読み込み済みの時刻表を捨てる。次に使われたときに読み直す。 */
+    /** load */
     public synchronized void invalidate() {
         entries.clear();
         loaded = false;
@@ -54,7 +54,7 @@ public final class TimeTableManager {
         }
     }
 
-    /** mod jar / リソースパックの assets/<ns>/timetable/tt_*.csv。 */
+    /** mod jar / assets/<ns>/timetable/tt_*.csv */
     private void loadFromResources() {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.getResourceManager() == null) {
@@ -75,7 +75,7 @@ public final class TimeTableManager {
         }
     }
 
-    /** モデルパック zip の中の tt_*.csv。NGTFileLoader が全パックを索引済み。 */
+    /** model zip tt_*.csv NGTFileLoader */
     private void loadFromPacks() {
         byte[] sample = jp.ngt.ngtlib.io.NGTFileLoader.findAsset("timetable/" + SAMPLE);
         if (sample != null && !entries.containsKey(SAMPLE)) {
@@ -83,7 +83,7 @@ public final class TimeTableManager {
         }
     }
 
-    /** config/realtrainmodunofficial/timetable/*.csv (ユー… */
+    /** config/realtrainmodunofficial/timetable/*.csv ( … */
     private void loadFromUserDir() {
         Path dir = userDir();
         if (!Files.isDirectory(dir)) {
@@ -117,7 +117,7 @@ public final class TimeTableManager {
         put(name, in.readAllBytes());
     }
 
-    /** 本家 NGTText.readCSV 相当。 */
+    /** NGTText.readCSV */
     private static List<String[]> readCsv(byte[] bytes) throws IOException {
         List<String[]> out = new ArrayList<>();
         try (BufferedReader r = new BufferedReader(new InputStreamReader(
@@ -143,7 +143,7 @@ public final class TimeTableManager {
         return i < 0 ? path : path.substring(i + 1);
     }
 
-    /** 本家: 見つからなければ tt_sample.csv にフォールバックする。無ければ null。 */
+    /** from tt_sample.csv null */
     public TimeTable getTimeTable(String name) {
         load();
         TimeTable tt = name == null ? null : entries.get(name);

@@ -10,7 +10,7 @@ import net.minecraft.world.item.Items;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 商売メニュー。本家 Menu の移植 (NBT 文字列 {list:[{item,price}..… */
+/** Menu (NBT string {list:[{item,price}.. */
 public class Menu {
     private final List<MenuEntry> menuList = new ArrayList<>();
 
@@ -57,10 +57,10 @@ public class Menu {
                     return true;
                 }
             } catch (Exception e) {
-                e.printStackTrace();
+                jp.ngt.ngtlib.io.NGTLog.debug("[Menu] Legacy init read failed", e);
             }
         }
-        // 本家の既定メニュー
+        // Legacy behavior.
         if (role == EntityNPC.Role.SALESPERSON) {
             this.add(new MenuEntry(new ItemStack(Items.COOKIE, 10), 200));
             this.add(new MenuEntry(new ItemStack(Items.COOKED_SALMON, 5), 500));

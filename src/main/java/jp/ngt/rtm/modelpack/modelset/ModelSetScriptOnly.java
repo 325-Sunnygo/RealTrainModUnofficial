@@ -2,7 +2,7 @@ package jp.ngt.rtm.modelpack.modelset;
 
 import jp.ngt.rtm.modelpack.cfg.ModelConfig;
 
-/** スクリプトだけを持つ定義 (NPC / 設置物 / 機械) 用の ModelSet。 */
+/** script (NPC / / ) for ModelSet */
 public class ModelSetScriptOnly extends ModelSetBase<ModelSetScriptOnly.ScriptConfig> {
 
     public ModelSetScriptOnly(String name, String modelType, String serverScriptPath,
@@ -26,19 +26,19 @@ public class ModelSetScriptOnly extends ModelSetBase<ModelSetScriptOnly.ScriptCo
         return new ScriptConfig("Dummy", "", null, null, null, null);
     }
 
-    /** 本家 ModelConfig のスクリプト関連フィールドだけを持つ最小構成。 */
+    /** ModelConfig script */
     public static class ScriptConfig extends ModelConfig {
         private final String name;
         private final String modelType;
-        /** 本家 MachineConfig.machineType 相当。 */
+        /** MachineConfig.machineType */
         public String machineType = "";
-        /** 本家 MachineConfig.followRailAngle 相当。 */
+        /** MachineConfig.followRailAngle */
         public boolean followRailAngle;
         public boolean smoothing;
         public boolean doCulling;
-        /** 本家 MachineConfig.offset 相当。 */
+        /** MachineConfig.offset */
         public final float[] offset;
-        /** 本家 MachineConfig.modelPartsBody.pos 相当。 */
+        /** MachineConfig.modelPartsBody.pos */
         public final ModelPartsBody modelPartsBody;
 
         public ScriptConfig(String name, String modelType, String serverScriptPath,

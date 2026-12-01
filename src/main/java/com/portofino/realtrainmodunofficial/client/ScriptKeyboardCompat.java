@@ -3,10 +3,10 @@ package com.portofino.realtrainmodunofficial.client;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 
-/** 1.12.2 RTM スクリプト(SuperRailBuilder3 等)が使う LWJGL2 の… */
+/** 1.12.2 RTM script(SuperRailBuilder3 ) LWJGL2 … */
 public final class ScriptKeyboardCompat {
 
-    /** LWJGL2 のキーコードを受け取り、現在押下中かを返す(GLFW へ変換して読む)。 */
+    /** LWJGL2 key current down return(GLFW convert ) */
     public boolean isKeyDown(int lwjgl2Code) {
         try {
             Minecraft mc = Minecraft.getInstance();
@@ -24,7 +24,7 @@ public final class ScriptKeyboardCompat {
         }
     }
 
-    /** LWJGL2 キーコード → GLFW キーコード。SRB が使うキーを網羅。 */
+    /** LWJGL2 key → GLFW key SRB key */
     private static int toGlfw(int code) {
         switch (code) {
             case 1:   return GLFW.GLFW_KEY_ESCAPE;

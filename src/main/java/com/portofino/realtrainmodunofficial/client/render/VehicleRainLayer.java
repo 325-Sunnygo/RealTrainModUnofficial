@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.WeakHashMap;
 
-/** 車両表面の雨粒。KaizPatchX/RTM には無い RTMU の追加演出。 */
+/** vehicle KaizPatchX/RTM RTMU add */
 @net.neoforged.fml.common.EventBusSubscriber(modid = RealTrainModUnofficial.MODID,
         value = net.neoforged.api.distmarker.Dist.CLIENT)
 public final class VehicleRainLayer {
@@ -31,7 +31,7 @@ public final class VehicleRainLayer {
     private static final Map<net.minecraft.world.level.Level, List<Occluder>> VEHICLE_OCCLUDERS =
             new WeakHashMap<>();
 
-    /** 車体の向き付き遮蔽ボリューム。AABB だと斜めの列車で周囲の雨まで消えるため OBB で判定する。 */
+    /** AABB train to OBB check */
     private record Occluder(double cx, double cz, double cos, double sin,
                             double halfWidth, double halfLength, double minY, double maxY) {
         boolean contains(Vec3 p) {
@@ -50,7 +50,7 @@ public final class VehicleRainLayer {
             double dz = z + 0.5D - this.cz;
             double lx = dx * this.cos + dz * this.sin;
             double lz = -dx * this.sin + dz * this.cos;
-            // 1x1 列をローカル空間へ変換したときの半径。
+            // 1x1 convert radius
             double r = 0.5D * (Math.abs(this.cos) + Math.abs(this.sin));
             return Math.abs(lx) <= this.halfWidth + r && Math.abs(lz) <= this.halfLength + r;
         }
@@ -59,7 +59,7 @@ public final class VehicleRainLayer {
     private VehicleRainLayer() {
     }
 
-    /** クライアント tick: 雨を遮る車両の AABB を更新する。 */
+    /** client tick: vehicle AABB update */
     @net.neoforged.bus.api.SubscribeEvent
     public static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
         net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
@@ -88,9 +88,9 @@ public final class VehicleRainLayer {
         VEHICLE_OCCLUDERS.put(level, List.copyOf(occluders));
     }
 
-    /** その XZ 列に車両が居るか (バニラ雨をその列だけ止める)。 */
+    /** XZ vehicle ( ) */
     public static boolean blocksRain(net.minecraft.world.level.Level level, int x, int z) {
-        // 表面の雨粒表示 (rainEnabled) とは独立。
+        // display (rainEnabled)
         List<Occluder> occluders;
         synchronized (VEHICLE_OCCLUDERS) {
             occluders = VEHICLE_OCCLUDERS.get(level);
@@ -115,7 +115,7 @@ public final class VehicleRainLayer {
                     float dy = (y - 7.5F) / 7.5F;
                     float r = (float) Math.sqrt(dx * dx + dy * dy);
                     float a = r >= 1.0F ? 0.0F : (float) Math.pow(1.0F - r, 1.6);
-                    // 水滴のハイライト
+                    // Comment translated.
                     float hi = (x >= 5 && x <= 8 && y >= 4 && y <= 7) ? 0.35F : 0.0F;
                     int alpha = Mth.clamp((int) ((a + hi) * 255.0F), 0, 255);
                     int red = Mth.clamp((int) (170 + hi * 80), 0, 255);
@@ -131,7 +131,7 @@ public final class VehicleRainLayer {
         return texture;
     }
 
-    /** カメラが車両の内側にあるか。 */
+    /** vehicle inner */
     public static boolean cameraInsideVehicle(net.minecraft.world.level.Level level, Vec3 pos) {
         if (level == null || pos == null) {
             return false;
@@ -151,7 +151,7 @@ public final class VehicleRainLayer {
         return false;
     }
 
-    /** 車体ローカル空間 (ヨー/ピッチ/バンク適用後、モデルの offset/scale を掛ける前)… */
+    /** ( / / applyrear model offset/scale front)… */
     public static void render(TrainEntity entity,
                               com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition definition,
                               PoseStack poseStack, MultiBufferSource buffer,
@@ -223,7 +223,7 @@ public final class VehicleRainLayer {
             z += wind * 0.35F;
             float dropSize = size * (0.55F + random.nextFloat() * 0.9F);
             if (side == 0) {
-                // 屋根: 表面に付いた水滴
+                // :
                 if (!VehicleVisualSettings.rainSplash) {
                     continue;
                 }
@@ -237,7 +237,7 @@ public final class VehicleRainLayer {
                         light, opacity, red, green, blue);
             } else {
                 float x = side == 1 ? -halfWidth - 0.012F : halfWidth + 0.012F;
-                // 側面: 上から下へ流れる粒 + 尾
+                // : up fromdown +
                 float fall = (time + phase) % 1.0F;
                 float y = height - fall * height;
                 float nx = side == 1 ? -1.0F : 1.0F;
@@ -247,7 +247,7 @@ public final class VehicleRainLayer {
                 drawQuad(vc, matrix, mx, my, mz,
                         dropSize * 0.7F, dropSize, false, nx, 0.0F, 0.0F,
                         light, opacity, red * 0.92F, green * 0.97F, blue);
-                // 尾 (上方向へ薄く伸びる)
+                // (updirection )
                 float streak = VehicleVisualSettings.rainStreak;
                 drawQuad(vc, matrix, mx, my + dropSize * streak, mz,
                         dropSize * 0.22F, dropSize * streak, false, nx, 0.0F, 0.0F,
@@ -261,13 +261,13 @@ public final class VehicleRainLayer {
                                  boolean horizontal, float nx, float ny, float nz,
                                  int light, float alpha, float r, float g, float b) {
         if (horizontal) {
-            // XZ 平面 (屋根)
+            // XZ ( )
             vertex(vc, matrix, x - halfW, y, z - halfH, 0.0F, 1.0F, nx, ny, nz, light, alpha, r, g, b);
             vertex(vc, matrix, x - halfW, y, z + halfH, 0.0F, 0.0F, nx, ny, nz, light, alpha, r, g, b);
             vertex(vc, matrix, x + halfW, y, z + halfH, 1.0F, 0.0F, nx, ny, nz, light, alpha, r, g, b);
             vertex(vc, matrix, x + halfW, y, z - halfH, 1.0F, 1.0F, nx, ny, nz, light, alpha, r, g, b);
         } else {
-            // YZ 平面 (側面)
+            // YZ ( )
             vertex(vc, matrix, x, y - halfH, z - halfW, 0.0F, 1.0F, nx, ny, nz, light, alpha, r, g, b);
             vertex(vc, matrix, x, y - halfH, z + halfW, 0.0F, 0.0F, nx, ny, nz, light, alpha, r, g, b);
             vertex(vc, matrix, x, y + halfH, z + halfW, 1.0F, 0.0F, nx, ny, nz, light, alpha, r, g, b);

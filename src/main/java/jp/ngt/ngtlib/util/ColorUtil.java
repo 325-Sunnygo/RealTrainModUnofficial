@@ -34,7 +34,7 @@ public final class ColorUtil {
         return Integer.decode(color);
     }
 
-    /** 乗算 */
+    /** */
     public static int multiplicating(int src, int dst) {
         int r = multiplicating2(getR(src), getR(dst));
         int g = multiplicating2(getG(src), getG(dst));
@@ -57,11 +57,11 @@ public final class ColorUtil {
 
         int dtms = dstAlpha * (0xFF - srcAlpha);
         int alpha = correct(srcAlpha + (dtms / 0xFF));
-        // 前景
+        // front
         int srcR = getR(srcColor);
         int srcG = getG(srcColor);
         int srcB = getB(srcColor);
-        // 背景
+        // Comment translated.
         int dstR = getR(dstColor);
         int dstG = getG(dstColor);
         int dstB = getB(dstColor);

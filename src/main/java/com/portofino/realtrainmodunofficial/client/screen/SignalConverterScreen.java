@@ -13,7 +13,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** 信号変換機の設定。本家 jp.ngt.rtm.gui.GuiSignalConverter の移植。 */
+/** signalconvert set jp.ngt.rtm.gui.GuiSignalConverter */
 public class SignalConverterScreen extends Screen {
     private final BlockPos pos;
     private final SignalConverterType type;
@@ -34,7 +34,7 @@ public class SignalConverterScreen extends Screen {
     protected void init() {
         int hw = this.width / 2;
 
-        // 本家: 完了 / キャンセル
+        // Legacy behavior.
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> {
             this.sendPacket();
             this.onClose();
@@ -44,7 +44,7 @@ public class SignalConverterScreen extends Screen {
 
         int i0 = 0;
         if (this.type == SignalConverterType.RSOut) {
-            // 本家: 比較演算子ボタン (== / > / >= / < / <= / !=) を x = w/…
+            // Legacy behavior.
             this.addRenderableWidget(Button.builder(
                 Component.literal(TileEntitySignalConverter.ComparatorType.getType(this.comparatorIndex).operator),
                 b -> {
@@ -61,7 +61,7 @@ public class SignalConverterScreen extends Screen {
         this.valueTrue.setValue(Integer.toString(this.initial[0]));
         this.addRenderableWidget(this.valueTrue);
 
-        // 本家: 2 つ目の欄が出るのは RSIn と Wireless だけ
+        // Legacy behavior.
         if (this.type == SignalConverterType.RSIn || this.type == SignalConverterType.Wireless) {
             this.valueFalse = new EditBox(this.font, hw - 20 + i0, 100, 40, 20, Component.literal("signal1"));
             this.valueFalse.setMaxLength(5);
@@ -70,7 +70,7 @@ public class SignalConverterScreen extends Screen {
         }
     }
 
-    /** 本家 formatSignalLevel: 欄の値を丸めて欄にも書き戻す。 */
+    /** formatSignalLevel: value return */
     private int[] formatSignalLevel() {
         int[] ia = new int[2];
         EditBox[] fields = {this.valueTrue, this.valueFalse};
@@ -78,7 +78,7 @@ public class SignalConverterScreen extends Screen {
             if (fields[i] == null) {
                 continue;
             }
-            // 本家: 無線はチャンネル 0〜32767 / チャンク範囲 0〜25、それ以外は 0〜127
+            // Legacy behavior.
             int max = 127;
             if (this.type == SignalConverterType.Wireless) {
                 max = i == 1 ? 25 : 32767;
@@ -90,7 +90,7 @@ public class SignalConverterScreen extends Screen {
         return ia;
     }
 
-    /** 本家 NGTMath.getIntFromString(s, min, max, def)。 */
+    /** NGTMath.getIntFromString(s, min, max, def) */
     private static int clampFromString(String s, int min, int max) {
         int value;
         try {
@@ -101,7 +101,7 @@ public class SignalConverterScreen extends Screen {
         return Math.max(min, Math.min(max, value));
     }
 
-    /** 本家 sendPacket: RSIn / Wireless 以外は 2 つ目の値を 0 にして送… */
+    /** sendPacket: RSIn / Wireless outer 2 value 0 */
     private void sendPacket() {
         int[] ia = this.formatSignalLevel();
         if (this.type != SignalConverterType.RSIn && this.type != SignalConverterType.Wireless) {
@@ -110,7 +110,7 @@ public class SignalConverterScreen extends Screen {
         PacketDistributor.sendToServer(new SignalConverterPayload(this.pos, ia[0], ia[1], this.comparatorIndex));
     }
 
-    /** 本家 keyTyped: Enter で値を丸め直す。 */
+    /** keyTyped: Enter value */
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER
@@ -125,7 +125,7 @@ public class SignalConverterScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         int hw = this.width / 2;
-        // 本家 drawScreen のラベル (位置も本家のまま)
+        // Legacy behavior.
         if (this.type == SignalConverterType.RSIn) {
             graphics.drawCenteredString(this.font, "Output signal level", hw, 30, 0xFFFFFF);
             graphics.drawCenteredString(this.font, "RS_ON", hw, 45, 0xFFFFFF);
@@ -150,7 +150,7 @@ public class SignalConverterScreen extends Screen {
             return;
         }
         SignalConverterType type = converter.getConverterType();
-        // 本家 BlockSignalConverter.onBlockActivated: Increme…
+        // Legacy behavior.
         if (type == SignalConverterType.Increment || type == SignalConverterType.Decrement) {
             return;
         }
@@ -158,7 +158,7 @@ public class SignalConverterScreen extends Screen {
             converter.getSignalLevel(), converter.getComparator().id));
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

@@ -11,7 +11,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.Calendar;
 
-/** 本家 jp.ngt.rtm.entity.npc.RenderNPC の運転士ぶんの移植。 */
+/** jp.ngt.rtm.entity.npc.RenderNPC driving */
 @OnlyIn(Dist.CLIENT)
 public class MotormanRenderer extends MobRenderer<EntityMotorman, PlayerModel<EntityMotorman>> {
 
@@ -42,7 +42,7 @@ public class MotormanRenderer extends MobRenderer<EntityMotorman, PlayerModel<En
 
     @Override
     public ResourceLocation getTextureLocation(EntityMotorman entity) {
-        // GUI で選択したスキン (entityData で同期)。"" は既定 (季節スキン)。
+        // GUI (entityData sync) "" ( )
         String skin = entity.getSkin();
         if (skin.isEmpty()) {
             return ACTIVE_TEXTURE;

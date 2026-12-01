@@ -20,13 +20,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 本家 jp.ngt.rtm.electric.EntityElectricalWiring の 1… */
+/** jp.ngt.rtm.electric.EntityElectricalWiring 1 */
 public abstract class EntityElectricalWiring extends EntityInstalledObject implements IProvideElectricity {
 
     private static final EntityDataAccessor<String> DATA_CONNECTIONS =
             SynchedEntityData.defineId(EntityElectricalWiring.class, EntityDataSerializers.STRING);
 
-    /** 本家 TileEntityElectricalWiring.connections。 */
+    /** TileEntityElectricalWiring.connections */
     private final List<Connection> connections = new ArrayList<>();
     private boolean wiringRegistered;
 
@@ -48,19 +48,19 @@ public abstract class EntityElectricalWiring extends EntityInstalledObject imple
         }
     }
 
-    /** 本家 getConnectionList。描画・伝播の両方が使う。 */
+    /** getConnectionList rendering */
     public List<Connection> getConnectionList() {
         return this.connections;
     }
 
-    /** 本家 getConnection。 */
+    /** getConnection */
     public Connection getConnection(int x, int y, int z) {
         return this.connections.stream()
                 .filter(c -> c.x == x && c.y == y && c.z == z)
                 .findFirst().orElse(null);
     }
 
-    /** 本家 setConnectionTo: 自分を root として接続を張る。 */
+    /** setConnectionTo: root connection */
     public boolean setConnectionTo(int x, int y, int z, ConnectionType type, String wireName) {
         BlockPos target = new BlockPos(x, y, z);
         ConnectionType connectionType = type == null ? ConnectionType.NONE : type;
@@ -87,7 +87,7 @@ public abstract class EntityElectricalWiring extends EntityInstalledObject imple
         return true;
     }
 
-    /** 本家 setConnectionFrom: 相手側 (root でない) の接続を足す。 */
+    /** setConnectionFrom: (root ) connection */
     public void setConnectionFrom(int x, int y, int z, ConnectionType type, String wireName) {
         this.connections.removeIf(c -> c.x == x && c.y == y && c.z == z);
         this.connections.add(new Connection(false, x, y, z, type, wireName == null ? "" : wireName));
@@ -170,7 +170,7 @@ public abstract class EntityElectricalWiring extends EntityInstalledObject imple
                 }
             }
         }
-        // 実際に破壊/除去されたときだけ相手側の逆接続も外す。
+        // / connection outer
         if (reason == RemovalReason.KILLED || reason == RemovalReason.DISCARDED) {
             for (Connection connection : new ArrayList<>(this.connections)) {
                 if (connection.isRoot && connection.type != ConnectionType.TO_PLAYER) {
@@ -184,11 +184,11 @@ public abstract class EntityElectricalWiring extends EntityInstalledObject imple
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        // spawn data には connections が無い。
+        // spawn data connections
         if (tag.contains("connections", net.minecraft.nbt.Tag.TAG_LIST)) {
             this.connections.clear();
             this.connections.addAll(Connection.readListFromNBT(tag));
-            // 既存ワールドの接続を、エンティティのトラッキング開始時にクライアントへ送る。
+            // existingworld connection entity start client
             this.syncConnections();
         }
     }
@@ -199,20 +199,20 @@ public abstract class EntityElectricalWiring extends EntityInstalledObject imple
         Connection.writeListToNBT(tag, this.connections);
     }
 
-    /** 本家 getElectricity: 配線網へ流す値。 */
+    /** getElectricity: value */
     @Override
     public abstract int getElectricity();
 
-    /** 本家 setElectricity(int): 配線網から受け取った値。 */
+    /** setElectricity(int): from value */
     public abstract void setElectricity(int value);
 
-    /** 本家 IProvideElectricity.setElectricity(x,y,z,level… */
+    /** IProvideElectricity.setElectricity(x,y,z,level */
     @Override
     public void setElectricity(int x, int y, int z, int level) {
         this.setElectricity(level);
     }
 
-    /** その座標に居る配線エンティティを返す (RTMU の配線はブロック座標ベースなので、 ATC/列車… */
+    /** coordinates entity return (RTMU blockcoordinates ATC/train… */
     public static EntityElectricalWiring find(Level level, BlockPos pos) {
         if (level == null || pos == null) {
             return null;
@@ -227,7 +227,7 @@ public abstract class EntityElectricalWiring extends EntityInstalledObject imple
         return null;
     }
 
-    /** 本家 EntityElectricalWiring.interactFirst: ワイヤーアイテム… */
+    /** EntityElectricalWiring.interactFirst: item */
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
         if (player == null) {

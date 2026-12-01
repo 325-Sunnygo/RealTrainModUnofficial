@@ -2,13 +2,13 @@ package jp.ngt.mccompat.nbt;
 
 import net.minecraft.nbt.CompoundTag;
 
-/** NBTTagCompound と同じ SRG メソッドの静的版。レシーバを引数で受ける。 */
+/** NBTTagCompound same SRG method argument */
 public final class NBTCompat {
 
     private NBTCompat() {
     }
 
-    /** シムでも実バニラでも受ける。null は空タグ扱い (スクリプト側の null 判定は呼ぶ前に済ん… */
+    /** null tag (script null check callfront … */
     private static NBTTagCompound of(Object nbt) {
         if (nbt instanceof NBTTagCompound c) {
             return c;
@@ -16,7 +16,7 @@ public final class NBTCompat {
         return new NBTTagCompound(NBTTagCompound.unwrap(nbt));
     }
 
-    /** func_74737_b = copy。戻り値はシムなので、書き換えが届かない呼び出しでも動く。 */
+    /** func_74737_b = copy return value call */
     public static NBTTagCompound func_74737_b(Object nbt) {
         return of(nbt).func_74737_b();
     }

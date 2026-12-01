@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/** 本家 PartsRenderer の ActionParts 対話 (PICK パス + onRi… */
+/** PartsRenderer ActionParts (PICK path + onRi */
 @EventBusSubscriber(modid = RealTrainModUnofficial.MODID, value = Dist.CLIENT)
 public final class ActionPartsPicker {
 
@@ -45,15 +45,15 @@ public final class ActionPartsPicker {
     private static boolean dragging;
     private static double dragStart;
 
-    /** このフレームで最も手前の候補 (設置物は複数が同時に候補になるため距離で選ぶ)。 */
+    /** frame front ( multiple distance ) */
     private static Object bestEntity;
     private static int bestId = -1;
     private static double bestDistSq = Double.MAX_VALUE;
 
-    /** 設置物 (エンティティ/ブロック) を候補にする距離。 */
+    /** (entity/block) distance */
     private static final double MAX_PICK_DISTANCE = 8.0D;
 
-    /** フレーム先頭で候補とホバーを捨てる。 以降の描画で各オブジェクトが #setHoveredId を… */
+    /** frame rendering object #setHoveredId … */
     @SubscribeEvent
     public static void onRenderFramePre(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
         bestEntity = null;
@@ -66,7 +66,7 @@ public final class ActionPartsPicker {
     private ActionPartsPicker() {
     }
 
-    /** プレイヤーが実際に乗っている車両実体 (座席に乗っていればその列車)。 */
+    /** player vehicle ( train) */
     private static Object riddenVehicle() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
@@ -79,7 +79,7 @@ public final class ActionPartsPicker {
         return v;
     }
 
-    /** 描画時に呼ぶ: ActionParts 一覧を記録する (ID 解決に使う)。 */
+    /** rendering call: ActionParts list (ID ) */
     public static void record(Object entity, Matrix4f ignoredLocalToCamera, ActionPartsHost host) {
         if (entity == null || host == null) {
             return;
@@ -102,7 +102,7 @@ public final class ActionPartsPicker {
         CONTEXTS.put(entity, new Context(host, parts));
     }
 
-    /** このオブジェクトの ActionParts を色ピッキングすべきか。 */
+    /** object ActionParts color */
     public static boolean shouldCapture(Object entity, ActionPartsHost host) {
         if (entity == null || host == null) {
             return false;
@@ -129,11 +129,11 @@ public final class ActionPartsPicker {
         if (ridden == entity) {
             return true;
         }
-        // 乗車中は運転台だけを対象にする (従来どおりの挙動を変えない)。
+        // driving ( )
         if (ridden != null) {
             return false;
         }
-        // ★設置物: 近く前方のものだけ候補にする。
+        // ★ : front
         if (entity instanceof jp.ngt.rtm.entity.EntityInstalledObject
                 || entity instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity) {
             return isNearAndInFront(mc, entity);
@@ -141,19 +141,19 @@ public final class ActionPartsPicker {
         return false;
     }
 
-    /** 記録済みの host を使う版 (設置物ブロックの描画キャッシュ経路から呼ぶ)。 */
+    /** host ( block renderingcache fromcall) */
     public static boolean shouldCapture(Object entity) {
         Context ctx = CONTEXTS.get(entity);
         return ctx != null && shouldCapture(entity, ctx.host);
     }
 
-    /** 記録済みの host を返す (色ピッキングの開始に使う)。 */
+    /** host return (color start ) */
     public static ActionPartsHost hostOf(Object entity) {
         Context ctx = CONTEXTS.get(entity);
         return ctx == null ? null : ctx.host;
     }
 
-    /** プレイヤーの近く前方 (約 60 度以内) にあるか。 */
+    /** player front ( 60 inner) */
     private static boolean isNearAndInFront(Minecraft mc, Object entity) {
         net.minecraft.world.phys.Vec3 target = centerOf(entity);
         if (target == null || mc.player == null) {
@@ -171,7 +171,7 @@ public final class ActionPartsPicker {
         return to.scale(1.0D / dist).dot(mc.player.getViewVector(1.0F)) > 0.5D;
     }
 
-    /** エンティティ/ブロックの中心座標 (無ければ null)。 */
+    /** entity/block coordinates ( null) */
     private static net.minecraft.world.phys.Vec3 centerOf(Object entity) {
         if (entity instanceof net.minecraft.world.entity.Entity e) {
             return new net.minecraft.world.phys.Vec3(
@@ -184,7 +184,7 @@ public final class ActionPartsPicker {
         return null;
     }
 
-    /** プレイヤーの目から候補中心までの距離の二乗。 */
+    /** player from to distance */
     private static double candidateDistanceSq(Object entity) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
@@ -197,7 +197,7 @@ public final class ActionPartsPicker {
         return mc.player.getEyePosition().distanceToSqr(target);
     }
 
-    /** 色ピッキング FBO の結果 (パーツ ID) を反映する。 */
+    /** color FBO result ( ID) reflect */
     public static void setHoveredId(Object entity, int id) {
         Context ctx = CONTEXTS.get(entity);
         if (ctx == null) {
@@ -213,7 +213,7 @@ public final class ActionPartsPicker {
             }
         }
         if (hit == null) {
-            // 当たり無し: これが現在の最有力なら取り下げる。
+            // : current down
             if (bestEntity == entity) {
                 bestEntity = null;
                 bestId = -1;
@@ -226,7 +226,7 @@ public final class ActionPartsPicker {
         }
         double distSq = candidateDistanceSq(entity);
         if (distSq > bestDistSq) {
-            // 既にもっと手前の候補が確定している。
+            // already front
             ctx.host.setHoveredParts(entity, null);
             return;
         }
@@ -244,7 +244,7 @@ public final class ActionPartsPicker {
         ctx.host.setHoveredParts(entity, hit);
     }
 
-    /** 直近の色ピッキングで当たった ActionParts (無ければ null)。 */
+    /** color ActionParts ( null) */
     private static ActionParts currentHit(Context ctx) {
         if (hoveredEntity == null || hoveredId <= 0) {
             return null;
@@ -257,12 +257,12 @@ public final class ActionPartsPicker {
         return null;
     }
 
-    /** 右クリック時。当たったパーツへ onRightClick を送り、消費したら true。 */
+    /** right onRightClick true */
     public static boolean onRightClick(Minecraft mc) {
         if (mc.player == null) {
             return false;
         }
-        // 乗車中は運転台、非乗車時は設置物。どちらも「直前フレームで当たったパーツ」を使う。
+        // driving frontframe
         Object target = hoveredEntity;
         if (target == null) {
             return false;
@@ -282,13 +282,13 @@ public final class ActionPartsPicker {
             dragging = false;
             dispatch(ctx.host, "onRightClick", target, hit);
         } else {
-            // DRAG_X / DRAG_Y: 本家は押下時に onRightClick を呼ばない (onRi…
+            // DRAG_X / DRAG_Y: original down onRightClick (onRi…
             dragging = true;
         }
         return true;
     }
 
-    /** 毎クライアント tick: 押下中のドラッグを onRightDrag として送る。 */
+    /** client tick: down onRightDrag */
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         if (activeParts == null) {

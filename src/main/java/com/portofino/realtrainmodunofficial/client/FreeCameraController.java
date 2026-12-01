@@ -12,20 +12,20 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import org.lwjgl.glfw.GLFW;
 
-/** フリーカメラモード (RTMU オリジナル)。 */
+/** mode (RTMU ) */
 @EventBusSubscriber(modid = RealTrainModUnofficial.MODID, value = Dist.CLIENT)
 public final class FreeCameraController {
 
     private static final float BASE_SPEED = 0.7F;
     private static final float SPRINT_MULT = 3.0F;
-    /** マウス視点の速さ。バニラ (Entity.turn) は 0.15。フリーカメラは少し速め。 */
+    /** (Entity.turn) 0.15 */
     private static final double LOOK_SPEED = 0.22D;
 
     private static boolean active;
     private static Vec3 pos = Vec3.ZERO;
     private static Vec3 prevPos = Vec3.ZERO;
     private static CameraType savedCameraType;
-    // カメラ独自の向き (体は回さず、マウスはここへ振り向ける = 視点追従オフ)
+    // ( = )
     private static float camYaw;
     private static float camPitch;
 
@@ -44,7 +44,7 @@ public final class FreeCameraController {
         return camPitch;
     }
 
-    /** MouseHandlerMixin から: マウスの視点デルタをカメラの向きへ加える (体は回さな… */
+    /** MouseHandlerMixin from: ( … */
     public static void addLook(double dyaw, double dpitch) {
         camYaw += (float) (dyaw * LOOK_SPEED);
         camPitch += (float) (dpitch * LOOK_SPEED);
@@ -68,7 +68,7 @@ public final class FreeCameraController {
         if (mc.player == null || mc.screen != null) {
             return;
         }
-        // 起動は運転席・客席に座っている時のみ。解除はフリーカメラ中ならいつでも。
+        // driving only unregister
         if (!active && !isRidingTrain(mc)) {
             return;
         }
@@ -92,7 +92,7 @@ public final class FreeCameraController {
             camYaw = mc.player.getYRot();
             camPitch = mc.player.getXRot();
             savedCameraType = mc.options.getCameraType();
-            // 三人称扱いにして自分 (と列車) が描画されるようにする。位置と向きは毎フレーム上書きする。
+            // ( train) rendering position every frameup
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         } else {
             active = false;
@@ -113,7 +113,7 @@ public final class FreeCameraController {
         if(mc.player!=null && mc.player.getMainHandItem().getItem() instanceof com.portofino.realtrainmodunofficial.item.CameraItem) {
             toggle(mc);return;
         }
-        // 降車・ログアウトしたら自動解除
+        // log unregister
         if (mc.player == null || mc.player.getVehicle() == null) {
             if (mc.player != null) {
                 toggle(mc);
@@ -128,7 +128,7 @@ public final class FreeCameraController {
         if (mc.screen != null) {
             return;
         }
-        // WASD + スペース/スニークで移動 (カメラ自身の向き基準)
+        // WASD + / movement ( )
         float yawRad = (float) Math.toRadians(camYaw);
         double fx = -Math.sin(yawRad);
         double fz = Math.cos(yawRad);
@@ -162,7 +162,7 @@ public final class FreeCameraController {
         }
     }
 
-    /** フリーカメラ中は移動 (WASD/スペース/スニーク/マウス視点) 以外の操作を全て無効化する。 */
+    /** movement (WASD/ / / ) outer alldisabled */
     @SubscribeEvent
     public static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
         if (active) {
@@ -170,7 +170,7 @@ public final class FreeCameraController {
         }
     }
 
-    /** 右クリック等のマウスボタン操作を無効化 (ブロック設置・使用・攻撃)。 */
+    /** right disabled (block use ) */
     @SubscribeEvent
     public static void onMouseButton(InputEvent.MouseButton.Pre event) {
         if (active) {
@@ -178,7 +178,7 @@ public final class FreeCameraController {
         }
     }
 
-    /** フリーカメラ中は E キー等でインベントリを開かせない (ユーザー報告: フリーカメラなのに E… */
+    /** E key ( : E… */
     @SubscribeEvent
     public static void onScreenOpening(net.neoforged.neoforge.client.event.ScreenEvent.Opening event) {
         if (!active) {
@@ -191,7 +191,7 @@ public final class FreeCameraController {
         }
     }
 
-    /** Camera.setup 末尾で CameraMixin が呼ぶ、補間済みカメラ位置。 */
+    /** Camera.setup CameraMixin call position */
     public static Vec3 getInterpolatedPosition(float partialTick) {
         if (!active) {
             return null;

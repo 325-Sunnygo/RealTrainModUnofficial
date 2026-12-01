@@ -14,10 +14,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 
-/** 溶けた金属 (銑鉄/鋼鉄) の液体ブロック。本家 BlockMeltedMetal の移植。 */
+/** ( / ) block BlockMeltedMetal */
 public class BlockMeltedMetal extends BlockLiquidBase {
 
-    /** true = 鋼鉄 (steel_l)。false = 銑鉄 (pig_iron_l)。 */
+    /** true = (steel_l) false = (pig_iron_l) */
     private final boolean steel;
 
     public BlockMeltedMetal(boolean steel) {
@@ -34,7 +34,7 @@ public class BlockMeltedMetal extends BlockLiquidBase {
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         super.tick(state, level, pos, random);
-        // 本家: 鋼鉄はメタ 0 (残り 1 単位) で、露出していて流動が終わっていれば 1/5x1/5…
+        // Legacy behavior.
         BlockState now = level.getBlockState(pos);
         if (this.steel && now.is(this) && now.getValue(AMOUNT) == 0 && random.nextInt(5) == 0) {
             boolean exposed = false;
@@ -57,7 +57,7 @@ public class BlockMeltedMetal extends BlockLiquidBase {
         }
     }
 
-    /** 本家: 炉の火/排ガスへは流れ込まない (容量 15 = 押しのける)。 */
+    /** / ( 15 = ) */
     @Override
     protected int canFlowLiquid(Level level, int x, int y, int z) {
         BlockState state = level.getBlockState(new BlockPos(x, y, z));
@@ -67,7 +67,6 @@ public class BlockMeltedMetal extends BlockLiquidBase {
         return super.canFlowLiquid(level, x, y, z);
     }
 
-    /** 本家: 隣に水が来たら双方消して爆発。 */
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos,
                                    Block neighborBlock, BlockPos neighborPos, boolean movedByPiston) {

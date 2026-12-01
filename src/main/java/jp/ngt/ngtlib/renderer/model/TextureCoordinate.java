@@ -1,6 +1,6 @@
 package jp.ngt.ngtlib.renderer.model;
 
-/** 本家 jp.ngt.ngtlib.renderer.model.TextureCoordinate。 */
+/** jp.ngt.ngtlib.renderer.model.TextureCoordinate */
 public class TextureCoordinate {
     private float u;
     private float v;
@@ -13,7 +13,7 @@ public class TextureCoordinate {
     }
     private float encode(float value) { return accuracy==VecAccuracy.LOW ? (short)(value*2000F)*0.0005F : value; }
 
-    /** 本家 create。LOW は座標と異なりゼロ方向へ切り捨てて short に格納する。 */
+    /** create LOW coordinates direction short */
     public static TextureCoordinate create(float u, float v, VecAccuracy accuracy) {
         return new TextureCoordinate(u, v,accuracy);
     }

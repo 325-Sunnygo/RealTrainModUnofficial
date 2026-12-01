@@ -18,7 +18,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 運転士のカスタムスキン (config/realtrainmodunofficial/npc_sk… */
+/** driving (config/realtrainmodunofficial/npc_sk… */
 @OnlyIn(Dist.CLIENT)
 public final class MotormanSkinLoader {
 
@@ -32,7 +32,7 @@ public final class MotormanSkinLoader {
         return FMLPaths.GAMEDIR.get().resolve("config").resolve("realtrainmodunofficial").resolve("npc_skins");
     }
 
-    /** 選択可能なカスタムスキンのファイル名一覧。 */
+    /** possible file list */
     public static List<String> listSkins() {
         List<String> names = new ArrayList<>();
         try {
@@ -50,7 +50,7 @@ public final class MotormanSkinLoader {
         return names;
     }
 
-    /** ファイル名 → 登録済みテクスチャ。読めなければ既定スキン。 */
+    /** file → register texture */
     public static ResourceLocation getOrLoad(String fileName) {
         if (fileName == null || fileName.isBlank()) {
             return MISSING;
@@ -68,7 +68,7 @@ public final class MotormanSkinLoader {
             try (InputStream in = Files.newInputStream(file)) {
                 img = NativeImage.read(in);
             }
-            // 旧 64x32 スキンは 64x64 キャンバスへ載せ替え (旧 img は close、新 im…
+            // 64x32 64x64 ( img close im…
             if (img.getHeight() == img.getWidth() / 2) {
                 NativeImage expanded = new NativeImage(img.getWidth(), img.getWidth(), true);
                 for (int x = 0; x < img.getWidth(); x++) {
@@ -79,7 +79,7 @@ public final class MotormanSkinLoader {
                 img.close();
                 img = expanded;
             }
-            // 旧レイアウト補正: 左脚/左腕領域が空なら右のミラーコピーで埋める (RTM 時代のスキンは 64…
+            // : left /left right (RTM 64…
             int s = img.getWidth() / 64;
             if (regionEmpty(img, 16, 48, 16, 16, s)) {
                 mirrorCopy(img, 0, 16, 16, 48, 16, 16, s);   // 右脚 → 左脚位置 (左右反転)
@@ -97,7 +97,7 @@ public final class MotormanSkinLoader {
         }
     }
 
-    /** 領域が完全に透明か (アルファ 0 のみ)。 */
+    /** transparent ( 0 only) */
     private static boolean regionEmpty(NativeImage img, int x0, int y0, int w, int h, int scale) {
         for (int x = 0; x < w * scale; x++) {
             for (int y = 0; y < h * scale; y++) {
@@ -109,7 +109,7 @@ public final class MotormanSkinLoader {
         return true;
     }
 
-    /** 左右反転してコピー (旧モデルの mirror サンプリングと同じ見た目になる)。 */
+    /** leftright ( model mirror same ) */
     private static void mirrorCopy(NativeImage img, int sx, int sy, int dx, int dy, int w, int h, int scale) {
         int ws = w * scale;
         for (int x = 0; x < ws; x++) {

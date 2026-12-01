@@ -5,26 +5,26 @@ import net.minecraft.world.entity.player.Player;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/** 1.7.10 スクリプト互換のプレイヤーラッパー。 */
+/** 1.7.10 scriptcompatibility player */
 public final class PlayerCompat {
     private static final Map<Player, PlayerCompat> CACHE = new WeakHashMap<>();
 
     public final Player player;
 
-    // === SRG フィールド (refresh で更新) ===
+    // === SRG (refresh update) ===
     public double field_70165_t;// posX
     public double field_70163_u;// posY
     public double field_70161_v;// posZ
     public double field_70169_q;// prevPosX
     public double field_70167_r;// prevPosY
     public double field_70166_s;// prevPosZ
-    /** Entity.yOffset (1.7.10)。1.21 に相当が無いので常に 0。 */
+    /** Entity.yOffset (1.7.10) 1.21 0 */
     public double field_70129_M;
     public float field_70177_z;// yaw
     public float field_70125_A;// pitch
     public final InventoryCompat field_71071_by = new InventoryCompat();
     public WorldCompat field_70170_p;
-    /** EntityPlayerMP.playerNetServerHandler (パケット送信用)。 */
+    /** EntityPlayerMP.playerNetServerHandler (packetsend for) */
     public final ConnectionCompat field_71135_a = new ConnectionCompat();
 
     private PlayerCompat(Player player) {
@@ -32,13 +32,13 @@ public final class PlayerCompat {
         this.refresh();
     }
 
-    /** 空プレイヤー (player=null)。 */
+    /** player (player=null) */
     private PlayerCompat() {
         this.player = null;
-        // refresh は呼ばない。field_71071_by は空のまま = func_70448_g…
+        // refresh field_71071_by = func_70448_g…
     }
 
-    /** mc.player が null の瞬間 (ワールド遷移・特定の描画パス等) 用の共有インスタンス。 */
+    /** mc.player null (world renderingpath ) for instance */
     public static final PlayerCompat EMPTY = new PlayerCompat();
 
     public static synchronized PlayerCompat of(Player player) {
@@ -53,7 +53,7 @@ public final class PlayerCompat {
         return c;
     }
 
-    /** ラッパー/実体どちらからでも実 Player を取り出す。 */
+    /** / from Player */
     public static Player unwrap(Object obj) {
         if (obj instanceof PlayerCompat c) {
             return c.player;
@@ -83,9 +83,9 @@ public final class PlayerCompat {
         this.field_71071_by.refresh(player);
     }
 
-    // === SRG メソッド (スクリプトが直接呼ぶ) ===
+    // === SRG method (script directlycall) ===
 
-    /** func_70078_a = mountEntity (1.7.10)。null で降車。 */
+    /** func_70078_a = mountEntity (1.7.10) null */
     public void func_70078_a(Object target) {
         if (target == null) {
             player.stopRiding();
@@ -112,7 +112,7 @@ public final class PlayerCompat {
         return player.getName().getString();
     }
 
-    /** func_70676_i = EntityLivingBase.getLookVec (視線ベクト… */
+    /** func_70676_i = EntityLivingBase.getLookVec ( … */
     public jp.ngt.mccompat.Vec3Compat func_70676_i(float partialTicks) {
         if (player == null) {
             return new jp.ngt.mccompat.Vec3Compat(0.0D, 0.0D, 0.0D);
@@ -125,11 +125,11 @@ public final class PlayerCompat {
         return "PlayerCompat[" + player.getName().getString() + "]";
     }
 
-    /** 1.7.10 InventoryPlayer 互換。 */
+    /** 1.7.10 InventoryPlayer compatibility */
     public static final class InventoryCompat {
-        /** currentItem (選択スロット) */
+        /** currentItem ( ) */
         public int field_70461_c;
-        /** mainInventory (36 スロット) */
+        /** mainInventory (36 ) */
         public final ItemStackCompat[] field_70462_a = new ItemStackCompat[36];
 
         void refresh(Player player) {
@@ -140,7 +140,7 @@ public final class PlayerCompat {
             }
         }
 
-        /** func_70448_g = getCurrentItem (今持っているアイテム)。 */
+        /** func_70448_g = getCurrentItem ( item) */
         public ItemStackCompat func_70448_g() {
             int i = this.field_70461_c;
             return i >= 0 && i < this.field_70462_a.length ? this.field_70462_a[i] : null;

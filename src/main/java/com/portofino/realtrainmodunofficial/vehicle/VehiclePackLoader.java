@@ -24,35 +24,35 @@ public class VehiclePackLoader {
     private static boolean loaded = false;
 
     /**
-     * ★本家 KaizPatchX ModelPackLoadThread.loadModelFromConfig と同じ読み込み経路。
+     * ★original KaizPatchX ModelPackLoadThread.loadModelFromConfig sameload
      *
      * <ol>
-     *   <li>NGTFileLoader の資産索引 (パック zip / jar / ディレクトリ全て) から
-     *       {@code Model*.json} (RTMU は ModelTrain_ / ModelVehicle_ / train_ / vehicle_ /
-     *       json ディレクトリ) を集める — 本家 findFile 相当</li>
-     *   <li>RTMConfig.loadSpeed に応じたワーカープールで<b>並列に</b> json を読み、
-     *       ModelPackManager.registerModelset (Gson リフレクション → cfg.init() → ModelSet 登録)
-     *       へ投入 — 本家と同一の登録処理</li>
-     *   <li>全タスク終了を待って ModelSet 一覧から VehicleDefinition を確定する</li>
+     * <li>NGTFileLoader ( zip / jar / directoryall) from
+     * {@code Model*.json} (RTMU ModelTrain_ / ModelVehicle_ / train_ / vehicle_ /
+     * json directory) — original findFile </li>
+     * <li>RTMConfig.loadSpeed <b>parallel </b> json
+     * ModelPackManager.registerModelset (Gson → cfg.init() → ModelSet register)
+     * — original registerprocessing</li>
+     * <li> end ModelSet list from VehicleDefinition </li>
      * </ol>
      *
-     * 旧来の「ディレクトリを1つずつ走査して zip を順に開く」「OrderedPackTasks で
-     * 登録順を整列して呼び出し側に返す」処理は削除済み (重いパックで本家より遅くなる原因)。
+     * directory 1 zip OrderedPackTasks
+     * register call return processing delete ( original )
      */
     public static synchronized void load() {
         if (loaded) return;
         loaded = true;
         LOADED.clear();
 
-        // 本家の既定モデルを全て同梱する方針にしたので、列車 (ModelTrain_*) も自動車
-        // (ModelVehicle_*) も jar 内の assets/minecraft/models/json から読む。
+        // Legacy behavior.
+        // (ModelVehicle_*) jar inner assets/minecraft/models/json from
         loadFromModJar();
 
-        // 本家 findFile("Model.*\\.json") 相当: 資産索引から車両定義 json を集める
+        // Legacy behavior.
         java.util.List<jp.ngt.ngtlib.io.NGTFileLoader.PackEntry> entries =
             jp.ngt.ngtlib.io.NGTFileLoader.findPackEntries(VehiclePackLoader::isTrainJson);
 
-        // 本家 loadModelFromConfig と同じ: RTMConfig.loadSpeed でワーカー数を決める
+        // Legacy behavior.
         java.util.concurrent.ExecutorService executor;
         switch (jp.ngt.rtm.RTMConfig.loadSpeed) {
             case 1:
@@ -96,23 +96,23 @@ public class VehiclePackLoader {
         VehicleRegistry.setDefinitions(LOADED);
     }
 
-    /** 資産索引から集めたエントリの受け入れ可否 (旧 scanPackRoot の除外条件と同等)。 */
+    /** from ( scanPackRoot exclude ) */
     private static boolean isAllowedContainer(Path container) {
         String lowerName = container.getFileName() == null ? "" : container.getFileName().toString().toLowerCase(Locale.ROOT);
         if (GENERATED_SOUND_PACK_DIR.equalsIgnoreCase(lowerName)) {
             return false;
         }
-        // ユーザー要望により RTM 公式車両アセット (RTM-Official-Assets.zip 等) からは
-        // 車両定義をロードしない。 信号 / レール / 自動車などは別 loader が読む。
+        // by RTM vehicle set (RTM-Official-Assets.zip ) from
+        // vehicle signal / rail / etc. loader
         if (lowerName.contains("rtm-official-assets")) {
             return false;
         }
-        // KaizPatchX-compat.zip は RTM 公式デフォルト車両を内包するためロードしない
-        // (ユーザー要望「デフォルト車両を全部消す」)。
+        // KaizPatchX-compat.zip RTM defaultvehicle inner
+        // ( defaultvehicle )
         if (lowerName.contains("kaizpatchx")) {
             return false;
         }
-        // 自分自身の mod jar は loadFromModJar が読むので除外 (二重登録防止)。
+        // mod jar loadFromModJar exclude ( register )
         if (lowerName.contains("realtrainmodunofficial") && !Files.isDirectory(container)) {
             try {
                 var modFile = ModList.get().getModFileById(RealTrainModUnofficial.MODID);
@@ -124,8 +124,8 @@ public class VehiclePackLoader {
                 return false;
             }
         }
-        // README 同意ゲート: 未同意/拒否のパックはロードしない (タイトル画面で同意を取る)。
-        // zip / jar のみ対象 (ディレクトリ展開パックは README 同梱の概念が無いので従来どおり)。
+        // README : / ( )
+        // zip / jar only (directorydecompress README )
         if (!Files.isDirectory(container)
                 && !com.portofino.realtrainmodunofficial.pack.PackConsent.isAllowed(container)) {
             return false;
@@ -133,8 +133,6 @@ public class VehiclePackLoader {
         return true;
     }
 
-    /** 同梱 (クラスパス内) デフォルトモデル。本家はクラスパスも資産索引に含むが、
-     *  RTMU の NGTFileLoader は外部パックのみ索引するため jar 直読みを維持する。 */
     private static void loadFromModJar() {
         try {
             var modFileEntry = ModList.get().getModFileById(RealTrainModUnofficial.MODID);
@@ -161,7 +159,7 @@ public class VehiclePackLoader {
                     });
             }
         } catch (Throwable e) {
-            // FML 未初期化環境 (テスト) でも落ちないように Error も握りつぶす
+            // FML initialization (test) Error
             LOGGER.warn("Could not load bundled car definitions", e);
         }
     }
@@ -172,9 +170,9 @@ public class VehiclePackLoader {
     }
 
     /**
-     * 資産索引エントリ名が車両定義 json かどうか (本家の "Model.*\\.json" パターン相当)。
-     * ModelTrain_ / ModelVehicle_ プレフィックスのほか、レガシー名 (train_ / vehicle_) と
-     * json ディレクトリ内の無プレフィックスファイル (trainName / vehicleType キーで判別) を含む。
+     * vehicle json (original "Model.*\\.json" )
+     * ModelTrain_ / ModelVehicle_ (train_ / vehicle_)
+     * json directoryinner file (trainName / vehicleType key ) include
      */
     private static boolean isTrainJson(String entryName) {
         String normalized = normalize(entryName).toLowerCase(Locale.ROOT);
@@ -195,10 +193,10 @@ public class VehiclePackLoader {
     private static void parseTrainJson(byte[] bytes, String packName, String sourcePath) {
         parseTrainJsonNow(bytes, packName, sourcePath);
     }
-    // ★KaizPatchX と同じ処理: JSON は jp.ngt.rtm.modelpack.ModelPackManager.registerModelset
-    //  (NGTJson.getObjectFromJson による Gson リフレクション) で本家 cfg クラスへ読み込み、
-    //  登録済み ModelSet から VehicleDefinition を組み立てる。
-    //  旧来の「手書き JSON パース (parseTrainJsonNow + parse* ヘルパ群)」は削除済み。
+    // ★KaizPatchX sameprocessing: JSON jp.ngt.rtm.modelpack.ModelPackManager.registerModelset
+    // (NGTJson.getObjectFromJson due to Gson ) original cfg class load
+    // register ModelSet from VehicleDefinition
+    // JSON (parseTrainJsonNow + parse* ) delete
     private static void parseTrainJsonNow(byte[] bytes, String packName, String sourcePath) {
         try {
             String json = PackTextDecoder.decodeJson(bytes);
@@ -206,8 +204,8 @@ public class VehiclePackLoader {
             if (type == null) {
                 return;// 車両定義ではない (レール / 信号 / 設置物等は各レイヤが読む)
             }
-            // 本家 KaizPatchX: ModelPackManager.INSTANCE.registerModelset(type, json, sourceFile)
-            //   → Gson リフレクションで cfg クラスへ読み込み、cfg.init() 後 ModelSet を登録
+            // Legacy behavior.
+            // → Gson cfg class load cfg.init() rear ModelSet register
             String name = jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.registerModelset(type, json, packName + ":" + sourcePath);
             jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> set =
                 jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getModelSet(type, name);
@@ -218,10 +216,10 @@ public class VehiclePackLoader {
     }
 
     /**
-     * ファイル名 / JSON キーから本家のモデルタイプを決める。
-     * KaizPatchX はファイル名の "_" 前でタイプを切る (ModelTrain_x.json → "ModelTrain")。
-     * レガシー名 (train_* / vehicle_*) や /json/ ディレクトリ内の無 prefixes ファイルは
-     * JSON のキーで判別する。
+     * file / JSON key fromoriginal model
+     * KaizPatchX file "_" front (ModelTrain_x.json → "ModelTrain")
+     * (train_* / vehicle_*) /json/ directoryinner prefixes file
+     * JSON key
      */
     private static String resolveModelType(String normalizedPath, String json) {
         String leaf = normalizedPath.substring(normalizedPath.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
@@ -232,7 +230,7 @@ public class VehiclePackLoader {
             case "modelvehicle", "vehicle" -> { return "ModelVehicle"; }
             default -> { }
         }
-        // /json/ ディレクトリ等の prefix 無しファイルは中身で判別
+        // /json/ directory prefix file
         if (normalizedPath.contains("/json/") || normalizedPath.contains("/models/json/")) {
             if (json.contains("\"trainName\"")) return "ModelTrain";
             if (json.contains("\"vehicleType\"")) return "ModelVehicle";
@@ -256,7 +254,7 @@ public class VehiclePackLoader {
         }
         String displayName = id;
 
-        // 車体モデル: ModelTrain → trainModel2 / ModelVehicle → model
+        // model: ModelTrain → trainModel2 / ModelVehicle → model
         jp.ngt.rtm.modelpack.cfg.ModelConfig.ModelSource model =
             isTrain ? trainCfg.getModel() : (vehicleCfg != null ? vehicleCfg.model : null);
         String modelFile = model == null ? null : model.modelFile;
@@ -266,27 +264,27 @@ public class VehiclePackLoader {
 
         String buttonTexture = cfg.buttonTexture;
         Map<String, String> tex = encodeTextures(model.textures);
-        // 本家 ModelConfig (=JSON のルート) の offset/scale
+        // Legacy behavior.
         Vec3 offset = toVec3(cfg.offset);
         float scale = cfg.scale;
-        // rendererPath は ModelSource (trainModel2 / model) の項目
+        // rendererPath ModelSource (trainModel2 / model)
         String scriptPath = model.rendererPath;
         if (scriptPath != null && scriptPath.isBlank()) {
             scriptPath = null;
         }
         String soundScriptPath = vb != null ? vb.soundScriptPath : null;
 
-        // ★車両種別 (アイテムの振り分けに使う)
+        // ★vehicle (item )
         //   ModelVehicle: vehicleType (Car/Plane/Ship)
-        //   ModelTrain  : trainType (EC/DC/EL/DL/SL/CC/TC/N) — 無いパックは電車扱いに落ちる
+        // ModelTrain : trainType (EC/DC/EL/DL/SL/CC/TC/N) —
         String vehicleType = isTrain
             ? firstNonBlank(trainCfg.trainType, "")
             : firstNonBlank(vehicleCfg.vehicleType, "Car");
 
-        // 本家に doorType は無い
+        // Legacy behavior.
         String doorType = null;
 
-        // 台車 (ModelTrain のみ)。本家 bogieModel3 {front, back} + bogiePos {x,y,z}
+        // bogie (ModelTrain only) original bogieModel3 {front, back} + bogiePos {x,y,z}
         List<VehicleDefinition.BogieDefinition> bogies = new ArrayList<>();
         if (isTrain) {
             float[][] bogiePos = trainCfg.getBogiePos();
@@ -310,7 +308,7 @@ public class VehiclePackLoader {
             }
         }
 
-        // 座席: 本家 slotPos {x, y, z, type} (ブロック単位) / playerPos {x, y, z} (運転席)
+        // : original slotPos {x, y, z, type} (block ) / playerPos {x, y, z} (driving )
         List<VehicleDefinition.SeatMarker> seatMarkers = new ArrayList<>();
         if (vb != null && vb.playerPos != null) {
             for (float[] p : vb.playerPos) {
@@ -348,18 +346,18 @@ public class VehiclePackLoader {
         }
 
         Vec3 seatOffset = !playerPositions.isEmpty() ? playerPositions.get(0) : (!seats.isEmpty() ? seats.get(0) : null);
-        // 本家 TrainConfig.trainDistance (車体長の半分)。ModelVehicle は本家に無い概念なので従来既定値。
+        // Legacy behavior.
         float trainDistance = isTrain ? trainCfg.trainDistance : 4.5F;
-        // 本家に driverSeatIndex は無い (運転席は playerPos から決まる)
+        // Legacy behavior.
         int driverSeatIndex = 0;
         int frontDriverSeatIndex = resolveFrontDriverSeatIndex(rideableSeatMarkers, driverSeatIndex);
         int rearDriverSeatIndex = resolveRearDriverSeatIndex(rideableSeatMarkers, frontDriverSeatIndex);
 
-        // ドア / パンタ: 本家 VehicleBaseConfig.door_left / door_right (VehicleParts[])
+        // / : original VehicleBaseConfig.door_left / door_right (VehicleParts[])
         List<VehicleDefinition.DoorAnimationDefinition> leftDoors = toDoorAnimations(vb == null ? null : vb.door_left);
         List<VehicleDefinition.DoorAnimationDefinition> rightDoors = toDoorAnimations(vb == null ? null : vb.door_right);
 
-        // ★速度性能は本家 TrainConfig の項目そのまま
+        // ★speed original TrainConfig
         List<Float> notchMaxSpeeds = toFloatList(isTrain ? trainCfg.maxSpeed : null);
         List<Float> notchAccelerations = toFloatList(isTrain ? trainCfg.accelerateions : null);
         List<Float> decelerations = toFloatList(isTrain ? trainCfg.deccelerations : null);
@@ -369,18 +367,18 @@ public class VehiclePackLoader {
         List<String> customButtonNames = toCustomButtonNames(customButtonOptions, vb);
         String rollsignTexture = vb == null ? null : vb.rollsignTexture;
         List<VehicleDefinition.RollsignDefinition> rollsigns = toRollsigns(vb == null ? null : vb.rollsigns);
-        // 種別幕 (方向幕と同じ書式・別項目)。typeSignNames / typeSignTexture / typeSigns。
+        // (direction same ) typeSignNames / typeSignTexture / typeSigns
         List<String> typeSignNames = toStringList(vb == null ? null : vb.typeSignNames);
         String typeSignTexture = vb == null ? null : vb.typeSignTexture;
         List<VehicleDefinition.RollsignDefinition> typeSigns = toRollsigns(vb == null ? null : vb.typeSigns);
 
-        // 車灯: 本家 VehicleBaseConfig.headLights / tailLights / interiorLights
+        // : original VehicleBaseConfig.headLights / tailLights / interiorLights
         List<VehicleDefinition.LightDefinition> headLights = toLights(vb == null ? null : vb.headLights);
         List<VehicleDefinition.LightDefinition> tailLights = toLights(vb == null ? null : vb.tailLights);
         List<VehicleDefinition.LightDefinition> interiorLights = toLights(vb == null ? null : vb.interiorLights);
 
         String hornSound = vb == null ? null : vb.sound_Horn;
-        // 本家 sound_Announcement [[名前, 音], ...] の音側
+        // Legacy behavior.
         List<String> announcementSounds = new ArrayList<>();
         List<String> announcementNames = new ArrayList<>();
         if (vb != null && vb.sound_Announcement != null) {
@@ -393,7 +391,7 @@ public class VehiclePackLoader {
         announcementSounds = List.copyOf(announcementSounds);
         announcementNames = List.copyOf(announcementNames);
 
-        // ★本家のキーは綴りミスのまま accelerateion
+        // ★original key accelerateion
         float acceleration = isTrain ? trainCfg.accelerateion : 0.0F;
         boolean useVariableAcceleration = isTrain && trainCfg.useVariableAcceleration;
         boolean useVariableDeceleration = isTrain && trainCfg.useVariableDeceleration;
@@ -446,14 +444,14 @@ public class VehiclePackLoader {
             notDisplayCab,
             singleTrain
         );
-        // 登録済みの本家 cfg をそのまま保持する (旧 setLegacyConfig(JsonObject) の代替)。
+        // register original cfg keep ( setLegacyConfig(JsonObject) )
         definition.setModelConfig(cfg);
         definition.setServerScriptPath(cfg.serverScriptPath == null ? "" : cfg.serverScriptPath);
         definition.setGuiScriptPath(cfg.guiScriptPath == null ? "" : cfg.guiScriptPath);
         definition.setGuiTexture(cfg.guiTexture == null ? "" : cfg.guiTexture);
-        // 本家 KaizPatchX の customIconTexture。持ち物欄でのアイテムの絵を差し替える。
+        // Legacy behavior.
         definition.setCustomIconTexture(cfg.customIconTexture == null ? "" : cfg.customIconTexture);
-        // 本家 sound_Announcement の表示名 ([[名前, 音]] の名前側)
+        // Legacy behavior.
         definition.setAnnouncementNames(announcementNames);
         definition.setSlotPositions(slotPositions);
         definition.setJsonRunningSounds(
@@ -475,7 +473,7 @@ public class VehiclePackLoader {
         definition.setTypeSign(typeSignNames, typeSignTexture, typeSigns);
         definition.setSpeedProfile(notchAccelerations, decelerations,
                 useVariableAcceleration, useVariableDeceleration);
-        // 本家と同じ: 各ワーカーから直接登録する (順序整列はしない。VehicleRegistry が重複を畳む)
+        // Legacy behavior.
         synchronized (LOADED) {
             LOADED.add(definition);
         }
@@ -526,7 +524,7 @@ public class VehiclePackLoader {
         return List.of(values);
     }
 
-    /** 本家 ModelSource.textures String[][] → マテリアル名 → テクスチャデスクリプタ。 */
+    /** ModelSource.textures String[][] → material → texture */
     private static Map<String, String> encodeTextures(String[][] textures) {
         if (textures == null) {
             return Map.of();
@@ -543,7 +541,7 @@ public class VehiclePackLoader {
         return overrides;
     }
 
-    /** 本家 customButtons String[][] → [ボタン][状態名] のグリッド (空要素を除く)。 */
+    /** customButtons String[][] → [ ][state ] ( ) */
     private static List<List<String>> toCustomButtonOptions(jp.ngt.rtm.modelpack.cfg.VehicleBaseConfig vb) {
         if (vb == null || vb.customButtons == null) {
             return List.of();
@@ -584,7 +582,7 @@ public class VehiclePackLoader {
         return List.of();
     }
 
-    /** 本家 VehicleBaseConfig.Rollsign → RollsignDefinition。 */
+    /** VehicleBaseConfig.Rollsign → RollsignDefinition */
     private static List<VehicleDefinition.RollsignDefinition> toRollsigns(jp.ngt.rtm.modelpack.cfg.VehicleBaseConfig.Rollsign[] rollsigns) {
         if (rollsigns == null) {
             return List.of();
@@ -605,7 +603,7 @@ public class VehiclePackLoader {
         return values;
     }
 
-    /** 本家 VehicleBaseConfig.Light → LightDefinition。 */
+    /** VehicleBaseConfig.Light → LightDefinition */
     private static List<VehicleDefinition.LightDefinition> toLights(jp.ngt.rtm.modelpack.cfg.VehicleBaseConfig.Light[] lights) {
         if (lights == null) {
             return List.of();
@@ -627,9 +625,9 @@ public class VehiclePackLoader {
     }
 
     /**
-     * 本家 VehicleBaseConfig.door_left / door_right (VehicleParts[]) → DoorAnimationDefinition。
-     * 本家 BasicVehiclePartsRenderer.getParts と同じ読み取り。
-     * childParts を再帰で辿り、transform は全要素を並び順のまま保持する。
+     * original VehicleBaseConfig.door_left / door_right (VehicleParts[]) → DoorAnimationDefinition
+     * original BasicVehiclePartsRenderer.getParts sameread
+     * childParts transform keep
      */
     private static List<VehicleDefinition.DoorAnimationDefinition> toDoorAnimations(jp.ngt.rtm.modelpack.cfg.VehicleBaseConfig.VehicleParts[] partsArray) {
         if (partsArray == null) {
@@ -672,9 +670,9 @@ public class VehiclePackLoader {
         Vec3 pos = toVec3(door.pos);
         List<float[]> transforms = new ArrayList<>();
         if (door.transform != null) {
-            // 本家 VehicleParts.transform: 要素数 3 = 平行移動、4 = 回転。
-            // 長さをそのまま保持する — 4 要素を平行移動として読むと回転式のドアが
-            // 明後日の方向へ飛ぶ。
+            // Legacy behavior.
+            // length keep — 4 movement rotation
+            // rear direction
             for (float[] entry : door.transform) {
                 if (entry != null && (entry.length == 3 || entry.length == 4)) {
                     transforms.add(entry.clone());
@@ -685,7 +683,7 @@ public class VehiclePackLoader {
                 objects, pos, firstTranslation(transforms), transforms, children);
     }
 
-    /** 最初の平行移動 (ドア位置の推定用)。回転しかない部品は ZERO。 */
+    /** first movement ( position for) rotation ZERO */
     private static Vec3 firstTranslation(List<float[]> transforms) {
         for (float[] t : transforms) {
             if (t.length == 3) {
@@ -770,8 +768,8 @@ public class VehiclePackLoader {
     }
 
     /**
-     * 任意パスのスクリプト読込 (rendererPath / guiScriptPath / soundScriptPath 共通)。
-     * 解決規則 (パック内 → 前提パック横断索引) は rendererPath と同一。
+     * optionalpath script (rendererPath / guiScriptPath / soundScriptPath common)
+     * ( inner → front ) rendererPath
      */
     public static String readScriptContent(VehicleDefinition definition, String path) {
         if (definition == null || path == null || path.isBlank()) {
@@ -800,7 +798,7 @@ public class VehiclePackLoader {
                         }
                     }
                 }
-                // 自パックに無い: 前提/ベーススクリプトパックを横断して探す。
+                // : front / script
                 return readScriptFromGlobalIndex(scriptPath);
             }
             try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(Files.newInputStream(packPath))) {
@@ -816,15 +814,15 @@ public class VehiclePackLoader {
         } catch (Exception e) {
             LOGGER.warn("Failed to read vehicle script {} from pack {}", path, definition.getPackName(), e);
         }
-        // 自パックに無い / パック解決失敗: 前提・ベーススクリプトパックを横断して探す。
-        // (例: JRCT_Keiyo が車両を定義し、実体スクリプト scripts/Render_script_jre233_mi.js は
-        // 前提の JR-CommuterTrainPack 側にある、という分割構成。
+        // / failure: front script
+        // ( : JRCT_Keiyo vehicle script scripts/Render_script_jre233_mi.js
+        // front JR-CommuterTrainPack
         return readScriptFromGlobalIndex(scriptPath);
     }
 
     /**
-     * 車両スクリプトを全ロード済みパック横断の資産索引 (NGTFileLoader) から読む。
-     * rendererPath が前提/ベーススクリプトパックのファイルを指す分割構成のフォールバック。
+     * vehiclescript (NGTFileLoader) from
+     * rendererPath front / script file
      */
     private static String readScriptFromGlobalIndex(String scriptPath) {
         if (scriptPath == null || scriptPath.isBlank()) {

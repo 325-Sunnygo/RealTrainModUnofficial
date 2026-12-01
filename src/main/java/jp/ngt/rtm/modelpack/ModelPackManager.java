@@ -8,14 +8,14 @@ import jp.ngt.rtm.modelpack.modelset.ModelSetBase;
 import jp.ngt.rtm.modelpack.modelset.ModelSetTrain;
 import jp.ngt.rtm.modelpack.modelset.ModelSetVehicle;
 
-/** 本家 jp.ngt.rtm.modelpack.ModelPackManager のスクリプト互換… */
+/** jp.ngt.rtm.modelpack.ModelPackManager scriptcompatibility */
 public final class ModelPackManager {
     public static final ModelPackManager INSTANCE = new ModelPackManager();
 
     /**
-     * KaizPatchX 処理系: registerModelset(type, json) で json を Gson リフレクション
-     * (NGTJson.getObjectFromJson) により cfg クラスへ直接読み込み、cfg.init() 後に
-     * リフレクションで ModelSet を生成・登録する。
+     * KaizPatchX processing : registerModelset(type, json) json Gson
+     * (NGTJson.getObjectFromJson) by cfg class directlyload cfg.init() rear
+     * ModelSet generate register
      */
     private final java.util.Map<String, java.util.Map<String, ModelSetBase>> registeredModelSetMap =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -23,7 +23,7 @@ public final class ModelPackManager {
     private final java.util.Map<String, ModelSetBase> dummyMap = new java.util.concurrent.ConcurrentHashMap<>();
 
     static {
-        // 本家 CommonProxy/ClientProxy の registerType と同じ (RTMU が扱う車両系のみ)
+        // Legacy behavior.
         INSTANCE.registerType("ModelTrain", TrainConfig.class, ModelSetTrain.class);
         INSTANCE.registerType("ModelVehicle", VehicleConfig.class, ModelSetVehicle.class);
     }
@@ -35,7 +35,7 @@ public final class ModelPackManager {
         return new jp.ngt.mccompat.ResourceLocation(domain, path);
     }
 
-    /** 本家 getResource(String): "domain:path" を分割 (既定 dom… */
+    /** getResource(String): "domain:path" ( dom */
     public jp.ngt.mccompat.ResourceLocation getResource(String path) {
         String domain = "minecraft";
         if (path != null && path.contains(":")) {
@@ -46,7 +46,7 @@ public final class ModelPackManager {
         return getResource(domain, path);
     }
 
-    /** 本家は ResourceLocation を取る。 */
+    /** ResourceLocation */
     public String getScript(Object resource) {
         if (resource == null) {
             return null;
@@ -63,14 +63,14 @@ public final class ModelPackManager {
         return getScript(String.valueOf(resource));
     }
 
-    /** 本家 SC_INCLUDE: //include <path> を再帰展開する。 */
+    /** SC_INCLUDE: //include <path> decompress */
     private static final java.util.regex.Pattern SC_INCLUDE =
             java.util.regex.Pattern.compile("//include <(.+)>");
 
-    /** 本家 scriptCache: fileName → include 展開済みソース。 */
+    /** scriptCache: fileName → include decompress */
     private final java.util.Map<String, String> scriptCache = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** 本家 ModelPackManager.getScript(String) 完全移植。 */
+    /** ModelPackManager.getScript(String) */
     public String getScript(String path) {
         if (path == null) {
             return null;
@@ -78,7 +78,7 @@ public final class ModelPackManager {
         return this.loadScript(path);
     }
 
-    /** 本家 ModelPackManager.loadScript 完全移植 (include 再帰 +… */
+    /** ModelPackManager.loadScript (include + */
     private String loadScript(String fileName) {
         String cached = this.scriptCache.get(fileName);
         if (cached != null) {
@@ -89,7 +89,7 @@ public final class ModelPackManager {
         if (bytes == null) {
             return null;
         }
-        // 本家は indention=true で読む (改行保持)。
+        // Legacy behavior.
         String rawScript = jp.ngt.ngtlib.io.NGTText.decodeText(bytes)
                 .replaceAll("\r\n|[\n\r\u2028\u2029\u0085]", "\n");
         while (true) {
@@ -110,13 +110,13 @@ public final class ModelPackManager {
         return rawScript;
     }
 
-    /** キャッシュ破棄 (診断コマンド用)。 */
+    /** cachediscard ( for) */
     public void clearScriptCache() {
         this.scriptCache.clear();
     }
 
-    /** 本家 getModelSet(type, name)。 */
-    /* 本家 ModelPackManager と同じく、モデル定義ごとに ModelSet を 1 個だ… */
+    /** getModelSet(type, name) */
+    /* original ModelPackManager same model ModelSet 1 … */
     private final java.util.Map<String, jp.ngt.rtm.modelpack.modelset.ModelSetBase<?>> trainModelSets =
             new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.Map<String, jp.ngt.rtm.modelpack.modelset.ModelSetBase<?>> vehicleModelSets =
@@ -125,7 +125,7 @@ public final class ModelPackManager {
     private final java.util.Map<String, jp.ngt.rtm.modelpack.modelset.ModelSetBase<?>> scriptOnlyModelSets =
             new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** NPC / 設置物 / 機械など、ModelConfig を直接持たない定義用。 */
+    /** NPC / / etc. ModelConfig directly for */
     public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getScriptOnlyModelSet(
             String key, String name, String modelType, String serverScriptPath,
             String guiScriptPath, String guiTexture, String buttonTexture) {
@@ -152,7 +152,7 @@ public final class ModelPackManager {
         return previous != null ? previous : created;
     }
 
-    /** 定義を削除/再読み込みしたときに ModelSet を作り直す。 */
+    /** delete/ load ModelSet */
     public void forgetModelSet(String name) {
         if (name == null) {
             return;
@@ -175,43 +175,30 @@ public final class ModelPackManager {
         if (name == null || name.isEmpty()) {
             return new jp.ngt.rtm.modelpack.modelset.ModelSetTrain();
         }
-        jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> cached = this.trainModelSets.get(name);
-        if (cached != null) {
-            return cached;
+        jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> existing = this.trainModelSets.get(name);
+        if (existing != null) {
+            return existing;
         }
         com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition def =
                 com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(name);
         if (def == null) {
-            def = com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getAll().stream()
-                    .filter(candidate -> candidate.getDisplayName().equals(name))
-                    .findFirst().orElse(null);
+            throw new ModelPackException("Train model not found", name);
         }
+        jp.ngt.rtm.modelpack.cfg.TrainConfig tc = def.getTrainConfig();
+        jp.ngt.rtm.modelpack.cfg.VehicleConfig vc = def.getVehicleConfig();
         jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> created;
-        if (def == null) {
-            created = new jp.ngt.rtm.modelpack.modelset.ModelSetTrain();
-        } else {
-            jp.ngt.rtm.modelpack.cfg.TrainConfig cfg =
-                    jp.ngt.rtm.modelpack.cfg.TrainConfigAdapter.get(def.getId());
-            if (cfg.serverScriptPath == null || cfg.serverScriptPath.isBlank()) {
-                cfg.serverScriptPath = def.getServerScriptPath();
+        try {
+            if (tc != null) {
+                created = new jp.ngt.rtm.modelpack.modelset.ModelSetTrain(tc);
+            } else if (vc != null) {
+                created = new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle(vc);
+            } else {
+                throw new ModelPackException("Train config not found", name);
             }
-            if (cfg.soundScriptPath == null || cfg.soundScriptPath.isBlank()) {
-                cfg.soundScriptPath = def.getSoundScriptPath();
-            }
-            if (cfg.getModel() != null
-                    && (cfg.getModel().rendererPath == null || cfg.getModel().rendererPath.isBlank())) {
-                cfg.getModel().rendererPath = def.getScriptPath();
-            }
-            try {
-                created = net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT
-                        ? new jp.ngt.rtm.modelpack.modelset.ModelSetTrainClient(cfg)
-                        : new jp.ngt.rtm.modelpack.modelset.ModelSetTrain(cfg);
-            } catch (Throwable t) {
-                // 1 両の壊れたスクリプトでサーバーの tick を落とさない。
-                com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.error(
-                        "[RTMU] train model set load failed: {}", def.getId(), t);
-                created = new jp.ngt.rtm.modelpack.modelset.ModelSetTrain();
-            }
+        } catch (ModelPackException e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new ModelPackException("Failed to construct train model", name, t);
         }
         jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> previous = this.trainModelSets.putIfAbsent(name, created);
         return previous != null ? previous : created;
@@ -221,45 +208,37 @@ public final class ModelPackManager {
         if (name == null || name.isEmpty()) {
             return new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle();
         }
-        jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> cached = this.vehicleModelSets.get(name);
-        if (cached != null) {
-            return cached;
+        jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> existing = this.vehicleModelSets.get(name);
+        if (existing != null) {
+            return existing;
         }
         com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition def =
                 com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(name);
         if (def == null) {
-            def = com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getAll().stream()
-                    .filter(candidate -> candidate.getDisplayName().equals(name))
-                    .findFirst().orElse(null);
+            throw new ModelPackException("Vehicle model not found", name);
         }
+        jp.ngt.rtm.modelpack.cfg.VehicleConfig vc = def.getVehicleConfig();
+        jp.ngt.rtm.modelpack.cfg.TrainConfig tc = def.getTrainConfig();
         jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> created;
-        if (def == null) {
-            created = new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle();
-        } else {
-            jp.ngt.rtm.modelpack.cfg.VehicleConfig cfg =
-                    jp.ngt.rtm.modelpack.cfg.VehicleConfigAdapter.get(def);
-            if (cfg.serverScriptPath == null || cfg.serverScriptPath.isBlank()) {
-                cfg.serverScriptPath = def.getServerScriptPath();
+        try {
+            if (tc != null) {
+                created = new jp.ngt.rtm.modelpack.modelset.ModelSetTrain(tc);
+            } else if (vc != null) {
+                created = new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle(vc);
+            } else {
+                throw new ModelPackException("Vehicle config not found", name);
             }
-            if (cfg.soundScriptPath == null || cfg.soundScriptPath.isBlank()) {
-                cfg.soundScriptPath = def.getSoundScriptPath();
-            }
-            try {
-                created = net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT
-                        ? new jp.ngt.rtm.modelpack.modelset.ModelSetVehicleClient(cfg)
-                        : new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle(cfg);
-            } catch (Throwable t) {
-                com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.error(
-                        "[RTMU] vehicle model set load failed: {}", def.getId(), t);
-                created = new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle();
-            }
+        } catch (ModelPackException e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new ModelPackException("Failed to construct vehicle model", name, t);
         }
         jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> previous = this.vehicleModelSets.putIfAbsent(name, created);
         return previous != null ? previous : created;
     }
 
     public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getModelSet(String type, String name) {
-        // KaizPatchX 処理系で登録済みなら登録済み ModelSet を優先して返す
+        // KaizPatchX processing register register ModelSet return
         java.util.Map<String, ModelSetBase> registered = this.registeredModelSetMap.get(type);
         if (registered != null && name != null) {
             ModelSetBase set = registered.get(name);
@@ -283,7 +262,7 @@ public final class ModelPackManager {
         return new ModelSetShim(def);
     }
 
-    /** getModelSet の戻り値: getConfig.wirePos (double[3]) と… */
+    /** getModelSet return value: getConfig.wirePos (double[3]) … */
     public static final class ModelSetShim extends jp.ngt.rtm.modelpack.modelset.ModelSetBase<ConfigShim> {
         private final ConfigShim config;
         private final boolean missing;
@@ -301,7 +280,7 @@ public final class ModelPackManager {
     }
 
     public static final class ConfigShim {
-        /** 本家 ConnectorConfig.wirePos ([x,y,z])。 */
+        /** ConnectorConfig.wirePos ([x,y,z]) */
         public final double[] wirePos;
         private final String name;
 
@@ -320,12 +299,12 @@ public final class ModelPackManager {
         }
     }
 
-    /** 本家getType: 型キー(そのまま返す)。 */
+    /** originalgetType: key( return) */
     public String getType(String type) {
         return type;
     }
 
-    /** 本家getModelList: 登録済み (文字列型キー) / 未対応=空。 */
+    /** originalgetModelList: register (string key) / support= */
     public java.util.List<Object> getModelList(Object type) {
         if (type instanceof String s && this.typeMap.containsKey(s)) {
             return new java.util.ArrayList<>(this.getModelList(s));
@@ -333,7 +312,7 @@ public final class ModelPackManager {
         return new java.util.ArrayList<>();
     }
 
-    /** 本家getModelFile: モデルグラフを返す(無ければ空)。 */
+    /** originalgetModelFile: model return( ) */
     public jp.ngt.ngtlib.renderer.model.PolygonModel getModelFile(String key) {
         try {
             byte[] bytes = jp.ngt.ngtlib.io.NGTFileLoader.findAsset(key);
@@ -348,26 +327,26 @@ public final class ModelPackManager {
         return new jp.ngt.ngtlib.renderer.model.PolygonModel();
     }
 
-    /** 本家loadModel。 */
+    /** originalloadModel */
     public jp.ngt.ngtlib.renderer.model.PolygonModel loadModel(String modelName, int drawMode, boolean addModelMap, Object cfg) {
         return getModelFile(modelName);
     }
 
-    /** 本家registerType(Object): スクリプト互換 no-op。 */
+    /** originalregisterType(Object): scriptcompatibility no-op */
     public void registerType(String type, Object cfg, Object set) {
     }
 
-    /** 本家addModelSetName: no-op。 */
+    /** originaladdModelSetName: no-op */
     public void addModelSetName(int count, String type, String name) {
     }
 
-    /** 本家registerModelset(Object...): スクリプト互換 no-op。 */
+    /** originalregisterModelset(Object...): scriptcompatibility no-op */
     public void registerModelset(Object... args) {
     }
 
-    // ---- KaizPatchX 処理系 (registerType / registerModelset / getModelList) ----
+    // ---- KaizPatchX processing (registerType / registerModelset / getModelList) ----
 
-    /** ModelSetのタイプを登録 (本家 registerType と同一処理)。 */
+    /** ModelSet register ( registerType processing) */
     public void registerType(String type, Class<? extends ModelConfig> cfg, Class<? extends ModelSetBase> set) {
         TypeEntry entry = new TypeEntry(cfg, set);
         this.typeMap.put(type, entry);
@@ -376,7 +355,7 @@ public final class ModelPackManager {
         this.dummyMap.put(type, dummy);
     }
 
-    /** jsonからモデルを登録 (本家 registerModelset と同一処理)。@return モデル名 */
+    /** json frommodel register ( registerModelset processing) @return model */
     public String registerModelset(String type, String json) {
         return this.registerModelset(type, json, null);
     }
@@ -410,7 +389,7 @@ public final class ModelPackManager {
         }
     }
 
-    /** 本家 getModelList(String): 登録済み ModelSet の名前順リスト。 */
+    /** getModelList(String): register ModelSet name */
     public java.util.List<ModelSetBase> getModelList(String type) {
         java.util.Map<String, ModelSetBase> map = this.registeredModelSetMap.get(type);
         java.util.List<ModelSetBase> list = new java.util.ArrayList<>();
@@ -431,11 +410,11 @@ public final class ModelPackManager {
         }
     }
 
-    /** 本家sendModelSetsToClient: no-op。 */
+    /** originalsendModelSetsToClient: no-op */
     public void sendModelSetsToClient(Object... args) {
     }
 
-    /** 本家setModelFile: no-op。 */
+    /** originalsetModelFile: no-op */
     public void setModelFile(Object... args) {
     }
 

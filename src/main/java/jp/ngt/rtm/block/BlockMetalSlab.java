@@ -16,10 +16,10 @@ import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** 鋼材 (薄板)。本家 jp.ngt.rtm.block.BlockMetalSlab の移植。 */
+/** ( ) jp.ngt.rtm.block.BlockMetalSlab */
 public class BlockMetalSlab extends Block {
     public static final MapCodec<BlockMetalSlab> CODEC = simpleCodec(p -> new BlockMetalSlab());
-    /** 本家のメタ。0 = 冷えている。 */
+    /** 0 = */
     public static final IntegerProperty TEMPERATURE = IntegerProperty.create("temperature", 0, 15);
 
     private static final VoxelShape SHAPE = box(0.0D, 0.0D, 0.0D, 16.0D, 1.0D, 16.0D);

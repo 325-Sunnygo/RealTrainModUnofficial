@@ -1,6 +1,6 @@
 package jp.ngt.mccompat;
 
-/** パックスクリプト互換: 1.7.10 の net.minecraft.util.ResourceL… */
+/** scriptcompatibility: 1.7.10 net.minecraft.util.ResourceL… */
 public class ResourceLocation {
     private final String domain;
     private final String path;
@@ -39,7 +39,7 @@ public class ResourceLocation {
         return this.path;
     }
 
-    /** 実 ResourceLocation へ (バニラ形式に正規化できない文字はサニタイズ)。 */
+    /** ResourceLocation ( ) */
     public net.minecraft.resources.ResourceLocation toReal() {
         String d = this.domain.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_.\\-]", "_");
         String p = this.path.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_.\\-/]", "_");

@@ -14,7 +14,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** 貨物のモデル選択をサーバーへ送る。 */
+/** model server */
 public record CargoModelPayload(int entityId, boolean offHand, String modelId) implements CustomPacketPayload {
 
     public static final Type<CargoModelPayload> TYPE = new Type<>(

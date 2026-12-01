@@ -1,6 +1,6 @@
 package jp.ngt.rtm.render;
 
-/** 本家 jp.ngt.rtm.render.OrnamentPartsRenderer の移植。 */
+/** jp.ngt.rtm.render.OrnamentPartsRenderer */
 public class OrnamentPartsRenderer extends TileEntityPartsRenderer {
 
     public OrnamentPartsRenderer(String... par1) {

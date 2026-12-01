@@ -9,37 +9,37 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 
-// このクラスは専用サーバーではロードされません。
+// class dedicatedserver
 @Mod(value = RealTrainModUnofficial.MODID, dist = Dist.CLIENT)
-// EventBusSubscriber を使用すると、@SubscribeEvent でアノテーショ…
+// EventBusSubscriber use @SubscribeEvent …
 @EventBusSubscriber(modid = RealTrainModUnofficial.MODID, value = Dist.CLIENT)
 public class RealTrainModUnofficialClient {
     public RealTrainModUnofficialClient(ModContainer container) {
-        // RTM.cfg のゲーム内編集画面は登録しない (ファイルを直接編集する)。
+        // RTM.cfg inner register (file directly )
     }
 
     @SubscribeEvent
     static void onClientSetup(FMLClientSetupEvent event) {
-        // クライアントのセットアップ・コード
+        // client set
         com.portofino.realtrainmodunofficial.script.TrainScriptSystem.getInstance().initialize();
         com.portofino.realtrainmodunofficial.client.SodiumCompat.report();
-        // KaizPatchX 処理系 (ModelPackManager) によるモデルパック読込へ移行済み
+        // KaizPatchX processing (ModelPackManager) due tomodel
         jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.clearModelSetCache();
         com.portofino.realtrainmodunofficial.vehicle.VehiclePackLoader.reload();
         PackRequirementWarnings.refresh();
         com.portofino.realtrainmodunofficial.client.VehicleVisualSettings.load();
-        // オンライン連携 (GitHub アップデート確認)。バックグラウンドで実行。
+        // (GitHub check) execute
         com.portofino.realtrainmodunofficial.online.RtmuOnlineServices.init();
-        // RTMU 設定 (自動カント/自動高さ) をファイルから読み込む。
+        // RTMU set ( / height) file from
     }
 
-    /** ワールド入室時に RTMU 設定をサーバーへ同期 (敷設時・乗客上限でサーバーが参照するため)。 */
+    /** world RTMU set server sync ( up server reference ) */
     @SubscribeEvent
     static void onLoggingIn(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingIn event) {
         com.portofino.realtrainmodunofficial.client.ServerPackClient.begin();
     }
 
-    /** ワールドを抜けたら看板まわりのキャッシュを捨てる。 */
+    /** world cache */
     @SubscribeEvent
     static void onLoggingOut(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
         com.portofino.realtrainmodunofficial.client.ServerPackClient.end();

@@ -40,7 +40,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** 本家式の車両スクリプト描画 (Phase 3 車両編)。 */
+/** vehiclescriptrendering (Phase 3 vehicle ) */
 public final class VehicleScriptRenderers {
 
     private static final String PRELUDE = com.portofino.realtrainmodunofficial.script.PackScriptSource.PRELUDE;
@@ -72,7 +72,7 @@ public final class VehicleScriptRenderers {
         return result == INVALID ? null : result;
     }
 
-    /** 本家と同じく同期読み込み。非同期コンパイルは行わない。 */
+    /** same syncload asynccompile */
     public static boolean isLoading(VehicleDefinition def) {
         return false;
     }
@@ -83,7 +83,7 @@ public final class VehicleScriptRenderers {
             if (source == null || source.isBlank()) {
                 throw new IllegalArgumentException("Vehicle script not readable: " + def.getScriptPath());
             }
-            // KaizPatchX ModelObject: スクリプトをそのまま評価し、renderClass…
+            // KaizPatchX ModelObject: script evaluate renderClass…
             String expanded = com.portofino.realtrainmodunofficial.script.PackScriptSource.prepare(source, def.getScriptPath());
             ScriptEngine se = ScriptUtil.doScript(PRELUDE + expanded, def.getScriptPath());
             Object rcName = se.get("renderClass");
@@ -116,10 +116,10 @@ public final class VehicleScriptRenderers {
         }
     }
 
-    /** 描画中の車両モデルの素テクスチャパス集合 (小文字正規化)。 */
+    /** rendering vehiclemodel texturepath ( ) */
     private static java.util.Set<String> activeDefaultTexPaths = java.util.Set.of();
 
-    // ---- 車両の半透明パス (本家 Forge 描画パス 1) の遅延描画 ---- ★本家 Re…
+    // ---- vehicle translucentpath (original Forge renderingpath 1) delayrendering ---- ★original Re…
     private record DeferredTranslucent(GLRecorder rec, org.joml.Matrix4f pose, org.joml.Matrix3f normal,
                                        org.joml.Matrix4f modelViewAtCapture,
                                        int packedLight, int packedOverlay,
@@ -130,7 +130,7 @@ public final class VehicleScriptRenderers {
 
     private static final java.util.List<DeferredTranslucent> TRANSLUCENT_QUEUE = new java.util.ArrayList<>();
 
-    /** ワールド描画中か。モデル選択画面のプレビューなどワールド描画の外で Scripted.render… */
+    /** worldrendering model etc.worldrendering outer Scripted.render… */
     private static boolean levelRenderActive;
 
     private record BakedAlpha(Matrix4f modelView, PoseStack pose,
@@ -153,7 +153,7 @@ public final class VehicleScriptRenderers {
         return true;
     }
 
-    /** ワールド描画の開始 (RailDrawQueue が早い段階のフックで呼ぶ)。 */
+    /** worldrendering start (RailDrawQueue call) */
     static void beginLevelRender() {
         levelRenderActive = true;
     }
@@ -165,7 +165,7 @@ public final class VehicleScriptRenderers {
         if (!levelRenderActive) {
             return false;
         }
-        // ★シェーダーパック使用中は後回しにしない (設定ではなく自動)。
+        // ★ in use rear (set )
         if (com.portofino.realtrainmodunofficial.client.ShaderCompat.active()) {
             return false;
         }
@@ -174,7 +174,7 @@ public final class VehicleScriptRenderers {
             rec,
             new org.joml.Matrix4f(pose.pose()),
             new org.joml.Matrix3f(pose.normal()),
-            // 積んだ時点のグローバル行列。再生時に違っていたら差を打ち消す (下の flush 参照)。
+            // play (down flush reference)
             new org.joml.Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()),
             packedLight, packedOverlay, model, graph,
             excluded == null ? null : java.util.Set.copyOf(excluded),
@@ -183,7 +183,7 @@ public final class VehicleScriptRenderers {
         return true;
     }
 
-    /** 積んでおいた車両の半透明パスを描く。RailDrawQueue がレールを描き終えた直後に呼ぶ。 */
+    /** vehicle translucentpath RailDrawQueue rail rear call */
     static void flushDeferredTranslucent() {
         levelRenderActive = false;
         if (TRANSLUCENT_QUEUE.isEmpty() && BAKED_ALPHA_QUEUE.isEmpty()) {
@@ -213,7 +213,7 @@ public final class VehicleScriptRenderers {
                 }
             }
             for (DeferredTranslucent d : TRANSLUCENT_QUEUE) {
-                // ★積んだ時点と再生時でグローバルの ModelView が違うと、その差だけ位置がずれる。
+                // ★ play ModelView position
                 org.joml.Matrix4f mvNow = new org.joml.Matrix4f(
                     com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix());
                 org.joml.Matrix4f corrected = new org.joml.Matrix4f(d.pose());
@@ -246,7 +246,7 @@ public final class VehicleScriptRenderers {
         }
     }
 
-    /** bind の元パスがモデルの素テクスチャなら true (=上書き解除)。 */
+    /** bind path model texture true (=up unregister) */
     static boolean isDefaultTexturePath(String rawPath) {
         return rawPath != null && activeDefaultTexPaths.contains(rawPath);
     }
@@ -262,7 +262,7 @@ public final class VehicleScriptRenderers {
 
     private static ModelObject buildModelObject(VehicleDefinition def) {
         ModelObject mo = new ModelObject(new TextureSet[0]);
-        // 車体モデルグラフ (CustomAnimator の setFacesFromParts 等が面を…
+        // model (CustomAnimator setFacesFromParts …
         try {
             String modelFile = def.getModelFile();
             if (modelFile != null && !modelFile.isBlank()) {
@@ -287,20 +287,20 @@ public final class VehicleScriptRenderers {
         private final VehiclePartsRenderer renderer;
         private final ScriptEngine engine;
         private final ModelObject modelObject;
-        /** ログ用の車両 ID。どの車両のスクリプトが落ちたか判らないと追えない。 */
+        /** log for vehicle ID vehicle script */
         private final String defId;
-        /** 既にログした失敗メッセージ。失敗の種類ごとに 1 回出す (車両ごと 1 回ではない)。 */
+        /** alreadylog failure failure type 1 (vehicle 1 ) */
         private final java.util.Set<String> loggedFailures = new java.util.HashSet<>();
 
-        // --- スクリプト描画結果のキャッシュ -----------------------------…
+        // --- scriptrenderingresult cache -----------------------------…
         private volatile int[] overlayMatIds;
 
-        /** 1 パスぶんの記録 (通常パス or 発光パス or マテリアル別オーバーレイ)。 */
+        /** 1 path ( path or emissivepath or material ) */
         private static final class CachedPass {
             final GLRecorder rec;
             final int pass;
             final Set<String> excluded;
-            // 非 null = マテリアル別 tessellator オーバーレイ (方向幕等)。
+            // null = material tessellator (direction )
             final ResourceLocation overlayTexture;
             CachedPass(GLRecorder rec, int pass, Set<String> excluded) {
                 this(rec, pass, excluded, null);
@@ -313,10 +313,10 @@ public final class VehicleScriptRenderers {
             }
         }
 
-        /** このモデルの素テクスチャパス集合 (小文字正規化)。復帰bindの判定に使う。 */
+        /** model texturepath ( ) bind check */
         private final java.util.Set<String> defaultTexPaths = new java.util.HashSet<>();
 
-        // ★以前あった「車両をまたいで使い回す記録の置き場」は撤去した。
+        // ★ front vehicle
 
         Scripted(VehiclePartsRenderer renderer, ScriptEngine engine, ModelObject modelObject, String defId) {
             this.defId = defId;
@@ -338,11 +338,11 @@ public final class VehicleScriptRenderers {
             }
         }
 
-        /** 毎フレーム: スクリプト render を記録して再生する。 */
+        /** every frame: script render play */
         public boolean render(Object entity, float partialTick, PoseStack poseStack,
                               MultiBufferSource buffer, int packedLight, int packedOverlay,
                               MqoModelLoader.MqoModel bodyModel) {
-            // ガラス (半透明) を遅延バッファへ回す判定用に、描画中の車両を記録する。
+            // (translucent) delaybuffer for detection rendering vehicle
             com.portofino.realtrainmodunofficial.client.DeferredTranslucentRenderer.setCurrentVehicle(entity);
             activeDefaultTexPaths = this.defaultTexPaths;
             try {
@@ -356,7 +356,7 @@ public final class VehicleScriptRenderers {
         private boolean renderDispatch(Object entity, float partialTick, PoseStack poseStack,
                               MultiBufferSource buffer, int packedLight, int packedOverlay,
                               MqoModelLoader.MqoModel bodyModel) {
-            // ★スクリプトの実行回数は RTMU では制御しない (スクリプト任せ)。
+            // ★script execute count RTMU (script )
             return LocalSpaceBatch.run(poseStack, buffer,
                     (localPose, localBuffer) -> renderReal(entity, partialTick, localPose,
                             localBuffer, packedLight, packedOverlay, bodyModel, null));
@@ -402,7 +402,7 @@ public final class VehicleScriptRenderers {
             return p.equals(q);
         }
 
-        /** スクリプト描画の実処理 (本家 RenderVehicleBase.doRender と同じ)。 */
+        /** scriptrendering processing ( RenderVehicleBase.doRender same) */
         private boolean renderReal(Object entity, float partialTick, PoseStack poseStack,
                                    MultiBufferSource buffer, int packedLight, int packedOverlay,
                                    MqoModelLoader.MqoModel bodyModel, List<CachedPass> sink) {
@@ -418,25 +418,25 @@ public final class VehicleScriptRenderers {
         private boolean renderRealWithSelection(Object entity, float partialTick, PoseStack poseStack,
                                    MultiBufferSource buffer, int packedLight, int packedOverlay,
                                    MqoModelLoader.MqoModel bodyModel, List<CachedPass> sink) {
-            // ActionParts 対話用: モデルローカル→カメラの行列を記録する (本家 PICK パスの…
+            // ActionParts for: model → (original PICK path …
             com.portofino.realtrainmodunofficial.client.ActionPartsPicker.record(entity,
                 new org.joml.Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix())
                     .mul(poseStack.last().pose()),
                 this.renderer);
-            // 本家 RenderVehicleBase.doRender: 通常描画 (RenderPass.N…
+            // Legacy behavior.
             GLRecorder normal = record(entity, RenderPass.NORMAL.id, partialTick);
-            // ★ isEmpty ではなく hasGeometry で判定する。
+            // ★ isEmpty hasGeometry check
             if (normal == null || !normal.hasGeometry()) {
                 return false;
             }
             PolygonModel graph = this.modelObject != null ? this.modelObject.model : null;
-            // 本家 ResourceState.exclusionParts: スクリプトが描画から外したパーツ…
+            // Legacy behavior.
             java.util.Set<String> excluded = exclusionPartsOf(entity);
-            // ★発光パス (RenderPass.LIGHT) を先に記録する。
+            // ★emissivepath (RenderPass.LIGHT)
             GLRecorder preLight0 = recordLight0IfNeeded(entity, partialTick, bodyModel);
             java.util.Set<String> coveredGroups = groupsDrawnBy(preLight0);
             MqoModelLoader.setLightCoveredGroups(coveredGroups);
-            // ★焼き込み (VBO キャッシュ) はしない。本家 1.7.10 も車両は毎フレーム投げ直している。
+            // ★ (VBO cache) original 1.7.10 vehicle every frame
             boolean pick = com.portofino.realtrainmodunofficial.client.ActionPartsPicker
                 .shouldCapture(entity, this.renderer);
             if (pick) {
@@ -449,29 +449,29 @@ public final class VehicleScriptRenderers {
                 MqoModelLoader.setLightCoveredGroups(null);
             }
             if (pick) {
-                // 描いた色を画面中央ピクセルから読み、当たっているパーツ ID を確定する。
+                // color center from ID
                 int pickedId = com.portofino.realtrainmodunofficial.client.render.ActionPartsPickBuffer.finish();
                 com.portofino.realtrainmodunofficial.client.ActionPartsPicker.setHoveredId(entity, pickedId);
             }
             if (sink != null) {
-                // excluded はエンティティ内部のライブ集合なので、キャッシュにはスナップショットを残す。
+                // excluded entityinternal cache
                 sink.add(new CachedPass(normal, RenderPass.NORMAL.id, excluded == null ? null : Set.copyOf(excluded)));
             }
-            // 軽量化「遠方車両のライト・方向幕を省略」: 車体 (上の NORMAL パス) は描いたので、 追…
+            // lightweight optimization vehicle direction : (up NORMAL path) …
             renderMaterialOverlays(entity, partialTick, poseStack, buffer, packedLight, packedOverlay,
                     bodyModel, sink, RenderPass.NORMAL.id);
-            // ★発光パス (2-4) は半透明パス (1=窓) より先に描く。
+            // ★emissivepath (2-4) translucentpath (1= )
             flushBatch(buffer);
             renderBodyLight(entity, partialTick, poseStack, buffer, packedLight, packedOverlay,
                     bodyModel, graph, sink, preLight0);
             flushBatch(buffer);
-            // ★半透明パス (TRANSPARENT=1)。
+            // ★translucentpath (TRANSPARENT=1)
             GLRecorder transparent = record(entity, RenderPass.TRANSPARENT.id, partialTick, true);
             if (transparent != null && transparent.hasGeometry()) {
-                // ★ここでは描かず、レールを描き終えたあとへ回す (本家 Forge 描画パス 1 と同じ位置)。
+                // ★ rail (original Forge renderingpath 1 sameposition)
                 if (!enqueueTranslucent(transparent, poseStack, packedLight, packedOverlay, bodyModel, graph,
                         excluded, entity, this.defaultTexPaths)) {
-                    // ワールド描画の外 (モデル選択画面のプレビュー等) は従来どおりその場で描く。
+                    // worldrendering outer (model )
                     replay(transparent, poseStack, buffer, packedLight, packedOverlay, bodyModel, graph,
                             RenderPass.TRANSPARENT.id, excluded);
                 }
@@ -483,8 +483,8 @@ public final class VehicleScriptRenderers {
             return true;
         }
 
-        /** 本家の即時描画と同じ順序にするため、パスの区切りでバッファを吐き出す。 */
-        /** 車両描画の途中で BufferSource.endBatch を呼ぶと、 そのフレームでバッファに… */
+        /** rendering sameorder path buffer */
+        /** vehiclerendering BufferSource.endBatch call frame buffer … */
         private static final boolean FLUSH_BETWEEN_PASSES = true;
 
         private static void flushBatch(MultiBufferSource buffer) {
@@ -496,7 +496,7 @@ public final class VehicleScriptRenderers {
             }
         }
 
-        /** 発光パス (i==0 = RenderPass.LIGHT) を先行記録する。 */
+        /** emissivepath (i==0 = RenderPass.LIGHT) */
         private GLRecorder recordLight0IfNeeded(Object entity, float partialTick,
                                                 MqoModelLoader.MqoModel bodyModel) {
             if (bodyModel == null) {
@@ -509,7 +509,7 @@ public final class VehicleScriptRenderers {
                 return null;
             }
             int mode = train.getTrainStateData(TrainState.TrainStateType.State_Light.id);
-            // 本家 RenderVehicleBase.renderBodyLight の i==0: doRe…
+            // Legacy behavior.
             if (mode != 0 && mode != 1) {
                 return null;
             }
@@ -523,7 +523,7 @@ public final class VehicleScriptRenderers {
             return rec;
         }
 
-        /** 記録の中で実際に描画されたグループ名 (正規化済み)。 */
+        /** rendering group ( ) */
         private static java.util.Set<String> groupsDrawnBy(GLRecorder rec) {
             if (rec == null) {
                 return null;
@@ -550,7 +550,7 @@ public final class VehicleScriptRenderers {
             return null;
         }
 
-        /** 本家 RenderVehicleBase.renderBodyLight の忠実移植。 */
+        /** RenderVehicleBase.renderBodyLight */
         private void renderBodyLight(Object entity, float partialTick, PoseStack poseStack,
                                      MultiBufferSource buffer, int packedLight, int packedOverlay,
                                      MqoModelLoader.MqoModel bodyModel, PolygonModel graph, List<CachedPass> sink,
@@ -558,7 +558,7 @@ public final class VehicleScriptRenderers {
             if (!(entity instanceof EntityTrainBase train)) {
                 return;
             }
-            // ★本家 renderVehicleMain は `if (modelSet.modelObj.li…
+            // ★original renderVehicleMain `if (modelSet.modelObj.li…
             if (bodyModel == null || !(bodyModel.hasLightOption() || bodyModel.hasEmissiveBatches())) {
                 return;
             }
@@ -566,7 +566,7 @@ public final class VehicleScriptRenderers {
             int mode = train.getTrainStateData(TrainState.TrainStateType.State_Light.id);
             boolean frontEmpty = train.getConnectedTrain(dir) == null;
             boolean backEmpty = train.getConnectedTrain(1 - dir) == null;
-            // 本家 renderBodyLight の doRender。
+            // Legacy behavior.
             jp.ngt.rtm.modelpack.cfg.TrainConfig cfg = train.getConfig();
             boolean single = cfg != null && cfg.isSingleTrain && frontEmpty && backEmpty;
 
@@ -582,25 +582,25 @@ public final class VehicleScriptRenderers {
                     continue;
                 }
                 int pass = RenderPass.LIGHT.id + i;
-                // i==0 は NORMAL より前に記録済み。二重にスクリプトを走らせない。
+                // i==0 NORMAL front script
                 GLRecorder rec = (i == 0 && preLight0 != null) ? preLight0 : record(entity, pass, partialTick);
-                // スクリプトが発光パスの途中で落ちても、そこまでに描いたライトは活かす。
+                // script emissivepath to
                 if (rec == null || !rec.hasGeometry()) {
                     continue;
                 }
-                // 発光パスも本体と同じ経路で描く。本家の pass0 → 発光 → 半透明 の順序は flushBa…
+                // emissivepath same original pass0 → emissive → translucent order flushBa…
                 replay(rec, poseStack, buffer, packedLight, packedOverlay, bodyModel, graph, pass);
                 if (sink != null) {
                     sink.add(new CachedPass(rec, pass, null));
                 }
-                // ★本家 renderWithTexture と同じく、ライトパスでもマテリアル別に
-                // スクリプトを呼ぶ (MatId ゲートがライトパスでも機能する)。
+                // ★original renderWithTexture same path material
+                // script call (MatId path feature )
                 renderMaterialOverlays(entity, partialTick, poseStack, buffer, packedLight, packedOverlay,
                         bodyModel, sink, pass);
             }
         }
 
-        /** 完全に静止した車両か? = 速度0 かつ ドア/パンタが端点 (アニメ中でない)。 */
+        /** vehicle ? = speed0 / ( ) */
         private static boolean isFullyStatic(Object entity) {
             if (!(entity instanceof EntityTrainBase train)) {
                 return false;
@@ -624,7 +624,7 @@ public final class VehicleScriptRenderers {
         }
 
 
-        /** 描画結果を左右する車両状態のシグネチャ。これが変わったら即座に描き直す。 */
+        /** renderingresult leftright vehiclestate */
         private long signature(Object entity) {
             EntityTrainBase train = (EntityTrainBase) entity;
             long h = 1125899906842597L;
@@ -647,25 +647,25 @@ public final class VehicleScriptRenderers {
             return h;
         }
 
-        /** スクリプトの render(entity, pass, partialTick) を 1 パスぶん… */
+        /** script render(entity, pass, partialTick) 1 path … */
 
         // -------------------------------------------------…
 
-        /** 1 tick を何分割まで記録し直すか。 車両の描画は毎フレーム Nashorn の render… */
+        /** 1 tick to vehicle rendering every frame Nashorn render… */
         private static final int RECORD_QUANTA_PER_TICK = 4;
 
-        /** 1 スロット = ある (パス, マテリアル) の記録と、それを録った時刻。 */
+        /** 1 = (path, material) */
         private static final class RecordSlot {
             GLRecorder rec;
             long quantum = Long.MIN_VALUE;
             boolean failed;
         }
 
-        /** エンティティごとの記録。弱参照なので、車両が消えれば一緒に消える。 */
+        /** entity reference vehicle */
         private final java.util.WeakHashMap<Object, java.util.Map<Integer, RecordSlot>> recordCache =
             new java.util.WeakHashMap<>();
 
-        /** いまの「記録時刻」。tick とフレーム内位置をまとめて量子化した値。 */
+        /** tick frameinnerposition value */
         private static long recordQuantum(Object entity, float partialTick) {
             long gameTime;
             if (entity instanceof net.minecraft.world.entity.Entity e && e.level() != null) {
@@ -681,10 +681,10 @@ public final class VehicleScriptRenderers {
             return gameTime * RECORD_QUANTA_PER_TICK + (long) (clamped * RECORD_QUANTA_PER_TICK);
         }
 
-        /** 記録を取り直すか、前のものを使い回すかを決める。 */
+        /** front */
         private GLRecorder recordCached(Object entity, int pass, int matId, float partialTick) {
             long quantum = recordQuantum(entity, partialTick);
-            // エンティティが無い (モデル選択画面のプレビュー等) / 時刻が取れない場合は 使い回さない。
+            // entity (model ) / then
             if (entity == null || quantum == Long.MIN_VALUE) {
                 return recordFresh(entity, pass, matId, partialTick, new GLRecorder());
             }
@@ -693,7 +693,7 @@ public final class VehicleScriptRenderers {
             int key = (pass << 16) | (matId & 0xFFFF);
             RecordSlot slot = perPass.computeIfAbsent(key, k -> new RecordSlot());
             if (slot.quantum == quantum) {
-                // 同じ量子の中: 何度呼ばれても結果は同じなので録り直さない
+                // same : result same
                 return slot.failed ? null : slot.rec;
             }
             if (slot.rec == null) {
@@ -705,7 +705,7 @@ public final class VehicleScriptRenderers {
             return result;
         }
 
-        /** 実際にスクリプトを走らせて target へ録る。 */
+        /** script target */
         private GLRecorder recordFresh(Object entity, int pass, int matId, float partialTick,
                                        GLRecorder target) {
             long secStart = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.sec();
@@ -721,7 +721,7 @@ public final class VehicleScriptRenderers {
                 this.renderer.currentPass = pass;
                 this.renderer.render(entity, pass, partialTick);
             } catch (Throwable t) {
-                // 以前は車両ごとに 1 回しかログしなかったため、起動直後の別要因で 1 回出ると 以後の失敗が全て…
+                // front vehicle 1 log rear 1 rear failure all…
                 String logKey = pass + "|" + String.valueOf(t);
                 if (matId == 0 && this.loggedFailures.size() < 32 && this.loggedFailures.add(logKey)) {
                     RealTrainModUnofficial.LOGGER.warn("[RTMU] スクリプト描画に失敗: {} (pass={})",
@@ -735,8 +735,8 @@ public final class VehicleScriptRenderers {
                 com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.secEnd(
                     com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.SEC_RECORD, secStart);
             }
-            // スクリプトが落ちても記録は捨てない。 (発光パスの途中で落ちる車両が多く、記録ごと捨てるとライトが…
-            // ★フォールバック廃止: 記録は常に活かす
+            // script (emissivepath vehicle …
+            // ★ :
             return target;
         }
 
@@ -744,14 +744,14 @@ public final class VehicleScriptRenderers {
             return record(entity, pass, partialTick, false);
         }
 
-        /** フレーム後半まで持ち越しても他の車両に壊されない (以前は使い回しバッファだったので専用の記録が要… */
+        /** framerear to vehicle ( front buffer dedicated … */
         private GLRecorder record(Object entity, int pass, float partialTick, boolean fresh) {
             return recordCached(entity, pass, 0, partialTick);
         }
 
-        /** マテリアル別 tessellator オーバーレイ (方向幕/速度計/ATC/モニタ/室内LED)。
-         *  ★本家 renderWithTexture と同じく、ライトパス (2..4) でもマテリアル別に
-         *  スクリプトを呼ぶ (500系等の MatId ゲートがライトパスでも機能する)。 */
+        /** material tessellator (direction /speed /ATC/ / innerLED)
+         * ★original renderWithTexture same path (2..4) material
+         * script call (500 MatId path feature ) */
         private void renderMaterialOverlays(Object entity, float partialTick, PoseStack poseStack,
                                             MultiBufferSource buffer, int packedLight, int packedOverlay,
                                             MqoModelLoader.MqoModel bodyModel, List<CachedPass> sink,
@@ -768,13 +768,13 @@ public final class VehicleScriptRenderers {
 
             int[] ids = this.overlayMatIds;
             if (ids != null) {
-                // 発見済み: オーバーレイを持つ matId だけ実行。
+                // : matId execute
                 for (int matId : ids) {
                     drawOneOverlay(entity, pass, partialTick, matId, bodyModel, sm, poseStack, buffer, packedLight, packedOverlay, sink);
                 }
                 return;
             }
-            // 初回スキャン: 全マテリアルで render を回し、tess 描画を出す matId を発見・キ…
+            // : material render tess rendering matId …
             java.util.List<Integer> found = new ArrayList<>();
             for (int matId = 1; matId < matCount; matId++) {
                 if (drawOneOverlay(entity, pass, partialTick, matId, bodyModel, sm, poseStack, buffer, packedLight, packedOverlay, sink)) {
@@ -788,7 +788,7 @@ public final class VehicleScriptRenderers {
             this.overlayMatIds = arr;
         }
 
-        /** 1 マテリアルぶんのオーバーレイを描く。tess 描画があれば true。 */
+        /** 1 material tess rendering true */
         private boolean drawOneOverlay(Object entity, int pass, float partialTick, int matId,
                                        MqoModelLoader.MqoModel bodyModel, MqoModelLoader.ScriptModel sm, PoseStack poseStack,
                                        MultiBufferSource buffer, int packedLight, int packedOverlay, List<CachedPass> sink) {
@@ -796,7 +796,7 @@ public final class VehicleScriptRenderers {
             if (rec == null || !rec.hasTess()) {
                 return false;
             }
-            // 本家 renderWithTexture: pass>=2 は subTextures (light 変体) を bind する
+            // Legacy behavior.
             ResourceLocation tex = pass >= RenderPass.LIGHT.id
                 ? materialLightTexture(bodyModel, matId, pass) : materialTexture(sm, matId);
             if (tex == null) {
@@ -809,12 +809,12 @@ public final class VehicleScriptRenderers {
             return true;
         }
 
-        /** render を指定 matId で 1 パス記録する (tessellator オーバーレイ捕捉… */
+        /** render matId 1 path (tessellator … */
         private GLRecorder recordMat(Object entity, int pass, float partialTick, int matId) {
             return recordCached(entity, pass, matId, partialTick);
         }
 
-        /** マテリアル matId のテクスチャ (MqoModel が matId 順に解決済みで保持)。 */
+        /** material matId texture (MqoModel matId keep) */
         private static ResourceLocation materialTexture(MqoModelLoader.ScriptModel sm, int matId) {
             if (sm == null || sm.textures == null || matId < 0 || matId >= sm.textures.length) {
                 return null;
@@ -827,7 +827,7 @@ public final class VehicleScriptRenderers {
             if (tex instanceof ResourceLocation rl) {
                 return rl;
             }
-            // ScriptMaterial.texture は ScriptTexture でラップされている…
+            // ScriptMaterial.texture ScriptTexture …
             if (tex instanceof MqoModelLoader.ScriptTexture st) {
                 try {
                     return ResourceLocation.fromNamespaceAndPath(st.namespace, st.path);
@@ -838,7 +838,7 @@ public final class VehicleScriptRenderers {
             return null;
         }
 
-        /** マテリアル matId のライト変体テクスチャ (本家 subTextures[pass-2] 相当)。 */
+        /** material matId texture ( subTextures[pass-2] ) */
         private static ResourceLocation materialLightTexture(MqoModelLoader.MqoModel bodyModel, int matId, int pass) {
             return bodyModel == null ? null : bodyModel.lightTextureFor(matId, pass);
         }
@@ -850,10 +850,9 @@ public final class VehicleScriptRenderers {
         replay(rec, poseStack, buffer, packedLight, packedOverlay, model, bodyGraph, RenderPass.NORMAL.id, null);
     }
 
-    /** tessellator 描画 (DRAW_TESS) だけを再生する (本家式マテリアル別オーバー… */
     static void replayTessOnly(GLRecorder rec, PoseStack poseStack, MultiBufferSource buffer,
                                int packedLight, int packedOverlay, ResourceLocation defaultTex) {
-        // 方向幕/速度計/ATC/モニタ/室内LED は発光する表示器 (JSON の "Light" マテ…
+        // direction /speed /ATC/ / innerLED emissive display (JSON "Light" …
         long secStart = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.sec();
         final int fullBright = net.minecraft.client.renderer.LightTexture.FULL_BRIGHT;
         int light = fullBright;
@@ -891,7 +890,7 @@ public final class VehicleScriptRenderers {
                     }
                 }
                 case MULT_MATRIX -> {
-                    // glMultMatrix: 列優先 16 要素。JOML も列優先なのでそのまま流し込める。
+                    // glMultMatrix: 16 JOML
                     if (cmd.payload instanceof float[] m && m.length >= 16) {
                         poseStack.mulPose(new Matrix4f().set(m));
                     }
@@ -931,14 +930,14 @@ public final class VehicleScriptRenderers {
         replay(rec, poseStack, buffer, packedLight, packedOverlay, model, bodyGraph, legacyPass, null);
     }
 
-    /** スクリプトが描いたグループを ***_light0/1/2.png に差し替えて重ねる (本家 M… */
+    /** script group ***_light0/1/2.png (original M… */
     static void replay(GLRecorder rec, PoseStack poseStack, MultiBufferSource buffer,
                        int packedLight, int packedOverlay, MqoModelLoader.MqoModel model,
                        PolygonModel bodyGraph, int legacyPass, java.util.Set<String> excluded) {
         replay(rec, poseStack, buffer, packedLight, packedOverlay, model, bodyGraph, legacyPass, excluded, null);
     }
 
-    /** テクスチャ (モデル定義の "default")。 */
+    /** texture (model "default") */
     @SuppressWarnings("unchecked")
     static void replay(GLRecorder rec, PoseStack poseStack, MultiBufferSource buffer,
                                int packedLight, int packedOverlay, MqoModelLoader.MqoModel model,
@@ -947,7 +946,7 @@ public final class VehicleScriptRenderers {
         long secStart = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.sec();
         int light = packedLight;
         ResourceLocation overrideTex = null;
-        // スクリプトの glColor4f (発光オーバーレイの強度等に使用)
+        // script glColor4f (emissive use)
         float colR = 1.0F, colG = 1.0F, colB = 1.0F, colA = 1.0F;
         int depth = 0;
         try(var matrices=new LegacyMatrixPlayback(poseStack,buffer)) {
@@ -997,7 +996,7 @@ public final class VehicleScriptRenderers {
                                 light,packedOverlay,poseStack,buffer,minecraft.level,item.seed());
                     }
                 }
-                // 負値 = 元の環境光へ戻す (スクリプトの車内発光ブロック終端)
+                // value = return (script inneremissiveblock )
                 case BRIGHTNESS -> light = cmd.a < 0 ? packedLight : (int) cmd.a;
                 case COLOR -> {
                     colR = cmd.a;
@@ -1006,7 +1005,7 @@ public final class VehicleScriptRenderers {
                     colA = cmd.d;
                 }
                 case BIND_TEXTURE -> {
-                    // 素テクスチャへの「復帰」bind (CustomLightParts の描画後処理等) は上書き解…
+                    // texture bind (CustomLightParts renderingrearprocessing ) up …
                     if (cmd.payload instanceof GLRecorder.TexBind tb) {
                         overrideTex = (tb.location() == null || isDefaultTexturePath(tb.rawPath())) ? null : tb.location();
                     } else {
@@ -1015,7 +1014,7 @@ public final class VehicleScriptRenderers {
                 }
                 case RENDER_PARTS, RENDER_GROUPS -> {
                     if (cmd.payload instanceof Set<?> names) {
-                        // 色ピッキング FBO 用: ActionParts を ID 色で専用バッファへ流す。
+                        // color FBO for: ActionParts ID color dedicatedbuffer
                         if (cmd.partsRef instanceof jp.ngt.rtm.render.ActionParts apRef) {
                             com.portofino.realtrainmodunofficial.client.render.ActionPartsPickBuffer.emitParts(
                                 apRef, poseStack, packedLight, packedOverlay);
@@ -1024,18 +1023,18 @@ public final class VehicleScriptRenderers {
                                 (Set<String>) names, poseStack, packedLight, packedOverlay);
                         }
                         if (overrideTex != null && bodyGraph != null) {
-                            // テクスチャ差し替え中 (発光/ヘッドライト等): モデルグラフから 同グループの面を差し替えテクス…
+                            // texture (emissive/ ): model from group …
                             for (Object name : names) {
                                 drawModelGroup(bodyGraph, String.valueOf(name), poseStack, buffer,
                                         light, packedOverlay, overrideTex, colR, colG, colB, colA, true,
                                         legacyPass);
                             }
                         } else if (model != null && legacyPass >= RenderPass.LIGHT.id) {
-                            // 発光パス: Light マテリアルの面だけを ***_light0/1/2.png で描き直す (…
+                            // emissivepath: Light material ***_light0/1/2.png (…
                             model.renderNamedGroupsEmissive(poseStack, LegacyColorBuffer.tint(buffer,colR,colG,colB,colA), light, packedOverlay,
                                     (Set<String>) names, legacyPass);
                         } else if (model != null) {
-                            // 本家 RenderVehicleBase と同じく pass で不透明/半透明を切り替える。
+                            // Legacy behavior.
                             boolean translucentPass = legacyPass == RenderPass.TRANSPARENT.id;
                             model.renderNamedGroups(poseStack, LegacyColorBuffer.tint(buffer,colR,colG,colB,colA), light, packedOverlay, translucentPass,
                                     (Set<String>) names, null, excluded);
@@ -1044,20 +1043,20 @@ public final class VehicleScriptRenderers {
                 }
                 case DRAW_TESS -> {
                     if (cmd.payload instanceof GLRecorder.TessDraw draw) {
-                        // スクリプトが bind していなければモデル定義の default テクスチャで描く (架線スクリ…
+                        // script bind model default texture (catenary …
                         drawTess(draw, poseStack, draw.useCurrentColor ? LegacyColorBuffer.tint(buffer,colR,colG,colB,colA) : buffer, light, packedOverlay,
                                 overrideTex != null ? overrideTex : defaultTessTex);
                     }
                 }
                 case DRAW_MODEL_GROUP -> {
                     if (cmd.payload instanceof PolygonModel pm) {
-                        // a = 本家 renderPart(smoothing, ...) の平滑指定
+                        // a = original renderPart(smoothing, ...)
                         drawModelGroup(pm, cmd.name, poseStack, buffer, light, packedOverlay, overrideTex,
                                 colR, colG, colB, colA, cmd.a != 0.0F, legacyPass);
                     }
                 }
                 case RENDER_BLOCK -> {
-                    // NGTO Builder のミニチュアプレビュー: バニラ BlockState のゴーストを描く…
+                    // NGTO Builder : BlockState …
                     if (cmd.payload instanceof net.minecraft.world.level.block.state.BlockState st
                             && !st.isAir()) {
                         poseStack.pushPose();
@@ -1083,7 +1082,7 @@ public final class VehicleScriptRenderers {
     private static final int GL_TRIANGLE_FAN = 6;
     private static final int GL_QUADS = 7;
 
-    /** 前照灯/回転灯のボリュームライト用の加算合成 RenderType。 */
+    /** front /rotation for RenderType */
     public static final RenderType ADDITIVE_TESS = RenderType.create(
         "rtmu_additive_light",
         com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY,
@@ -1101,7 +1100,7 @@ public final class VehicleScriptRenderers {
             .setWriteMaskState(net.minecraft.client.renderer.RenderStateShard.COLOR_WRITE)
             .createCompositeState(false));
 
-    /** 本家 ActionParts の輪郭線用 RenderType。 */
+    /** ActionParts for RenderType */
     public static final RenderType OUTLINE_TESS = RenderType.create(
         "rtmu_outline_light",
         com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY,
@@ -1126,7 +1125,7 @@ public final class VehicleScriptRenderers {
         long secStart = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.sec();
         ResourceLocation tex = texture != null ? texture
                 : ResourceLocation.withDefaultNamespace("textures/misc/white.png");
-        // 本家はブレンド有効の即時描画 — 半透明テクスチャ (方向幕/LCD) を正しく合成する。
+        // Legacy behavior.
         if (draw.cullFront) {
             com.mojang.blaze3d.systems.RenderSystem.enableCull();
             org.lwjgl.opengl.GL11.glCullFace(org.lwjgl.opengl.GL11.GL_FRONT);
@@ -1191,7 +1190,7 @@ public final class VehicleScriptRenderers {
             if(previousNormals==null) TESS_NORMALS.remove(); else TESS_NORMALS.set(previousNormals);
         }
         if (draw.cullFront) {
-            // 前面カリングは flush 時の GL 状態で決まる。
+            // front flush GL state
             if (buffer instanceof MultiBufferSource.BufferSource bs) {
                 bs.endBatch(OUTLINE_TESS);
             }
@@ -1216,7 +1215,7 @@ public final class VehicleScriptRenderers {
         float ax = v[b] - v[a], ay = v[b + 1] - v[a + 1], az = v[b + 2] - v[a + 2];
         float bx = v[c] - v[a], by = v[c + 1] - v[a + 1], bz = v[c + 2] - v[a + 2];
         Vector3f n = new Vector3f(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
-        // ★大きさで捨てない (細かい文字の三角形が真上を向く)。
+        // ★ ( up )
         com.portofino.realtrainmodunofficial.client.model.FaceNormals.normalize(n);
         return n;
     }
@@ -1225,7 +1224,7 @@ public final class VehicleScriptRenderers {
                                    Vector3f normal, int light, int overlay) {
         int o = index * 9;
         Matrix4f mat = pose.pose();
-        // バニラの addVertex(Matrix4f,..)/setNormal(Pose,..) は頂…
+        // addVertex(Matrix4f,..)/setNormal(Pose,..) …
         VertexConsumer written = VertexWriter.addVertex(vc, mat, v[o], v[o + 1], v[o + 2])
                 .setColor(v[o + 5], v[o + 6], v[o + 7], v[o + 8])
                 .setUv(v[o + 3], v[o + 4])
@@ -1237,14 +1236,14 @@ public final class VehicleScriptRenderers {
         } else VertexWriter.setNormal(written, pose, normal.x, normal.y, normal.z);
     }
 
-    /** drawModelGroup 用の平坦化済み頂点キャッシュ (モデル → 小文字グループ名 → {… */
+    /** drawModelGroup for vertexcache (model → group → {… */
     private static final java.util.Map<PolygonModel, java.util.Map<String, float[]>> FLAT_GROUP_CACHE =
         new java.util.WeakHashMap<>();
     private static final float[] FLAT_EMPTY = new float[0];
 
     private static float[] flatGroupVerts(PolygonModel pm, String groupName, boolean smoothing) {
         java.util.Map<String, float[]> byName = FLAT_GROUP_CACHE.computeIfAbsent(pm, k -> new java.util.HashMap<>());
-        // 平滑あり/なしで法線が変わるのでキーを分ける
+        // / normal key
         String key = (smoothing ? "s|" : "f|")
                 + (groupName == null ? "" : groupName.toLowerCase(java.util.Locale.ROOT));
         GroupObject group=null;
@@ -1256,7 +1255,7 @@ public final class VehicleScriptRenderers {
         return flat;
     }
 
-    /** 旧 drawModelGroup の展開ロジックそのまま (四角形はそのまま/三角形は縮退クアッド… */
+    /** drawModelGroup decompress ( / … */
     private static float[] buildFlatGroup(GroupObject group, boolean smoothing) {
         return com.portofino.realtrainmodunofficial.client.model.LegacyModelGeometry.flatten(group, smoothing);
     }
@@ -1273,7 +1272,7 @@ public final class VehicleScriptRenderers {
                                        float colR, float colG, float colB, float colA, boolean smoothing,
                                        int legacyPass) {
         long secStart = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.sec();
-        // 調査用: /rtm hidegroup で隠した部品は描かない
+        // for: /rtm hidegroup
         if (com.portofino.realtrainmodunofficial.client.DebugHiddenGroups.isHidden(groupName)) {
             com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.secEnd(
                 com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.SEC_MODELGRP, secStart);
@@ -1303,12 +1302,12 @@ public final class VehicleScriptRenderers {
         PoseStack.Pose pose = poseStack.last();
         Matrix4f mat = pose.pose();
         org.joml.Matrix3f nm = pose.normal();
-        // 色はバニラ setColor(float×4) の式 (int)(f*255.0F) を 1 回だ…
+        // color setColor(float×4) (int)(f*255.0F) 1 …
         int cr = (int) (colR * 255.0F);
         int cg = (int) (colG * 255.0F);
         int cb = (int) (colB * 255.0F);
         int ca = (int) (colA * 255.0F);
-        // ★法線の行列変換は頂点ごと。 面ごと 1 回で済ませていたが、buildFlatGroup がスム…
+        // ★normal convert vertex 1 buildFlatGroup …
         int[] indices=com.portofino.realtrainmodunofficial.client.model.LegacyTriangleSubmission.indices(flat);
         for(int submitted=0;submitted<(mode==com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS?flat.length/8:indices.length);submitted++) {
             int index=mode==com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS?submitted:indices[submitted];
@@ -1316,7 +1315,7 @@ public final class VehicleScriptRenderers {
         }
     }
 
-    /** flat 配列の 1 頂点を提出する (四角形/三角形どちらの経路からも同じものを出す)。 */
+    /** flat array 1 vertex ( / from same ) */
     private static void emitVertex(VertexConsumer vc, Matrix4f mat, org.joml.Matrix3f nm,
                                    float[] flat, int p, int cr, int cg, int cb, int ca,
                                    int overlay, int light) {
@@ -1339,7 +1338,7 @@ public final class VehicleScriptRenderers {
         float ax = v1.x - v0.x, ay = v1.y - v0.y, az = v1.z - v0.z;
         float bx = v2.x - v0.x, by = v2.y - v0.y, bz = v2.z - v0.z;
         Vector3f n = new Vector3f(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
-        // ★大きさで捨てない (細かい文字の三角形が真上を向く)。
+        // ★ ( up )
         com.portofino.realtrainmodunofficial.client.model.FaceNormals.normalize(n);
         return n;
     }

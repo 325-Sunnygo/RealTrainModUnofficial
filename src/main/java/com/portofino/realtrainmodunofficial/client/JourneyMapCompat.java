@@ -3,7 +3,7 @@ package com.portofino.realtrainmodunofficial.client;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
-/** JourneyMap のミニマップを選択画面を開いている間だけ一時的に無効化するソフト依存ヘルパー。 */
+/** JourneyMap map temporary disabled */
 public final class JourneyMapCompat {
     private static Boolean savedEnabled;
     private static boolean unavailable;
@@ -11,7 +11,7 @@ public final class JourneyMapCompat {
     private JourneyMapCompat() {
     }
 
-    /** suppress=true でミニマップを一時オフ、false で元に戻す。 */
+    /** suppress=true map false return */
     public static void setSuppressed(boolean suppress) {
         if (unavailable) {
             return;
@@ -43,7 +43,7 @@ public final class JourneyMapCompat {
         } catch (ClassNotFoundException notInstalled) {
             unavailable = true;
         } catch (Throwable ignored) {
-            // API 変更等。無害に諦める。
+            // API change
         }
     }
 

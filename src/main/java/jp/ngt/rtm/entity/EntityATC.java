@@ -5,7 +5,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-/** 本家 jp.ngt.rtm.entity.EntityATC の 1.21 移植。 ATC 地上子。 */
+/** jp.ngt.rtm.entity.EntityATC 1.21 ATC up */
 public class EntityATC extends EntityElectricalWiring {
     private int signalLevel;
 
@@ -24,7 +24,7 @@ public class EntityATC extends EntityElectricalWiring {
         this.setSignalToRail(value);
     }
 
-    /** 本家 setSignalToRail: 真下のレールコアへ signal を書く。 */
+    /** setSignalToRail: down rail signal */
     private void setSignalToRail(int value) {
         jp.ngt.rtm.rail.TileEntityLargeRailBase rail = this.findRail();
         if (rail != null) {
@@ -35,7 +35,7 @@ public class EntityATC extends EntityElectricalWiring {
         }
     }
 
-    /** 本家は真下 8 マス以内のレールを探す。 */
+    /** down 8 inner rail */
     private jp.ngt.rtm.rail.TileEntityLargeRailBase findRail() {
         for (int i = 0; i < 8; ++i) {
             BlockPos pos = BlockPos.containing(this.getX(), this.getY() - i, this.getZ());
@@ -49,7 +49,7 @@ public class EntityATC extends EntityElectricalWiring {
 
     @Override
     public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
-        // 本家 EntityATC.attackEntityFrom: ダメージを受けた時点でレール信号を…
+        // Legacy behavior.
         if (!this.level().isClientSide()) {
             this.setSignalToRail(0);
         }

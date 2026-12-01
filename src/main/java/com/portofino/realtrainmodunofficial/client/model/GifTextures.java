@@ -23,10 +23,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.w3c.dom.Node;
 
-/** 方向幕 (rollsign) / 種別幕などのテクスチャに アニメーション GIF を直接使えるよ… */
+/** direction (rollsign) / etc. texture GIF directly … */
 public final class GifTextures {
 
-    /** テクスチャの中身を開くための供給子 (パック zip / フォルダから)。 */
+    /** texture ( zip / from) */
     public interface StreamOpener {
         InputStream open() throws Exception;
     }
@@ -47,7 +47,7 @@ public final class GifTextures {
         int shownFrame = -1;
     }
 
-    /** .gif パックテクスチャを (必要なら) 登録し、その ResourceLocation を返す。 */
+    /** .gif texture (required ) register ResourceLocation return */
     public static ResourceLocation resolve(String cacheKey, StreamOpener opener) {
         Entry existing = CACHE.get(cacheKey);
         if (existing != null) {
@@ -69,7 +69,7 @@ public final class GifTextures {
         }
     }
 
-    /** 毎クライアント tick: 経過時間から現在フレームを求めて貼り替える。 */
+    /** client tick: time fromcurrentframe */
     public static void tick() {
         if (ANIMATED.isEmpty()) {
             return;
@@ -106,7 +106,7 @@ public final class GifTextures {
             dst.copyFrom(e.frames[frame]);
             e.texture.upload();
         } catch (Throwable ignored) {
-            // 貼り替え失敗で描画を巻き込まない
+            // failure rendering
         }
     }
 
@@ -195,7 +195,7 @@ public final class GifTextures {
             }
         } catch (Exception ignored) {
         }
-        // フォールバック: 全フレームの (x+幅, y+高さ) の最大
+        // : frame (x+width, y+height)
         int w = 1;
         int h = 1;
         try {
@@ -289,7 +289,7 @@ public final class GifTextures {
         }
     }
 
-    /** BufferedImage(ARGB) → NativeImage(RGBA)。 */
+    /** BufferedImage(ARGB) → NativeImage(RGBA) */
     private static NativeImage toNativeImage(BufferedImage img) {
         int w = img.getWidth();
         int h = img.getHeight();
@@ -301,7 +301,7 @@ public final class GifTextures {
                 int r = (argb >>> 16) & 0xFF;
                 int gg = (argb >>> 8) & 0xFF;
                 int b = argb & 0xFF;
-                // NativeImage の RGBA int は 0xAABBGGRR (little-endia…
+                // NativeImage RGBA int 0xAABBGGRR (little-endia…
                 int abgr = (a << 24) | (b << 16) | (gg << 8) | r;
                 out.setPixelRGBA(x, y, abgr);
             }
@@ -310,7 +310,7 @@ public final class GifTextures {
     }
 
     private static String safeKey(String cacheKey) {
-        // ResourceLocation のパスは [a-z0-9/._-] のみ。ハッシュにして安全化。
+        // ResourceLocation path [a-z0-9/._-] only safe
         return Integer.toHexString(cacheKey.hashCode()) + "_" + (cacheKey.length() & 0xFFFF);
     }
 }

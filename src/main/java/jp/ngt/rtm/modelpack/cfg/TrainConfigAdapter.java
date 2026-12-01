@@ -8,8 +8,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 暫定アダプタ (Phase 2): VehicleDefinition → 本家 TrainConfig。
- * Phase 4 で ModelPackManager による ModelTrain_*.json 直読に置き換えて削除する。
+ * (Phase 2): VehicleDefinition → original TrainConfig
+ * Phase 4 ModelPackManager due to ModelTrain_*.json delete
  */
 public final class TrainConfigAdapter {
     private static final Map<String, TrainConfig> CACHE = new ConcurrentHashMap<>();
@@ -27,7 +27,7 @@ public final class TrainConfigAdapter {
 
     private static TrainConfig create(VehicleDefinition def) {
         if (def != null && def.getTrainConfig() != null) {
-            // KaizPatchX 処理系で登録済み → cfg.init() 済みのオブジェクトをそのまま使う
+            // KaizPatchX processing register → cfg.init() object
             return def.getTrainConfig();
         }
         TrainConfig cfg = new TrainConfig();
@@ -47,7 +47,7 @@ public final class TrainConfigAdapter {
             }
 
             if (def.getTrainDistance() > 0.0F) {
-                // VehicleDefinition の trainDistance は 1 両分 (本家と同義)
+                // VehicleDefinition trainDistance 1 (original )
                 cfg.trainDistance = def.getTrainDistance();
             }
 
@@ -64,7 +64,7 @@ public final class TrainConfigAdapter {
                 cfg.accelerateion = def.getAcceleration();
             }
 
-            //KaizPatchX: ノッチ段ごとの加速度 (段数は maxSpeed と同じ)
+            //KaizPatchX: speed ( count maxSpeed same)
             List<Float> accels = def.getNotchAccelerations();
             if (accels != null && !accels.isEmpty()) {
                 float[] aa = new float[accels.size()];
@@ -73,7 +73,7 @@ public final class TrainConfigAdapter {
                 }
                 cfg.accelerateions = aa;
             }
-            //KaizPatchX: ブレーキ 9 段
+            //KaizPatchX: 9
             List<Float> decels = def.getDecelerations();
             if (decels != null && !decels.isEmpty()) {
                 float[] dd = new float[decels.size()];
@@ -95,7 +95,7 @@ public final class TrainConfigAdapter {
                 cfg.setSlotPos(slots.toArray(new float[0][]));
             }
 
-            // 運転席位置: playerPos をそのまま使用 (本家と同義)
+            // driving position: playerPos use (original )
             List<net.minecraft.world.phys.Vec3> players = def.getPlayerPositions();
             if (players != null && !players.isEmpty()) {
                 net.minecraft.world.phys.Vec3 p0 = players.get(0);

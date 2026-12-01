@@ -7,23 +7,23 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.common.world.chunk.TicketController;
 
-/** 本家 RTM のチャンクローダー (TrainState State_ChunkLoader) 相… */
+/** RTM chunk (TrainState State_ChunkLoader) */
 public final class TrainChunkLoader {
 
     public static final TicketController CONTROLLER = new TicketController(
             ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "train_chunk_loader"),
             (level, ticketHelper) -> {
-                // ワールドロード時の残チケット掃除: 所有エンティティが復元されなければ 列車側の tick で再登…
+                // world : entity train tick …
                 ticketHelper.getEntityTickets().keySet().forEach(ticketHelper::removeAllTickets);
             });
 
-    /** 半径 (1 = 3×3 チャンク) */
+    /** radius (1 = 3×3 chunk) */
     private static final int RADIUS = 1;
 
     private TrainChunkLoader() {
     }
 
-    /** 列車の現在位置に合わせてチケットを更新する。 */
+    /** train currentposition update */
     public static long update(Entity train, boolean enabled, long lastChunk) {
         if (!(train.level() instanceof ServerLevel level)) {
             return lastChunk;
@@ -45,7 +45,7 @@ public final class TrainChunkLoader {
         return current;
     }
 
-    /** 列車の消滅時に呼ぶ */
+    /** train call */
     public static void release(Entity train, long lastChunk) {
         if (lastChunk != Long.MIN_VALUE && train.level() instanceof ServerLevel level) {
             setTickets(level, train, lastChunk, false);

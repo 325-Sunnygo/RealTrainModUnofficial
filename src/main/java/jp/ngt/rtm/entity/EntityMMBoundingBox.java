@@ -12,14 +12,14 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-/** 移動装置が動かすブロック 1 個ぶんの当たり判定。 */
+/** movement block 1 check */
 public class EntityMMBoundingBox extends Entity {
 
-    /** このブロックの当たり判定 (ブロック中心からの相対)。 */
+    /** block check (block from ) */
     private AABB shape = new AABB(-0.5D, 0.0D, -0.5D, 0.5D, 1.0D, 0.5D);
-    /** 上が空いているか (乗れるか)。本家 p3。 */
+    /** up ( ) p3 */
     private boolean topFree = true;
-    /** 判定用に一時的に使う箱。 */
+    /** for detection temporary */
     private AABB work = new AABB(0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D);
 
     public EntityMMBoundingBox(EntityType<? extends EntityMMBoundingBox> type, Level level) {
@@ -81,7 +81,7 @@ public class EntityMMBoundingBox extends Entity {
         }
     }
 
-    /** 本家 moveMM: 先に乗っている物へ移動を伝えてから自分が動く。 */
+    /** moveMM: movement from */
     public void moveMM(double dx, double dy, double dz) {
         this.applyCollisionToEntities(dx, dy, dz);
         this.xo = this.getX();
@@ -90,7 +90,7 @@ public class EntityMMBoundingBox extends Entity {
     }
 
     private void applyCollisionToEntities(double dx, double dy, double dz) {
-        // 本家: 上に乗っている物を拾うため、判定箱を少し上へ広げる
+        // Legacy behavior.
         double d0 = 0.41999998688697815D + (dy < 0.0D ? -dy : 0.0D);
         this.work = this.shape.move(this.getX(), this.getY() + d0, this.getZ());
 
@@ -111,7 +111,7 @@ public class EntityMMBoundingBox extends Entity {
             return;
         }
         if (this.onY(entity, dy)) {
-            // 上に乗っている
+            // up
             if (this.topFree && this.inXAndZ(entity)) {
                 double y1 = myBB.maxY - (entityBB.minY + dy);
                 if (y1 != 0.0D) {
@@ -123,7 +123,7 @@ public class EntityMMBoundingBox extends Entity {
                 flag = true;
             }
         } else if (this.inXOrZ(entity)) {
-            // 横から当たっている
+            // from
             dy = 0.0D;
             dx = 0.0D;
             dz = 0.0D;
@@ -178,7 +178,7 @@ public class EntityMMBoundingBox extends Entity {
 
     @Override
     public boolean shouldBeSaved() {
-        // 動いている間だけの一時的な物。ワールドには残さない
+        // temporary world
         return false;
     }
 }

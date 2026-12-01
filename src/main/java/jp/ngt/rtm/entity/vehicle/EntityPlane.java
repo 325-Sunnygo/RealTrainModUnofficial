@@ -7,7 +7,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-/** 飛行機。本家 jp.ngt.rtm.entity.vehicle.EntityPlane の移植。 */
+/** jp.ngt.rtm.entity.vehicle.EntityPlane */
 public class EntityPlane extends EntityVehicle {
     public EntityPlane(EntityType<? extends EntityPlane> type, Level level) {
         super(type, level);
@@ -32,7 +32,7 @@ public class EntityPlane extends EntityVehicle {
 
         this.speed = Mth.clamp((float) this.speed, 0.0F, MAX_SPEED);
 
-        // ★視線ピッチで機首を動かす (本家 setUpDown の代替)
+        // ★ (original setUpDown )
         if (this.speed > 0.0D) {
             float target = entity.getXRot();
             float step = PITCH_COEFFICIENT * (float) (this.speed / MAX_SPEED);
@@ -55,7 +55,7 @@ public class EntityPlane extends EntityVehicle {
             this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
         }
 
-        // 本家: 旋回でロール
+        // Legacy behavior.
         if (this.speed > 0.0D && !this.onGround()) {
             this.rotationRoll = -moveStrafe * (float) (this.speed / MAX_SPEED) * -ROLL_COEFFICIENT;
         } else {
@@ -66,7 +66,7 @@ public class EntityPlane extends EntityVehicle {
         }
     }
 
-    /** 本家 getMotionVec: ピッチ方向にも進む (機首の向きへ)。 */
+    /** getMotionVec: direction ( ) */
     @Override
     protected Vec3 getMotionVec() {
         if ((this.onGround() && this.getXRot() < 0.0F) || this.isInWater()) {
@@ -78,7 +78,7 @@ public class EntityPlane extends EntityVehicle {
         return new Vec3(-Mth.sin(yawRad) * xz, -Mth.sin(pitchRad) * this.speed, Mth.cos(yawRad) * xz);
     }
 
-    /** 本家 updateFallState: 速度ゼロのときだけ落ちる。 */
+    /** updateFallState: speed */
     @Override
     protected void updateFallState() {
         if (this.speed == 0.0D) {
@@ -86,7 +86,7 @@ public class EntityPlane extends EntityVehicle {
         }
     }
 
-    /** 本家 updateRotation: 機首は少しずつ水平へ戻る。 */
+    /** updateRotation: horizontal */
     @Override
     protected void updateRotation() {
         this.setXRot(this.getXRot() * 0.99F);

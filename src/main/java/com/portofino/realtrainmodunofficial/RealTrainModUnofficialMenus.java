@@ -6,19 +6,19 @@ import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-/** メニュー (コンテナ画面) の登録。 */
+/** ( ) register */
 public final class RealTrainModUnofficialMenus {
 
     public static final DeferredRegister<MenuType<?>> MENUS =
         DeferredRegister.create(BuiltInRegistries.MENU, RealTrainModUnofficial.MODID);
 
 
-    /** RTM 専用作業台 (5x5)。本家 ContainerRTMWorkBench 相当。 */
+    /** RTM dedicated (5x5) ContainerRTMWorkBench */
     public static final DeferredHolder<MenuType<?>, MenuType<com.portofino.realtrainmodunofficial.menu.WorkBenchMenu>> WORK_BENCH =
         MENUS.register("work_bench", () -> IMenuTypeExtension.create(
             (id, inv, buf) -> new com.portofino.realtrainmodunofficial.menu.WorkBenchMenu(id, inv)));
 
-    /** NPC の装備 (本家 ContainerNPC 相当)。 */
+    /** NPC ( ContainerNPC ) */
     public static final DeferredHolder<MenuType<?>, MenuType<com.portofino.realtrainmodunofficial.menu.NpcMenu>> NPC =
         MENUS.register("npc", () -> IMenuTypeExtension.create(
             (id, inv, buf) -> new com.portofino.realtrainmodunofficial.menu.NpcMenu(id, inv)));

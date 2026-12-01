@@ -5,10 +5,9 @@ import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCateg
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 
-/** 足場の階段の接続判定。本家 jp.ngt.rtm.block.BlockScaffoldStair… */
 public final class BlockScaffoldStairs {
 
-    /** なし:0 / 足場(Z向き):1 / 足場(X向き):2 / 同じ向きの階段:3 / 立方体:4 */
+    /** :0 / (Z ):1 / (X ):2 / same :3 / :4 */
     public static byte getConnectionType(BlockGetter level, int x, int y, int z, int dir) {
         if (level == null) {
             return 0;
@@ -22,7 +21,7 @@ public final class BlockScaffoldStairs {
         if (category == InstalledObjectCategory.STAIR) {
             return sameDir(level, pos, dir);
         }
-        // 本家は上下 1 ブロックの階段も見る (上り口/下り口)
+        // Legacy behavior.
         if (categoryAt(level, pos.below()) == InstalledObjectCategory.STAIR) {
             return sameDir(level, pos.below(), dir);
         }

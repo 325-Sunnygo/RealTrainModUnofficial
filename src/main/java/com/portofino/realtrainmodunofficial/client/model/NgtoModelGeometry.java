@@ -33,10 +33,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Half;
 
-/** 本家の .ngto (NGTObject) 車両モデルを読む。 */
+/** .ngto (NGTObject) vehiclemodel */
 public final class NgtoModelGeometry {
 
-    /** 1 頂点あたり x, y, z, nx, ny, nz, u, v。 */
+    /** 1 vertex x, y, z, nx, ny, nz, u, v */
     public static final int STRIDE = 8;
 
     private NgtoModelGeometry() {
@@ -54,11 +54,11 @@ public final class NgtoModelGeometry {
         return modelFile != null && modelFile.toLowerCase(Locale.ROOT).endsWith(".ngtz");
     }
 
-    /** 1 パーツ (.ngto 1 個)。.ngtz は複数パーツを持つ。 */
+    /** 1 (.ngto 1 ) .ngtz multiple */
     public record Part(String name, float[] opaque, float[] translucent) {
     }
 
-    /** .ngtz は「.ngto を並べた素の zip」(本家 NGTZ)。 */
+    /** .ngtz .ngto zip ( NGTZ) */
     public static List<Part> buildParts(byte[] fileBytes, String modelFile, float scale) {
         if (!isNgtz(modelFile)) {
             Geometry single = build(fileBytes, scale);
@@ -88,7 +88,7 @@ public final class NgtoModelGeometry {
         return parts;
     }
 
-    /** 不透明バッチと半透明バッチ (ガラス等) に分かれた頂点配列。 */
+    /** opaque translucent ( ) vertexarray */
     public record Geometry(float[] opaque, float[] translucent) {
         public boolean isEmpty() {
             return (opaque == null || opaque.length == 0)
@@ -125,9 +125,9 @@ public final class NgtoModelGeometry {
         }
         float offX = sizeX * 0.5F;
         float offZ = sizeZ * 0.5F;
-        // 本家 NGTOParts.render は glScalef(scale) → glTransla…
+        // Legacy behavior.
         float unit = scale > 0.0F ? scale : 1.0F;
-        // 同じ BlockState の焼き済みモデルは使い回す (65000 ボクセル分の getBloc…
+        // same BlockState model (65000 getBloc…
         Map<BlockState, BakedModel> models = new HashMap<>();
         Map<BlockState, Boolean> translucentCache = new HashMap<>();
 
@@ -149,7 +149,7 @@ public final class NgtoModelGeometry {
                             open = true;
                         } else {
                             BlockState neighbor = cells[index(nx, ny, nz, sizeY, sizeZ)];
-                            // ★バニラ Block.shouldRenderFace と同じ判定にする。
+                            // ★ Block.shouldRenderFace samecheck
                             if (state.skipRendering(neighbor, dir)) {
                                 open = false;
                             } else if (!neighbor.canOcclude()) {
@@ -173,7 +173,7 @@ public final class NgtoModelGeometry {
                     FloatList sink = isTranslucent ? translucent : opaque;
                     float ox = x - offX;
                     float oz = z - offZ;
-                    // 方向なしの面 (階段・柵など、culling されない部分)
+                    // direction ( etc. culling )
                     appendQuads(sink, model.getQuads(state, null, random), ox, y, oz, unit);
                     for (Direction dir : Direction.values()) {
                         if (exposed[dir.ordinal()]) {
@@ -188,11 +188,11 @@ public final class NgtoModelGeometry {
     }
 
     private static int index(int x, int y, int z, int sizeY, int sizeZ) {
-        // 本家 NGTObject.getBlockSet と同じ並び
+        // Legacy behavior.
         return x * sizeY * sizeZ + y * sizeZ + z;
     }
 
-    /** BakedQuad の頂点 (int 8 個/頂点) を展開して積む。 */
+    /** BakedQuad vertex (int 8 /vertex) decompress */
     private static void appendQuads(FloatList sink, List<BakedQuad> quads, float ox, float oy, float oz, float unit) {
         for (BakedQuad quad : quads) {
             int[] data = quad.getVertices();
@@ -217,7 +217,7 @@ public final class NgtoModelGeometry {
         }
     }
 
-    /** 外側 NBT → ByteData(gzip) → 内側 NBT。 */
+    /** outer NBT → ByteData(gzip) → inner NBT */
     private static CompoundTag readNgto(byte[] bytes) {
         if (bytes == null || bytes.length == 0) {
             return null;
@@ -241,7 +241,7 @@ public final class NgtoModelGeometry {
         }
     }
 
-    /** BData (1 バイト/セル・-128 オフセット) か IData/Blocks (int/セ… */
+    /** BData (1 / -128 set) IData/Blocks (int/ … */
     private static int[] readCellIds(CompoundTag root, int expected) {
         if (root.contains("IData", Tag.TAG_INT_ARRAY)) {
             return root.getIntArray("IData");
@@ -255,7 +255,7 @@ public final class NgtoModelGeometry {
         byte[] raw = root.getByteArray("BData");
         int[] ids = new int[raw.length];
         for (int i = 0; i < raw.length; i++) {
-            // 本家は書き出しで 128 を引いている
+            // Legacy behavior.
             ids[i] = (raw[i] + 128) & 0xFF;
         }
         if (ids.length < expected) {
@@ -278,7 +278,7 @@ public final class NgtoModelGeometry {
         return palette;
     }
 
-    /** 1.7.10 のブロック名 + メタ を 1.21 の BlockState にする。 */
+    /** 1.7.10 block + 1.21 BlockState */
     private static final class LegacyBlocks {
         private static final Map<String, BlockState> CACHE = new HashMap<>();
 
@@ -299,7 +299,7 @@ public final class NgtoModelGeometry {
         private static BlockState resolve(String rawName, int meta) {
             String name = rawName.contains(":") ? rawName.substring(rawName.indexOf(':') + 1) : rawName;
             name = name.toLowerCase(Locale.ROOT);
-            // ★空気を先に返す。byName は「AIR が返ってきたら未知」と見なすので、 ここを通さないとパ…
+            // ★ return byName AIR …
             if (name.equals("air") || name.equals("cave_air") || name.equals("void_air")) {
                 return Blocks.AIR.defaultBlockState();
             }
@@ -336,14 +336,14 @@ public final class NgtoModelGeometry {
                 RealTrainModUnofficial.LOGGER.warn("[NGTO] 未知のブロック {} (meta {}) → 石で代用", rawName, meta);
                 return Blocks.STONE.defaultBlockState();
             }
-            // 階段は 1.7.10 のメタが 向き(0-3) + 上下反転(4)
+            // 1.7.10 (0-3) + updown (4)
             if (direct.getBlock() instanceof StairBlock) {
                 return applyStairMeta(direct, meta);
             }
             return direct;
         }
 
-        /** 1.7.10 の階段メタ: 0=東 1=西 2=南 3=北、+4 で天地逆。 */
+        /** 1.7.10 : 0= 1= 2= 3= +4 */
         private static BlockState applyStairMeta(BlockState state, int meta) {
             Direction facing = switch (meta & 3) {
                 case 0 -> Direction.EAST;
@@ -366,7 +366,7 @@ public final class NgtoModelGeometry {
             };
         }
 
-        /** 1.7.10 → 1.21 で名前が変わったもの。 */
+        /** 1.7.10 → 1.21 name */
         private static final Map<String, String> RENAMED = Map.ofEntries(
             Map.entry("quartz_block", "quartz_block"),
             Map.entry("stone_slab", "smooth_stone_slab"),
@@ -402,7 +402,7 @@ public final class NgtoModelGeometry {
         }
     }
 
-    /** float の可変長バッファ (ArrayList<Float> のボクシングを避ける)。 */
+    /** float buffer (ArrayList<Float> avoid) */
     private static final class FloatList {
         private float[] data = new float[4096];
         private int size;

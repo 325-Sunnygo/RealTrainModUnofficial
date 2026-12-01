@@ -6,7 +6,7 @@ import javax.script.Invocable;
 import javax.script.ScriptEngine;
 import javax.script.ScriptException;
 
-/** 本家 NGTLib (jp.ngt.ngtlib.io.ScriptUtil) の忠実移植。 */
+/** NGTLib (jp.ngt.ngtlib.io.ScriptUtil) */
 public final class ScriptUtil {
     private static NashornScriptEngineFactory SEM;
 
@@ -18,14 +18,14 @@ public final class ScriptUtil {
     }
 
     private static volatile javax.script.ScriptEngineFactory rhinoFactory;
-    /** createEngine 後のクラス索引束縛フラグ (ScriptUtil_doScript の重複登録ガード用)。 */
+    /** createEngine rear class flag (ScriptUtil_doScript register for) */
     static boolean bindClassesIndex;
     private static volatile Object classesIndexHelper;
 
-    /** 使う JS エンジンの種類。 */
+    /** JS type */
     private enum EngineKind { GRAAL, NASHORN, RHINO }
 
-    /** GraalJS エンジンクラス (バージョンによりパッケージが異なる)。 */
+    /** GraalJS class ( by different) */
     private static Class<?> graalFactoryClass() throws ClassNotFoundException {
         try {
             return Class.forName("com.oracle.truffle.js.scriptengine.GraalJSEngineFactory");
@@ -34,9 +34,9 @@ public final class ScriptUtil {
         }
     }
 
-    /** エンジン選択。
-     *  1) -Drtmu.scriptEngine=graal|nashorn|rhino で明示指定
-     *  2) 未指定: ★GraalJS (同梱, Nashorn 互換モード) → Nashorn → Rhino。 */
+    /** Comment translated.
+     * 1) -Drtmu.scriptEngine=graal|nashorn|rhino
+     * 2) : ★GraalJS ( , Nashorn compatibilitymode) → Nashorn → Rhino */
     private static EngineKind selectEngine() {
         String prop = System.getProperty("rtmu.scriptEngine", "");
         if (prop.equalsIgnoreCase("graal") || prop.equalsIgnoreCase("graaljs")) {
@@ -62,9 +62,9 @@ public final class ScriptUtil {
         }
     }
 
-    /** GraalJS エンジン生成 (Nashorn 互換モード + 全ホストアクセス)。
-     *  GraalJS は本体 jar に同梱 (リロケーションなし — Truffle はリロケーション非対応)。
-     *  25.x API: GraalJSScriptEngine.create(Engine, Context.Builder)。 */
+    /** GraalJS generate (Nashorn compatibilitymode + )
+     * GraalJS jar ( — Truffle support)
+     * 25.x API: GraalJSScriptEngine.create(Engine, Context.Builder) */
     private static ScriptEngine createGraalEngine() throws Exception {
         Class<?> contextBuilderClass = Class.forName("org.graalvm.polyglot.Context$Builder");
         Object builder = Class.forName("org.graalvm.polyglot.Context")
@@ -72,19 +72,19 @@ public final class ScriptUtil {
             .invoke(null, (Object) new String[]{"js"});
         contextBuilderClass.getMethod("allowHostClassLookup", java.util.function.Predicate.class)
             .invoke(builder, (java.util.function.Predicate<String>) name -> true);
-        // ★ホストクラスは RTMU のクラスローダから解決する (Truffle 実装が他 mod
-        //  (KubeJS 等) のクラスローダから読まれていると、RTMU のクラスが見えなくなる)。
+        // ★ class RTMU class from (Truffle implementation mod
+        // (KubeJS ) class from RTMU class )
         try {
             contextBuilderClass.getMethod("hostClassLoader", ClassLoader.class)
                 .invoke(builder, ScriptUtil.class.getClassLoader());
         } catch (Throwable noHostClassLoaderOption) {
-            // (古い GraalVM では無いオプション)
+            // (old GraalVM option)
         }
         contextBuilderClass.getMethod("allowHostClassLoading", boolean.class).invoke(builder, true);
         contextBuilderClass.getMethod("allowAllAccess", boolean.class).invoke(builder, true);
         contextBuilderClass.getMethod("option", String.class, String.class)
             .invoke(builder, "js.nashorn-compat", "true");
-        // (engine.WarnInterpreterOnly は Engine レベルオプションのため除外)
+        // (engine.WarnInterpreterOnly Engine option forexclude)
         Object engine = Class.forName("org.graalvm.polyglot.Engine")
             .getDeclaredMethod("newBuilder").invoke(null);
         engine = Class.forName("org.graalvm.polyglot.Engine$Builder")
@@ -95,7 +95,7 @@ public final class ScriptUtil {
             .invoke(null, engine, builder);
     }
 
-    /** Rhino 用 Nashorn 互換プリリュード (Java.type シム等)。実験的オプション。 */
+    /** Rhino for Nashorn compatibility (Java.type ) option */
     private static final String RHINO_PRELUDE =
         "var Java = {};\n"
         + "Java.type = function(name) {\n"
@@ -127,8 +127,6 @@ public final class ScriptUtil {
         + "  return out;\n"
         + "};\n";
 
-    /** エンジン生成。本家 ScriptUtil:40 と同一 (-doe / --language=es6)。
-     *  -Drtmu.scriptEngine=rhino / Nashorn 無し環境では軽量 Rhino エンジンを使う。 */
     public static ScriptEngine createEngine() {
         EngineKind kind = selectEngine();
         ScriptEngine se = null;
@@ -140,12 +138,12 @@ public final class ScriptUtil {
             }
         }
         if (se == null) {
-            // Nashorn (本家 RTM/NGTLib と同じ) / Rhino 未同梱ならここへ来る
+            // Nashorn (original RTM/NGTLib same) / Rhino
             kind = EngineKind.NASHORN;
             if (SEM == null) {
                 init();
             }
-            // MOD のクラスローダを appLoader として渡す (Packages.jp.ngt.* 解決用)
+            // MOD class appLoader pass (Packages.jp.ngt.* for)
             se = SEM.getScriptEngine(
                     new String[]{"-doe", "--language=es6"},
                     ScriptUtil.class.getClassLoader());
@@ -155,8 +153,8 @@ public final class ScriptUtil {
                 NGTLog.debug("[ScriptUtil] mozilla_compat load failed: %s", e.getMessage());
             }
         }
-        // ★importPackage シム (__rtmClassesOf) を全エンジンへ束縛する
-        // (PackScriptSource.PRELUDE の importPackage/importClass が参照する)。
+        // ★importPackage (__rtmClassesOf)
+        // (PackScriptSource.PRELUDE importPackage/importClass reference )
         try {
             se.put("__rtmClassesOf", new com.portofino.realtrainmodunofficial.script.LegacyPackageIndexHelper());
         } catch (Throwable ignored) {
@@ -164,27 +162,24 @@ public final class ScriptUtil {
         return se;
     }
 
-    /** JavaScriptの実行 (本家 ScriptUtil.doScript(String) と同じ… */
     public static ScriptEngine doScript(String s) {
         return doScript(s, "<unnamed script>");
     }
 
-    /** 本家 ScriptUtil.doScript(String, String) 完全移植。
-     *  ★プリリュード未適用の生スクリプトには RTMU の互換プリリュードを前置する
-     *  (GraalJS は Nashorn の遅延 importPackage を持たないため)。 */
+    /** ScriptUtil.doScript(String, String) * ★ apply script RTMU compatibility front... */
     public static ScriptEngine doScript(String s, String fileName) {
         if (s != null && !s.contains("__rtmBind")) {
             try {
                 s = com.portofino.realtrainmodunofficial.script.PackScriptSource.SERVER_PRELUDE + s;
             } catch (Throwable ignored) {
-                // (索引クラスが無い環境ではそのまま)
+                // ( class )
             }
         }
         ScriptEngine se = createEngine();
         try {
             se.put(ScriptEngine.FILENAME, fileName);
-            // スクリプトの importPackage (GraalJS は遅延解決が無い) 用のクラス索引
-            // createEngine() が本家と同じ mozilla_compat を読み込み済み。
+            // script importPackage (GraalJS delay ) for class
+            // createEngine() original same mozilla_compat load
             se.eval(s);
             Object bindFails = se.get("__bindFails");
             if (bindFails != null && !bindFails.toString().isBlank()) {
@@ -196,12 +191,12 @@ public final class ScriptUtil {
         }
     }
 
-    /** 本家 ScriptUtil.doScript(ResourceLocation) 完全移植。 */
+    /** ScriptUtil.doScript(ResourceLocation) */
     public static ScriptEngine doScript(jp.ngt.mccompat.ResourceLocation resource) {
         return doScript(NGTText.getText(resource, true), resource.getResourcePath());
     }
 
-    /** 本家 (実 ResourceLocation) 版。Java 側から本家シグネチャで呼ぶ用。 */
+    /** ( ResourceLocation) Java fromoriginal call for */
     public static ScriptEngine doScript(net.minecraft.resources.ResourceLocation resource) {
         return doScript(NGTText.getText(resource, true), resource.getPath());
     }
@@ -214,15 +209,15 @@ public final class ScriptUtil {
         }
     }
 
-    /** そのスクリプトに関数が定義されているか。 Nashorn は function foo{} をグロ… */
+    /** script function Nashorn function foo{} … */
     /** Inspect the current binding: scripts can install… */
     public static boolean hasFunction(ScriptEngine se, String func) {
         if (se == null || func == null) {
             return false;
         }
-        // GraalJS の javax.script ラッパは se.get() の戻り値が Function か判別できない
-        // (PolyglotMapAndFunction)。 Nashorn の場合だけ高速判定し、それ以外は
-        // 実呼び出しで判別する (doScriptIgnoreError は未定義を握りつぶす)。
+        // GraalJS javax.script se.get() return value Function
+        // (PolyglotMapAndFunction) Nashorn case fastcheck otherwise
+        // call (doScriptIgnoreError )
         Object value = se.get(func);
         if (value == null) {
             return false;
@@ -232,25 +227,25 @@ public final class ScriptUtil {
         }
         String engineName = String.valueOf(se.getFactory().getEngineName());
         if (engineName.contains("Graal")) {
-            // 関数なら呼べる。 未定義なら invokeFunction が NoSuchMethodException。
+            // function invokeFunction NoSuchMethodException
             try {
                 ((javax.script.Invocable) se).invokeFunction(func);
                 return true;
             } catch (NoSuchMethodException notDefined) {
                 return false;
             } catch (Throwable callable) {
-                // 呼べたが中で失敗 = 関数は存在する
+                // failure = function exists
                 return true;
             }
         }
         return value instanceof javax.script.Invocable;
     }
 
-    /** 同じ失敗を何度もログに流さないための記録 (種類ごとに 1 回)。 */
+    /** samefailure log (type 1 ) */
     private static final java.util.Set<String> LOGGED_FAILURES =
         java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** 失敗しても続行するスクリプト呼び出し。 関数は後から定義され得るため、呼び出すたびに現在の定義を使… */
+    /** failure scriptcall function rear from current … */
     public static Object doScriptIgnoreError(ScriptEngine se, String func, Object... args) {
         if (se == null || func == null) {
             return null;
@@ -261,10 +256,10 @@ public final class ScriptUtil {
         } catch (Exception e) {
             Throwable cause = e.getCause() != null ? e.getCause() : e;
             if (cause instanceof NoSuchMethodException) {
-                // 未定義のイベントは無視する。後から定義された場合は次回呼び出す。
+                // ignore rear from thennext
                 return null;
             }
-            // 中身のエラーは関数が「ある」証拠。次も呼ぶ。ログは種類ごとに 1 回。
+            // error function call log type 1
             String key = func + "|" + cause;
             if (LOGGED_FAILURES.size() < 256 && LOGGED_FAILURES.add(key)) {
                 NGTLog.debug("[ScriptUtil] %s failed: %s", func, String.valueOf(cause));

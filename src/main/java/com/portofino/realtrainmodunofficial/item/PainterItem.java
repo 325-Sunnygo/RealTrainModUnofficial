@@ -23,7 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
 
-/** ペインター (neo mcte)。本家 MCTE ItemPainter の移植。 */
+/** (neo mcte) MCTE ItemPainter */
 public class PainterItem extends Item {
 
     public static final String KEY_BLOCK = "Block";
@@ -34,7 +34,7 @@ public class PainterItem extends Item {
     public static final String SHAPE_SPHERE = "sphere";
     public static final String SHAPE_CUBE = "cube";
 
-    /** 1 回で塗れる上限。 */
+    /** 1 up */
     private static final int MAX_BLOCKS = 32768;
 
     public PainterItem() {
@@ -105,13 +105,13 @@ public class PainterItem extends Item {
             }
         }
         if (changed > 0) {
-            // ペインターの履歴はプレイヤー単位。エディタとは別に戻せる。
+            // player
             PainterUndoHistory.push(player.getUUID(), snapshot);
         }
         return InteractionResult.CONSUME;
     }
 
-    /** 設定のブロック。空欄ならオフハンド。 */
+    /** set block */
     private static BlockState resolveBlock(CompoundTag tag, Player player) {
         String id = tag.getString(KEY_BLOCK);
         if (id != null && !id.isBlank()) {
@@ -121,7 +121,7 @@ public class PainterItem extends Item {
                     return b.defaultBlockState();
                 }
             } catch (Exception ignored) {
-                // 不正な指定はオフハンドへ落とす
+                // Comment translated.
             }
         }
         ItemStack off = player.getOffhandItem();

@@ -3,13 +3,13 @@ package jp.ngt.ngtlib.util;
 import jp.ngt.ngtlib.renderer.GLRecorder;
 import net.minecraft.client.Minecraft;
 
-/** 本家 jp.ngt.ngtlib.util.NGTUtilClient のスクリプト互換ファサード。 */
+/** jp.ngt.ngtlib.util.NGTUtilClient scriptcompatibility */
 @SuppressWarnings("unused")
 public final class NGTUtilClient {
     private NGTUtilClient() {
     }
 
-    /** スクリプト互換の Minecraft ラッパーを返す (field_71462_r/field_7… */
+    /** scriptcompatibility Minecraft return (field_71462_r/field_7… */
     public static jp.ngt.mccompat.Minecraft getMinecraft() {
         jp.ngt.mccompat.Minecraft.refresh();
         return jp.ngt.mccompat.Minecraft.func_71410_x();
@@ -19,18 +19,18 @@ public final class NGTUtilClient {
         return Minecraft.getInstance();
     }
 
-    /** クライアントプレイヤー。NGTUtil#getClientPlayer からリフレクションで呼ばれ… */
+    /** clientplayer NGTUtil#getClientPlayer from … */
     public static net.minecraft.world.entity.player.Player getClientPlayer() {
         return Minecraft.getInstance().player;
     }
 
-    /** クライアントワールド。NGTUtil#getClientWorld からリフレクションで呼ばれる。 */
+    /** clientworld NGTUtil#getClientWorld from */
     public static Object getClientWorld() {
         net.minecraft.world.level.Level level = Minecraft.getInstance().level;
         return level != null ? new jp.ngt.mccompat.WorldCompat(level) : null;
     }
 
-    /** スクリプトが渡すテクスチャ指定を記録する。null でデフォルトテクスチャへ復帰。 */
+    /** script passtexture null defaulttexture */
     public static void bindTexture(Object texture) {
         GLRecorder r = GLRecorder.active();
         if (r == null) {
@@ -45,11 +45,11 @@ public final class NGTUtilClient {
             jp.ngt.ngtlib.io.NGTLog.debug("[RTM] bindTexture: unresolved texture object "
                     + texture.getClass().getName() + " (" + texture + ")");
         }
-        // 元パスも記録する。再生側は「モデルの素テクスチャへ戻す bind」を検出して 上書きを解除する (…
+        // path play model texture return bind up unregister (…
         r.bindTexture(rl, rawPathOf(texture));
     }
 
-    /** スクリプトが渡したテクスチャの元パス (正規化済み小文字)。取れなければ null。 */
+    /** script texture path ( ) null */
     private static String rawPathOf(Object texture) {
         String path = null;
         if (texture instanceof jp.ngt.mccompat.ResourceLocation compat) {
@@ -67,7 +67,7 @@ public final class NGTUtilClient {
         return path.replace('\\', '/').replaceFirst("^/+", "").toLowerCase(java.util.Locale.ROOT);
     }
 
-    /** スクリプトが渡す各種テクスチャ表現を実 ResourceLocation へ寄せる。 */
+    /** script pass texture ResourceLocation */
     private static net.minecraft.resources.ResourceLocation toResourceLocation(Object texture) {
         if (texture instanceof net.minecraft.resources.ResourceLocation rl) {
             return rl;
@@ -78,7 +78,7 @@ public final class NGTUtilClient {
         if (texture instanceof CharSequence cs) {
             return fromPath(null, cs.toString());
         }
-        // ScriptTexture 等、SRG アクセサ (func_110624_b=namespace…
+        // ScriptTexture SRG (func_110624_b=namespace…
         String path = invokeString(texture, "func_110623_a");
         if (path != null) {
             return fromPath(invokeString(texture, "func_110624_b"), path);
@@ -95,7 +95,7 @@ public final class NGTUtilClient {
         }
     }
 
-    /** パック内アセットとして解決を試み、駄目なら実 RL を組む。 */
+    /** inner set RL */
     private static net.minecraft.resources.ResourceLocation fromPath(String namespace, String path) {
         net.minecraft.resources.ResourceLocation packTex =
                 jp.ngt.ngtlib.io.NGTFileLoader.resolvePackTexture(path);
@@ -117,7 +117,7 @@ public final class NGTUtilClient {
         }
     }
 
-    /** スクリプトが作る RL はパック内アセットを指すことが多い。 */
+    /** script RL inner set */
     private static net.minecraft.resources.ResourceLocation resolve(jp.ngt.mccompat.ResourceLocation compat) {
         net.minecraft.resources.ResourceLocation packTex =
                 jp.ngt.ngtlib.io.NGTFileLoader.resolvePackTexture(compat.func_110623_a());
@@ -125,16 +125,16 @@ public final class NGTUtilClient {
     }
 
     public static boolean usingShader() {
-        // Iris/Oculus のシェーダーパック使用中か (スクリプトが発光の描き方を切り替える)
+        // Iris/Oculus in use (script emissive )
         return com.portofino.realtrainmodunofficial.client.ShaderCompat.isShaderPackInUse();
     }
 
-    /** 本家getLightValue。 */
+    /** originalgetLightValue */
     public static int getLightValue(Object world, int x, int y, int z) {
         return jp.ngt.ngtlib.util.NGTUtil.getLightValue(world, x, y, z);
     }
 
-    /** 本家playSound: クライアントローカルで音を鳴らす。 */
+    /** originalplaySound: client */
     public static void playSound(Object soundName, float volume, float pitch) {
         try {
             String name = String.valueOf(soundName);
@@ -152,7 +152,7 @@ public final class NGTUtilClient {
         }
     }
 
-    /** 本家 NGTUtilClient.playSound(ISound): SoundHandler… */
+    /** NGTUtilClient.playSound(ISound): SoundHandler */
     public static void playSound(jp.ngt.ngtlib.sound.MovingSoundBase sound) {
         if (sound == null) {
             return;
@@ -163,7 +163,7 @@ public final class NGTUtilClient {
         }
     }
 
-    /** 本家 KaizPatchX NGTUtilClient.checkGLError: 直前の GL エラーをログへ出す。 */
+    /** KaizPatchX NGTUtilClient.checkGLError: front GL error log */
     public static void checkGLError(String msg) {
         int i = jp.ngt.ngtlib.renderer.GL11Facade.glGetError();
         if (i != 0) {

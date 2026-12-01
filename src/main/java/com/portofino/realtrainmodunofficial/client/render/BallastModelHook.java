@@ -9,7 +9,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ModelEvent;
 
-/** 道床のベイクドモデルを BallastModel へ差し替える。 */
+/** model BallastModel */
 @EventBusSubscriber(modid = RealTrainModUnofficial.MODID, value = Dist.CLIENT,
     bus = EventBusSubscriber.Bus.MOD)
 public final class BallastModelHook {
@@ -17,7 +17,7 @@ public final class BallastModelHook {
     private BallastModelHook() {
     }
 
-    /** 道床を描くブロック。 ★敷設で実際に置かれるのは jp.ngt.rtm.rail 側のレールブロッ… */
+    /** block ★ jp.ngt.rtm.rail rail … */
     private static java.util.List<net.minecraft.world.level.block.Block> targets() {
         return java.util.List.of(
             jp.ngt.rtm.rail.RTMRailBlocks.LARGE_RAIL_BASE.get(),

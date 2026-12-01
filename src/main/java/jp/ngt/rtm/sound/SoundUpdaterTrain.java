@@ -17,7 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** 本家 jp.ngt.rtm.sound.SoundUpdaterVehicle + SoundUp… */
+/** jp.ngt.rtm.sound.SoundUpdaterVehicle + SoundUp */
 public class SoundUpdaterTrain {
     private final Entity train;
 
@@ -27,12 +27,12 @@ public class SoundUpdaterTrain {
     protected final List<MovingSoundVehicle> playingSounds = new ArrayList<>();
     protected Map<Integer, Object> dataMap;
 
-    /** 本家 {sound1, bell}。 */
+    /** {sound1, bell} */
     public final MovingSoundEntity[] atsSound = new MovingSoundEntity[2];
     private int currentAtsSignal;
     private String atsModelName;
 
-    /** ブロック/tick → km/h (1 block = 1m, 20tick = 1s → 3.6… */
+    /** block/tick → km/h (1 block = 1m, 20tick = 1s → 3.6… */
     public static final float SPEED_TO_KMH = 72.0F;
 
     public SoundUpdaterTrain(Entity train) {
@@ -53,7 +53,7 @@ public class SoundUpdaterTrain {
         return Minecraft.getInstance().getSoundManager();
     }
 
-    /** 本家 SoundUpdaterVehicle.update。 */
+    /** SoundUpdaterVehicle.update */
     public void update() {
         if (this.train == null || !this.train.level().isClientSide()) {
             return;
@@ -62,7 +62,7 @@ public class SoundUpdaterTrain {
 
         ModelSetVehicleBaseClient<?> modelSet = this.modelSet();
         if (modelSet != null && modelSet.se != null) {
-            // 自動走行音からスクリプト走行音へ切り替わったとき、古いループを残さない。
+            // fromscript old
             this.stopAutomaticSound();
             ScriptUtil.doScriptIgnoreError(modelSet.se, "onUpdate", this);
             return;
@@ -88,7 +88,7 @@ public class SoundUpdaterTrain {
         }
     }
 
-    /** 本家 SoundUpdaterTrain.update の ATS チャイム/ベル。 */
+    /** SoundUpdaterTrain.update ATS / */
     public void updateAts() {
         if (this.train == null || !this.train.level().isClientSide()) {
             return;
@@ -140,7 +140,7 @@ public class SoundUpdaterTrain {
         }
     }
 
-    /** ATS 音を鳴らす位置。本家は台車に追従させる。 */
+    /** ATS position bogie */
     private Entity atsSource() {
         if (this.train instanceof EntityTrainBase t) {
             var bogie = t.getBogie(t.getTrainDirection());
@@ -159,7 +159,7 @@ public class SoundUpdaterTrain {
         return new MovingSoundVehicle(vehicle, sound, repeat, changePitch);
     }
 
-    /** 本家 SoundUpdaterTrain.getSound。 */
+    /** SoundUpdaterTrain.getSound */
     protected ResourceLocation getSound(ModelSetVehicleBaseClient<?> modelSet) {
         if (modelSet == null) {
             return null;
@@ -179,7 +179,7 @@ public class SoundUpdaterTrain {
         return normalize(speed > 0.0F ? modelSet.sound_Acceleration : modelSet.sound_Stop);
     }
 
-    /** 本家 SoundUpdaterTrain.changePitch。 */
+    /** SoundUpdaterTrain.changePitch */
     protected boolean changePitch() {
         TrainConfig cfg = this.trainConfig();
         if (cfg == null || cfg.maxSpeed == null || cfg.maxSpeed.length == 0) {
@@ -200,12 +200,12 @@ public class SoundUpdaterTrain {
         return this.train;
     }
 
-    /** 本家 SoundUpdaterVehicle.getSpeed (km/h)。 */
+    /** SoundUpdaterVehicle.getSpeed (km/h) */
     public float getSpeed() {
         return Math.abs(speedOf(this.train)) * SPEED_TO_KMH;
     }
 
-    /** 本家 SoundUpdaterTrain.getMaxSpeed (km/h)。 */
+    /** SoundUpdaterTrain.getMaxSpeed (km/h) */
     public float getMaxSpeed() {
         TrainConfig cfg = this.trainConfig();
         if (cfg == null || cfg.maxSpeed == null || cfg.maxSpeed.length == 0) {
@@ -214,12 +214,12 @@ public class SoundUpdaterTrain {
         return cfg.maxSpeed[cfg.maxSpeed.length - 1] * SPEED_TO_KMH;
     }
 
-    /** 本家 SoundUpdaterTrain.getNotch: 編成のノッチ。 */
+    /** SoundUpdaterTrain.getNotch: formation */
     public int getNotch() {
         return notchOf(this.train);
     }
 
-    /** 本家 SoundUpdaterTrain.getState。 */
+    /** SoundUpdaterTrain.getState */
     public byte getState(int id) {
         if (this.train instanceof EntityTrainBase t) {
             return (byte) t.getTrainStateData(id);
@@ -258,17 +258,17 @@ public class SoundUpdaterTrain {
         return this.complessorCount();
     }
 
-    /** 本家 SoundUpdaterVehicle.playSound: 登録済みなら音量/ピッチだけ更… */
+    /** SoundUpdaterVehicle.playSound: register / */
     public void playSound(String domain, String path, float volume, float pitch) {
         this.playSound(domain, path, volume, pitch, true);
     }
 
-        /** ★GraalJS 互換: Double→float の暗黙変換が無いため double 受けを追加。 */
+        /** ★GraalJS compatibility: Double→float convert double add */
     public void playSound(String domain, String path, double volume, double pitch, boolean repeat) {
         this.playSound(domain, path, (float) volume, (float) pitch, repeat);
     }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void playSound(String domain, String path, double volume, double pitch) {
         this.playSound(domain, path, (float) volume, (float) pitch, true);
     }
@@ -283,9 +283,9 @@ public class SoundUpdaterTrain {
         ResourceLocation resource = ResourceLocation.fromNamespaceAndPath(
                 resolvedDomain, normalizePath(path));
 
-        // 本家 SoundUpdaterVehicle.playSound と同じ: 同じ domain/p…
+        // Legacy behavior.
         if (!repeat) {
-            // 一発音は本家 playSoundAtEntity と同じく、呼ばれた回数だけ重ねて鳴らす。
+            // Legacy behavior.
             MovingSoundVehicle once = new MovingSoundVehicle(
                     this.train, resource, false, false, RTMConfig.trainRunningSoundRange);
             once.setVolume(volume);
@@ -358,7 +358,7 @@ public class SoundUpdaterTrain {
         return null;
     }
 
-    /** 本家 SoundUpdaterVehicle.getData / setData。 */
+    /** SoundUpdaterVehicle.getData / setData */
     public Object getData(int id) {
         if (this.dataMap == null) {
             this.dataMap = new HashMap<>();
@@ -390,7 +390,7 @@ public class SoundUpdaterTrain {
         this.stopAllSounds();
     }
 
-    // ---- 共通ヘルパー (2 系統の列車エンティティ対応) ----
+    // ---- common (2 trainentitysupport) ----
 
     static boolean isTrainEntity(Entity entity) {
         return entity instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity;

@@ -15,15 +15,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** MCTEUnofficial (com.mattya.mcteunofficial) のミニチュア… */
+/** MCTEUnofficial (com.mattya.mcteunofficial) … */
 public final class McteuMiniatureBridge {
-    /** MCTEU のミニチュアアイテムの登録 ID。 */
+    /** MCTEU item register ID */
     private static final String MINIATURE_ITEM_ID = "mcteunofficial:miniature";
 
     private McteuMiniatureBridge() {
     }
 
-    // --- リフレクションハンドル (MCTEU 導入時のみ解決。
+    // --- (MCTEU only
     private static boolean initialized;
     private static boolean available;
     private static Method mGetMiniatureId;   // MiniatureItem.getMiniatureId(ItemStack) -> String
@@ -32,10 +32,10 @@ public final class McteuMiniatureBridge {
     private static Field feX, feY, feZ;       // BlockEntry.x / y / z : int
     private static Method mToBlockState;      // BlockEntry.toBlockState() -> BlockState
 
-    // 変換済み NGTObject NBT を miniatureId でキャッシュ (毎tick の変…
+    // convert NGTObject NBT miniatureId cache (every tick …
     private static final Map<String, Object[]> CACHE = new ConcurrentHashMap<>();
 
-    /** この ItemStack が MCTEU のミニチュアアイテムか (登録 ID で判定、MCTEU… */
+    /** ItemStack MCTEU item (register ID check MCTEU… */
     public static boolean isMiniature(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return false;
@@ -44,7 +44,7 @@ public final class McteuMiniatureBridge {
         return id != null && MINIATURE_ITEM_ID.equals(id.toString());
     }
 
-    /** MCTEU ミニチュアの中身を、NGTO Builder が読める NGTObject 形式の C… */
+    /** MCTEU NGTO Builder NGTObject C… */
     public static CompoundTag getBlocksDataTag(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return null;
@@ -76,13 +76,13 @@ public final class McteuMiniatureBridge {
         }
     }
 
-    /** MCTEU の MiniatureData を RTMU の NGTObject NBT へ変換す… */
+    /** MCTEU MiniatureData RTMU NGTObject NBT convert … */
     private static CompoundTag convert(Object miniatureData) throws Exception {
         List<?> blocks = (List<?>) fBlocks.get(miniatureData);
         if (blocks == null || blocks.isEmpty()) {
             return null;
         }
-        // 座標を 0 基準へ正規化 (MCTEU の原点規約に依存しないよう min を引き、サイズは実測)。
+        // coordinates 0 (MCTEU min size )
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         for (Object e : blocks) {
@@ -112,7 +112,7 @@ public final class McteuMiniatureBridge {
         return obj.writeToNBT();
     }
 
-    /** MCTEU のクラス/メンバをリフレクションで解決する (1 度だけ)。 */
+    /** MCTEU class/ (1 ) */
     private static synchronized boolean ensureInit() {
         if (initialized) {
             return available;
@@ -137,7 +137,7 @@ public final class McteuMiniatureBridge {
 
             available = true;
         } catch (Throwable t) {
-            // MCTEU 未導入 or API 変更。NGTO Builder は RTMU 自前ミニチュアで動…
+            // MCTEU or API change NGTO Builder RTMU front …
             available = false;
         }
         return available;

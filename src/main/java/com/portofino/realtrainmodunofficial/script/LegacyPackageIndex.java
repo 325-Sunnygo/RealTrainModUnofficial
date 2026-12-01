@@ -1,9 +1,9 @@
 package com.portofino.realtrainmodunofficial.script;
 
 /**
- * 自動生成: RTMU 内の jp.ngt 系クラスのパッケージ索引 (build 時に生成)。
- * スクリプトの importPackage (GraalJS では遅延解決が無い) を実現する。
- * 再生成: python3 tools/generate_legacy_package_index.py
+ * generate: RTMU inner jp.ngt class (build generate)
+ * script importPackage (GraalJS delay )
+ * generate: python3 tools/generate_legacy_package_index.py
  */
 public final class LegacyPackageIndex {
     private LegacyPackageIndex() {

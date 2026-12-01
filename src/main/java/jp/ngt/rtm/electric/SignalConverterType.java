@@ -1,6 +1,6 @@
 package jp.ngt.rtm.electric;
 
-/** 本家 jp.ngt.rtm.electric.SignalConverterType の忠実移植。 */
+/** jp.ngt.rtm.electric.SignalConverterType */
 public enum SignalConverterType {
     RSIn(0),
     RSOut(1),

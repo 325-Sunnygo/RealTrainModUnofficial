@@ -24,16 +24,16 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 
-/** 本家 jp.ngt.rtm.entity.npc.EntityMotorman の移植 (運転士)。 */
+/** jp.ngt.rtm.entity.npc.EntityMotorman (driving ) */
 public class EntityMotorman extends PathfinderMob {
 
     private static final EntityDataAccessor<ItemStack> DIAGRAM =
             SynchedEntityData.defineId(EntityMotorman.class, EntityDataSerializers.ITEM_STACK);
-    /** スキン名 ("" = 既定/季節、"santa"/"shishi" = 同梱、その他 = npc_… */
+    /** ("" = / "santa"/"shishi" = = npc_… */
     private static final EntityDataAccessor<String> SKIN =
             SynchedEntityData.defineId(EntityMotorman.class, EntityDataSerializers.STRING);
 
-    // ★registerGoals はスーパーコンストラクタから呼ばれるため、ここで生成する (コンスト…
+    // ★registerGoals constructor from generate ( …
     private DriveWithMacroGoal macroGoal;
 
     public EntityMotorman(EntityType<? extends EntityMotorman> type, Level level) {
@@ -41,7 +41,7 @@ public class EntityMotorman extends PathfinderMob {
         this.setPersistenceRequired();
     }
 
-    /** 本家 applyEntityAttributes: HP40 / 速度0.45 / 追跡64 /… */
+    /** applyEntityAttributes: HP40 / speed0.45 / 64 / */
     public static AttributeSupplier.Builder createAttributes() {
         return PathfinderMob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 40.0D)
@@ -52,7 +52,7 @@ public class EntityMotorman extends PathfinderMob {
 
     @Override
     protected void registerGoals() {
-        // 本家の task 順: 泳ぐ > マクロ > ダイヤ > 信号 > うろつき > プレイヤー注視…
+        // Legacy behavior.
         this.macroGoal = new DriveWithMacroGoal(this);
         this.goalSelector.addGoal(1, new FloatGoal(this));
         this.goalSelector.addGoal(2, this.macroGoal);
@@ -63,7 +63,7 @@ public class EntityMotorman extends PathfinderMob {
         this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
     }
 
-    /** 別 mod (RTMU-AutoDrive) が運転を握っているか。 */
+    /** mod (RTMU-AutoDrive) driving */
     private boolean externalDrive;
 
     public boolean isExternallyDriven() {
@@ -83,7 +83,7 @@ public class EntityMotorman extends PathfinderMob {
 
     // -------------------------------------------------…
 
-    /** スキン名 ("" = 既定/季節)。レンダラが参照する。 */
+    /** ("" = / ) reference */
     public String getSkin() {
         return this.entityData.get(SKIN);
     }
@@ -107,7 +107,7 @@ public class EntityMotorman extends PathfinderMob {
         this.entityData.set(DIAGRAM, stack == null ? ItemStack.EMPTY : stack);
     }
 
-    /** マクロ運転の設定 (GUI からのペイロードで呼ばれる)。 */
+    /** driving set (GUI from ) */
     public void setMacro(String[] args) {
         if (this.macroGoal != null) {
             this.macroGoal.setMacro(args);
@@ -147,7 +147,7 @@ public class EntityMotorman extends PathfinderMob {
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
-        // 本家: 「本と羽根ペン」を渡すとダイヤとしてセット
+        // Legacy behavior.
         if (held.is(Items.WRITABLE_BOOK) && held.has(DataComponents.WRITABLE_BOOK_CONTENT)) {
             if (!this.level().isClientSide) {
                 this.setDiagram(held.copyWithCount(1));
@@ -155,7 +155,7 @@ public class EntityMotorman extends PathfinderMob {
             held.shrink(1);
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
-        // 本家: 素手で右クリック → マクロ選択 GUI (クライアント)
+        // Legacy behavior.
         if (hand == InteractionHand.MAIN_HAND && held.isEmpty()) {
             if (this.level().isClientSide) {
                 com.portofino.realtrainmodunofficial.client.MotormanClientHelper.openMacroScreen(this.getId());
@@ -169,7 +169,7 @@ public class EntityMotorman extends PathfinderMob {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        // 本家: プレイヤーの攻撃は一撃 (回収しやすく)。
+        // Legacy behavior.
         if (source.getEntity() instanceof Player) {
             amount = 10000.0F;
         }
@@ -180,11 +180,11 @@ public class EntityMotorman extends PathfinderMob {
     public void die(DamageSource source) {
         super.die(source);
         if (!this.level().isClientSide) {
-            // ダイヤの本は必ず返す
+            // return
             if (this.hasDiagram()) {
                 this.spawnAtLocation(this.getDiagram(), 1.0F);
             }
-            // サバイバルのプレイヤーに倒されたらアイテムとして返す (本家 dropEntity)
+            // player item return (original dropEntity)
             if (source.getEntity() instanceof Player player && !player.getAbilities().instabuild) {
                 this.spawnAtLocation(new ItemStack(
                         com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.MOTORMAN_ITEM.get()), 0.5F);
@@ -209,9 +209,9 @@ public class EntityMotorman extends PathfinderMob {
         return false;
     }
 
-    // 経験値は落とさない (本家 getExperiencePoints=0。
+    // value (original getExperiencePoints=0
 
-    /** 本家 isMotorman: 運転士 NPC か。 */
+    /** isMotorman: driving NPC */
     public boolean isMotorman() {
         return true;
     }

@@ -18,16 +18,16 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class CrossingGateSoundManager {
     private static final ResourceLocation CROSSING_SOUND_ID = ResourceLocation.fromNamespaceAndPath("rtm", "block.crossing_gate");
     private static final Map<String, LoopingCrossingSound> ACTIVE = new ConcurrentHashMap<>();
-    /** 踏切音が聞こえる最大距離(ブロック)。これより遠いと鳴らさない/停止する(=どこでも聞こえる不具合… */
+    /** crossing distance(block) /stop (= … */
     private static double maximumDistance() { return jp.ngt.rtm.RTMConfig.crossingGateSoundRange; }
 
     private CrossingGateSoundManager() {
     }
 
-    /** この距離(ブロック)以内は最大音量。これを超えると 0 へ向けて線形フェード。 */
+    /** distance(block) inner 0 */
     private static final double FULL_VOLUME_DISTANCE = 12.0D;
 
-    /** クライアントプレイヤーが pos から可聴距離内か。プレイヤー不在時は false(鳴らさない)。 */
+    /** clientplayer pos from distanceinner player false( ) */
     private static boolean playerInRange(BlockPos pos) {
         net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
@@ -39,7 +39,7 @@ public final class CrossingGateSoundManager {
         return (dx * dx + dy * dy + dz * dz) <= maximumDistance() * maximumDistance() && maximumDistance() > 0;
     }
 
-    /** プレイヤーとの距離に応じた音量(近=1.0、FULL_VOLUME_DISTANCE超で線形減衰、… */
+    /** player distance ( =1.0 FULL_VOLUME_DISTANCE … */
     private static float volumeForDistance(BlockPos pos) {
         net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
@@ -78,7 +78,7 @@ public final class CrossingGateSoundManager {
             stop(level, blockEntity.getBlockPos());
             return;
         }
-        // 可聴距離外なら鳴らさない/停止(=どこでも聞こえる不具合対策)。
+        // distanceouter /stop(= )
         if (!playerInRange(blockEntity.getBlockPos())) {
             stop(level, blockEntity.getBlockPos());
             return;
@@ -145,7 +145,7 @@ public final class CrossingGateSoundManager {
             return CROSSING_SOUND_ID;
         }
         try {
-            // 空白・大文字入りのサウンド名 (hi03 Train Melodies 等) を生成側と同じ規則で…
+            // (hi03 Train Melodies ) generate same …
             if (normalized.contains(":")) {
                 String[] split = normalized.split(":", 2);
                 String namespace = split[0].isBlank() ? "minecraft" : ExternalSoundPackBridge.sanitizeSoundPath(split[0]);
@@ -176,7 +176,7 @@ public final class CrossingGateSoundManager {
             this.looping = true;
             this.delay = 0;
             this.relative = false;
-            // 距離減衰は MC 任せにせず手動で音量を調整する(可聴端で急に消えるのを防ぎ徐々にフェード)。
+            // distance MC ( )
             this.attenuation = SoundInstance.Attenuation.NONE;
             this.volume = 1.0F;
             this.pitch = 1.0F;
@@ -192,7 +192,7 @@ public final class CrossingGateSoundManager {
             this.x = pos.getX() + 0.5D;
             this.y = pos.getY() + 0.5D;
             this.z = pos.getZ() + 0.5D;
-            // プレイヤーとの距離で音量を滑らかに変える(近=最大、可聴端48mで0)。
+            // player distance ( = 48m 0)
             this.volume = volumeForDistance(pos);
         }
 

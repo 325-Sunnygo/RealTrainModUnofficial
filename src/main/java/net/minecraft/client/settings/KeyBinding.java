@@ -1,6 +1,6 @@
 package net.minecraft.client.settings;
 
-/** 1.7.10 の net.minecraft.client.settings.KeyBinding… */
+/** 1.7.10 net.minecraft.client.settings.KeyBinding… */
 public class KeyBinding implements Comparable<KeyBinding> {
     private final String description;
     private int keyCode;
@@ -13,7 +13,7 @@ public class KeyBinding implements Comparable<KeyBinding> {
         this.category = category;
     }
 
-    // --- SRG 名 (1.7.10 mod のバイトコードが直接呼ぶ) ---
+    // --- SRG (1.7.10 mod directlycall) ---
     public boolean func_151468_f() { return isPressedConsume(); } // isPressed (消費)
     public boolean func_151470_d() { return this.pressed; }        // getIsKeyPressed
     public int func_151463_i() { return this.keyCode; }            // getKeyCode
@@ -21,7 +21,7 @@ public class KeyBinding implements Comparable<KeyBinding> {
     public String func_151464_g() { return this.description; }     // getKeyDescription
     public String func_151466_e() { return this.category; }        // getKeyCategory
 
-    // --- 可読名 ---
+    // --- ---
     public boolean isPressed() { return isPressedConsume(); }
     public boolean getIsKeyPressed() { return this.pressed; }
     public int getKeyCode() { return this.keyCode; }

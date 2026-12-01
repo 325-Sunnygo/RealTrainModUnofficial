@@ -8,7 +8,7 @@ import java.util.Map;
 
 
 
-/** モデルファイルのデータを格納 */
+/** modelfile */
 
 public interface IModelNGT {
     void renderAll(boolean smoothing);

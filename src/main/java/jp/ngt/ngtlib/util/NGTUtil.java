@@ -1,14 +1,14 @@
 package jp.ngt.ngtlib.util;
 
+import jp.ngt.ngtlib.io.NGTLog;
 import net.neoforged.fml.util.thread.EffectiveSide;
 
-/** 本家 NGTLib jp.ngt.ngtlib.util.NGTUtil の段階的移植。 */
+/** NGTLib jp.ngt.ngtlib.util.NGTUtil */
 public final class NGTUtil {
 
     private NGTUtil() {
     }
 
-    /** 実効サイドがサーバーか (本家: FMLCommonHandler の effective sid… */
     public static boolean isServer() {
         return EffectiveSide.get().isServer();
     }
@@ -17,23 +17,22 @@ public final class NGTUtil {
         return EffectiveSide.get().isClient();
     }
 
-    /** 本家: システム時間を使用 */
+    /** time use */
     public static long getUniqueId() {
         return System.currentTimeMillis();
     }
 
-    /** 本家: クライアントプレイヤー (Client Only, スクリプト用) ★ このクラスから n… */
     public static net.minecraft.world.entity.player.Player getClientPlayer() {
         Object player = invokeClientOnly("getClientPlayer");
         return player instanceof net.minecraft.world.entity.player.Player p ? p : null;
     }
 
-    /** 本家: クライアントワールド (Client Only, スクリプト用) */
+    /** clientworld (Client Only, script for) */
     public static Object getClientWorld() {
         return invokeClientOnly("getClientWorld");
     }
 
-    /** クライアント専用処理を NGTUtilClient に投げる。専用サーバーでは何もしない。 */
+    /** clientdedicatedprocessing NGTUtilClient dedicatedserver if */
     private static Object invokeClientOnly(String methodName) {
         if (net.neoforged.fml.loading.FMLEnvironment.dist != net.neoforged.api.distmarker.Dist.CLIENT) {
             return null;
@@ -46,7 +45,7 @@ public final class NGTUtil {
         }
     }
 
-    /** 本家 NGTUtil.setValueToField : リフレクションでフィールドへ書込 (NG… */
+    /** NGTUtil.setValueToField : (NG */
     public static void setValueToField(Object target, String fieldName, Object value) {
         if (target == null || fieldName == null) {
             return;
@@ -54,12 +53,12 @@ public final class NGTUtil {
         trySetField(target.getClass(), target, value, fieldName);
     }
 
-    /** 本家 NGTUtil.setValueToField の 4 引数版 (NGTO Builder… */
+    /** NGTUtil.setValueToField 4 argument (NGTO Builder */
     public static void setValueToField(Class<?> startClass, Object target, Object value, String fieldName) {
         if (target == null || fieldName == null) {
             return;
         }
-        // NGTO Builder の Wire ツール: setModelName が TileEntit…
+        // NGTO Builder Wire : setModelName TileEntit…
         if ("modelName".equals(fieldName) && value instanceof String name
                 && target instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity be) {
             be.applyScriptModelName(name);
@@ -87,7 +86,7 @@ public final class NGTUtil {
         return false;
     }
 
-    /** 本家 NGTUtil.getValueFromField 相当 */
+    /** NGTUtil.getValueFromField */
     public static Object getValueFromField(Object target, String fieldName) {
         if (target == null || fieldName == null) {
             return null;
@@ -107,8 +106,8 @@ public final class NGTUtil {
         return null;
     }
 
-    /** 本家 NGTUtil.reverse : 配列を逆順に */
-    /** 本家 NGTUtil.getMethod: リフレクションでメソッドを呼び、戻り値を返す。 */
+    /** NGTUtil.reverse : array */
+    /** NGTUtil.getMethod: method return value return */
     public static Object getMethod(Object... params) {
         if (params == null || params.length < 2 || params[1] == null) {
             return null;
@@ -132,7 +131,7 @@ public final class NGTUtil {
         return null;
     }
 
-    /** 本家 NGTUtil.getField: リフレクションでフィールドを読む。 */
+    /** NGTUtil.getField: */
     public static Object getField(Object... params) {
         if (params == null || params.length < 2 || params[1] == null) {
             return null;
@@ -149,14 +148,14 @@ public final class NGTUtil {
                     field.setAccessible(true);
                     return field.get(instance);
                 } catch (ReflectiveOperationException ignored) {
-                    // 次の親クラスへ
+                    // class
                 }
             }
         }
         return null;
     }
 
-    /** 引数が 文字列 / 文字列配列 / JS 配列 のどれでもメソッド名を拾えるようにする。 */
+    /** argument string / stringarray / JS array method */
     private static void collectStrings(Object obj, java.util.List<String> out) {
         if (obj instanceof String str) {
             out.add(str);
@@ -169,20 +168,20 @@ public final class NGTUtil {
                 collectStrings(o, out);
             }
         } else if (obj instanceof java.util.Map<?, ?> map) {
-            // Nashorn の JS 配列は Map ("0" -> 値) として渡ってくる
+            // Nashorn JS array Map ("0" -> value)
             for (Object o : map.values()) {
                 collectStrings(o, out);
             }
         }
     }
 
-    /** 引数なしのメソッドを、private も含めて親クラスまで探す。 */
+    /** argument method private class to */
     private static java.lang.reflect.Method findMethod(Class<?> clazz, String name) {
         for (Class<?> c = clazz; c != null; c = c.getSuperclass()) {
             try {
                 return c.getDeclaredMethod(name);
             } catch (NoSuchMethodException ignored) {
-                // 次の親クラスへ
+                // class
             }
         }
         return null;
@@ -196,12 +195,12 @@ public final class NGTUtil {
         }
     }
 
-    /** 本家 NGTUtil.addArray : 配列の全要素を List に追加 */
+    /** NGTUtil.addArray : array List add */
     public static <T> void addArray(java.util.List<T> list, T[] array) {
         java.util.Collections.addAll(list, array);
     }
 
-    /** 本家getLightValue: 空light(昼夜補正済み)とblock lightの大きい方。 */
+    /** originalgetLightValue: light( ) block light large */
     public static int getLightValue(Object world, int x, int y, int z) {
         net.minecraft.world.level.Level level = jp.ngt.ngtlib.block.BlockUtil.toLevel(world);
         if (level == null) {
@@ -213,7 +212,7 @@ public final class NGTUtil {
         return Math.max(sky, block);
     }
 
-    /** 本家contains: 配列に要素が含まれるか。 */
+    /** originalcontains: array */
     public static <E> boolean contains(E[] array, E obj) {
         if (array == null) {
             return false;
@@ -226,7 +225,7 @@ public final class NGTUtil {
         return false;
     }
 
-    /** 本家getChunkLoadDistance: 描画距離(チャンク)×16。 */
+    /** originalgetChunkLoadDistance: renderingdistance(chunk)×16 */
     public static int getChunkLoadDistance() {
         try {
             return net.minecraft.client.Minecraft.getInstance().options.renderDistance().get() * 16;
@@ -240,24 +239,24 @@ public final class NGTUtil {
         return (double) i * (double) i;
     }
 
-    /** 本家getServer。 */
+    /** originalgetServer */
     public static net.minecraft.server.MinecraftServer getServer() {
         return net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
     }
 
-    /** 本家isSMP: マルチプレイか。 */
+    /** originalisSMP: */
     public static boolean isSMP() {
         net.minecraft.server.MinecraftServer server = getServer();
         return server == null || !server.isSingleplayer();
     }
 
-    /** 本家openedLANWorld。 */
+    /** originalopenedLANWorld */
     public static boolean openedLANWorld() {
         net.minecraft.server.MinecraftServer server = getServer();
         return server != null && server.isSingleplayer() && server.isPublished();
     }
 
-    /** 本家isEquippedItem: プレイヤーが指定アイテムを手に持っているか。 */
+    /** originalisEquippedItem: player item */
     public static boolean isEquippedItem(Object player, Object item) {
         if (player instanceof net.minecraft.world.entity.player.Player p) {
             net.minecraft.world.item.ItemStack stack = p.getMainHandItem();
@@ -274,30 +273,30 @@ public final class NGTUtil {
         return new byte[]{(byte) (par1 >>> 24), (byte) (par1 >>> 16), (byte) (par1 >>> 8), (byte) par1};
     }
 
-    /** 本家getNewRenderType: 1.21では未使用。 */
+    /** originalgetNewRenderType: 1.21 unused */
     public static int getNewRenderType() {
         return -1;
     }
 
-    /** 本家sendPacketToServer: RTMUでは各機能が個別に同期するため何もしない。 */
+    /** originalsendPacketToServer: RTMU feature sync if */
     public static void sendPacketToServer(Object packet) {
     }
 
-    /** 本家sendPacketToClient: 同上。 */
+    /** originalsendPacketToClient: up */
     public static void sendPacketToClient(Object packet, Object player) {
     }
 
-    /** 旧 RTMU の JS スタブが持っていた補助 API。 */
+    /** RTMU JS API */
     public static long getCurrentTime() {
         return System.currentTimeMillis();
     }
 
-    /** 現在のワールド (クライアント側)。サーバーでは null。 */
+    /** current world (client ) server null */
     public static Object getCurrentWorld() {
         return getClientWorld();
     }
 
-    /** 現在のプレイヤー (クライアント側)。サーバーでは null。 */
+    /** current player (client ) server null */
     public static Object getCurrentPlayer() {
         return getClientPlayer();
     }
@@ -306,14 +305,14 @@ public final class NGTUtil {
         return "1.21.1";
     }
 
-    /** 本家には無いが旧スタブが持っていた。言語判定は行わないので常に false。 */
+    /** check false */
     public static boolean isLanguage(String lang) {
         return false;
 
     }
-    // ---- 本家 KaizPatchX NGTUtil.java:122-143 と同一シグネチャ (スクリプト互換) ----
+    // ---- original KaizPatchX NGTUtil.java:122-143 (scriptcompatibility) ----
 
-    /** 本家 NGTUtil.getField(Class, Object, String...): リフレクションでフィールドを読む。 */
+    /** NGTUtil.getField(Class, Object, String...): */
     public static Object getField(Class<?> clazz, Object instance, String... names) {
         try {
             java.lang.reflect.Field field = null;
@@ -332,12 +331,12 @@ public final class NGTUtil {
             }
             return field.get(instance);
         } catch (ReflectiveOperationException e) {
-            e.printStackTrace();
+            NGTLog.debug("[NGTUtil] Field access failed", e);
         }
         return null;
     }
 
-    /** 本家 NGTUtil.getMethod(Class, E, String[], Class[], Object...): リフレクションでメソッドを呼ぶ。 */
+    /** NGTUtil.getMethod(Class, E, String[], Class[], Object...): method call */
     public static <E> Object getMethod(Class<? super E> clazz, E instance, String[] names, Class<?>[] types, Object... args) {
         try {
             java.lang.reflect.Method method = null;
@@ -356,7 +355,7 @@ public final class NGTUtil {
             }
             return method.invoke(instance, args);
         } catch (ReflectiveOperationException e) {
-            e.printStackTrace();
+            NGTLog.debug("[NGTUtil] Method invoke failed", e);
         }
         return null;
     }

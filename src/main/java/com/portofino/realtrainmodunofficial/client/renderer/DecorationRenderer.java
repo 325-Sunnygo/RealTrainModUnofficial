@@ -18,7 +18,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.HashMap;
 import java.util.Map;
 
-/** 装飾ブロックの描画。本家 RenderDecoration の移植。 */
+/** block rendering RenderDecoration */
 public class DecorationRenderer implements BlockEntityRenderer<TileEntityDecoration> {
 
     public DecorationRenderer(BlockEntityRendererProvider.Context context) {
@@ -31,7 +31,7 @@ public class DecorationRenderer implements BlockEntityRenderer<TileEntityDecorat
         renderModel(model, poseStack, buffer, LightTexture.FULL_BRIGHT);
     }
 
-    /** 面のテクスチャ指定 (1.12 形式 "ns:blocks/x") → 実ファイルパス。 */
+    /** texture (1.12 "ns:blocks/x") → filepath */
     public static ResourceLocation toTexture(String texture) {
         if (texture == null || texture.isEmpty()) {
             return ResourceLocation.withDefaultNamespace("textures/block/stone.png");
@@ -43,24 +43,24 @@ public class DecorationRenderer implements BlockEntityRenderer<TileEntityDecorat
             ns = texture.substring(0, colon);
             path = texture.substring(colon + 1);
         }
-        // 1.13 で blocks/ → block/ に変わった。1.12 形式の指定も生かす
+        // 1.13 blocks/ → block/ 1.12
         if (path.startsWith("blocks/")) {
             path = "block/" + path.substring("blocks/".length());
         }
-        // 本家 rtm: のブロックテクスチャは RTMU 名前空間へ取り込んである
+        // Legacy behavior.
         if (ns.equals("rtm")) {
             ns = "realtrainmodunofficial";
         }
         return ResourceLocation.fromNamespaceAndPath(ns, "textures/" + path + ".png");
     }
 
-    /** 本家 renderModel。編集画面のプレビューとアイテム描画からも使う。 */
+    /** renderModel itemrendering from */
     public static void renderModel(DecorationModel model, PoseStack poseStack,
                                    MultiBufferSource buffer, int packedLight) {
         if (model == null || model.elements == null) {
             return;
         }
-        // テクスチャごとにバッファをまとめる (面の数だけ bind しない)
+        // texture buffer ( count bind )
         Map<ResourceLocation, VertexConsumer> consumers = new HashMap<>();
         PoseStack.Pose pose = poseStack.last();
         for (Element element : model.elements) {
@@ -75,7 +75,7 @@ public class DecorationRenderer implements BlockEntityRenderer<TileEntityDecorat
                     toTexture(face.texture),
                     tex -> buffer.getBuffer(RenderType.entityCutoutNoCull(tex)));
                 float shadow = face.shadow;
-                // 法線 (最初の3頂点から)
+                // normal (first 3vertex from)
                 float[] v0 = face.vertex[0];
                 float[] v1 = face.vertex[1];
                 float[] v2 = face.vertex[2];

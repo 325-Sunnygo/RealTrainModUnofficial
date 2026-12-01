@@ -10,34 +10,34 @@ public enum InstalledObjectCategory {
     CROSSING,
     TICKET_GATE,
     SPEAKER,
-    /** 本家: 列車検知器 (EntityTrainDetector / ModelMachine mac… */
+    /** Train detector. */
     TRAIN_DETECTOR,
-    /** 本家: ATC 地上子 (EntityATC / ModelMachine machineType… */
+    /** ATC. */
     ATC,
-    /** 本家: 入力コネクタ (レッドストーン→配線網) */
+    /** Connector input. */
     CONNECTOR_INPUT,
-    /** 本家: 出力コネクタ (配線網→レッドストーン) */
+    /** Connector output. */
     CONNECTOR_OUTPUT,
-    /** 本家: ガラスの蛍光灯 (BlockFluorescent / ModelOrnament orn… */
+    /** Fluorescent light. */
     FLUORESCENT,
-    /** 本家: 鉄道標識 (BlockRailroadSign / ResourceType RRS)。 */
+    /** Railroad sign. */
     RAILROAD_SIGN,
-    /** 本家: 車止め (EntityBumpingPost / machineType="Bumping… */
+    /** Bumping post. */
     BUMPING_POST,
-    /** 本家: 転轍機 (BlockPoint / machineType="Point")。 */
+    /** Point machine. */
     POINT,
-    /** 本家: 券売機 (BlockTicketVendor / machineType="Vendor"… */
+    /** Ticket vendor. */
     TICKET_VENDOR,
-    /** 本家: パイプ (BlockPipe / ModelOrnament ornamentType="… */
+    /** Pipe. */
     PIPE,
-    /** 本家: 植物 (ModelOrnament_* / ornamentType="Plant")。 */
+    /** Plant. */
     PLANT,
-    /** 本家: 階段 (ModelOrnament_* / ornamentType="Stair")。 */
+    /** Stair. */
     STAIR,
-    /** 本家: 足場 (ModelOrnament_* / ornamentType="Scaffold"… */
+    /** Scaffold. */
     SCAFFOLD,
-    /** 本家: 旗 (ModelFlag_* / RTMResource.FLAG)。 */
+    /** Flag. */
     FLAG,
-    /** 本家: 機構 (ModelMechanism_* / RTMResource.MECHANISM)。 */
+    /** Mechanism. */
     MECHANISM
 }

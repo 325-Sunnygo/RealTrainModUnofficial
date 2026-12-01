@@ -53,7 +53,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         return RenderShape.INVISIBLE;
     }
 
-    /** 中ボタン(ピックブロック): 設置済みの照明/信号/碍子/架線柱などを、そのモデルが選択済みの 設… */
+    /** ( block): /signal/ /catenary etc. model … */
     @Override
     public ItemStack getCloneItemStack(net.minecraft.world.level.LevelReader level, BlockPos pos, BlockState state) {
         if (level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be) {
@@ -63,7 +63,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
                 ItemStack stack = new ItemStack(item);
                 String defId = be.getDefinitionId();
                 if (defId != null && !defId.isBlank()) {
-                    // 選択モデルをこの設置物の定義に合わせる (置くと同じ物になる)。
+                    // model ( same )
                     com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.setSelectedModelData(stack, defId, "");
                 }
                 return stack;
@@ -72,7 +72,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         return super.getCloneItemStack(level, pos, state);
     }
 
-    // 照明カテゴリかつレッドストーンで点灯中のときブロック光源レベル15を返す。
+    // category blocklight source 15 return
     @Override
     public int getLightEmission(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
         if (level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be) {
@@ -84,7 +84,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         return super.getLightEmission(state, level, pos);
     }
 
-    /** 置いた物ごとの明るさ (0-15)。 NeoForge は getLightEmission(st… */
+    /** brightness (0-15) NeoForge getLightEmission(st… */
     public static int dynamicLightEmission(InstalledObjectBlockEntity be) {
         if (be == null) {
             return 0;
@@ -95,7 +95,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         if (be.getCategory() == InstalledObjectCategory.SIGNBOARD) {
             return be.getSignboardLightEmission();
         }
-        // 本家 BlockFluorescent.getLightValue: 蛍光灯は常時 15 (壊れた…
+        // Legacy behavior.
         if (be.getCategory() == InstalledObjectCategory.FLUORESCENT) {
             return be.getFluorescentLightValue();
         }
@@ -103,27 +103,24 @@ public class InstalledObjectBlock extends BaseEntityBlock {
     }
 
 
-    // ===== 本家の当たり判定 ===== 本家は設置物ごとに別のブロッククラスで、それぞれ set…
+    // ===== original check ===== original blockclass set…
 
-    /** 標識 (BlockRailroadSign): 7/16〜9/16 の細い柱。高さ 1.5。 */
+    /** (BlockRailroadSign): 7/16 9/16 height 1.5 */
     private static final VoxelShape SIGN_SHAPE =
         Shapes.box(7.0D / 16.0D, 0.0D, 7.0D / 16.0D, 9.0D / 16.0D, 1.5D, 9.0D / 16.0D);
-    /** 標識: 上に何かある場合は下へ 0.5 伸ばして高さ 1.0 まで (本家 setBlockBou… */
     private static final VoxelShape SIGN_SHAPE_UNDER =
         Shapes.box(7.0D / 16.0D, -0.5D, 7.0D / 16.0D, 9.0D / 16.0D, 1.0D, 9.0D / 16.0D);
-    /** 転てつ機 (BlockPoint): 高さ 5/16 の板。 */
+    /** (BlockPoint): height 5/16 */
     private static final VoxelShape POINT_SHAPE = Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, 0.3125D, 1.0D);
-    /** 遮断機 (BlockCrossingGate): 2/16〜14/16、高さ 3。 */
+    /** (BlockCrossingGate): 2/16 14/16 height 3 */
     private static final VoxelShape CROSSING_SHAPE =
         Shapes.box(0.125D, 0.0D, 0.125D, 0.875D, 3.0D, 0.875D);
-    /** 碍子・コネクタ (BlockConnector): 中心の 0.25〜0.75 の小箱。 */
-    /** 足場の当たり判定。本家 BlockScaffold.addCollisionBoxToList と… */
+    /** (BlockConnector): 0.25 0.75 */
     private static final VoxelShape SCAFFOLD_FLOOR = Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, 0.0625D, 1.0D);
     private static final VoxelShape SCAFFOLD_RAIL_XP = Shapes.box(0.9375D, 0.0D, 0.0D, 1.0D, 1.5D, 1.0D);
     private static final VoxelShape SCAFFOLD_RAIL_XN = Shapes.box(0.0D, 0.0D, 0.0D, 0.0625D, 1.5D, 1.0D);
     private static final VoxelShape SCAFFOLD_RAIL_ZP = Shapes.box(0.0D, 0.0D, 0.9375D, 1.0D, 1.5D, 1.0D);
     private static final VoxelShape SCAFFOLD_RAIL_ZN = Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, 1.5D, 0.0625D);
-    /** 階段の壁 (高さ 2.0)。本家 BlockScaffoldStairs.addCollision… */
     private static final VoxelShape STAIR_WALL_XN = Shapes.box(0.0D, 0.0D, 0.0D, 0.0625D, 2.0D, 1.0D);
     private static final VoxelShape STAIR_WALL_XP = Shapes.box(0.9375D, 0.0D, 0.0D, 1.0D, 2.0D, 1.0D);
     private static final VoxelShape STAIR_WALL_ZN = Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, 2.0D, 0.0625D);
@@ -131,10 +128,10 @@ public class InstalledObjectBlock extends BaseEntityBlock {
 
     private static final VoxelShape CONNECTOR_SHAPE =
         Shapes.box(0.25D, 0.25D, 0.25D, 0.75D, 0.75D, 0.75D);
-    /** 旗 (BlockFlag): 7/16〜9/16 の細い柱、高さ 1。 */
+    /** (BlockFlag): 7/16 9/16 height 1 */
     private static final VoxelShape FLAG_SHAPE =
         Shapes.box(0.4375D, 0.0D, 0.4375D, 0.5625D, 1.0D, 0.5625D);
-    /** 改札 (BlockTurnstile): 0.375〜0.625 の薄い壁、高さ 1.5 (向きで… */
+    /** (BlockTurnstile): 0.375 0.625 height 1.5 ( … */
     private static final VoxelShape TICKET_GATE_SHAPE_X =
         Shapes.box(0.375D, 0.0D, 0.0D, 0.625D, 1.5D, 1.0D);
     private static final VoxelShape TICKET_GATE_SHAPE_Z =
@@ -151,8 +148,8 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         return RTM_SELECTION_SHAPE;
     }
 
-    /** 信号の当たり判定をモデルと同じ場所へ動かす。 */
-    /** 種類ごとの見た目どおりの形 (選択枠)。本家の setBlockBounds と同じ。 */
+    /** signal check model same */
+    /** type ( ) setBlockBounds same */
     private static VoxelShape outlineShape(InstalledObjectCategory category, BlockGetter level, BlockPos pos) {
         if (category == null) {
             return RTM_SELECTION_SHAPE;
@@ -164,14 +161,14 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             case INSULATOR, CONNECTOR_INPUT, CONNECTOR_OUTPUT -> connectorShape(level, pos);
             case FLAG -> FLAG_SHAPE;
             case TICKET_GATE -> ticketGateShape(level, pos);
-            // ★本家 BlockScaffold/BlockScaffoldStairs の選択枠はフルブロック…
+            // ★original BlockScaffold/BlockScaffoldStairs block…
             case SCAFFOLD, STAIR -> RTM_SELECTION_SHAPE;
-            // 信号・架線柱・看板・券売機・スピーカー・照明などは本家も BlockContainer 既定の 1…
+            // signal catenary etc. original BlockContainer 1…
             default -> RTM_SELECTION_SHAPE;
         };
     }
 
-    /** 本家 BlockConnector.getBlockBounds: 中心 0.25〜0.75 の小… */
+    /** BlockConnector.getBlockBounds: 0.25 0.75 */
     private static VoxelShape connectorShape(BlockGetter level, BlockPos pos) {
         int face = -1;
         if (level.getBlockEntity(pos) instanceof com.portofino.realtrainmodunofficial.blockentity
@@ -192,20 +189,20 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         return Shapes.box(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
-    /** 本家 BlockTurnstile.getSelectedBoundingBox: 向きで薄い壁の… */
+    /** BlockTurnstile.getSelectedBoundingBox: */
     private static VoxelShape ticketGateShape(BlockGetter level, BlockPos pos) {
         if (level.getBlockEntity(pos) instanceof com.portofino.realtrainmodunofficial.blockentity
                 .InstalledObjectBlockEntity be) {
             int dir = net.minecraft.util.Mth.floor(be.getYaw() / 90.0F + 0.5F) & 3;
-            // 本家: meta 0/2 → Z 薄・X 貫通、それ以外 → X 薄・Z 貫通
+            // Legacy behavior.
             return (dir == 0 || dir == 2) ? TICKET_GATE_SHAPE_Z : TICKET_GATE_SHAPE_X;
         }
         return TICKET_GATE_SHAPE_Z;
     }
 
-    /** 本家 BlockScaffold.addCollisionBoxToList の移植。 */
+    /** BlockScaffold.addCollisionBoxToList */
     private static VoxelShape scaffoldShape(BlockGetter level, BlockPos pos) {
-        // 本家 BlockScaffold.addCollisionBoxesToList の完全移植: 床…
+        // Legacy behavior.
         int dir = scaffoldDir(level, pos);
         boolean b0 = dir == 0;
         byte f0 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX() + 1, pos.getY(), pos.getZ(), dir);
@@ -229,9 +226,9 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         return shape;
     }
 
-    /** 本家 BlockScaffoldStairs.addCollisionBoxToList: 4 段… */
+    /** BlockScaffoldStairs.addCollisionBoxToList: 4 */
     private static VoxelShape stairShape(BlockGetter level, BlockPos pos) {
-        // 本家 BlockScaffoldStairs.addCollisionBoxesToList の完…
+        // Legacy behavior.
         int dir = scaffoldDir(level, pos);
         byte f0 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX() + 1, pos.getY(), pos.getZ(), dir);
         byte f1 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX() - 1, pos.getY(), pos.getZ(), dir);
@@ -271,7 +268,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         return jp.ngt.rtm.block.BlockScaffold.dirAt(level, pos);
     }
 
-    /** 本家 BlockScaffold.modifyAcceleration: エスカレーター (con… */
+    /** BlockScaffold.modifyAcceleration: (con */
     @Override
     protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         if (!(level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be)) {
@@ -286,7 +283,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         if (speed == 0.0F) {
             return;
         }
-        // 本家 TileEntityScaffold.getVec = (0,0,s)。
+        // Legacy behavior.
         double horizontal = speed;
         double vertical = 0.0D;
         if (category == InstalledObjectCategory.STAIR) {
@@ -301,7 +298,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         entity.setDeltaMovement(entity.getDeltaMovement().add(mx, vertical, mz));
     }
 
-    /** 「ブロックの中を歩けない」調査用: カテゴリごとに一度だけ衝突形状をログに出す。 */
+    /** block for: category collision log */
     private static final java.util.Set<String> COLLISION_PROBED =
         java.util.concurrent.ConcurrentHashMap.newKeySet();
 
@@ -315,7 +312,6 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             && b.maxX >= 1.0D && b.maxY >= 1.0D && b.maxZ >= 1.0D;
     }
 
-    /** ぶつかる判定。本家で getCollisionBoundingBoxFromPool が null… */
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         if (level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity blockEntity) {
@@ -329,7 +325,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             if (category == InstalledObjectCategory.FLUORESCENT) {
                 return EMPTY_SHAPE;   // 本家 BlockFluorescent: 当たり判定なし (壊せはする)
             }
-            // ★足場/階段の衝突は本家 addCollisionBoxToList の複合形状 (床 1/16…
+            // ★ / collision original addCollisionBoxToList ( 1/16…
             if (category == InstalledObjectCategory.SCAFFOLD) {
                 return probe(category, scaffoldShape(level, pos));
             }
@@ -337,7 +333,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
                 return probe(category, stairShape(level, pos));
             }
             VoxelShape outline = outlineShape(category, level, pos);
-            // 「ブロックの中を歩けない」調査用: フルブロック衝突になっているカテゴリを一度だけ記録する。
+            // block for: blockcollision category
             if (isFullBlockShape(outline)) {
                 probe(category, outline);
             }
@@ -368,19 +364,19 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
-        // 切符での改札通過 (本家 BlockTurnstile.onEntityCollidedWithB…
+        // pass (original BlockTurnstile.onEntityCollidedWithB…
         if (stack.getItem() instanceof com.portofino.realtrainmodunofficial.item.TicketItem ticket
             && level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be
             && be.getCategory() == InstalledObjectCategory.TICKET_GATE) {
             if (!level.isClientSide) {
                 ItemStack remainder = ticket.consume(stack);
-                // 本家: 使い切ったら消える。残りがあれば「入場済み」印を付けて返す。
+                // Legacy behavior.
                 player.setItemInHand(hand, remainder);
                 be.activateTicketGate();
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
-        // 本家 BlockPoint.onBlockActivated: バールで右クリックすると move…
+        // Legacy behavior.
         if (stack.getItem() instanceof com.portofino.realtrainmodunofficial.item.CrowbarItem
             && level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity point
             && point.getCategory() == InstalledObjectCategory.POINT) {
@@ -389,7 +385,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
-        // 本家 BlockMachineBase.clickMachine: バールで右クリック → 微調整…
+        // Legacy behavior.
         boolean crowbar = stack.getItem() instanceof com.portofino.realtrainmodunofficial.item.CrowbarItem;
         boolean wrenchSneak = player.isShiftKeyDown()
             && stack.getItem() instanceof com.portofino.realtrainmodunofficial.item.RtmWrenchItem;
@@ -399,7 +395,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
-        // 本家 BlockMachineBase.clickMachine: 素の右クリック → custo…
+        // Legacy behavior.
         if (!player.isShiftKeyDown()
             && level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be
             && be.getDefinition() != null && be.getDefinition().getCustomForm() != null) {
@@ -414,7 +410,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
     @Override
     protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
             net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult hit) {
-        // 本家 BlockSpeaker.onBlockActivated: スニーク中は機械処理 (モデル…
+        // Legacy behavior.
         if (level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be && be.isSpeaker()
             && !player.isShiftKeyDown()) {
             if (level.isClientSide) {
@@ -422,7 +418,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             }
             return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
         }
-        // 本家 BlockSignBoard.onBlockActivated: 素手で右クリック → 看板…
+        // Legacy behavior.
         if (level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be
             && be.getCategory() == InstalledObjectCategory.SIGNBOARD) {
             if (level.isClientSide) {
@@ -430,7 +426,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             }
             return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
         }
-        // 列車検知器: 素手で右クリック → 出力先の座標と動作(置く/消す)の設定 GUI。
+        // train : right → output coordinates ( / ) set GUI
         if (level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be
             && be.getCategory() == InstalledObjectCategory.TRAIN_DETECTOR) {
             if (level.isClientSide) {
@@ -438,12 +434,12 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             }
             return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
         }
-        // 本家 BlockPoint.onBlockActivated: 素手で右クリック → 転てつを切り…
+        // Legacy behavior.
         if (level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be
             && be.getCategory() == InstalledObjectCategory.POINT) {
             if (!level.isClientSide) {
                 be.setPointActivated(!be.isPointActivated());
-                // 本家: 自分と真下の両方に更新を通知する (真下のブロック越しに信号を伝えるため)。
+                // Legacy behavior.
                 level.updateNeighborsAt(pos, this);
                 level.updateNeighborsAt(pos.below(), this);
                 level.playSound(null, pos, net.minecraft.sounds.SoundEvents.LEVER_CLICK,
@@ -451,7 +447,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             }
             return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
         }
-        // 本家 BlockTicketVendor.onBlockActivated: 素手で右クリック →…
+        // Legacy behavior.
         if (level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be
             && be.getCategory() == InstalledObjectCategory.TICKET_VENDOR) {
             if (level.isClientSide) {
@@ -459,7 +455,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             }
             return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
         }
-        // 本家 BlockRailroadSign.onBlockActivated: 素手で右クリック →…
+        // Legacy behavior.
         if (level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be
             && be.getCategory() == InstalledObjectCategory.RAILROAD_SIGN) {
             if (level.isClientSide) {
@@ -467,7 +463,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             }
             return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
         }
-        // 本家 BlockMachineBase.clickMachine: 素手の右クリック → cust…
+        // Legacy behavior.
         if (!player.isShiftKeyDown()
             && level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity cfgBe
             && cfgBe.getDefinition() != null && cfgBe.getDefinition().getCustomForm() != null) {
@@ -487,7 +483,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         super.onPlace(state, level, pos, oldState, isMoving);
     }
 
-    /** 本家 electric: 出力コネクタは配線網の信号レベルをレッドストーン出力する */
+    /** electric: output signal output */
     @Override
     protected boolean isSignalSource(BlockState state) {
         return true;
@@ -497,7 +493,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
     protected int getSignal(BlockState state, net.minecraft.world.level.BlockGetter getter, BlockPos pos,
                             net.minecraft.core.Direction direction) {
         if (getter.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be) {
-            // ★本家のコネクタはレッドストーンを出さない (RS との橋渡しは信号変換機)。
+            // ★original (RS signalconvert )
             if (be.getCategory() == InstalledObjectCategory.POINT) {
                 return be.isPointActivated() ? 15 : 0;
             }
@@ -505,7 +501,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         return 0;
     }
 
-    /** 本家 BlockPoint.getStrongPower も弱電力と同じ値を返す。 */
+    /** BlockPoint.getStrongPower samevalue return */
     @Override
     protected int getDirectSignal(BlockState state, net.minecraft.world.level.BlockGetter getter, BlockPos pos,
                                   net.minecraft.core.Direction direction) {
@@ -595,7 +591,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         super.onRemove(state, level, pos, newState, isMoving);
     }
 
-    /** スピーカーブロック破壊時、再生中の音を範囲内プレイヤーで停止させる(壊しても鳴り続ける対策)。 */
+    /** block play rangeinnerplayer stop ( ) */
     private static void stopSpeakerSoundOnRemove(Level level, BlockPos pos) {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
@@ -645,7 +641,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             updateSpeaker(level, pos, blockEntity);
             return;
         }
-        // 照明: レッドストーン信号で点灯/消灯し、ブロック光源レベルを更新する。
+        // : signal / blocklight source update
         if (cat == InstalledObjectCategory.LIGHT) {
             boolean powered = level.hasNeighborSignal(pos);
             if (blockEntity.isPowered() != powered) {
@@ -658,7 +654,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         if (cat != InstalledObjectCategory.CROSSING && !hasDefinitionRunningSound(blockEntity)) {
             return;
         }
-        // hasNeighborSignal はワイヤ隣接などで拾えないことがあるため getBestNei…
+        // hasNeighborSignal etc. getBestNei…
         boolean powered = level.getBestNeighborSignal(pos) > 0;
         blockEntity.setPowered(powered);
         level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
@@ -671,7 +667,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
     }
 
     private static void updateSpeaker(Level level, BlockPos pos, InstalledObjectBlockEntity blockEntity) {
-        // レッドストーン信号強度(1-15)を音源ID(本家踏襲)として使い、立ち上がり(OFF→ON)で鳴…
+        // signal (1-15) ID(original ) up (OFF→ON) …
         int signal = level.getBestNeighborSignal(pos);
         boolean wasPowered = blockEntity.isPowered();
         boolean nowPowered = signal > 0;
@@ -681,10 +677,10 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             double cy = pos.getY() + 0.5D;
             double cz = pos.getZ() + 0.5D;
             if (nowPowered && !wasPowered) {
-                // 立ち上がり: 再生 (本家同様 RS 強度 = 音スロット。
+                // up : play (original RS =
                 blockEntity.playSpeakerSound(signal);
             } else if (!nowPowered && wasPowered) {
-                // 立ち下がり(レバーOFF): 再生中の音を止める。範囲外プレイヤーにも送って取りこぼしを防ぐ。
+                // down ( OFF): play rangeouterplayer prevent
                 var stop = new com.portofino.realtrainmodunofficial.network.SpeakerStopPayload(cx, cy, cz);
                 for (net.minecraft.server.level.ServerPlayer p : serverLevel.players()) {
                     net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, stop);

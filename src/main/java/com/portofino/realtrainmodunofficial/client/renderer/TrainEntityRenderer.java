@@ -35,7 +35,7 @@ import java.util.List;
 public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
     private static ResourceLocation glowTexture;
 
-    // 初回スポーン時に一度だけログを吐く為のセット (スパム防止)。
+    // log set ( )
     private static final java.util.Set<String> LOGGED_VEHICLES =
         java.util.Collections.synchronizedSet(new java.util.HashSet<>());
     private static final java.util.Set<String> LOGGED_BOGIE_VEHICLES =
@@ -85,7 +85,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         }
     }
 
-    /** 本家 RenderVehicleBase.preRenderBody の移植。 */
+    /** RenderVehicleBase.preRenderBody */
     public static int applyInteriorLighting(net.minecraft.world.level.Level level, double x, double y, double z,
                                             boolean hasInteriorLights, int interiorLightState, int packedLight) {
         if (level == null || !hasInteriorLights || interiorLightState <= 0) {
@@ -97,7 +97,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         return net.minecraft.client.renderer.LightTexture.FULL_BRIGHT;
     }
 
-    /** 本家 getLightValue: 空 (時刻で減衰) とブロックの明るいほう。 */
+    /** getLightValue: ( ) block */
     static int ambientLightValue(net.minecraft.world.level.Level level, double x, double y, double z) {
         BlockPos pos = BlockPos.containing(x, y + 0.5D, z);
         int skyBrightness = Mth.clamp(15 - level.getSkyDarken(), 0, 15);
@@ -143,7 +143,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         if (model.getScriptEngine() != null && entity.getScriptEngine() != model.getScriptEngine()) {
             entity.setScriptEngine(model.getScriptEngine());
         }
-        // 走行音スクリプトは ModelSetVehicleBaseClient.se を SoundUpd…
+        // script ModelSetVehicleBaseClient.se SoundUpd…
 
         boolean failed = false;
         poseStack.pushPose();
@@ -151,19 +151,19 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             float renderYaw = Mth.rotLerp(partialTicks, entity.yRotO, entity.getYRot());
             poseStack.mulPose(Axis.YP.rotationDegrees(renderYaw));
 
-            // Pitch: 坂で車体が水平のまま浮かないように適用。
+            // Pitch: horizontal apply
             float renderPitch = Mth.lerp(partialTicks, entity.xRotO, entity.getXRot());
             renderPitch = Mth.clamp(renderPitch, -45.0F, 45.0F);
-            // 坂で車体を傾ける。スクリプトの有無に関わらず適用 (RTM 標準スクリプトは pitch を自前で…
+            // script apply (RTM script pitch front …
             if (Math.abs(renderPitch) > 0.001F) {
                 poseStack.mulPose(Axis.XP.rotationDegrees(-renderPitch));
             }
 
-            // 車体の左右動・上下動・回転を行う独自スウェイは本家に存在せず、
+            // leftright updown rotation original exists
 
-            // Apply model offset and scale (TrainEntity Y がすでに…
+            // Apply model offset and scale (TrainEntity Y …
             poseStack.translate(def.getModelOffset().x, def.getModelOffset().y, def.getModelOffset().z);
-            // ★ボクセルモデル (.ngto/.ngtz) はここで縮尺を掛けない。
+            // ★ model (.ngto/.ngtz)
             if (!model.isVoxelModel()) {
                 poseStack.scale(def.getModelScale(), def.getModelScale(), def.getModelScale());
             }
@@ -185,7 +185,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             double rollsignThreshold = com.portofino.realtrainmodunofficial.client.VehicleVisualSettings.vehicleRollsignDistance;
             double lightThreshold = com.portofino.realtrainmodunofficial.client.VehicleVisualSettings.vehicleLightDistance;
             boolean nearTrain = cameraDistanceSq < nearThreshold * nearThreshold;
-            // ★本家は内装を距離で間引かない。 室内の面そのものが見えているからで、内装を消すと光も消える。
+            // ★original inner distance inner from inner
             boolean distanceCulling = false;
             boolean renderInterior = com.portofino.realtrainmodunofficial.client.VehicleVisualSettings.renderInterior
                     && (ridingThisTrain || !distanceCulling || nearTrain);
@@ -200,12 +200,12 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             boolean modelScriptRunning = model.hasRenderScript();
             // def.hasScript covers cases where the JS engine fa…
             boolean modelHasScript = modelScriptRunning || def.hasScript();
-            // ★ボクセルモデル (.ngto/.ngtz) + スクリプト稼働中は、ベイク側を一切描かない。
+            // ★ model (.ngto/.ngtz) + script
             boolean voxelDrawnByScript = model.isVoxelModel() && modelScriptRunning;
             MqoModelLoader.GroupPredicate groupFilter = voxelDrawnByScript
                 ? groupName -> false
                 : groupName -> shouldRenderTrainGroup(groupName, renderInterior, aggressiveDistanceCulling, compatibilityHeavy, def, modelHasScript, modelScriptRunning);
-            // 本家 BasicVehiclePartsRenderer と同じく、動かす部品は JSON の o…
+            // Legacy behavior.
             java.util.Map<String, java.util.List<PartsStep>> leftChains = partsChains(def.getLeftDoors());
             java.util.Map<String, java.util.List<PartsStep>> rightChains = partsChains(def.getRightDoors());
             var partDrawOrder = com.portofino.realtrainmodunofficial.client.model.LegacyVehiclePartOrder.create(
@@ -223,38 +223,38 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
                     applyPartsTransform(stack, rightChains, groupName, entity.doorMoveR);
                 }
                 @Override public boolean mayModify(String groupName) {
-                    // 動かない batch は pushPose 不要 ⇒ Pose (Matrix4f+Matrix3…
+                    // batch pushPose unnecessary ⇒ Pose (Matrix4f+Matrix3…
                     if (groupName == null || groupName.isEmpty()) return false;
                     if (isRunningGearGroup(groupName)) return true;
                     if (leftChains.isEmpty() && rightChains.isEmpty()) {
-                        // ドア定義の無いパックは名前推定フォールバックに掛かる可能性がある ドア定義が無いなら動かす対象も無…
+                        // name possible …
                         return false;
                     }
                     return hasPartsTransform(leftChains, groupName) || hasPartsTransform(rightChains, groupName);
                 }
             };
-            // Direct GL 経路の前に他エンティティのバッチを flush し、深度バッファ整合性を保つ。
+            // Direct GL front entity flush buffer
             if (buffer instanceof net.minecraft.client.renderer.MultiBufferSource.BufferSource bs) {
                 bs.endBatch();
             }
-            // 初回スポーン時に1回だけ詳細ログを吐く（スパム防止）。
+            // only once log
             if (LOGGED_VEHICLES.add(entity.getVehicleId())) {
                 java.util.Set<String> allGroups = model.getAllNormalizedGroupNames();
             }
-            // 列車の実座標から取り直した lightmap を使用し、室内灯OFFの外装が夜に白く浮かないように…
+            // train coordinates from lightmap use inner OFF outer …
             int bodyLight = applyInteriorLighting(entity.level(), entity.getX(), entity.getY(), entity.getZ(),
                 !def.getInteriorLights().isEmpty(), entity.isInteriorLightOn() ? 1 : 0, trainPackedLight);
             com.portofino.realtrainmodunofficial.client.render.InteriorLighting.begin(
                 def.getInteriorLights(), false, entity.level().getGameTime() * 50L);
             try {
                 MqoModelLoader.renderModel(model, poseStack, buffer, bodyLight, groupFilter, doorTransform, entity);
-                // 車体表面の雨粒 (軽量レイヤー)。バニラの雨と違い車体を貫通しない。
+                // (lightweight )
                 com.portofino.realtrainmodunofficial.client.render.VehicleRainLayer.render(
                         entity, def, poseStack, buffer, bodyLight, partialTicks, model.isVoxelModel());
             } finally {
                 com.portofino.realtrainmodunofficial.client.render.InteriorLighting.end();
             }
-            // 台車は車体と同じ変換内で描画し、各台車ごとにレール高へ補正する。
+            // bogie sameconvertinner rendering bogie rail
             try {
                 if (com.portofino.realtrainmodunofficial.client.VehicleVisualSettings.renderBogies) {
                     renderBogiesInline(entity, def, model, poseStack, buffer, trainPackedLight, partialTicks);
@@ -263,7 +263,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
                 com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER
                     .debug("Inline bogie render failed for {}: {}", entity.getVehicleId(), t.toString());
             }
-            // 台車の当たり判定は TrainBogieEntity、見た目は車体レンダー内で描画する。
+            // bogie check TrainBogieEntity inner rendering
             if (renderRollsigns && !modelHasScript) {
                 renderConfiguredRollsigns(entity, def, poseStack, buffer, trainPackedLight);
             }
@@ -331,10 +331,10 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             || lower.contains("台車");
     }
 
-    /** 本家 EntityVehicleBase.MAX_DOOR_MOVE。 */
+    /** EntityVehicleBase.MAX_DOOR_MOVE */
     public static final float MAX_DOOR_MOVE = 60.0F;
 
-    /** 本家 VehicleParts の変換 1 段 (pos を原点にした transform 列)。 */
+    /** VehicleParts convert 1 (pos transform ) */
     public record PartsStep(float[] pos, java.util.List<float[]> transforms) {
     }
 
@@ -342,7 +342,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             java.util.Map<String, java.util.List<PartsStep>>> PARTS_CHAIN_CACHE =
             java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
 
-    /** 本家 BasicVehiclePartsRenderer.getParts 相当。 */
+    /** BasicVehiclePartsRenderer.getParts */
     public static java.util.Map<String, java.util.List<PartsStep>> partsChains(
             java.util.List<VehicleDefinition.DoorAnimationDefinition> parts) {
         if (parts == null || parts.isEmpty()) {
@@ -364,7 +364,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             chain.add(new PartsStep(new float[]{(float) p.x, (float) p.y, (float) p.z}, part.transforms()));
             java.util.List<PartsStep> frozen = java.util.List.copyOf(chain);
             for (String name : part.objects()) {
-                // 大小どちらの綴りでも引けるようにしておく (完全一致が当たれば lowercase を作らずに済む)
+                // ( lowercase )
                 out.put(name, frozen);
                 out.putIfAbsent(name.toLowerCase(java.util.Locale.ROOT), frozen);
             }
@@ -374,7 +374,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         }
     }
 
-    /** このグループに動く部品の定義があるか (pushPose を省くための判定)。 */
+    /** group (pushPose check) */
     public static boolean hasPartsTransform(java.util.Map<String, java.util.List<PartsStep>> chains, String groupName) {
         if (chains.isEmpty() || groupName == null) {
             return false;
@@ -383,7 +383,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
                 || chains.containsKey(groupName.toLowerCase(java.util.Locale.ROOT));
     }
 
-    /** 本家 BasicVehiclePartsRenderer.renderParts の忠実移植。 */
+    /** BasicVehiclePartsRenderer.renderParts */
     public static void applyPartsTransform(PoseStack poseStack,
                                            java.util.Map<String, java.util.List<PartsStep>> chains,
                                            String groupName, float progressTicks) {
@@ -416,7 +416,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         }
     }
 
-    /** グループ名が "door" を含むか (ドア定義の無いパック向けフォールバックの絞り込み)。 */
+    /** group "door" include ( ) */
     static boolean containsDoorWord(String groupName) {
         for (int i = 0, n = groupName.length() - 4; i <= n; i++) {
             char c0 = groupName.charAt(i);
@@ -431,7 +431,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         return false;
     }
 
-    /** 本家 PartsRenderer.sigmoid (開度 0..1 のイージング)。 */
+    /** PartsRenderer.sigmoid ( 0..1 ) */
     private static float sigmoid(float x) {
         if (x == 1.0F || x == 0.0F) {
             return x;
@@ -447,7 +447,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             return;
         }
         if (doors == null || doors.isEmpty()) {
-            // ★定義が無いなら動かさない。本家にドア名を推測する仕組みは無い (本家パックはドアの動きをスクリプ…
+            // ★ original (original …
             return;
         }
         applyPartsTransform(poseStack, partsChains(doors), groupName, progressTicks);
@@ -464,7 +464,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         renderConfiguredRollsigns(entity.getDestinationIndex(), entity.getRollsignAnimation(), def, poseStack, buffer, packedLight);
     }
 
-    /** 車両 JSON の rollsigns (頂点座標 + UV で定義された方向幕パネル) を描く。 */
+    /** vehicle JSON rollsigns (vertexcoordinates + UV direction ) */
     static void renderConfiguredRollsigns(int rawDestinationIndex, float animation, VehicleDefinition def, PoseStack poseStack,
                                           MultiBufferSource buffer, int packedLight) {
         if (def == null) {
@@ -474,7 +474,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
                 def.getRollsignNames(), def.getRollsigns(), poseStack, buffer, packedLight);
     }
 
-    /** RTMU 追加: 種別幕 (方向幕と同じ仕組みで別テクスチャ・別インデックス State_Type… */
+    /** RTMU add: (direction same texture index State_Type… */
     static void renderConfiguredTypeSigns(int rawTypeIndex, VehicleDefinition def, PoseStack poseStack,
                                           MultiBufferSource buffer, int packedLight) {
         if (def == null) {
@@ -484,7 +484,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
                 def.getTypeSignNames(), def.getTypeSigns(), poseStack, buffer, packedLight);
     }
 
-    /** uv+pos で定義された幕パネル群を、名前数で縦分割したテクスチャの index 番目の帯で描く。 */
+    /** uv+pos namecount texture index */
     private static void renderSignPanels(int rawIndex, float animation, String packName, String texturePath,
                                          List<String> names, List<VehicleDefinition.RollsignDefinition> panels,
                                          PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
@@ -511,12 +511,12 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             float uMax = uv[1];
             float baseVMin = uv[2];
             float baseVMax = uv[3];
-            // ★本家 RenderVehicleBase.renderRollsign と同じ: f1 = do…
+            // ★original RenderVehicleBase.renderRollsign same: f1 = do…
             float f1 = rollsign.doAnimation() ? animation : (float) discreteIndex;
             float segment = (baseVMax - baseVMin) / (float) count;
             float vMin = baseVMin + segment * f1;
             float vMax = baseVMin + segment * (f1 + 1.0F);
-            // ★本家は disableLighting が false のときに GL のライティングを切って…
+            // ★original disableLighting false GL …
             int signLight = rollsign.disableLighting() ? packedLight : 0x00F000F0;
 
             for (float[][] quad : rollsign.pos()) {
@@ -566,7 +566,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             .setNormal(nx, ny, nz);
     }
 
-    /** 焼き込みフォールバック時のグループ選別。 スクリプトが未ロード/失敗のとき、全ての authore… */
+    /** group script /failure all authore… */
     private static boolean shouldRenderTrainGroup(String groupName, boolean renderInterior,
                                                   boolean aggressiveDistanceCulling, boolean compatibilityHeavy,
                                                   VehicleDefinition def, boolean hasScript, boolean scriptActuallyRunning) {
@@ -574,7 +574,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             return true;
         }
         String normalized = groupName.toLowerCase(java.util.Locale.ROOT);
-        // 連結曲げ用の角度バリアントメッシュは 1 つだけ使う代替形状。
+        // coupling for angle mesh 1
         if (isAngleBendVariant(normalized)) {
             return false;
         }
@@ -628,7 +628,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         return true;
     }
 
-    /** 連結曲げ用の角度バリアント (末尾 "-NN" で NN>=10、(mx)鏡像サフィックスは先に剥… */
+    /** coupling for angle ( "-NN" NN>=10 (mx) … */
     private static boolean isAngleBendVariant(String normalized) {
         String s = normalized.endsWith("(mx)") ? normalized.substring(0, normalized.length() - 4) : normalized;
         int dash = s.lastIndexOf('-');
@@ -644,7 +644,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
     }
 
 
-    /** 台車冗長描画: TrainBogieEntity が機能しない場合の保険として、本体描画と同じ p… */
+    /** bogie rendering: TrainBogieEntity feature rendering same p… */
     private static void renderBogiesInline(TrainEntity entity, VehicleDefinition def,
                                            MqoModelLoader.MqoModel bodyModel,
                                            PoseStack poseStack, MultiBufferSource buffer,
@@ -652,7 +652,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         if (def == null || def.getBogies().isEmpty()) {
             return;
         }
-        // 蒸気機関車など、車体MQOが車輪・台車を自前で持ちスクリプトで描く車両は、 RTMの読み込めない…
+        // etc. MQO wheel bogie front script vehicle RTM …
         boolean selfDrawsRunningGear = bodyModel != null
             && (bodyModel.hasOwnWheelGroups() || bodyModel.hasOwnBogieGroups());
         float baseYaw = Mth.rotLerp(partialTicks, entity.yRotO, entity.getYRot());
@@ -664,12 +664,12 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             try {
                 BogieRenderer.renderBogie(poseStack, i, bogieDef, def, entity, buffer, packedLight, baseYaw, partialTicks);
             } catch (Throwable ignored) {
-                // 1台の台車失敗で他を巻き込まない
+                // 1 bogiefailure
             }
         }
     }
 
-    /** 本家 RenderBogie は台車モデルを無条件に描く。 */
+    /** RenderBogie bogiemodel */
     private static boolean shouldSkipInlineBogie(boolean selfDrawsRunningGear, VehicleDefinition.BogieDefinition bogieDef) {
         if (bogieDef == null || bogieDef.modelFile() == null || bogieDef.modelFile().isBlank()) {
             return true;
@@ -696,7 +696,6 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             || (hasManyOverlayFeatures && totalVertices >= 12_000 && batchCount >= 96);
     }
 
-    /** 前照灯・尾灯の光。本家 RenderVehicleBase.renderLightEffect へ… */
     private static void renderConfiguredLights(TrainEntity entity, VehicleDefinition def,
                                                com.portofino.realtrainmodunofficial.client.model.MqoModelLoader.MqoModel model,
                                                PoseStack poseStack, MultiBufferSource buffer, float renderYaw,
@@ -741,7 +740,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         }
     }
 
-    // RTM 臨場感ライト: 3層の同心ビルボードクアッドで放射状グロー効果を実現。
+    // RTM : 3
     private static void renderLightGlow(VertexConsumer consumer, Matrix4f mat, Matrix3f normalMatrix,
                                         VehicleDefinition.LightDefinition light, boolean frontFacing,
                                         Vector3f billRight, Vector3f billUp) {
@@ -761,7 +760,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
 
         float nx = normalMatrix.m20(), ny = normalMatrix.m21(), nz = normalMatrix.m22();
 
-        // 内側 (明るく小さい), 中間, 外側ハロー の3層
+        // inner ( small), , outer 3
         putBillboardQuad(consumer, mat, cx, cy, cz, baseSize * 0.45F,
             red, green, blue, baseAlpha, billRight, billUp, nx, ny, nz);
         putBillboardQuad(consumer, mat, cx, cy, cz, baseSize,

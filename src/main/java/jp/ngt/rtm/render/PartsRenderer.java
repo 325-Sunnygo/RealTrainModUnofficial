@@ -11,71 +11,71 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 import javax.script.ScriptEngine;
 
-/** 本家 jp.ngt.rtm.render.PartsRenderer の段階的移植 (レールスクリ… */
+/** jp.ngt.rtm.render.PartsRenderer (rail */
 public class PartsRenderer implements com.portofino.realtrainmodunofficial.client.ActionPartsHost {
     public static java.util.Calendar CALENDAR = java.util.Calendar.getInstance();
 
-    // スクリプトが時刻系API (getTick/getSystemTime/getMCTime等) を…
+    // script API (getTick/getSystemTime/getMCTime ) …
     private static boolean timeAccessed;
 
-    /** 時刻系APIが呼ばれたら立てる。 ★public。 */
+    /** API ★public */
     public static void markTimeAccessed() {
         timeAccessed = true;
     }
 
-    /** 1回ぶんの描画前に呼んで検知フラグを倒す。 */
+    /** 1 renderingfront flag */
     public static void clearTimeAccessed() {
         timeAccessed = false;
     }
 
-    /** 直前の描画中に時刻系APIが読まれたか。 */
+    /** front rendering API */
     public static boolean wasTimeAccessed() {
         return timeAccessed;
     }
 
-    /** 本家 PACKAGE_NAME: スクリプトの renderClass 解決に使う既定パッケージ。 */
+    /** PACKAGE_NAME: script renderClass */
     public static final String PACKAGE_NAME = "jp.ngt.rtm.render";
-    /** 本家 rendererMap: renderClass 名 → クラス。 */
+    /** rendererMap: renderClass → class */
     public static java.util.Map<String, Class<?>> rendererMap = new java.util.HashMap<>();
-    /** 本家 BRIGHTNESS_RATE: 輝度値の正規化係数。 */
+    /** BRIGHTNESS_RATE: value count */
     protected static final double BRIGHTNESS_RATE = 1.0D / 256.0D;
     protected static final boolean DEBUG = false;
-    /** 本家 DIV_NUM: ライトエフェクトの円周分割数。 */
+    /** DIV_NUM: count */
     protected static final byte DIV_NUM = 32;
-    /** 本家 ANGLE: DIV_NUM 分割 1 つ分の角度 (ラジアン)。 */
+    /** ANGLE: DIV_NUM 1 angle ( ) */
     protected static final float ANGLE = (float) (Math.PI * 2.0D / (double) DIV_NUM);
 
     protected ScriptEngine script;
-    /** 本家のフィールド名は modelObj (KaizPatchX PartsRenderer.jav… */
+    /** modelObj (KaizPatchX PartsRenderer.jav */
     protected ModelObject modelObj = new ModelObject(null);
     protected Object modelSet;
     protected final java.util.List<Parts> partsList = new java.util.ArrayList<>();
     protected final java.util.Map<Integer, Object> dataMap = new java.util.HashMap<>();
 
-    /** 本家 targetsList: クリック可能パーツ (ActionParts) の一覧。 */
+    /** targetsList: possible (ActionParts) list */
     protected final java.util.List<Parts> targetsList = new java.util.ArrayList<>();
-    /** 本家 hittedEntity: 今カーソルが当たっている車両。 */
+    /** hittedEntity: vehicle */
     public Object hittedEntity;
-    /** 本家 hittedParts: 車両ごとの当たっているパーツ。 */
+    /** hittedParts: vehicle */
     protected final java.util.Map<Object, Parts> hittedParts = new java.util.HashMap<>();
 
-    /** 本家: マテリアルごとの描画パスで現在のマテリアル ID (スクリプトが直接参照) */
+    /** material renderingpath current material ID (script directlyreference) */
     public int currentMatId;
     public int currentPass;
 
-    /** 直近の render でスクリプトが例外を投げたか。 ★これが無いと「モデルが透明になる」。 */
+    /** render script exception ★ model transparent */
     private boolean scriptFailed;
 
     public PartsRenderer(String... par1) {
     }
 
-    /** スクリプトを実行し、例外が出たら #scriptFailed を立てる。 */
+    /** script execute exception #scriptFailed */
     protected void execRenderScript(Object entity, int pass, float partialTick) {
         if (this.script == null) {
             return;
         }
-        // ★フォールバック廃止: render 関数が無い場合のみ素モデル描画。それ以外の例外は
-        //   ログに出すだけで、描画処理自体は継続させる (スクリプトが途中まで描いた分を活かす)。
+        // ★ : render function only modelrendering otherwise exception
+        // log renderingprocessing (script to )
         try {
             jp.ngt.ngtlib.io.ScriptUtil.doScriptFunction(this.script, "render", entity, pass, partialTick);
         } catch (Throwable t) {
@@ -93,13 +93,13 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         }
     }
 
-    /** 既にログした失敗 (pass, 例外) の組。 */
+    /** alreadylog failure (pass, exception) */
     private final java.util.Set<String> loggedScriptFailures = new java.util.HashSet<>();
 
-    /** ログ用のスクリプト名。どのパックが落ちたか判らないと追えない。 */
+    /** log for script */
     public String scriptName;
 
-    /** 直近の render が失敗したかを読み取ってフラグを下ろす。 */
+    /** render failure flag down */
     public boolean consumeScriptFailure() {
         boolean failed = this.scriptFailed;
         this.scriptFailed = false;
@@ -128,9 +128,9 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
                 ScriptUtil.doScriptFunction(this.script, "init", modelSet, this.modelObj);
             } catch (Throwable t) {
                 Throwable cause = t.getCause() != null ? t.getCause() : t;
-                // init を持たないスクリプトは正常
+                // init script
                 if (!(cause instanceof NoSuchMethodException)) {
-                    // ★握りつぶさない。init が落ちるとパーツ登録も定数の代入も行われず、 スクリプトは「例外なしで…
+                    // ★ init register constant script exception …
                     com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
                         "[RTMU] スクリプトの init が落ちました script={}: {}",
                         this.scriptName == null ? "?" : this.scriptName, String.valueOf(cause));
@@ -144,19 +144,19 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         return this.modelObj;
     }
 
-    /** 本家 targetsList: クリック可能パーツ (ActionParts) の一覧。 */
+    /** targetsList: possible (ActionParts) list */
     @Override
     public java.util.List<Parts> getTargetsList() {
         return this.targetsList;
     }
 
-    /** ActionPartsPicker 用: グループ頂点を持つポリゴンモデル。 */
+    /** ActionPartsPicker for: groupvertex polygonmodel */
     @Override
     public jp.ngt.ngtlib.renderer.model.PolygonModel getPolygonModel() {
         return this.modelObj != null ? this.modelObj.model : null;
     }
 
-    /** 本家 hittedParts / hittedEntity を更新する (スクリプトが参照する)。 */
+    /** hittedParts / hittedEntity update (script reference ) */
     @Override
     public void setHoveredParts(Object entity, Parts part) {
         this.hittedEntity = entity;
@@ -167,14 +167,14 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         }
     }
 
-    /** 本家のフィールド名は modelObj。Nashorn はプロパティ参照を getter へ 解決… */
+    /** modelObj Nashorn propertyreference getter */
     public ModelObject getModelObj() {
         return this.modelObj;
     }
 
     public Parts registerParts(Parts par1) {
         this.partsList.add(par1);
-        // 本家はクリック可能パーツ (ActionParts) を targetsList にも積み、id…
+        // Legacy behavior.
         if (par1 != null && par1.isActionParts()) {
             par1.id = this.targetsList.size() + 1;
             this.targetsList.add(par1);
@@ -182,7 +182,7 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         return par1;
     }
 
-    /** 本家シグネチャ getRendererWithScript(ResourceLocation pa… */
+    /** getRendererWithScript(ResourceLocation pa */
     public static PartsRenderer getRendererWithScript(Object resource, String... args)
             throws ReflectiveOperationException {
         if (resource instanceof ScriptEngine se) {
@@ -198,7 +198,7 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         return getRendererWithScript(se, args);
     }
 
-    /** 本家 getRendererWithScript: スクリプトの renderClass で指定さ… */
+    /** getRendererWithScript: script renderClass */
     public static PartsRenderer getRendererWithScript(ScriptEngine se, String... args)
             throws ReflectiveOperationException {
         String className = se == null ? null : String.valueOf(se.get("renderClass"));
@@ -220,7 +220,7 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         return renderer;
     }
 
-    /** 本家: 指定された座標を中心として回転 (GL 記録) */
+    /** coordinates rotation (GL ) */
     public void rotate(float angle, char axis, float x, float y, float z) {
         GLRecorder r = GLRecorder.active();
         if (r == null) {
@@ -237,7 +237,7 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         r.translate(-x, -y, -z);
     }
 
-    /** 本家 sigmoid(float) */
+    /** sigmoid(float) */
     public float sigmoid(float par1) {
         if (par1 == 1.0F || par1 == 0.0F) {
             return par1;
@@ -247,8 +247,7 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         return (f1 + 1.0F) * 0.5F;
     }
 
-    /** 本家: modelSet.getConfig.getName — スクリプトが車種判定に使う */
-    /** 本家 RailPartsRendererBase 限定の API だが、パックによっては車両/設置… */
+    /** RailPartsRendererBase API vehicle/ */
     public void renderStaticParts(Object tile, double x, double y, double z) {
     }
 
@@ -260,12 +259,12 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         return "";
     }
 
-    /** 本家 PartsRenderer.getColor: 対象の ResourceState.colo… */
+    /** PartsRenderer.getColor: ResourceState.colo */
     public int getColor(Object entity) {
         if (entity instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity io) {
             return io.getWireColor();
         }
-        // 本家: ResourceState.color (プレイヤーが設定する色)。
+        // Legacy behavior.
         if (entity instanceof jp.ngt.rtm.modelpack.IModelSelector selector
                 && selector.getResourceState() instanceof jp.ngt.rtm.modelpack.state.ResourceState state) {
             return state.color;
@@ -326,7 +325,6 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         this.dataMap.put(id, value);
     }
 
-    /** 本家: 前照灯のボリュームライト描画 (KaizPatchX PartsRenderer.rend… */
     public void renderLightEffect(Object normal, double[] pos, float rL, float rS,
                                   float length, int color, int type, boolean reverse) {
         if (pos == null || pos.length < 3) {
@@ -335,7 +333,7 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         renderLightEffectS(normal, pos[0], pos[1], pos[2], rL, rS, length, color, type, reverse);
     }
 
-    /** 本家 PartsRenderer.renderLightEffectS の移植。 */
+    /** PartsRenderer.renderLightEffectS */
     public static void renderLightEffectS(Object normal, double x, double y, double z,
                                           float rL, float rS, float length, int color, int type, boolean reverse) {
         GLRecorder recorder = GLRecorder.active();
@@ -345,21 +343,21 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         jp.ngt.ngtlib.math.Vec3 viewerVec =
             normal instanceof jp.ngt.ngtlib.math.Vec3 ? getViewerVec(x, y, z) : null;
         if (viewerVec != null) {
-            // 視点依存 = カメラを動かすと形が変わる。焼き込みキーに混ぜてはいけない印。
+            // = key
             recorder.markViewDependent();
         }
-        // 本家 renderLightEffect は disableLighting → setLight…
+        // Legacy behavior.
         recorder.brightness(0xF000F0);
         for (com.portofino.realtrainmodunofficial.client.render.LightEffectGeometry.Piece p
                 : com.portofino.realtrainmodunofficial.client.render.LightEffectGeometry.compute(
                     normal, viewerVec, rL, rS, length, color, type, reverse)) {
             recorder.drawTess(new GLRecorder.TessDraw(p.mode, p.verts, true));
         }
-        // 以降の描画は環境光へ戻す (本家 enableLighting)。
+        // rendering return (original enableLighting)
         recorder.brightness(-1);
     }
 
-    /** Parts.render から呼ばれる (GLRecorder への記録)。 */
+    /** Parts.render from (GLRecorder ) */
     public void recordRenderParts(String objName) {
         GLRecorder r = GLRecorder.active();
         if (r != null) {
@@ -367,12 +365,12 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         }
     }
 
-    /** Parts.render から呼ばれる — 正規化済み名前 Set を 1 コマンドで記録。 */
+    /** Parts.render from — name Set 1 */
     public void recordRenderPartsSet(java.util.Set<String> normalizedNames) {
         this.recordRenderPartsSet(normalizedNames, null);
     }
 
-    /** Parts インスタンス付き版。色ピッキング (ActionParts) で同名パーツを区別するた… */
+    /** Parts instance color (ActionParts) … */
     public void recordRenderPartsSet(java.util.Set<String> normalizedNames, Object partsRef) {
         GLRecorder r = GLRecorder.active();
         if (r != null) {
@@ -382,11 +380,11 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
     }
 
     public void bindTexture(Object texture) {
-        // GLRecorder に BIND_TEXTURE として記録 (null でデフォルト復帰)
+        // GLRecorder BIND_TEXTURE (null default )
         jp.ngt.ngtlib.util.NGTUtilClient.bindTexture(texture);
     }
 
-    /** 本家: 対象に乗員がいるか (NPC/車両スクリプトが使う)。 */
+    /** (NPC/vehiclescript ) */
     public boolean isRidden(Object entity) {
         if (entity instanceof net.minecraft.world.entity.Entity e) {
             return !e.getPassengers().isEmpty();
@@ -394,7 +392,6 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         return false;
     }
 
-    /** 本家: 設置物がレッドストーン給電されているか。 */
     public boolean isPowered(Object entity) {
         if (entity instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity be) {
             return be.isPowered();
@@ -408,14 +405,14 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         return false;
     }
 
-    /** 本家: 描画視点 (運転席) のプレイヤーの向き。 */
+    /** rendering (driving ) player */
     public float getPlayerYaw() {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         return mc.player != null ? mc.player.getYRot() : 0.0F;
     }
 
-    /** 本家 (1.7.10) の PartsRenderer.getPlayerYaw(entity)。 */
-    /** RTM 1.7.10 互換: 対象エンティティの向き (yaw)。 */
+    /** (1.7.10) PartsRenderer.getPlayerYaw(entity) */
+    /** RTM 1.7.10 compatibility: entity (yaw) */
     public float getYaw(Object entity) {
         if (entity instanceof net.minecraft.world.entity.Entity e) {
             return e.getYRot();
@@ -455,7 +452,7 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         jp.ngt.ngtlib.renderer.LegacyItemRenderer.INSTANCE.renderItem(entity,item,0);
     }
 
-    /** 本家: world.getLightBrightnessForSkyBlocks 相当のパック輝度。 */
+    /** world.getLightBrightnessForSkyBlocks */
     public int getBrightness(Object world, double x, double y, double z) {
         if (world instanceof Level level) {
             BlockPos pos = new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z));
@@ -471,7 +468,7 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         }
     }
 
-    /** 本家 GLHelper.disableLighting/enableLighting をレンダラー… */
+    /** GLHelper.disableLighting/enableLighting */
     public void disableLighting() {
         jp.ngt.ngtlib.renderer.GLHelper.disableLighting();
     }
@@ -503,7 +500,7 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         return NGTMath.sigmoid(x, c);
     }
 
-    /** 本家 PartsRenderer.spawnParticle: 粒子名 (文字列) で粒子を出す。 */
+    /** PartsRenderer.spawnParticle: (string) */
     public void spawnParticle(Object entity, String name, double posX, double posY, double posZ,
                               double speedX, double speedY, double speedZ) {
         Level level = getWorld(entity);
@@ -521,21 +518,21 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         jp.ngt.ngtlib.io.NGTLog.debug(msg);
     }
 
-    /** 本家preRender: 既定は何もしない。 */
+    /** originalpreRender: if */
     public void preRender(Object t, boolean smoothing, boolean culling, float par3) {
     }
 
-    /** 本家postRender: 既定は何もしない。 */
+    /** originalpostRender: if */
     public void postRender(Object t, boolean smoothing, boolean culling, float par3) {
     }
 
-    /** 本家render: サブクラスが実装。 */
+    /** originalrender: class implementation */
     public void render(Object t, int pass, float partialTick) {
         this.currentPass = pass;
         this.execRenderScript(t, pass, partialTick);
     }
 
-    /** 本家getViewerVec: 対象座標→視点のベクトル。 */
+    /** originalgetViewerVec: coordinates→ */
     public static jp.ngt.ngtlib.math.Vec3 getViewerVec(double x, double y, double z) {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         net.minecraft.world.entity.Entity viewer = mc.getCameraEntity() != null ? mc.getCameraEntity() : mc.player;
@@ -546,7 +543,7 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
             viewer.getX() - x, viewer.getEyeY() - y, viewer.getZ() - z);
     }
 
-    /** 本家validPath: アセットが存在するか。 */
+    /** originalvalidPath: set exists */
     public boolean validPath(String path) {
         return path != null && !path.isBlank()
             && jp.ngt.ngtlib.io.NGTFileLoader.findAsset(path) != null;
@@ -554,7 +551,7 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
 
 
 
-    /** 本家TileEntityPartsRenderer.getMetadata互換。 */
+    /** originalTileEntityPartsRenderer.getMetadatacompatibility */
     public int getMetadata(Object tile) {
         if (tile instanceof BlockEntity be && be.getLevel() != null) {
             return jp.ngt.ngtlib.block.BlockUtil.getMetadata(be.getLevel(),
@@ -564,7 +561,7 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
     }
 
 
-    /** 本家 rotateAndRender: 指定座標を中心に 3 軸回転してからパーツを描く。 */
+    /** rotateAndRender: coordinates 3 rotation from */
     public void rotateAndRender(Parts parts, float x, float y, float z,
                                 float rotationX, float rotationY, float rotationZ) {
         GLRecorder r = GLRecorder.active();
@@ -582,15 +579,15 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
     }
 
 
-    // ---- ★GraalJS 互換オーバーロード (Nashorn は Double→float を暗黙変換したが GraalJS はしない) ----
+    // ---- ★GraalJS compatibility (Nashorn Double→float convert GraalJS ) ----
 
-    /** GraalJS 用: Double 引数・axis は文字列/文字両方受け付ける。 */
+    /** GraalJS for: Double argument axis string/ */
     public void rotate(double angle, Object axis, double x, double y, double z) {
         char c = String.valueOf(axis).charAt(0);
         this.rotate((float) angle, c, (float) x, (float) y, (float) z);
     }
 
-    /** GraalJS 用。 */
+    /** GraalJS for */
     public void rotateAndRender(Parts parts, double x, double y, double z,
                                 double rotationX, double rotationY, double rotationZ) {
         this.rotateAndRender(parts, (float) x, (float) y, (float) z,
@@ -599,13 +596,13 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
 
 
 
-    // ==== ★GraalJS 互換オーバーロード (tools/generate_graaljs_overloads.py が生成) ====
-    /** ★GraalJS 互換オーバーロード (生成) */
+    // ==== ★GraalJS compatibility (tools/generate_graaljs_overloads.py generate) ====
+    /** ★GraalJS compatibility (generate) */
     public void rotate(double angle, String axis, double x, double y, double z) {
     this.rotate((float) angle, String.valueOf(axis).charAt(0), (float) x, (float) y, (float) z);
     }
 
-    /** ★GraalJS 互換オーバーロード (生成) */
+    /** ★GraalJS compatibility (generate) */
     public void renderLightEffect(Object normal, double[] pos, double rL, double rS, double length, double color, double type, boolean reverse) {
     this.renderLightEffect(normal, pos, (float) rL, (float) rS, (float) length, (int) color, (int) type, reverse);
     }

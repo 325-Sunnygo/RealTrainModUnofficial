@@ -2,7 +2,6 @@ package com.portofino.realtrainmodunofficial.client.camera;
 
 import net.minecraft.client.Minecraft;
 
-/** Original camera activation and numeric control, s… */
 public final class RtmCamera {
     public static final RtmCamera INSTANCE=new RtmCamera();
     private final CameraState state=new CameraState();

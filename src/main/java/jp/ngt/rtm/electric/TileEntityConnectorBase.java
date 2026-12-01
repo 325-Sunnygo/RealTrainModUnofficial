@@ -1,9 +1,9 @@
 package jp.ngt.rtm.electric;
 
-/** 本家 jp.ngt.rtm.electric.TileEntityConnectorBase のプ… */
+/** jp.ngt.rtm.electric.TileEntityConnectorBase */
 public abstract class TileEntityConnectorBase {
 
-    /** 本家 modelName: 碍子/コネクタのモデル名 (スクリプトが reflection で書く… */
+    /** modelName: / model (script reflection */
     protected String modelName = "";
 
     public String getModelName() {
@@ -14,7 +14,7 @@ public abstract class TileEntityConnectorBase {
         this.modelName = name == null ? "" : name;
     }
 
-    /** 本家 getDefaultName: モデル未指定時の既定。 */
+    /** getDefaultName: model */
     public String getDefaultName() {
         return "";
     }
@@ -27,14 +27,14 @@ public abstract class TileEntityConnectorBase {
         return jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getModelSet(this.getModelType(), this.getModelName());
     }
 
-    /** 本家 wirePos: 電線を張り出す位置 (ブロック中心からの相対)。 */
+    /** wirePos: position (block from ) */
     public jp.ngt.ngtlib.math.Vec3 wirePos = jp.ngt.ngtlib.math.Vec3.ZERO;
 
     public jp.ngt.ngtlib.math.Vec3 getWirePos() {
         return this.wirePos;
     }
 
-    /** 本家 updateWirePos: 設定の wirePos をブロックの向きで回して実座標にする。 */
+    /** updateWirePos: set wirePos block coordinates */
     public void updateWirePos(Object cfg) {
     }
 

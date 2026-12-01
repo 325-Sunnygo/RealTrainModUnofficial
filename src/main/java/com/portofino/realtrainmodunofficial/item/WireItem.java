@@ -25,7 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.List;
 
 public class WireItem extends Item implements ModelSelectableItem {
-    /** 本家 KaizPatchX の customIconTexture 用の描画器。 */
+    /** KaizPatchX customIconTexture for rendering */
     @Override
     public void initializeClient(java.util.function.Consumer<
             net.neoforged.neoforge.client.extensions.common.IClientItemExtensions> consumer) {
@@ -80,7 +80,7 @@ public class WireItem extends Item implements ModelSelectableItem {
                 || cat == InstalledObjectCategory.CONNECTOR_INPUT
                 || cat == InstalledObjectCategory.CONNECTOR_OUTPUT;
         } else if (level.getBlockEntity(clickedPos) instanceof jp.ngt.rtm.electric.TileEntitySignalConverter) {
-            // 信号変換器もワイヤー接続可能 (本家 IBlockConnective)
+            // signalconvert connectionpossible (original IBlockConnective)
             connective = true;
         }
         if (!connective) {
@@ -98,7 +98,7 @@ public class WireItem extends Item implements ModelSelectableItem {
                 tag.putInt("Y", clickedPos.getY());
                 tag.putInt("Z", clickedPos.getZ());
                 stack.set(RealTrainModUnofficialComponents.WIRE_PLACEMENT_START.get(), tag);
-                // ★本家 TileEntityElectricalWiring.onRightClick: 接続待ち…
+                // ★original TileEntityElectricalWiring.onRightClick: connection …
                 if (level.getBlockEntity(clickedPos) instanceof InstalledObjectBlockEntity startBe) {
                     startBe.setConnectionTo(player.getId(), -1, 0,
                         jp.ngt.rtm.electric.Connection.ConnectionType.TO_PLAYER, definition.getId());
@@ -118,10 +118,10 @@ public class WireItem extends Item implements ModelSelectableItem {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        // 本家 ItemWire: 2 回目にクリックした碍子へ接続を張る (そちらが root)。
+        // Legacy behavior.
         if (level.getBlockEntity(clickedPos) instanceof InstalledObjectBlockEntity targetBe) {
             if (!level.isClientSide) {
-                // 始点に残した仮ワイヤー (TO_PLAYER) を消してから本接続を張る。
+                // (TO_PLAYER) from connection
                 clearPendingWire(level, startPos, player);
                 targetBe.setConnectionTo(startPos.getX(), startPos.getY(), startPos.getZ(),
                     jp.ngt.rtm.electric.Connection.ConnectionType.WIRE, definition.getId());
@@ -134,7 +134,7 @@ public class WireItem extends Item implements ModelSelectableItem {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        // 設置物以外 (信号変換器など) は従来の中間ブロック式のまま。 先に始点の仮ワイヤーを消しておく。
+        // outer (signalconvert etc.) block
         if (!level.isClientSide) {
             clearPendingWire(level, startPos, player);
         }
@@ -163,7 +163,7 @@ public class WireItem extends Item implements ModelSelectableItem {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** 始点に残した接続待ちの仮ワイヤー (TO_PLAYER) を消す。 */
+    /** connection (TO_PLAYER) */
     private static void clearPendingWire(Level level, BlockPos startPos, Player player) {
         if (level.getBlockEntity(startPos) instanceof InstalledObjectBlockEntity startBe) {
             startBe.setConnectionTo(player.getId(), -1, 0,
@@ -190,9 +190,9 @@ public class WireItem extends Item implements ModelSelectableItem {
             .toList();
     }
 
-    // --- NGTO Builder の Wire ツール互換 (本家 ItemWithModel の…
+    // --- NGTO Builder Wire compatibility (original ItemWithModel …
 
-    /** 本家 TileEntityElectricalWiring.onRightClick: 配線エンテ… */
+    /** TileEntityElectricalWiring.onRightClick: */
     public static InteractionResult handleEntityConnection(
             Level level, Player player, ItemStack stack,
             jp.ngt.rtm.entity.EntityElectricalWiring node) {
@@ -218,7 +218,7 @@ public class WireItem extends Item implements ModelSelectableItem {
                 tag.putInt("Y", nodePos.getY());
                 tag.putInt("Z", nodePos.getZ());
                 stack.set(RealTrainModUnofficialComponents.WIRE_PLACEMENT_START.get(), tag);
-                // 本家 TO_PLAYER: プレイヤーの手元へ仮ワイヤーを描く。
+                // Legacy behavior.
                 node.setConnectionTo(player.getId(), -1, 0,
                         jp.ngt.rtm.electric.Connection.ConnectionType.TO_PLAYER, definition.getId());
             }
@@ -270,7 +270,7 @@ public class WireItem extends Item implements ModelSelectableItem {
         }
     }
 
-    /** 手持ちワイヤーの選択モデル ID。スクリプトが setConnectionTo の modelNa… */
+    /** model ID script setConnectionTo modelNa… */
     public String getModelName(Object stackLike) {
         ItemStack stack = jp.ngt.mccompat.ItemStackCompat.unwrap(stackLike);
         if (stack == null) {
@@ -280,17 +280,17 @@ public class WireItem extends Item implements ModelSelectableItem {
         return id == null ? "" : id;
     }
 
-    /** 選択モデルの状態。スクリプトは .type.subType を読み、setConnectionTo… */
+    /** model state script .type.subType setConnectionTo… */
     public WireModelState getModelState(Object stackLike) {
         return new WireModelState(getModelName(stackLike));
     }
 
-    /** 選択モデルのサブタイプ (リレー判定に使用。通常ワイヤーは "Relay" 以外)。 */
+    /** model ( check use "Relay" outer) */
     public String getSubType(Object stackLike) {
         return getModelName(stackLike);
     }
 
-    /** 本家 ResourceState の .type.subType を Nashorn から読めるよ… */
+    /** ResourceState .type.subType Nashorn from */
     public static final class WireModelState {
         public final String modelId;
         public final WireModelType type;

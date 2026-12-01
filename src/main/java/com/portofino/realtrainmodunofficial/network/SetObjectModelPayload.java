@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** 設置済みの設置物のモデル/テクスチャを差し替える。 */
+/** model/texture */
 public record SetObjectModelPayload(BlockPos pos, String definitionId) implements CustomPacketPayload {
 
     public static final Type<SetObjectModelPayload> TYPE = new Type<>(
@@ -43,7 +43,7 @@ public record SetObjectModelPayload(BlockPos pos, String definitionId) implement
                 return;
             }
             InstalledObjectDefinition definition = InstalledObjectRegistry.getById(payload.definitionId());
-            // カテゴリをまたぐ差し替えは許さない (標識のGUIから信号機に化けたりしないように)。
+            // category ( GUI fromsignal )
             if (definition == null || definition.getCategory() != be.getCategory()) {
                 return;
             }

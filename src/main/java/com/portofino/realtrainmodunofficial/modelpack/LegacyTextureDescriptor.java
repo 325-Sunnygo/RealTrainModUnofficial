@@ -2,7 +2,7 @@ package com.portofino.realtrainmodunofficial.modelpack;
 
 import com.google.gson.JsonArray;
 
-/** Lossless separation of the original third options field and fourth+ light image fields. */
+/** Lossless separation of the third options field and fourth+ light image fields. */
 public final class LegacyTextureDescriptor {
     private LegacyTextureDescriptor() {}
     public static String encode(JsonArray texture) {
@@ -10,7 +10,7 @@ public final class LegacyTextureDescriptor {
         if(texture.size()<3) return path;
         String options=texture.get(2).getAsString();
         // Commas inside this field separate flags, never image names. Preserve the
-        // original case-sensitive contains checks before serializing our descriptor.
+        // Legacy behavior.
         StringBuilder result=new StringBuilder(path).append("|ptmeta=");
         if(options.contains("Light")) result.append("Light");
         if(options.contains("AlphaBlend")) result.append("AlphaBlend");
@@ -18,7 +18,7 @@ public final class LegacyTextureDescriptor {
         return result.toString();
     }
 
-    /** Gson 反射版 (cfg.textures は String[][] で読まれる)。 encode(JsonArray) と同一処理。 */
+    /** Gson reflection (cfg.textures String[][] ) encode(JsonArray) processing */
     public static String encode(String[] texture) {
         String path=texture[1];
         if(texture.length<3) return path;

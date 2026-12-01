@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** スロットの中身。本家 jp.ngt.rtm.block.tileentity.TileEntity… */
+/** jp.ngt.rtm.block.tileentity.TileEntity */
 public class TileEntitySlot extends BlockEntity {
     private int count;
 

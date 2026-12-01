@@ -20,12 +20,12 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-/** 運転できる乗り物 (車/船/飛行機) の基底。 */
+/** driving ( / / ) */
 public abstract class EntityVehicle extends Entity {
     private static final EntityDataAccessor<CompoundTag> NGTO =
         SynchedEntityData.defineId(EntityVehicle.class, EntityDataSerializers.COMPOUND_TAG);
 
-    // 本家 VehicleConfig の既定値
+    // Legacy behavior.
     protected static final float FRICTION = 0.9F;
     protected static final float ACCELERATION = 0.0125F;
     protected static final float MAX_SPEED = 0.8F;
@@ -42,7 +42,7 @@ public abstract class EntityVehicle extends Entity {
     @Nullable
     private VehicleNGTO vngto;
 
-    // 補間 (非運転クライアント用)
+    // ( drivingclient for)
     private int lerpSteps;
     private double lerpX;
     private double lerpY;
@@ -59,7 +59,7 @@ public abstract class EntityVehicle extends Entity {
         builder.define(NGTO, new CompoundTag());
     }
 
-    // ───── NGTO モデル ─────
+    // ───── NGTO model ─────
 
     public void setNGTO(VehicleNGTO obj) {
         this.vngto = obj;
@@ -77,7 +77,7 @@ public abstract class EntityVehicle extends Entity {
         return this.vngto;
     }
 
-    // ───── 本体 ─────
+    // ───── ─────
 
     @Override
     public void tick() {
@@ -86,7 +86,7 @@ public abstract class EntityVehicle extends Entity {
 
         if (this.isControlledByLocalInstance()) {
             this.lerpSteps = 0;
-            // 運転者の入力で動かす (本家 updateMovement)
+            // driving input (original updateMovement)
             if (this.shouldUpdateMotion() && this.getFirstPassenger() instanceof LivingEntity living) {
                 this.updateMotion(living, living.xxa, living.zza);
             } else {
@@ -112,12 +112,12 @@ public abstract class EntityVehicle extends Entity {
         this.lerpSteps = 10;
     }
 
-    /** プレーヤーの操作を反映するか (本家 shouldUpdateMotion: 車は接地時のみ)。 */
+    /** reflect ( shouldUpdateMotion: only) */
     protected boolean shouldUpdateMotion() {
         return this.onGround();
     }
 
-    /** 本家 updateMotion: 加速・旋回・滑り。 */
+    /** updateMotion: */
     protected void updateMotion(LivingEntity entity, float moveStrafe, float moveForward) {
         this.speed += moveForward * ACCELERATION;
         float f0 = -moveStrafe * YAW_COEFFICIENT;
@@ -138,7 +138,7 @@ public abstract class EntityVehicle extends Entity {
         }
     }
 
-    /** 本家 getMotionVec: 速度が上がるほどヨーの追従が遅れる = ドリフト。 */
+    /** getMotionVec: speed up = */
     protected Vec3 getMotionVec() {
         float f0 = (float) (1.0D - (this.speed / MAX_SPEED));
         float f1 = this.yRotO + (Mth.wrapDegrees(this.getYRot() - this.yRotO) * f0);
@@ -147,7 +147,7 @@ public abstract class EntityVehicle extends Entity {
         return new Vec3(-Mth.sin(rad) * this.speed, 0.0D, Mth.cos(rad) * this.speed);
     }
 
-    /** 本家 applyPhysicalEffect: 誰も乗っていないときの減速。 */
+    /** applyPhysicalEffect: */
     protected void applyPhysicalEffect() {
         if (this.onGround()) {
             this.speed *= FRICTION;
@@ -161,7 +161,7 @@ public abstract class EntityVehicle extends Entity {
         }
     }
 
-    /** 本家 updateFallState: 接地していなければ落ちる。 */
+    /** updateFallState: */
     protected void updateFallState() {
         if (this.onGround()) {
             this.setDeltaMovement(this.getDeltaMovement().x, 0.0D, this.getDeltaMovement().z);
@@ -170,7 +170,7 @@ public abstract class EntityVehicle extends Entity {
         }
     }
 
-    /** 本家 updateRotation: 前後左右のブロック高さからピッチとロールを出す。 */
+    /** updateRotation: frontrearleftright blockheight from */
     protected void updateRotation() {
         float prevPitch = this.getXRot();
         float prevRoll = this.rotationRoll;
@@ -192,7 +192,7 @@ public abstract class EntityVehicle extends Entity {
         if (Math.abs(pitch) < 0.01F) pitch = 0.0F;
         if (Math.abs(roll) < 0.01F) roll = 0.0F;
 
-        // 本家: 変化量を前回と平均して滑らかにする
+        // Legacy behavior.
         float pitchDif = pitch - prevPitch;
         pitch = prevPitch + (pitchDif + this.prevPitchDif) * 0.5F;
         this.prevPitchDif = pitch - prevPitch;
@@ -204,7 +204,7 @@ public abstract class EntityVehicle extends Entity {
         this.rotationRoll = roll;
     }
 
-    /** 本家 getBlockHeight: その方角のブロック上面の高さ。 */
+    /** getBlockHeight: blockup height */
     protected double getBlockHeight(float yaw) {
         float rad = (float) Math.toRadians(yaw);
         double r = this.getBbWidth() * 0.5D;
@@ -222,7 +222,7 @@ public abstract class EntityVehicle extends Entity {
         return this.getY();
     }
 
-    // ───── 乗る/降りる/壊す ─────
+    // ───── / / ─────
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
@@ -259,7 +259,7 @@ public abstract class EntityVehicle extends Entity {
     public boolean hurt(DamageSource source, float amount) {
         if (!this.level().isClientSide() && source.getEntity() instanceof Player player) {
             this.discard();
-            // ★生成した乗り物はブロックから作った物なのでアイテムは落とさない (本家は itemVehicle…
+            // ★generate block from item (original itemVehicle…
             return true;
         }
         return false;
@@ -280,7 +280,7 @@ public abstract class EntityVehicle extends Entity {
         return false;
     }
 
-    /** 飛行機の上昇/下降キー (本家 setUpDown)。 */
+    /** up /down key ( setUpDown) */
     public void setUpDown(int par1) {
     }
 
@@ -308,7 +308,7 @@ public abstract class EntityVehicle extends Entity {
         nbt.putFloat("Roll", this.rotationRoll);
     }
 
-    /** 判定箱は NGTO の大きさに合わせる。 */
+    /** check NGTO */
     @Override
     protected AABB makeBoundingBox() {
         return super.makeBoundingBox();

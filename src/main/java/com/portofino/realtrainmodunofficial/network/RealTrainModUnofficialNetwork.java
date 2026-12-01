@@ -19,7 +19,7 @@ public final class RealTrainModUnofficialNetwork {
         registrar.playToServer(TrainControlPayload.TYPE, TrainControlPayload.STREAM_CODEC, TrainControlPayload::handleOnServer);
         registrar.playToServer(DataMapClientSyncPayload.TYPE, DataMapClientSyncPayload.STREAM_CODEC, DataMapClientSyncPayload::handleOnServer);
         registrar.playToServer(SetBlockDataMapPayload.TYPE, SetBlockDataMapPayload.STREAM_CODEC, SetBlockDataMapPayload::handleOnServer);
-        // 旧 Remaster マーカー設定 (既設 legacy_marker を活かすため維持)
+        // Remaster set ( legacy_marker maintain)
         registrar.playToServer(DecorationRegisterPayload.TYPE, DecorationRegisterPayload.STREAM_CODEC, DecorationRegisterPayload::handleOnServer);
         registrar.playToServer(NpcTradePayload.TYPE, NpcTradePayload.STREAM_CODEC, NpcTradePayload::handleOnServer);
         registrar.playToClient(DecorationSyncPayload.TYPE, DecorationSyncPayload.STREAM_CODEC, DecorationSyncPayload::handleOnClient);
@@ -34,21 +34,21 @@ public final class RealTrainModUnofficialNetwork {
         registrar.playToClient(SpeakerStopPayload.TYPE, SpeakerStopPayload.STREAM_CODEC, SpeakerStopPayload::handleOnClient);
         registrar.playToServer(ConfigureSpeakerPayload.TYPE, ConfigureSpeakerPayload.STREAM_CODEC, ConfigureSpeakerPayload::handleOnServer);
         registrar.playToClient(SyncSpeakerSoundsPayload.TYPE, SyncSpeakerSoundsPayload.STREAM_CODEC, SyncSpeakerSoundsPayload::handleOnClient);
-        // 本家 GuiChangeOffset (設置物の微調整)
+        // Legacy behavior.
         registrar.playToServer(ChangeOffsetPayload.TYPE, ChangeOffsetPayload.STREAM_CODEC, ChangeOffsetPayload::handleOnServer);
-        // 本家 GuiSignboard (看板の文字)
+        // Legacy behavior.
         registrar.playToServer(SaveSignboardPayload.TYPE, SaveSignboardPayload.STREAM_CODEC, SaveSignboardPayload::handleOnServer);
-        // 本家 列車検知器 (出力先の座標と 置く/消す)
+        // Legacy behavior.
         registrar.playToServer(ConfigureDetectorPayload.TYPE, ConfigureDetectorPayload.STREAM_CODEC, ConfigureDetectorPayload::handleOnServer);
-        // 本家 GuiTicketVendor (券売機で切符/回数券を買う)
+        // Legacy behavior.
         registrar.playToServer(BuyTicketPayload.TYPE, BuyTicketPayload.STREAM_CODEC, BuyTicketPayload::handleOnServer);
-        // 本家 guiIdSelectTileEntityTexture (標識のテクスチャ変更)
+        // Legacy behavior.
         registrar.playToServer(SetObjectModelPayload.TYPE, SetObjectModelPayload.STREAM_CODEC, SetObjectModelPayload::handleOnServer);
-        // 本家 運転士 (EntityMotorman) のマクロ設定
+        // Legacy behavior.
         registrar.playToServer(MotormanMacroPayload.TYPE, MotormanMacroPayload.STREAM_CODEC, MotormanMacroPayload::handleOnServer);
-        // 運転士のスキン変更
+        // driving change
         registrar.playToServer(MotormanSkinPayload.TYPE, MotormanSkinPayload.STREAM_CODEC, MotormanSkinPayload::handleOnServer);
-        // 本家系列車 (EntityVehicleBase) の DataMap 同期 (ATSA HUD…
+        // Legacy behavior.
         registrar.playToClient(DataMapSyncPayload.TYPE, DataMapSyncPayload.STREAM_CODEC, DataMapSyncPayload::handleOnClient);
         registrar.playToServer(SignalConverterPayload.TYPE, SignalConverterPayload.STREAM_CODEC,
             SignalConverterPayload::handleOnServer);
@@ -58,7 +58,7 @@ public final class RealTrainModUnofficialNetwork {
             CargoModelPayload::handleOnServer);
         registrar.playToServer(StationNamePayload.TYPE, StationNamePayload.STREAM_CODEC,
             StationNamePayload::handleOnServer);
-        // SignalControllerMod (masa300) 移植: 設定 GUI → サーバー反映
+        // SignalControllerMod (masa300) : set GUI → serverreflect
         registrar.playToServer(SignalControllerPayload.TYPE, SignalControllerPayload.STREAM_CODEC,
             SignalControllerPayload::handleOnServer);
     }

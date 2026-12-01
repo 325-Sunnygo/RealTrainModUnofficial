@@ -6,23 +6,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** 本家 jp.ngt.ngtlib.renderer.model.PolygonModel のスクリ… */
+/** jp.ngt.ngtlib.renderer.model.PolygonModel */
 public class PolygonModel implements IModelNGT {
     public jp.ngt.ngtlib.io.FileType getType() { return jp.ngt.ngtlib.io.FileType.getType(this.fileName); }
     public final List<GroupObject> groupObjects = new ArrayList<>();
-    /** 全頂点。本家はパース中に貯める。 */
+    /** vertex */
     public final List<Vertex> vertices = new ArrayList<>();
-    /** 座標精度。スクリプトの LOW/MEDIUM 指定を保持する。 */
+    /** coordinates script LOW/MEDIUM keep */
     public VecAccuracy accuracy = VecAccuracy.MEDIUM;
-    /** 外接箱 {minX,minY,minZ,maxX,maxY,maxZ}。 */
+    /** outer {minX,minY,minZ,maxX,maxY,maxZ} */
     public float[] sizeBox = new float[6];
-    /** 描画モード (GL_TRIANGLES=4 / GL_QUADS=7)。 */
+    /** renderingmode (GL_TRIANGLES=4 / GL_QUADS=7) */
     public int drawMode = 4;
-    /** 読み込み元ファイル名。 */
+    /** load file */
     public String fileName = "";
-    /** パース中のグループ。 */
+    /** group */
     public GroupObject currentGroupObject;
-    /** マテリアル名 → Material。 */
+    /** material → Material */
     public final java.util.Map<String, Material> materials = new java.util.LinkedHashMap<>();
 
     public GroupObject getGroupObject(String name) {
@@ -48,7 +48,7 @@ public class PolygonModel implements IModelNGT {
         return out;
     }
 
-    /** 本家 getGroupObjects: 全グループ。 */
+    /** getGroupObjects: group */
     public List<GroupObject> getGroupObjects() {
         return this.groupObjects;
     }
@@ -65,12 +65,12 @@ public class PolygonModel implements IModelNGT {
         return this.fileName;
     }
 
-    /** 本家 getSize: 外接箱をそのまま返す。 */
+    /** getSize: outer return */
     public float[] getSize() {
         return this.sizeBox;
     }
 
-    /** 本家 calcSizeBox: 頂点 1 つ分だけ外接箱を広げる。 */
+    /** calcSizeBox: vertex 1 outer */
     public void calcSizeBox(Vertex vtx) {
         if (vtx == null) {
             return;
@@ -92,7 +92,7 @@ public class PolygonModel implements IModelNGT {
         }
     }
 
-    /** 本家 getFloat: "-NAN" 等が混ざる MQO 対策で、読めなければ 0。 */
+    /** getFloat: "-NAN" MQO 0 */
     public float getFloat(String s) {
         try {
             return Float.parseFloat(s);
@@ -101,12 +101,12 @@ public class PolygonModel implements IModelNGT {
         }
     }
 
-    /** 本家 split(target, char): 区切り文字 1 文字での分割。 */
+    /** split(target, char): 1 */
     public String[] split(String target, char regex) {
         return this.split(target, String.valueOf(regex));
     }
 
-    /** 本家 split(target, String): 正規表現メタを含まない素朴な分割。 */
+    /** split(target, String): exclude */
     public String[] split(String target, String regex) {
         if (target == null || target.isEmpty()) {
             return new String[0];
@@ -122,14 +122,14 @@ public class PolygonModel implements IModelNGT {
         return out.toArray(new String[0]);
     }
 
-    /** 本家 tessellateAll: 全グループの頂点を tessellator へ積む (draw… */
+    /** tessellateAll: group vertex tessellator (draw */
     public void tessellateAll(Object tessellator, boolean smoothing) {
         for (GroupObject group : this.groupObjects) {
             group.render(tessellator, smoothing);
         }
     }
 
-    /** 本家 renderOnly: 指定グループだけ描画。 */
+    /** renderOnly: group rendering */
     public void renderOnly(boolean smoothing, String... groupNames) {
         if (groupNames == null) {
             return;
@@ -139,7 +139,7 @@ public class PolygonModel implements IModelNGT {
         }
     }
 
-    /** 本家 deepCopy: グループ/面/頂点まで複製した独立モデルを返す。 */
+    /** deepCopy: group/ /vertex to model return */
     public PolygonModel deepCopy() {
         PolygonModel copy = new PolygonModel();
         copy.accuracy = this.accuracy;
@@ -153,7 +153,6 @@ public class PolygonModel implements IModelNGT {
         return copy;
     }
 
-    /** 本家: renderPart(smoothing, objName) — 指定グループを即時描画。 */
     public void renderPart(boolean smoothing, String objName) {
         GLRecorder rec = GLRecorder.active();
         if (rec != null && objName != null) {
@@ -165,12 +164,12 @@ public class PolygonModel implements IModelNGT {
         this.renderPart(false, objName);
     }
 
-    /** 全グループ描画。 */
+    /** grouprendering */
     public void renderAll() {
         this.renderAll(false);
     }
 
-    /** 本家 renderAll(smoothing)。 */
+    /** renderAll(smoothing) */
     public void renderAll(boolean smoothing) {
         GLRecorder rec = GLRecorder.active();
         if (rec != null) {

@@ -3,7 +3,7 @@ package jp.ngt.rtm.block.decoration;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
-/** 装飾ブロックのモデル。本家 DecorationModel の移植。JSON で保存する。 */
+/** block model DecorationModel JSON save */
 public class DecorationModel implements Cloneable {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -31,7 +31,7 @@ public class DecorationModel implements Cloneable {
         return GSON.fromJson(json, DecorationModel.class);
     }
 
-    /** 通常形状のブロックを返す。 */
+    /** block return */
     public static DecorationModel getDefaultModel(String name) {
         DecorationModel model = new DecorationModel();
         model.name = name;

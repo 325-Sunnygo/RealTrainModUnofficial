@@ -15,7 +15,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
-/** NPC の描画。本家 RenderNPC 相当。 */
+/** NPC rendering RenderNPC */
 public class NpcRenderer extends EntityRenderer<EntityNPC> {
 
     private final PlayerModel<net.minecraft.world.entity.LivingEntity> playerModel;
@@ -29,7 +29,7 @@ public class NpcRenderer extends EntityRenderer<EntityNPC> {
     public void render(EntityNPC entity, float entityYaw, float partialTicks, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight) {
         NpcDefinition def = entity.getDefinition();
-        // 生き物になったので胴体の向き (yBodyRot) を使う
+        // (yBodyRot)
         float bodyYaw = Mth.rotLerp(partialTicks, entity.yBodyRotO, entity.yBodyRot);
 
         poseStack.pushPose();
@@ -39,7 +39,7 @@ public class NpcRenderer extends EntityRenderer<EntityNPC> {
                 def.getPackName(), def.getModelFile(), def.getTextureOverrides(), null, true);
             MqoModelLoader.renderModel(model, poseStack, buffer, packedLight);
         } else {
-            // バニラの人型に絵を貼る (本家の texture だけの NPC)。歩行と頭の向きも動かす。
+            // (original texture NPC)
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - bodyYaw));
             poseStack.scale(-1.0F, -1.0F, 1.0F);
             poseStack.translate(0.0F, -1.501F, 0.0F);
@@ -47,7 +47,7 @@ public class NpcRenderer extends EntityRenderer<EntityNPC> {
             float limbSwingAmount = Math.min(entity.walkAnimation.speed(partialTicks), 1.0F);
             float headYaw = Mth.rotLerp(partialTicks, entity.yHeadRotO, entity.yHeadRot) - bodyYaw;
             float headPitch = Mth.lerp(partialTicks, entity.xRotO, entity.getXRot());
-            // ★EntityModel.young の既定は true。
+            // ★EntityModel.young true
             this.playerModel.young = entity.isBaby();
             this.playerModel.riding = entity.isPassenger();
             this.playerModel.attackTime = entity.getAttackAnim(partialTicks);
@@ -62,7 +62,6 @@ public class NpcRenderer extends EntityRenderer<EntityNPC> {
         super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
     }
 
-    /** 既定スキン。 ★本家 (1.7.10/1.12) の textures/entity/steve.… */
     private static final ResourceLocation DEFAULT_SKIN =
         ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
 
@@ -81,21 +80,21 @@ public class NpcRenderer extends EntityRenderer<EntityNPC> {
                 base = loc;
             }
         } catch (Exception ignored) {
-            // 綴りが 1.21 の規則 (小文字のみ) に合わない → パック内探索へ
+            // 1.21 ( only) → inner
         }
         if (base == DEFAULT_SKIN) {
-            // 同梱アセットに無い = 外部パックのテクスチャ。zip/フォルダから読んで動的登録する。
+            // set = external texture zip/ from register
             var info = com.portofino.realtrainmodunofficial.client.PackButtonTextureCache
                 .get(def.getPackName(), path);
             if (info != null && info.location() != null) {
                 base = info.location();
             }
         }
-        // ★本家パックのスキンは 64x32 の並び (左右の腕・脚が同じ領域)。
+        // ★original 64x32 (leftright same )
         return NpcSkinLoader.getOrConvert(def.getPackName(), path, base);
     }
 
-    /** 1.13 のフラット化でバニラのスキンが移動した分の読み替え。 */
+    /** 1.13 movement */
     private static String remapLegacyVanillaSkin(String path) {
         return switch (path) {
             case "textures/entity/steve.png" -> "textures/entity/player/wide/steve.png";

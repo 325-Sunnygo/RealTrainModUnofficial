@@ -1,9 +1,9 @@
 package com.portofino.realtrainmodunofficial.client;
 
-/** フリーカメラの有効フラグだけを持つ軽量ホルダー。 */
+/** enabledflag lightweight */
 public final class FreeCameraState {
 
-    /** フリーカメラ中は true。クライアントの FreeCameraController だけが書き換… */
+    /** true client FreeCameraController … */
     public static volatile boolean active;
 
     private FreeCameraState() {

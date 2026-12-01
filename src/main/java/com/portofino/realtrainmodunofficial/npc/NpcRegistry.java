@@ -11,7 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** NPC パックの索引と読み込み。 ★走査は InstalledObjectPackLoader に… */
+/** NPC load ★ InstalledObjectPackLoader … */
 public final class NpcRegistry {
 
     private static final Map<String, NpcDefinition> BY_ID = new LinkedHashMap<>();
@@ -29,7 +29,7 @@ public final class NpcRegistry {
         RealTrainModUnofficial.LOGGER.info("[RTMU] NPC パック: {} 件", BY_ID.size());
     }
 
-    /** ModelNPC_*.json なら読んで true。 */
+    /** ModelNPC_*.json true */
     public static synchronized boolean tryParse(JsonObject obj, String lowerFile, String packName) {
         if (!lowerFile.startsWith("modelnpc_")) {
             return false;
@@ -56,7 +56,7 @@ public final class NpcRegistry {
         }
         NpcDefinition definition = new NpcDefinition(name, packName, str(obj, "buttonTexture"), str(obj, "role"),
             str(obj, "texture"), modelFile, tex);
-        // 本家 NPCConfig.serverScriptPath (ModelConfig 由来)。
+        // Legacy behavior.
         String serverScriptPath = str(obj, "serverScriptPath");
         if (serverScriptPath.isBlank() && obj.has("model") && obj.get("model").isJsonObject()) {
             serverScriptPath = str(obj.getAsJsonObject("model"), "serverScriptPath");

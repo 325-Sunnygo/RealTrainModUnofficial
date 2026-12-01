@@ -7,7 +7,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-/** RTM 専用作業台 (5x5) のレシピ種別。 */
+/** RTM dedicated (5x5) */
 public final class RealTrainModUnofficialRecipes {
 
     public static final DeferredRegister<RecipeType<?>> RECIPE_TYPES =
@@ -16,7 +16,7 @@ public final class RealTrainModUnofficialRecipes {
         DeferredRegister.create(Registries.RECIPE_SERIALIZER, RealTrainModUnofficial.MODID);
 
     public static final DeferredHolder<RecipeType<?>, RecipeType<WorkBenchRecipe>> WORK_BENCH_TYPE =
-        // ★RecipeType.simple(...) は NeoForge 追加で Fabric に無い。
+        // ★RecipeType.simple(...) NeoForge add Fabric
         RECIPE_TYPES.register("work_bench", () -> new RecipeType<WorkBenchRecipe>() {
             @Override
             public String toString() {

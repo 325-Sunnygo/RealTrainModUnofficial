@@ -95,7 +95,7 @@ public final class TrainBogieEntity extends Entity {
     public void tick() {
         super.tick();
         TrainEntity train = resolveTrain();
-        // クライアント側で親エンティティがまだ届いていないだけのケースで 台車を discard すると、そ…
+        // client entity not yet bogie discard …
         if (train == null || !train.isAlive() || train.isRemoved()) {
             if (!level().isClientSide()) {
                 discard();
@@ -119,7 +119,7 @@ public final class TrainBogieEntity extends Entity {
             if (!(entity instanceof TrainBogieEntity other) || other.isRemoved()) continue;
             TrainEntity otherTrain = other.getTrain();
             if (otherTrain == null || otherTrain == train || !otherTrain.isAlive()) continue;
-            // 同編成・直結の車両はブレーキ・再連結をスキップ
+            // formation vehicle coupling skip
             if (train.isConnectedTo(otherTrain)) continue;
             TrainEntity thisHead = train.getFormationHead();
             TrainEntity otherHead = otherTrain.getFormationHead();
@@ -134,7 +134,7 @@ public final class TrainBogieEntity extends Entity {
                 }
                 return;
             }
-            // 連結器が3m以内 or 台車が接触 → 連結試行、失敗時はブレーキ
+            // coupling 3m inner or bogie → coupling failure
             if (!train.tryCoupleFromBogieContact(getBogieIndex(), otherTrain, other.getBogieIndex())) {
                 train.handleBogieContactWithoutCoupling(getBogieIndex(), otherTrain, other.getBogieIndex());
             }
@@ -165,7 +165,7 @@ public final class TrainBogieEntity extends Entity {
         }
         Vec3 target = train.getBogieEntityWorldPosition(getBogieIndex());
         if (level().isClientSide()) {
-            // クライアント側: xo を train.xo/yRotO ベースで明示設定して train bod…
+            // client : xo train.xo/yRotO set train bod…
             Vec3 prevTarget = train.getBogieEntityWorldPositionPrev(getBogieIndex());
             this.xo = prevTarget.x;
             this.yo = prevTarget.y;
@@ -173,7 +173,7 @@ public final class TrainBogieEntity extends Entity {
         }
         this.setPos(target.x, target.y, target.z);
         if (!level().isClientSide()) {
-            // サーバー側: railアンカーから毎tick yaw/pitch を計算して setRot。
+            // server : rail fromevery tick yaw/pitch calculate setRot
             float targetYaw = train.getBogieWorldYaw(getBogieIndex());
             float targetPitch = train.getBogiePitch(getBogieIndex());
             this.setYRot(targetYaw);
@@ -183,7 +183,7 @@ public final class TrainBogieEntity extends Entity {
             this.setYHeadRot(targetYaw);
             this.setYBodyRot(targetYaw);
         }
-        // クライアント側では rotation はサーバーからの lerpTo で setYRot/setX…
+        // client rotation server from lerpTo setYRot/setX…
     }
 
     public TrainEntity getTrain() {
@@ -204,7 +204,7 @@ public final class TrainBogieEntity extends Entity {
 
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
-        // 位置は refreshFromTrain が毎tick設定するため server lerp パケッ…
+        // position refreshFromTrain every tickset server lerp …
         this.yRotO = this.getYRot();
         this.xRotO = this.getXRot();
         this.setYRot(yRot);

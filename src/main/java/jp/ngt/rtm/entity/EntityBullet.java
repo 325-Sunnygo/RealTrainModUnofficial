@@ -30,7 +30,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-/** 弾。本家 jp.ngt.rtm.entity.EntityBullet の移植。 */
+/** jp.ngt.rtm.entity.EntityBullet */
 public class EntityBullet extends Projectile {
     private static final EntityDataAccessor<Byte> BREAKABLE =
         SynchedEntityData.defineId(EntityBullet.class, EntityDataSerializers.BYTE);
@@ -58,7 +58,7 @@ public class EntityBullet extends Projectile {
         this(RTMEntities.BULLET.get(), level);
     }
 
-    /** 本家 ItemGun 用のコンストラクタ。 */
+    /** ItemGun for constructor */
     public EntityBullet(Level level, LivingEntity shooter, float speed, BulletType type) {
         this(level);
         this.setOwner(shooter);
@@ -102,12 +102,12 @@ public class EntityBullet extends Projectile {
         this.setBulletType(BulletType.getBulletType(nbt.getByte("bulletType")));
     }
 
-    /** 本家 EntityArtillery 用: 向きと初速を与えて撃つ。 */
+    /** EntityArtillery for: */
     public void shootFrom(double dx, double dy, double dz, float speed) {
         this.shootBullet(dx, dy, dz, speed);
     }
 
-    /** 本家 shoot: 向きへ speed 倍の速度を与え、撃った人に反動を返す。 */
+    /** shoot: speed speed return */
     private void shootBullet(double par1, double par3, double par5, float par7) {
         double f2 = Math.sqrt(par1 * par1 + par3 * par3 + par5 * par5);
         double d0 = par7 / f2;
@@ -181,7 +181,7 @@ public class EntityBullet extends Projectile {
         Vec3 motion = this.getDeltaMovement();
         Vec3 vecPos = this.position();
         Vec3 vec3 = vecPos.add(motion);
-        // ブロックをすり抜けないように
+        // block
         BlockHitResult blockHit = this.level().clip(new ClipContext(
             vecPos, vec3, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
         if (blockHit.getType() != HitResult.Type.MISS) {
@@ -194,7 +194,7 @@ public class EntityBullet extends Projectile {
         if (!list.isEmpty()) {
             double d0 = 0.0D;
             for (Entity entity : list) {
-                // 撃った人には当たらないように
+                // Comment translated.
                 if (entity.equals(this.getOwner())) {
                     continue;
                 }
@@ -253,7 +253,7 @@ public class EntityBullet extends Projectile {
         if (bullet == BulletType.cannon_40cm || bullet == BulletType.cannon_Atomic) {
             this.setDeltaMovement(motion.x * d3, motion.y - 0.025D, motion.z * d3);
         } else if (bullet == BulletType.rocket) {
-            // X,Zは加速,Yはゆるく落下
+            // X,Z ,Y down
             double len = Math.sqrt(motion.x * motion.x + motion.z * motion.z);
             double accXZ = 0.125D * (1.0D - (len / 10.0D));
             double accY = -0.01D;
@@ -332,7 +332,7 @@ public class EntityBullet extends Projectile {
         }
     }
 
-    /** 着弾時のアクション。本家 onLanding。 */
+    /** onLanding */
     protected void onLanding(int x, int y, int z) {
         BlockPos pos = new BlockPos(x, y, z);
         BlockState state = this.level().getBlockState(pos);
@@ -381,7 +381,7 @@ public class EntityBullet extends Projectile {
         this.setCanBreakBlock(false);
     }
 
-    /** 本家 isBreakableBlock: 弾種ごとに壊せる材質が違う。 */
+    /** isBreakableBlock: */
     protected boolean isBreakableBlock(BulletType bullet, BlockState state, BlockPos pos, boolean doMobGriefing) {
         if (!doMobGriefing) {
             return false;
@@ -391,7 +391,7 @@ public class EntityBullet extends Projectile {
             return false;
         }
         if (bullet == BulletType.rifle_12_7mm) {
-            // 本家: 硬さ 5 未満かつ爆破耐性 6 以下
+            // Legacy behavior.
             return hardness < 5.0F && state.getBlock().getExplosionResistance() <= 6.0F;
         }
         boolean fragile = state.is(net.minecraft.tags.BlockTags.LEAVES)
@@ -405,7 +405,7 @@ public class EntityBullet extends Projectile {
             || state.is(Blocks.REDSTONE_LAMP) || state.is(Blocks.CACTUS) || state.is(Blocks.CAKE)
             || state.is(Blocks.SNOW) || state.is(Blocks.SNOW_BLOCK) || state.is(Blocks.VINE);
         if (bullet == BulletType.handgun_9mm) {
-            // 拳銃弾は木を壊せない
+            // Comment translated.
             return fragile && !state.is(net.minecraft.tags.BlockTags.LOGS)
                 && !state.is(net.minecraft.tags.BlockTags.PLANKS);
         }
@@ -427,7 +427,7 @@ public class EntityBullet extends Projectile {
 
     @Override
     protected double getDefaultGravity() {
-        // 落下は tick 側で本家と同じ式で入れているのでバニラの重力は掛けない
+        // down tick original same
         return 0.0D;
     }
 

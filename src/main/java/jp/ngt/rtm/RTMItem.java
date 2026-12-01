@@ -2,7 +2,7 @@ package jp.ngt.rtm;
 
 import net.minecraft.world.item.Item;
 
-/** 本家 jp.ngt.rtm.RTMItem のスクリプト互換。 */
+/** jp.ngt.rtm.RTMItem scriptcompatibility */
 @SuppressWarnings("unused")
 public final class RTMItem {
     private RTMItem() {
@@ -10,12 +10,12 @@ public final class RTMItem {
 
     public static Item itemLargeRail;
     public static Item itemWire;
-    // NGTO Builder の Wire ツールが ignoreItemList (碍子を持ったまま…
+    // NGTO Builder Wire ignoreItemList ( …
     public static Item installedObject;
-    // hi03CatenaryPack の render_CatenaryConnector が ign…
+    // hi03CatenaryPack render_CatenaryConnector ign…
     public static Item crowbar;
 
-    // 以下は本家と一対一で対応する RTMU のアイテム
+    // or less original support RTMU item
     public static Item itemtrain;
     public static Item itemVehicle;
     public static Item itemSignal;

@@ -3,7 +3,7 @@ package jp.ngt.rtm;
 import jp.ngt.rtm.rail.RTMRailBlocks;
 import net.minecraft.world.level.block.Block;
 
-/** 本家 jp.ngt.rtm.RTMRail のスクリプト互換 (SRB3 等がレール生成に使用)。 */
+/** jp.ngt.rtm.RTMRail scriptcompatibility (SRB3 railgenerate use) */
 @SuppressWarnings("unused")
 public final class RTMRail {
     private RTMRail() {
@@ -15,7 +15,7 @@ public final class RTMRail {
     public static Block largeRailSwitchCore0;
     public static Block largeRailSlopeBase0;
     public static Block largeRailSlopeCore0;
-    // 1.12 名 (isOldVer=false 分岐用の保険)
+    // 1.12 (isOldVer=false for )
     public static Block largeRailBase;
     public static Block largeRailCore;
     public static Block largeRailSwitchBase;
@@ -38,7 +38,7 @@ public final class RTMRail {
         }
     }
 
-    /** 本家 getProperty: レールブロックのプロパティ (レール種別の判定に使う)。 */
+    /** getProperty: railblock property (rail check ) */
     public static Object getProperty(Block block) {
         return block == null ? null : block.defaultBlockState();
     }

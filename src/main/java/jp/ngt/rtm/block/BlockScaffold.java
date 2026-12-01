@@ -5,7 +5,6 @@ import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCateg
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 
-/** 足場の接続判定。本家 jp.ngt.rtm.block.BlockScaffold のうち、 描画… */
 public final class BlockScaffold {
 
     public static byte getConnectionType(BlockGetter level, int x, int y, int z, Object tile) {
@@ -29,7 +28,7 @@ public final class BlockScaffold {
                 || level.getBlockState(pos.below()).isSolidRender(level, pos.below()) ? (byte) 4 : 0;
     }
 
-    /** なし:0 / 足場(Z向き):1 / 足場(X向き):2 / 階段:3 / 立方体:4 */
+    /** :0 / (Z ):1 / (X ):2 / :3 / :4 */
     public static byte getConnectionType(BlockGetter level, int x, int y, int z, int dir) {
         if (level == null) {
             return 0;
@@ -43,7 +42,7 @@ public final class BlockScaffold {
         if (category == InstalledObjectCategory.STAIR) {
             return stairFlag(level, pos, dir);
         }
-        // 本家は「1 つ下が階段」も見る (階段の上り口)
+        // Legacy behavior.
         if (categoryAt(level, pos.below()) == InstalledObjectCategory.STAIR) {
             return stairFlag(level, pos.below(), dir);
         }
@@ -52,7 +51,7 @@ public final class BlockScaffold {
 
     private static byte stairFlag(BlockGetter level, BlockPos pos, int dir) {
         int d2 = dirAt(level, pos);
-        // 本家 BlockScaffold.getConnectionType(world,x,y,z,by…
+        // Legacy behavior.
         boolean flag = dir == 1 ? (d2 == 0 || d2 == 2) : (d2 == 1 || d2 == 3);
         return (byte) (flag ? 3 : 0);
     }
@@ -61,7 +60,7 @@ public final class BlockScaffold {
         return level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be ? be.getCategory() : null;
     }
 
-    /** ★向きは必ず InstalledObjectBlockEntity.getDir() から取る。 */
+    /** ★ InstalledObjectBlockEntity.getDir() from */
     public static int dirAt(BlockGetter level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be ? be.getDir() : 0;
     }

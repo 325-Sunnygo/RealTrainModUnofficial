@@ -15,7 +15,6 @@ import net.minecraft.world.phys.AABB;
 import java.util.EnumSet;
 import java.util.List;
 
-/** 乗客 NPC の「電車で移動する」AI。本家 EntityAITravelByTrain + NP… */
 public class EntityAITravelByTrain extends Goal {
 
     public static final int WAIT_COEFFICIENT = 20;
@@ -54,7 +53,7 @@ public class EntityAITravelByTrain extends Goal {
         } else if (this.activeTask == this.aiRideTrain && this.npc.isPassenger()
                 && this.npc.getVehicle() instanceof EntityFloor floor
                 && floor.getVehicle() != null && floor.getVehicle().getSpeed() == 0.0F) {
-            // 停車した: 1/4 で乗り続け、3/4 で降りて出場
+            // stop : 1/4 3/4
             this.npc.stopRiding();
             if (this.npc.getRandom().nextInt(4) == 0) {
                 this.activeTask = this.aiRideTrain;
@@ -80,7 +79,7 @@ public class EntityAITravelByTrain extends Goal {
                 }
             } else if (this.activeTask == this.aiRideTrain) {
                 if (this.npc.isPassenger()) {
-                    // 乗車成功: (1〜20) x 400tick 待つ
+                    // success: (1 20) x 400tick
                     this.count = (this.npc.getRandom().nextInt(WAIT_COEFFICIENT) + 1) * TO_MINUTES;
                     return false;
                 }
@@ -111,7 +110,7 @@ public class EntityAITravelByTrain extends Goal {
         abstract void start();
     }
 
-    /** 本家 NPCAISerachTurnstile: 改札を探して前まで歩き、切符で開ける。 */
+    /** NPCAISerachTurnstile: front to */
     private class SearchTurnstile extends SubTask {
         protected BlockPos targetBlockPos;
         protected Path path;
@@ -128,7 +127,7 @@ public class EntityAITravelByTrain extends Goal {
             BlockPos origin = npc.blockPosition();
             int range = 32;
             double distance = Double.MAX_VALUE;
-            // 本家: 32x24x32 の総当たり。BE 走査に置き換える (同じ範囲)
+            // Legacy behavior.
             for (BlockPos pos : BlockPos.betweenClosed(
                     origin.offset(-range, -8, -range), origin.offset(range, 16, range))) {
                 if (npc.level().getBlockEntity(pos) instanceof InstalledObjectBlockEntity be
@@ -162,7 +161,7 @@ public class EntityAITravelByTrain extends Goal {
             return !arrived;
         }
 
-        /** 本家 useTicket: 手持ちの切符を 1 回分消費。IC カードは減らない。 */
+        /** useTicket: 1 IC */
         private boolean useTicket() {
             ItemStack held = npc.getMainHandItem();
             if (held.getItem() instanceof TicketItem ticket) {
@@ -181,7 +180,7 @@ public class EntityAITravelByTrain extends Goal {
         }
     }
 
-    /** 本家 NPCAIEnterStation/NPCAILeaveStation: 開けた改札を通り抜… */
+    /** NPCAIEnterStation/NPCAILeaveStation: */
     private class EnterStation extends SearchTurnstile {
         private boolean passed;
 
@@ -198,7 +197,7 @@ public class EntityAITravelByTrain extends Goal {
             }
             boolean flag = super.canContinueToUse();
             if (!flag && this.openedTurnstile) {
-                // 改札の向こう側 (2〜3m 先) へ歩き抜ける
+                // (2 3m )
                 double vecX = this.targetBlockPos.getX() + 0.5D - npc.getX();
                 double vecY = this.targetBlockPos.getY() - npc.getY();
                 double vecZ = this.targetBlockPos.getZ() + 0.5D - npc.getZ();
@@ -219,7 +218,7 @@ public class EntityAITravelByTrain extends Goal {
     private class LeaveStation extends EnterStation {
     }
 
-    /** 本家 NPCAIRideTrain: 停車中の列車の空き床へ歩いて座る。 */
+    /** NPCAIRideTrain: stop train */
     private class RideTrain extends SubTask {
         private EntityFloor target;
         private Path path;

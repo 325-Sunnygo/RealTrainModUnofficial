@@ -34,7 +34,7 @@ public final class TrainHudOverlay {
         cabHidden = !cabHidden;
     }
 
-    /** HUD が旧 TrainEntity / 新 jp.ngt EntityTrainBase の両方… */
+    /** HUD TrainEntity / jp.ngt EntityTrainBase … */
     
     private record HudData(int notch, float speed, int maxBrakeNotch, String modelId, boolean doorsClosed,
                            int brakeCount, int brakeAirCount) {
@@ -43,14 +43,14 @@ public final class TrainHudOverlay {
     private static HudData getHudData(Minecraft mc) {
         TrainEntity train = getControlledTrain(mc);
         if (train != null && train.isDriverPassenger(mc.player)) {
-            // 旧 TrainEntity はドア状態を持たないため戸閉め灯は常時点灯 (閉扱い)。
+            // TrainEntity state ( )
             int maxBrake = Math.max(1, train.getMaxBrakeNotch());
             int approxBrake = Math.round(144.0F * Math.max(0, -train.getNotch()) / maxBrake);
             return new HudData(train.getNotch(), train.getSpeed(), train.getMaxBrakeNotch(),
                 train.getVehicleId(), true, approxBrake,
                 jp.ngt.rtm.entity.train.EntityTrainBase.MAX_AIR_COUNT);
         }
-        // Phase 2: 本家忠実列車 — 運転士のみ表示 (客席 = 座席オフセット搭乗は非表示)
+        // Phase 2: original train — driving onlydisplay ( = set hidden)
         if (mc.player.getVehicle() instanceof jp.ngt.rtm.entity.train.EntityTrainBase rtmTrain
                 && !rtmTrain.hasSeat(mc.player)) {
             return new HudData(
@@ -65,7 +65,7 @@ public final class TrainHudOverlay {
         return null;
     }
 
-    /** ドアが閉じているか (戸閉め灯用)。State_Door (ドア開閉コマンド) で判定する。 */
+    /** ( for) State_Door ( ) check */
     private static boolean computeDoorsClosed(jp.ngt.rtm.entity.train.EntityTrainBase train) {
         return train.getTrainStateData(
             jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Door.id) == 0;
@@ -80,7 +80,7 @@ public final class TrainHudOverlay {
         if (getHudData(mc) == null) {
             return;
         }
-        // フリーカメラ中はキャブを隠すので、経験値バーの抑止もしない (通常表示に戻す)。
+        // value if ( display return)
         if (cabHidden || FreeCameraController.isActive()) {
             return;
         }
@@ -98,7 +98,7 @@ public final class TrainHudOverlay {
         if (mc.player == null || mc.screen != null || mc.options.hideGui) {
             return;
         }
-        // フリーカメラ中は運転UI (キャブ・速度計) を隠す (ユーザー要望)。
+        // drivingUI ( speed ) ( )
         if (FreeCameraController.isActive()) {
             return;
         }
@@ -115,7 +115,7 @@ public final class TrainHudOverlay {
         boolean showCabOverlay = def == null || !def.isNotDisplayCab();
 
         if (!cabHidden && showCabOverlay) {
-            // 本家 GuiIngameCustom.renderVehicleGui: guiSE があれば既定…
+            // Legacy behavior.
             javax.script.ScriptEngine guiSe =
                 com.portofino.realtrainmodunofficial.client.render.VehicleGuiScripts.get(def);
             Object vehicle = getControlledVehicle(mc);
@@ -132,7 +132,7 @@ public final class TrainHudOverlay {
         }
     }
 
-    /** 運転中の車両エンティティ (gui スクリプトの renderGui に渡す実体)。 */
+    /** driving vehicleentity (gui script renderGui pass ) */
     private static Object getControlledVehicle(Minecraft mc) {
         if (mc.player == null) {
             return null;
@@ -159,16 +159,16 @@ public final class TrainHudOverlay {
         pose.translate(x, y, 0.0F);
         pose.scale(scale, scale, 1.0F);
         graphics.blit(CAB_TEXTURE, 0, 0, 0.0F, 0.0F, CAB_W, CAB_H, TEX_SIZE, TEX_SIZE);
-        // 圧力計は本家 GuiIngameCustom と同じ 2 針。ノッチ段数ではなく実際の圧力を出す。
+        // Legacy behavior.
         drawMeter(graphics, 32, 19, 32, 32, 48, 240.0F * getAirRatio(train));
         drawMeter(graphics, 32, 19, 32, 0, 48, 240.0F * getBrakePressureRatio(train));
         drawMeter(graphics, 72, 19, 32, 64, 48, getSpeedNeedleRotation(train, def));
         drawLever(graphics, 104, 29, train);
         drawWatch(graphics);
-        // 速度は中央揃えで描く。 (ユーザー報告「2桁いくと横にズレる」)。
+        // speed center ( 2 )
         String kmhText = Integer.toString(getSpeedKmh(train));
         graphics.drawString(font, kmhText, 73 - font.width(kmhText) / 2, 39, 0x00FF00, false);
-        // ブレーキ段数表示 (B1-B8)。本家同様ノッチ番号をそのまま出す。
+        // countdisplay (B1-B8) original number
         graphics.drawString(font, Integer.toString(Math.max(0, -train.notch())), 30, 39, 0x00FF00, false);
         graphics.drawString(font, Integer.toString(getWorldTime()), 338, 8, 0x00FF00, false);
         graphics.drawString(font, getClockText(), 338, 18, 0x00FF00, false);
@@ -176,22 +176,22 @@ public final class TrainHudOverlay {
         pose.popPose();
     }
 
-    /** 戸閉め灯: 編成の全ドアが閉まっていると緑に点灯、1 両でも開いていると消灯 (暗い赤)。 */
+    /** : formation 1 ( ) */
     private static void drawDoorLamp(GuiGraphics graphics, Font font, boolean closed) {
-        // マスコン (レバー x=104) のすぐ右。
+        // ( x=104) right
         int lx = 124;
         int ly = 10;
         int size = 11;
-        // 枠 (暗い縁取り) → 本体。
+        // ( ) →
         graphics.fill(lx - 1, ly - 1, lx + size + 1, ly + size + 1, 0xFF101010);
         int body = closed ? 0xFF20E040 : 0xFF3A1010;      // 点灯=緑 / 消灯=暗い赤
         graphics.fill(lx, ly, lx + size, ly + size, body);
         if (closed) {
-            // 点灯時のハイライト (光っている感じ)。
+            // ( )
             graphics.fill(lx + 1, ly + 1, lx + 5, ly + 4, 0xFF90FFB0);
             graphics.fill(lx + size - 4, ly + size - 4, lx + size - 1, ly + size - 1, 0xFF10A030);
         }
-        // ラベル「戸閉」 (ランプの上)。緑=点灯時 / 灰=消灯時。
+        // ( up) = / =
         graphics.drawString(font, "戸閉", lx - 3, ly - 9, closed ? 0x40FF60 : 0x808080, false);
     }
 
@@ -210,7 +210,7 @@ public final class TrainHudOverlay {
 
     private static void drawLever(GuiGraphics graphics, int x, int y, HudData train) {
         int notch = train.notch();
-        // rtm_cab.png のマスコン目盛りは中立(y28)から 3px 等間隔で並ぶ(実測): EB…
+        // rtm_cab.png (y28) from 3px interval ( ): EB…
         float offset = 3.0F * notch;
         PoseStack pose = graphics.pose();
         pose.pushPose();
@@ -255,13 +255,13 @@ public final class TrainHudOverlay {
         return Math.min(270.0F, 270.0F * getSpeedKmh(train) / Math.max(1.0F, max));
     }
 
-    /** 空気残量計 (赤針)。本家: brakeAirCount / MAX_AIR_COUNT。 */
+    /** ( ) : brakeAirCount / MAX_AIR_COUNT */
     private static float getAirRatio(HudData train) {
         float max = jp.ngt.rtm.entity.train.EntityTrainBase.MAX_AIR_COUNT;
         return Math.min(1.0F, Math.max(0.0F, train.brakeAirCount() / max));
     }
 
-    /** ブレーキ圧計 (黒針)。本家: (brakeCount * 3) / 432。 */
+    /** ( ) : (brakeCount * 3) / 432 */
     private static float getBrakePressureRatio(HudData train) {
         return Math.min(1.0F, Math.max(0.0F, train.brakeCount() * 3.0F / 432.0F));
     }

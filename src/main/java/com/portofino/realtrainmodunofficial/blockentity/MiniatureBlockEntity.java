@@ -13,17 +13,17 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
-/** 設置済みミニチュア (neo mcte)。 */
+/** (neo mcte) */
 public class MiniatureBlockEntity extends BlockEntity {
 
-    /** アイテムの NBT をそのまま保持する (ItemMiniature の契約がそのまま効く)。 */
+    /** item NBT keep (ItemMiniature ) */
     private CompoundTag miniature = new CompoundTag();
-    /** 設置時のプレイヤー向き (度)。 */
+    /** player ( ) */
     private float rotation;
-    /** クリックした面 (Direction.get3DDataValue)。本家 attachSide。 */
+    /** (Direction.get3DDataValue) attachSide */
     private byte attachSide;
 
-    /** 描画用にほどいた NGTObject のキャッシュ (NBT から毎フレーム作らない)。 */
+    /** rendering for NGTObject cache (NBT fromevery frame ) */
     private NGTObject cachedObject;
     private boolean cacheBuilt;
 
@@ -31,7 +31,7 @@ public class MiniatureBlockEntity extends BlockEntity {
         super(RealTrainModUnofficialBlockEntities.MINIATURE.get(), pos, state);
     }
 
-    /** アイテムの NBT を丸ごと受け取る。 */
+    /** item NBT */
     public void setMiniatureTag(CompoundTag tag) {
         this.miniature = tag == null ? new CompoundTag() : tag.copy();
         this.cacheBuilt = false;
@@ -42,7 +42,7 @@ public class MiniatureBlockEntity extends BlockEntity {
         }
     }
 
-    /** 壊したときにアイテムへ戻すための NBT。 */
+    /** item return NBT */
     public CompoundTag getMiniatureTag() {
         return miniature.copy();
     }
@@ -77,7 +77,7 @@ public class MiniatureBlockEntity extends BlockEntity {
         return ItemMiniature.getLightValue(miniature);
     }
 
-    /** 中身。無ければ null。 */
+    /** null */
     public NGTObject getNGTObject() {
         if (!cacheBuilt) {
             cacheBuilt = true;
@@ -104,7 +104,7 @@ public class MiniatureBlockEntity extends BlockEntity {
         cachedObject = null;
     }
 
-    // ---- クライアントへの同期 (中身が無いと描けないので初期同期に載せる) ----
+    // ---- client sync ( sync ) ----
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
@@ -116,7 +116,7 @@ public class MiniatureBlockEntity extends BlockEntity {
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    /** 縮尺次第で 1 ブロックからはみ出すので、描画範囲を中身の大きさから決める。 */
+    /** 1 block from renderingrange from */
     public AABB getRenderBoundingBox() {
         NGTObject obj = getNGTObject();
         BlockPos p = getBlockPos();

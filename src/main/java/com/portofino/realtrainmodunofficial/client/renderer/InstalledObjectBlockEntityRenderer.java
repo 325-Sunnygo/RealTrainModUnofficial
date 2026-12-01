@@ -30,9 +30,9 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<InstalledObjectBlockEntity> {
-    /** 本家 SignalLevel.HIGH_SPEED_PROCEED.level — 現示の上限。 */
+    /** SignalLevel.HIGH_SPEED_PROCEED.level — up */
     private static final int MAX_SIGNAL_LEVEL = 6;
-    /** 点灯用テクスチャをそのままの色で全光量表示する (色付けしない)。 */
+    /** fortexture color display (color ) */
     private static final int[] SIGNAL_LIT_COLOR = {255, 255, 255, 255};
     private static final Set<String> GREEN_GROUPS = Set.of("light1", "light2");
     private static final Set<String> YELLOW_GROUPS = Set.of("light3", "light5");
@@ -43,7 +43,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
     private static final List<String> CROSSING_LIGHT_LEFT_LEGACY = List.of("light1");
     private static final List<String> CROSSING_LIGHT_RIGHT_LEGACY = List.of("light2");
     private static final List<String> CROSSING_LIGHT_COMMON_LEGACY = List.of("light3");
-    /** 信号の点灯用テクスチャ差し替えマップ (定義ID → overrides)。 */
+    /** signal fortexture map ( ID → overrides) */
     private static final Map<String, Map<String, String>> LIGHT_TEXTURE_OVERRIDES = new ConcurrentHashMap<>();
 
     public InstalledObjectBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
@@ -54,13 +54,13 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                        MultiBufferSource buffer, int packedLight, int packedOverlay) {
         long profilerStart = ClientRenderProfiler.begin();
         InstalledObjectDefinition definition = InstalledObjectRegistry.getById(blockEntity.getDefinitionId());
-        // 本家 RenderElectricalWiring.renderAllWire: root の接続…
+        // Legacy behavior.
         boolean drewConnectionWire = renderConnectionWires(blockEntity, poseStack, buffer, packedLight, packedOverlay);
         if (definition == null) {
             ClientRenderProfiler.endInstalledObject(profilerStart);
             return;
         }
-        // 本家の既定旗 (textures/flag/Flag_*.json)。
+        // Legacy behavior.
         if (blockEntity.getCategory() == InstalledObjectCategory.FLAG
                 && definition.getFlagParams() != null) {
             TextureFlagRenderer.render(blockEntity, definition, partialTick, poseStack, buffer, packedLight);
@@ -70,13 +70,13 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         Vec3 cameraPos = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         Vec3 center = blockEntity.getRenderCenter();
         double cameraDistanceSq = cameraPos.distanceToSqr(center);
-        // 旧形式ワイヤー (中間ブロック式 / 旧ワールドの書き換え済みタイル)。
+        // ( block / world )
         if (!drewConnectionWire
                 && blockEntity.getWireStart() != null && blockEntity.getWireEnd() != null
                 && blockEntity.getWireStart().equals(blockEntity.getBlockPos())) {
             renderWire(blockEntity, definition, poseStack, buffer, cameraDistanceSq, cameraPos, packedLight, packedOverlay);
         }
-        // ワイヤー定義のモデルは架線のジオメトリそのもの (本家 ModelSetWire)。
+        // model catenary (original ModelSetWire)
         if (blockEntity.getCategory() == InstalledObjectCategory.WIRE) {
             ClientRenderProfiler.endInstalledObject(profilerStart);
             return;
@@ -104,7 +104,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                     if (blockEntity.getCategory() == InstalledObjectCategory.FLUORESCENT
                             || blockEntity.getCategory() == InstalledObjectCategory.OVERHEAD_LINE_POLE
                             || blockEntity.getCategory() == InstalledObjectCategory.PIPE) {
-                        // 本家 RenderOrnament: 飾り物はブロック中心を原点にするだけで回転しない。
+                        // Legacy behavior.
                         poseStack.translate(0.5D, 0.5D, 0.5D);
                         Vec3 renderOffset = blockEntity.getRenderOffset();
                         poseStack.translate(renderOffset.x, renderOffset.y, renderOffset.z);
@@ -112,17 +112,17 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                         poseStack.translate(definition.getModelOffset().x, definition.getModelOffset().y, definition.getModelOffset().z);
                         poseStack.scale(definition.getModelScale(), definition.getModelScale(), definition.getModelScale());
                     } else if (definition.isRotateByMetadata()) {
-                        // 本家 RenderMachine (rotateByMetadata=true の照明 = サーチ…
+                        // Legacy behavior.
                         poseStack.translate(0.5D, 0.0D, 0.5D);
                         Vec3 renderOffset = blockEntity.getRenderOffset();
                         poseStack.translate(renderOffset.x, renderOffset.y, renderOffset.z);
                         applyAdjustments(poseStack, blockEntity);
                         poseStack.translate(0.0D, 0.5D, 0.0D);
-                        // 取り付け面を持たない (この修正より前に置かれた) 物は、本家の既定である meta=1 (上向き…
+                        // ( fix front ) original meta=1 (up …
                         int mountFace = blockEntity.getMountFace() >= 0 ? blockEntity.getMountFace() : 1;
                         applyLightMetadataRotation(poseStack, mountFace);
                         poseStack.translate(0.0D, -0.5D, 0.0D);
-                        // 本家 getRotation = round(180 - playerYaw)。
+                        // Legacy behavior.
                         float lightYaw = blockEntity.getYaw();
                         if (mountFace == 0) {
                             lightYaw = -lightYaw;
@@ -131,7 +131,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                         poseStack.translate(definition.getModelOffset().x, definition.getModelOffset().y, definition.getModelOffset().z);
                         poseStack.scale(definition.getModelScale(), definition.getModelScale(), definition.getModelScale());
                     } else if (blockEntity.getMountFace() >= 0 || isConnectorCategory(blockEntity.getCategory())) {
-                        // 本家 RenderElectricalWiring.renderConnector 準拠: ブロッ…
+                        // Legacy behavior.
                         poseStack.translate(0.5D, 0.5D, 0.5D);
                         Vec3 renderOffset = blockEntity.getRenderOffset();
                         poseStack.translate(renderOffset.x, renderOffset.y, renderOffset.z);
@@ -144,20 +144,20 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                             || blockEntity.getCategory() == InstalledObjectCategory.STAIR
                             || blockEntity.getCategory() == InstalledObjectCategory.PLANT
                             || blockEntity.getCategory() == InstalledObjectCategory.MECHANISM) {
-                        // 本家 RenderOrnament / RenderMechanism: 原点はブロック中心 (+…
+                        // Legacy behavior.
                         poseStack.translate(0.5D, 0.5D, 0.5D);
                         Vec3 renderOffset = blockEntity.getRenderOffset();
                         poseStack.translate(renderOffset.x, renderOffset.y, renderOffset.z);
                         applyAdjustments(poseStack, blockEntity);
                         if (blockEntity.getCategory() == InstalledObjectCategory.PLANT) {
-                            // 本家は植物だけ setRotation (プレイヤー向き 15 度刻み) を持つ
+                            // Legacy behavior.
                             poseStack.mulPose(Axis.YP.rotationDegrees(blockEntity.getYaw()));
                         } else if (blockEntity.getCategory() == InstalledObjectCategory.MECHANISM) {
-                            // 本家 RenderMechanism: dir * 90 度
+                            // Legacy behavior.
                             poseStack.mulPose(Axis.YP.rotationDegrees(
                                 net.minecraft.util.Mth.wrapDegrees(blockEntity.getDir() * 90.0F)));
                         }
-                        // ★足場/階段はここで回さない。本家は rotation を一度も設定せず (常に 0)、 向きはス…
+                        // ★ / original rotation set ( 0) …
                         poseStack.translate(definition.getModelOffset().x, definition.getModelOffset().y, definition.getModelOffset().z);
                         poseStack.scale(definition.getModelScale(), definition.getModelScale(), definition.getModelScale());
                     } else {
@@ -165,9 +165,9 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                         Vec3 renderOffset = blockEntity.getRenderOffset();
                         poseStack.translate(renderOffset.x, renderOffset.y, renderOffset.z);
                         applyAdjustments(poseStack, blockEntity);
-                        // 保存値がそのまま本家の rotationYaw (上の照明分岐と同じ理由)
+                        // savevalue original rotationYaw (up same )
                         poseStack.mulPose(Axis.YP.rotationDegrees(blockEntity.getYaw()));
-                        // 壁挿し碍子は横倒し(mountPitch)にする。0なら通常の縦置き。
+                        // (mountPitch) 0
                         if (blockEntity.getMountPitch() != 0.0F) {
                             poseStack.mulPose(Axis.XP.rotationDegrees(blockEntity.getMountPitch()));
                         }
@@ -177,7 +177,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                         poseStack.translate(definition.getModelOffset().x, definition.getModelOffset().y, definition.getModelOffset().z);
                         poseStack.scale(definition.getModelScale(), definition.getModelScale(), definition.getModelScale());
                     }
-                    // 踏切/改札: 本家式スクリプト描画 (MachinePartsRenderer + Nashorn…
+                    // crossing/ : original scriptrendering (MachinePartsRenderer + Nashorn…
                     boolean machineScriptCategory = blockEntity.getCategory() == InstalledObjectCategory.CROSSING
                             || blockEntity.getCategory() == InstalledObjectCategory.TICKET_GATE
                             || blockEntity.getCategory() == InstalledObjectCategory.SIGNAL
@@ -185,9 +185,9 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                             || blockEntity.getCategory() == InstalledObjectCategory.OVERHEAD_LINE_POLE
                             || blockEntity.getCategory() == InstalledObjectCategory.PIPE
                             || blockEntity.getCategory() == InstalledObjectCategory.POINT
-                            // ★照明もここに含める。本家の RenderMirrorBall.js / RenderRevolv…
+                            // ★ original RenderMirrorBall.js / RenderRevolv…
                             || blockEntity.getCategory() == InstalledObjectCategory.LIGHT
-                            // ★碍子/コネクタ (架線柱含む) もここ。
+                            // ★ / (catenary include)
                             || blockEntity.getCategory() == InstalledObjectCategory.SCAFFOLD
                             || blockEntity.getCategory() == InstalledObjectCategory.STAIR
                             || blockEntity.getCategory() == InstalledObjectCategory.PLANT
@@ -195,7 +195,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                             || blockEntity.getCategory() == InstalledObjectCategory.MECHANISM
                             || isConnectorCategory(blockEntity.getCategory());
                     boolean hasMachineScript = definition.getScriptPath() != null && !definition.getScriptPath().isBlank();
-                    // これらのブロック検知信号パックは json の machineType が "Light" のため…
+                    // block signal json machineType "Light" for…
                     com.portofino.realtrainmodunofficial.client.render.MachineScriptRenderers.Scripted machineScripted =
                         (hasMachineScript && (machineScriptCategory
                             || blockEntity.getCategory() == InstalledObjectCategory.LIGHT))
@@ -207,17 +207,17 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                                     && machineScripted.isBlockDetection()));
                     if (useMachineScript
                                 && machineScripted.render(blockEntity, partialTick, poseStack, buffer, packedLight, packedOverlay, model)) {
-                            // 警報灯/現示灯の発光オーバーレイ (スクリプトの pass2 は diffuse で減光する こと…
+                            // / emissive (script pass2 diffuse …
                             boolean scriptDrivenSignal = blockEntity.getCategory() == InstalledObjectCategory.SIGNAL
                                     && machineScripted.isBlockDetection();
-                            // ★踏切には overlay を掛けない。 Light テクスチャで光らせる (MachineScr…
+                            // ★crossing overlay Light texture (MachineScr…
                             if (blockEntity.getCategory() == InstalledObjectCategory.SIGNAL
                                     && !scriptDrivenSignal) {
                                 renderActiveLights(blockEntity, definition, poseStack, buffer, packedOverlay);
                             }
                             poseStack.popPose();
                             pushed = false;
-                            // 本家 RenderSignal.renderBaseTileEntity: 置き換えた元ブロック…
+                            // Legacy behavior.
                             renderSignalBase(blockEntity, partialTick, poseStack, buffer, packedLight, packedOverlay);
                             ClientRenderProfiler.endInstalledObject(profilerStart);
                             return;
@@ -229,7 +229,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                     MqoModelLoader.GroupTransform transform = customCrossingGateRendering
                         ? (stack, groupName) -> applyCrossingGateTransform(stack, blockEntity, groupName)
                         : null;
-                    // ★改札もスクリプト経路を通す。 以前は「スクリプト経路だと扉の開閉 transform が渡らず開…
+                    // ★ script front script transform …
                     boolean takeScriptPath = !customCrossingGateRendering
                         && definition.getScriptPath() != null && !definition.getScriptPath().isBlank();
                     boolean lightsDrawnInBranch = false;
@@ -238,7 +238,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                             blockEntity, model, poseStack, buffer, packedLight, packedOverlay);
                     } else if (blockEntity.getCategory() == InstalledObjectCategory.SIGNAL
                             && definition.isRotateBody()) {
-                        // 本家 BasicSignalPartsRenderer: 柱 (fixture) は設置面の4方位…
+                        // Legacy behavior.
                         if (!definition.getFixtureObjects().isEmpty()) {
                             MqoModelLoader.GroupPredicate fixtureFilter =
                                 groupName -> matchesAnyRenderObject(groupName, definition.getFixtureObjects());
@@ -270,7 +270,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                     }
                     poseStack.popPose();
                     pushed = false;
-                    // 本家 RenderSignal.renderBaseTileEntity: 置き換えた元ブロック…
+                    // Legacy behavior.
                     renderSignalBase(blockEntity, partialTick, poseStack, buffer, packedLight, packedOverlay);
                 } catch (Throwable t) {
                     if (pushed) {
@@ -297,7 +297,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
 
 
 
-    /** 本家 RenderSignal.renderBaseTileEntity: 信号が置き換えた元ブロ… */
+    /** RenderSignal.renderBaseTileEntity: signal */
     private void renderSignalBase(InstalledObjectBlockEntity signal, float partialTick, PoseStack poseStack,
                                   MultiBufferSource buffer, int packedLight, int packedOverlay) {
         if (signal.getCategory() != InstalledObjectCategory.SIGNAL) {
@@ -317,12 +317,12 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
             }
             base.setLevel(level);
             base.loadWithComponents(orig, level.registryAccess());
-            // 元が設置物でない (普通のブロック) / 元も信号 (無限再帰) は描かない。
+            // ( block) / signal ( )
             if (base.getDefinition() != null && base.getCategory() != InstalledObjectCategory.SIGNAL) {
                 render(base, partialTick, poseStack, buffer, packedLight, packedOverlay);
             }
         } catch (Throwable t) {
-            // 元タイルが復元できない場合は描くものが無いので黙って諦める
+            // then
         }
     }
 
@@ -341,7 +341,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         if (start == null || end == null) {
             return;
         }
-        // BlockEntityRenderer の poseStack 原点はブロックの「角(atLowe…
+        // BlockEntityRenderer poseStack block (atLowe…
         Vec3 origin = Vec3.atLowerCornerOf(blockEntity.getBlockPos());
         Vec3 fromWorld = resolveWireAttachPoint(blockEntity.getLevel(), start);
         Vec3 toWorld = resolveWireAttachPoint(blockEntity.getLevel(), end);
@@ -356,7 +356,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                 definition.getTextureOverrides(), definition.getScriptPath(), definition.isSmoothing())
             : null;
 
-        // ★本家 RenderElectricalWiring.renderWire と同じ形。
+        // ★original RenderElectricalWiring.renderWire same
         com.portofino.realtrainmodunofficial.client.render.WireScriptRenderers.Scripted wire =
             com.portofino.realtrainmodunofficial.client.render.WireScriptRenderers.get(definition);
         if (wire != null) {
@@ -372,7 +372,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
 
 
 
-    /** 本家 RenderElectricalWiring.renderAllWire の移植。 */
+    /** RenderElectricalWiring.renderAllWire */
     private boolean renderConnectionWires(InstalledObjectBlockEntity blockEntity, PoseStack poseStack,
                                           MultiBufferSource buffer, int packedLight, int packedOverlay) {
         java.util.List<jp.ngt.rtm.electric.Connection> connections = blockEntity.getConnectionList();
@@ -391,7 +391,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
             if (wireDef == null) {
                 continue;
             }
-            // ★本家 RenderElectricalWiring.getConnectedTarget の T…
+            // ★original RenderElectricalWiring.getConnectedTarget T…
             if (connection.type == jp.ngt.rtm.electric.Connection.ConnectionType.TO_PLAYER) {
                 renderWireToPlayer(blockEntity, wireDef, poseStack, buffer, packedLight, packedOverlay);
                 drew = true;
@@ -405,7 +405,6 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         return drew;
     }
 
-    /** 接続待ちの仮ワイヤーをローカルプレイヤーの手元へ描く (本家 getConnectedTarget… */
     private void renderWireToPlayer(InstalledObjectBlockEntity blockEntity, InstalledObjectDefinition definition,
                                     PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         Vec3 toWorld = localPlayerHandPos();
@@ -427,7 +426,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         }
     }
 
-    /** 本家 RenderElectricalWiring.getConnectedTarget の TO… */
+    /** RenderElectricalWiring.getConnectedTarget TO */
     public static Vec3 localPlayerHandPos() {
         net.minecraft.client.player.LocalPlayer p =
             net.minecraft.client.Minecraft.getInstance().player;
@@ -457,7 +456,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         return new Vec3(x0, y0, z0);
     }
 
-    /** 接続が持つワイヤーモデル名 → 定義。完全 ID → 末尾名の順で解決する。 */
+    /** connection model → ID → */
     public static InstalledObjectDefinition resolveWireDefinition(String wireName) {
         if (wireName == null || wireName.isEmpty()) {
             return null;
@@ -470,7 +469,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         return def;
     }
 
-    /** 本家 TileEntityConnectorBase 系 (碍子・入出力コネクタ・架線柱)。 */
+    /** TileEntityConnectorBase ( output catenary ) */
     private static boolean isConnectorCategory(InstalledObjectCategory category) {
         return category == InstalledObjectCategory.INSULATOR
             || category == InstalledObjectCategory.CONNECTOR_INPUT
@@ -489,7 +488,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         return !normalized.endsWith("model_none.mqo");
     }
 
-    /** 接続点の座標。解決できなければ null。 */
+    /** connection coordinates null */
     public static Vec3 resolveWireAttachPoint(Level level, BlockPos pos) {
         if (level != null) {
             jp.ngt.rtm.entity.EntityElectricalWiring entityEndpoint =
@@ -502,13 +501,13 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         if (level != null && level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity endpoint) {
             InstalledObjectDefinition endpointDef = InstalledObjectRegistry.getById(endpoint.getDefinitionId());
             if (endpointDef != null) {
-                // ★取付点はタイルに聞く (本家 TileEntityConnectorBase.wirePos)。
+                // ★ (original TileEntityConnectorBase.wirePos)
                 jp.ngt.ngtlib.math.Vec3 tileWirePos = endpoint.getWirePos();
                 Vec3 wp = tileWirePos != null
                     ? new Vec3(tileWirePos.getX(), tileWirePos.getY(), tileWirePos.getZ())
                     : endpointDef.getWireAttachPos();
 
-                // ★ 面に取り付けた碍子 (通常の架線柱はこれ)。
+                // ★ ( catenary )
                 if (endpoint.getMountFace() >= 0 || endpoint.getMountPitch() == 0.0F) {
                     int face = endpoint.getMountFace() >= 0 ? endpoint.getMountFace() : 1;
                     jp.ngt.ngtlib.math.Vec3 rotated = rotateWirePosByMountFace(
@@ -519,7 +518,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                         .add(rotated.getX(), rotated.getY(), rotated.getZ());
                 }
 
-                // 傾けて置いてある物 (列車検知器など) だけは、モデルが底面中央 + (180-yaw) で 描か…
+                // (train etc.) model center + (180-yaw) …
                 Vec3 tilted = rotateX(new Vec3(wp.x, wp.y, wp.z), endpoint.getMountPitch());
                 Vec3 rotated = rotateY(tilted, 180.0D - endpoint.getYaw());
                 return Vec3.atLowerCornerOf(pos)
@@ -528,15 +527,15 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                     .add(rotated);
             }
         }
-        // 変換器などタイルはあるが設置物ではない相手はブロック中心 (従来動作)。
+        // convert etc. block ( )
         if (level != null && level.getBlockEntity(pos) != null) {
             return Vec3.atCenterOf(pos);
         }
-        // タイルが無い (相手が壊された・未ロード) — 本家 getConnectedTarget は描か…
+        // ( ) — original getConnectedTarget …
         return null;
     }
 
-    /** 本家 TileEntityConnectorBase.updateWirePos の忠実移植。 */
+    /** TileEntityConnectorBase.updateWirePos */
     private static jp.ngt.ngtlib.math.Vec3 rotateWirePosByMountFace(jp.ngt.ngtlib.math.Vec3 vec, int face) {
         switch (face) {
             case 0:
@@ -565,7 +564,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         return new Vec3(vec.x * cos + vec.z * sin, vec.y, vec.z * cos - vec.x * sin);
     }
 
-    // Axis.XP.rotationDegrees と同じ +X 軸まわりの右手回転(描画と接続点を一…
+    // Axis.XP.rotationDegrees same +X right rotation(rendering connection …
     private static Vec3 rotateX(Vec3 vec, double degrees) {
         if (degrees == 0.0D || vec == null || vec.equals(Vec3.ZERO)) {
             return vec == null ? Vec3.ZERO : vec;
@@ -657,7 +656,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         poseStack.translate(-transform.pivotX(), -transform.pivotY(), -transform.pivotZ());
     }
 
-    /** 改札(TICKET_GATE)の扉(doorL/doorR)を、閉時にヒンジ周りで回して通路を塞ぐ。 */
+    /** (TICKET_GATE) (doorL/doorR) */
 
 
 
@@ -699,7 +698,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
             : definition.getScriptPath().toLowerCase(java.util.Locale.ROOT);
     }
 
-    /** 本家 GuiChangeOffset の微調整 (scale → roll → pitch → y… */
+    /** GuiChangeOffset (scale → roll → pitch → y */
     private static void applyAdjustments(PoseStack poseStack, InstalledObjectBlockEntity be) {
         float scale = be.getAdjustScale();
         if (scale != 1.0F) {
@@ -716,8 +715,8 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         }
     }
 
-    /** 本家 RenderElectricalWiring の meta (クリック面 0-5) 回転。 */
-    /** 本家 RenderMachine の rotateByMetadata 面回転 (meta = ク… */
+    /** RenderElectricalWiring meta ( 0-5) rotation */
+    /** RenderMachine rotateByMetadata rotation (meta = */
     private static void applyLightMetadataRotation(PoseStack poseStack, int face) {
         switch (face) {
             case 0 -> poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
@@ -773,7 +772,6 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         return matchesAnyRenderObject(groupName, definition.getRenderObjects());
     }
 
-    /** groupName が指定オブジェクト名のどれかに一致するか (本家 modelParts の o… */
     private static boolean matchesAnyRenderObject(String groupName, java.util.List<String> expected) {
         if (expected == null || expected.isEmpty()) {
             return false;
@@ -786,8 +784,8 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         return false;
     }
 
-    /** 本家 RenderSignBoard の移植。 */
-    /** 本家 RenderRailroadSign の移植。 */
+    /** RenderSignBoard */
+    /** RenderRailroadSign */
     private void renderRailroadSign(InstalledObjectBlockEntity blockEntity, InstalledObjectDefinition definition,
                                     PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         String signTexture = definition.getSignTexture();
@@ -795,10 +793,10 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
             ? null
             : MqoModelLoader.resolvePackTexture(definition.getPackName(), signTexture);
 
-        // 本家 RenderRailroadSign.flipVertical: 真上が空でなければ吊り下げ。
+        // Legacy behavior.
         boolean hanging = blockEntity.getLevel() != null
             && !blockEntity.getLevel().isEmptyBlock(blockEntity.getBlockPos().above());
-        // 本家: f0 = 1.25 (立てる) / -0.25 (吊る)
+        // Legacy behavior.
         float plateY = hanging ? -0.25F : 1.25F;
         final float w = 0.25F;      // 板の半径 (本家 w)
         final float d = 0.0675F;    // 板の Z 方向オフセット (本家 d)
@@ -809,21 +807,21 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         poseStack.translate(renderOffset.x, renderOffset.y, renderOffset.z);
         applyAdjustments(poseStack, blockEntity);
 
-        // ---- 板 ----
+        // ---- ----
         poseStack.pushPose();
         poseStack.translate(0.0F, plateY, 0.0F);
         poseStack.mulPose(Axis.YP.rotationDegrees(blockEntity.getYaw()));
         PoseStack.Pose pose = poseStack.last();
-        // ★ VertexConsumer は「使う直前に」取る。
+        // ★ VertexConsumer front
         if (texture != null) {
             VertexConsumer plate = buffer.getBuffer(RenderType.entityCutoutNoCull(texture));
-            // 表: テクスチャそのまま
+            // : texture
             signVertex(plate, pose, w, -w, d, 1.0F, 1.0F, packedLight, packedOverlay, 0xFFFFFF, 0.0F, 0.0F, 1.0F);
             signVertex(plate, pose, w, w, d, 1.0F, 0.0F, packedLight, packedOverlay, 0xFFFFFF, 0.0F, 0.0F, 1.0F);
             signVertex(plate, pose, -w, w, d, 0.0F, 0.0F, packedLight, packedOverlay, 0xFFFFFF, 0.0F, 0.0F, 1.0F);
             signVertex(plate, pose, -w, -w, d, 0.0F, 1.0F, packedLight, packedOverlay, 0xFFFFFF, 0.0F, 0.0F, 1.0F);
 
-            // 裏: 本家は同じテクスチャを貼ったまま色 0 (黒) で塗る。 透明部分はそのまま抜ける。
+            // : original sametexture color 0 ( ) transparent
             final float backD = d - 0.002F;
             signVertex(plate, pose, -w, -w, backD, 0.0F, 1.0F, packedLight, packedOverlay, 0x000000, 0.0F, 0.0F, -1.0F);
             signVertex(plate, pose, -w, w, backD, 0.0F, 0.0F, packedLight, packedOverlay, 0x000000, 0.0F, 0.0F, -1.0F);
@@ -832,17 +830,17 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         }
         poseStack.popPose();
 
-        // ---- ポール ---- 本家: 吊り下げのときはポールの根元を 0.5 下げる (板から天井ま…
+        // ---- ---- original: down 0.5 down ( from …
         if (hanging) {
             poseStack.translate(0.0F, -0.5F, 0.0F);
         }
-        // 本家 NGTRenderer.renderPole(tessellator, 0.0625F, 1…
+        // Legacy behavior.
         VertexConsumer solid = buffer.getBuffer(RenderType.entityCutoutNoCull(SolidTexture.white()));
         renderPole(solid, poseStack.last(), 0.0625F, 1.5F, 0x404040, packedLight, packedOverlay);
         poseStack.popPose();
     }
 
-    /** 本家 NGTRenderer.renderPole 相当の 16 角柱。 */
+    /** NGTRenderer.renderPole 16 */
     private static void renderPole(VertexConsumer consumer, PoseStack.Pose pose,
                                    float radius, float length, int color,
                                    int packedLight, int packedOverlay) {
@@ -854,7 +852,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
             float z0 = (float) (Math.sin(a0) * radius);
             float x1 = (float) (Math.cos(a1) * radius);
             float z1 = (float) (Math.sin(a1) * radius);
-            // 法線は面の中央方向 (外向き)
+            // normal centerdirection (outer )
             float nx = (float) Math.cos((a0 + a1) * 0.5D);
             float nz = (float) Math.sin((a0 + a1) * 0.5D);
             signVertex(consumer, pose, x0, 0.0F, z0, 0.0F, 1.0F, packedLight, packedOverlay, color, nx, 0.0F, nz);
@@ -884,7 +882,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         int dir = blockEntity.getSignDirection();
         int mountFace = blockEntity.getMountFace();
 
-        // 本家: frame>1 ならカウンタで V をずらしてコマ送りする。
+        // Legacy behavior.
         float minV = 0.0F;
         float maxV = 1.0F;
         if (frame > 1) {
@@ -903,17 +901,17 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
 
         PoseStack.Pose pose = poseStack.last();
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(texture));
-        // 本家: backTexture==1 はテクスチャを左右に割って表/裏に貼る。
+        // Legacy behavior.
         float frontMaxU = backTex == 1 ? 0.5F : 1.0F;
         float backMinU = backTex == 1 ? 0.5F : 0.0F;
 
-        // 表 (+Z 側)
+        // (+Z )
         signVertex(consumer, pose, halfWidth, -halfHeight, halfDepth, frontMaxU, maxV, packedLight, packedOverlay, 0xFFFFFF, 0.0F, 0.0F, 1.0F);
         signVertex(consumer, pose, halfWidth, halfHeight, halfDepth, frontMaxU, minV, packedLight, packedOverlay, 0xFFFFFF, 0.0F, 0.0F, 1.0F);
         signVertex(consumer, pose, -halfWidth, halfHeight, halfDepth, 0.0F, minV, packedLight, packedOverlay, 0xFFFFFF, 0.0F, 0.0F, 1.0F);
         signVertex(consumer, pose, -halfWidth, -halfHeight, halfDepth, 0.0F, maxV, packedLight, packedOverlay, 0xFFFFFF, 0.0F, 0.0F, 1.0F);
 
-        // 裏 (-Z 側)。backTexture==2 のときだけ単色なので後段でまとめて塗る。
+        // (-Z ) backTexture==2 color rear
         if (backTex != 2) {
             signVertex(consumer, pose, -halfWidth, -halfHeight, -halfDepth, 1.0F, maxV, packedLight, packedOverlay, 0xFFFFFF, 0.0F, 0.0F, -1.0F);
             signVertex(consumer, pose, -halfWidth, halfHeight, -halfDepth, 1.0F, minV, packedLight, packedOverlay, 0xFFFFFF, 0.0F, 0.0F, -1.0F);
@@ -921,7 +919,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
             signVertex(consumer, pose, halfWidth, -halfHeight, -halfDepth, backMinU, maxV, packedLight, packedOverlay, 0xFFFFFF, 0.0F, 0.0F, -1.0F);
         }
 
-        // 単色部分 (側面 4 面 + backTexture==2 の裏面)
+        // color ( 4 + backTexture==2 )
         int color = definition.getColor();
         VertexConsumer solid = buffer.getBuffer(RenderType.entityCutoutNoCull(SolidTexture.white()));
         if (backTex == 2) {
@@ -930,21 +928,21 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
             signVertex(solid, pose, halfWidth, halfHeight, -halfDepth, 1.0F, 0.0F, packedLight, packedOverlay, color, 0.0F, 0.0F, -1.0F);
             signVertex(solid, pose, halfWidth, -halfHeight, -halfDepth, 1.0F, 1.0F, packedLight, packedOverlay, color, 0.0F, 0.0F, -1.0F);
         }
-        // 本家: 縁は板の色より少し暗くする。
+        // Legacy behavior.
         int edgeColor = Math.max(0, color - 0x101010);
-        // 上面
+        // up
         signQuad(solid, pose, packedLight, packedOverlay, edgeColor, 0.0F, 1.0F, 0.0F,
             halfWidth, halfHeight, halfDepth, halfWidth, halfHeight, -halfDepth,
             -halfWidth, halfHeight, -halfDepth, -halfWidth, halfHeight, halfDepth);
-        // 下面
+        // down
         signQuad(solid, pose, packedLight, packedOverlay, edgeColor, 0.0F, -1.0F, 0.0F,
             -halfWidth, -halfHeight, halfDepth, -halfWidth, -halfHeight, -halfDepth,
             halfWidth, -halfHeight, -halfDepth, halfWidth, -halfHeight, halfDepth);
-        // 右面 (+X)
+        // right (+X)
         signQuad(solid, pose, packedLight, packedOverlay, edgeColor, 1.0F, 0.0F, 0.0F,
             halfWidth, -halfHeight, -halfDepth, halfWidth, halfHeight, -halfDepth,
             halfWidth, halfHeight, halfDepth, halfWidth, -halfHeight, halfDepth);
-        // 左面 (-X)
+        // left (-X)
         signQuad(solid, pose, packedLight, packedOverlay, edgeColor, -1.0F, 0.0F, 0.0F,
             -halfWidth, -halfHeight, halfDepth, -halfWidth, halfHeight, halfDepth,
             -halfWidth, halfHeight, -halfDepth, -halfWidth, -halfHeight, -halfDepth);
@@ -955,18 +953,18 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         poseStack.popPose();
     }
 
-    /** 本家 RenderSignBoard の meta/dir 分岐そのまま: 板を設置面へ寄せる。 */
+    /** RenderSignBoard meta/dir : */
     private static void applySignboardMountOffset(PoseStack poseStack, int meta, int dir,
                                                   float halfWidth, float halfHeight, float halfDepth) {
         if (meta < 0) {
-            // 旧データ (設置面なし)。中心のまま置く。
+            // ( )
             return;
         }
         if (meta == 0) {
-            // 天井から吊るす
+            // from
             poseStack.translate(0.0F, 0.5F - halfHeight, 0.0F);
         } else if (meta == 1) {
-            // 床から立てる
+            // from
             poseStack.translate(0.0F, halfHeight - 0.5F, 0.0F);
         } else if ((dir == 1 && meta == 4) || (dir == 3 && meta == 5)
             || (dir == 0 && meta == 3) || (dir == 2 && meta == 2)) {
@@ -979,7 +977,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         }
     }
 
-    /** 本家: 板に貼り付けた文字を描く。表と裏の振り分けは backTexture による。 */
+    /** backTexture due to */
     private static void renderSignboardTexts(InstalledObjectBlockEntity blockEntity, InstalledObjectDefinition definition,
                                              PoseStack poseStack, MultiBufferSource buffer,
                                              float halfWidth, float halfHeight, float halfDepth,
@@ -989,9 +987,9 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
             return;
         }
         String ttSetting = blockEntity.getSignTtSetting();
-        // 板の面より僅かに手前に出して Z ファイティングを避ける (本家も +0.01)。
+        // front Z avoid (original +0.01)
         float z = halfDepth + 0.01F;
-        // backTexture==1 は「テクスチャの左半分=表、右半分=裏」。
+        // backTexture==1 texture left = right =
         float backThreshold = definition.getWidth();
 
         for (SignboardText text : texts) {
@@ -1005,7 +1003,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
 
             boolean onFront = backTex != 1 || text.posU < backThreshold;
             if (onFront) {
-                // posU は板の左端から、posV は板の上端から。
+                // posU left from posV up from
                 frame.image().render(poseStack.last(), consumer,
                     text.posU - halfWidth, halfHeight - text.posV, z, w, h,
                     frame.minU(), 0.0F, frame.maxU(), 1.0F, packedLight, packedOverlay);
@@ -1069,10 +1067,10 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         if (groups.isEmpty()) {
             return;
         }
-        // 本家 BasicSignalPartsRenderer の点灯パス: 現示灯は「点灯用テクスチャ…
+        // Legacy behavior.
         String lightTexture = definition.getEmissiveTexture();
         boolean useLightTexture = blockEntity.isSignal() && lightTexture != null && !lightTexture.isBlank();
-        // テクスチャ差し替えマップは毎フレーム作らず定義ごとに使い回す (モデルキャッシュのキーにも使われる…
+        // texture map every frame (modelcache key …
         MqoModelLoader.MqoModel emissiveModel = MqoModelLoader.loadModelFromPack(
             definition.getPackName(),
             definition.getModelFile(),
@@ -1108,7 +1106,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         if (customCrossingGateRendering) {
             return true;
         }
-        // 踏切の警報灯は、スクリプト付きパックでも本体描画側で発光オーバーレイを出す。
+        // crossing script rendering emissive
         return true;
     }
 
@@ -1118,7 +1116,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         }
         if (blockEntity.isSignal()) {
             int signal = blockEntity.getLegacySignalState();
-            // ★定義に光グループが無いなら光らせない。本家はグループ名を決め打ちしない (信号の点灯は Sign…
+            // ★ group original group (signal Sign…
             List<String> groups = selectSignalLightGroups(definition.getSignalLightGroups(), signal);
             return groups == null ? List.of() : groups;
         }
@@ -1130,14 +1128,14 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                 return state == 0 ? CROSSING_LIGHT_RIGHT : CROSSING_LIGHT_LEFT;
             }
             java.util.ArrayList<String> groups = new java.util.ArrayList<>();
-            // 本家スクリプト準拠: light=0 → light2+light3、light=1 → ligh…
+            // originalscript : light=0 → light2+light3 light=1 → ligh…
             groups.addAll(state == 0 ? CROSSING_LIGHT_RIGHT_LEGACY : CROSSING_LIGHT_LEFT_LEGACY);
             groups.addAll(CROSSING_LIGHT_COMMON_LEGACY);
-            // 近代命名(light_l/light_r)のパックにも対応。
+            // (light_l/light_r) support
             groups.addAll(state == 0 ? CROSSING_LIGHT_RIGHT : CROSSING_LIGHT_LEFT);
             return groups;
         }
-        // 照明(LIGHT): レッドストーンで電力が入っている間、定義された発光パーツを全て点灯する。
+        // (LIGHT): emissive all
         if (blockEntity.getCategory() == InstalledObjectCategory.LIGHT && blockEntity.isPowered()) {
             java.util.List<String> lit = new java.util.ArrayList<>();
             for (List<String> group : definition.getSignalLightGroups().values()) {
@@ -1150,7 +1148,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
 
     private record CrossingTransform(double pivotX, double pivotY, double pivotZ, double degrees) {}
 
-    /** グループ名 → 比較用に正規化した名前 (小文字化 + "_"/"-" 除去) のキャッシュ。 */
+    /** group → for name ( + "_"/"-" ) cache */
     private static final Map<String, String> COMPACT_GROUP_NAMES = new ConcurrentHashMap<>();
 
     private static String compactGroupName(String name) {
@@ -1159,7 +1157,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
             return cached;
         }
         String compact = name.toLowerCase(java.util.Locale.ROOT).replace("_", "").replace("-", "");
-        // グループ名は有限 (モデルのパーツ名 + 定義のパーツ名) なので上限を切らずに保持できる。
+        // group (model + ) up keep
         COMPACT_GROUP_NAMES.put(name, compact);
         return compact;
     }
@@ -1168,11 +1166,11 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         if (candidate == null || expected == null) {
             return false;
         }
-        // 小文字化だけの一致も compact 同士の一致に含まれる ("_"/"-" を落としても 同名な…
+        // compact ("_"/"-" …
         return compactGroupName(candidate).equals(compactGroupName(expected));
     }
 
-    /** 本家 BasicSignalPartsRenderer の点灯パーツ選択。 */
+    /** BasicSignalPartsRenderer */
     private static List<String> selectSignalLightGroups(Map<Integer, List<String>> lights, int signal) {
         if (lights == null || lights.isEmpty() || signal <= 0) {
             return List.of();
@@ -1194,7 +1192,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
 
     private static int[] signalColorForGroup(String group) {
         String lower = group == null ? "" : group.toLowerCase();
-        // α255 = 完全発光。半透明だと暗い下地 (夜間の世界光) と混ざって 「信号/踏切の光が暗い」…
+        // α255 = emissive translucent down ( ) signal/crossing …
         if (CROSSING_LIGHT_LEFT.contains(lower) || CROSSING_LIGHT_RIGHT.contains(lower)
             || CROSSING_LIGHT_LEFT_LEGACY.contains(lower) || CROSSING_LIGHT_RIGHT_LEGACY.contains(lower)
             || CROSSING_LIGHT_COMMON_LEGACY.contains(lower)) {
@@ -1220,7 +1218,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
             return new AABB(a, b).inflate(2.0D);
         }
         AABB box = new AABB(blockEntity.getBlockPos()).inflate(4.0D);
-        // 接続式 (本家構造) の架線: root 接続の相手まで覆う。
+        // connection (original ) catenary: root connection to
         java.util.List<jp.ngt.rtm.electric.Connection> connections = blockEntity.getConnectionList();
         for (int i = 0; i < connections.size(); i++) {
             jp.ngt.rtm.electric.Connection c = connections.get(i);
@@ -1231,7 +1229,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         return box;
     }
 
-    /** ★架線でも false のままにする。 true にすると「グローバル BlockEntity」と… */
+    /** ★catenary false true BlockEntity … */
     @Override
     public boolean shouldRenderOffScreen(InstalledObjectBlockEntity blockEntity) {
         return false;

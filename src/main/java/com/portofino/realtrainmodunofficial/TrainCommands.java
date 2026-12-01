@@ -49,7 +49,7 @@ public final class TrainCommands {
                     .requires(source -> source.hasPermission(2))
                     .executes(context -> executeDeleteTrain(context.getSource()))
                 )
-                // 小文字表記でも効くように (コマンドリテラルは大文字小文字を区別する)
+                // ( )
                 .then(Commands.literal("delalltrain")
                     .requires(source -> source.hasPermission(2))
                     .executes(context -> executeDeleteTrain(context.getSource()))
@@ -85,7 +85,7 @@ public final class TrainCommands {
                         ))
                     )
                 )
-                // 本家 MacroRecorder: 運転操作 (ノッチ/ドア/警笛) をマクロとして録画する。
+                // Legacy behavior.
                 .then(Commands.literal("macro")
                     .then(Commands.literal("start")
                         .executes(context -> {
@@ -113,7 +113,7 @@ public final class TrainCommands {
         registerMctrl(dispatcher);
     }
 
-    /** KaizPatchX CommandMCtrl / ModelCtrl の移植。 */
+    /** KaizPatchX CommandMCtrl / ModelCtrl */
     private static void registerMctrl(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
             Commands.literal("mctrl")
@@ -147,7 +147,7 @@ public final class TrainCommands {
         );
     }
 
-    /** target 文字列 (@a/@n/@r:NN/@s/名前) を解決して対象の本家列車を返す。 */
+    /** target string (@a/@n/@r:NN/@s/name) originaltrain return */
     private static List<jp.ngt.rtm.entity.train.EntityTrainBase> resolveTrainTargets(
             CommandSourceStack src, String target) {
         ServerLevel level = src.getLevel();
@@ -197,7 +197,7 @@ public final class TrainCommands {
             }
             return out;
         }
-        // 名前一致 (表示名 or カスタム名)
+        // name (display or )
         List<jp.ngt.rtm.entity.train.EntityTrainBase> out = new ArrayList<>();
         for (var tr : all) {
             if (tr.getName().getString().equals(t)
@@ -263,7 +263,6 @@ public final class TrainCommands {
         return list.size();
     }
 
-    /** DataMap の値を型推定して書き込む (本家 ModelCtrl の set(name,val… */
     private static void applyDataMap(jp.ngt.rtm.entity.train.EntityTrainBase tr, String name, String value) {
         jp.ngt.rtm.modelpack.state.DataMap dm = tr.getResourceState().getDataMap();
         if (value.equalsIgnoreCase("true") || value.equalsIgnoreCase("false")) {
@@ -298,17 +297,16 @@ public final class TrainCommands {
         return removedCount;
     }
 
-    /** Phase 0 スモークテスト: スタンドアロン Nashorn が本家 RTM と同じフラグ (… */
     private static int executeNashornTest(CommandSourceStack source) {
         try {
             String script =
-                // mozilla_compat: importPackage / importClass が生えてい…
+                // mozilla_compat: importPackage / importClass …
                 "importPackage(java.util);\n" +
                 "var list = new ArrayList(); list.add('a'); list.add('b');\n" +
-                // ES6 構文が有効であること (--language=es6)
+                // ES6 enabled (--language=es6)
                 "let square = (x) => x * x;\n" +
                 "const msg = `es6:${square(4)}`;\n" +
-                // MOD クラスローダ経由で jp.ngt.* が見えること
+                // MOD class jp.ngt.*
                 "var su = Java.type('jp.ngt.ngtlib.io.ScriptUtil');\n" +
                 "function result() { return msg + ' list:' + list.size() + ' cls:' + su.class.getSimpleName(); }\n";
             javax.script.ScriptEngine se = jp.ngt.ngtlib.io.ScriptUtil.doScript(script);
@@ -326,7 +324,7 @@ public final class TrainCommands {
     }
 
 
-    /** 車両のサーバースクリプトをその場で読み込ませて結果を出す。 */
+    /** vehicle serverscript result */
     private static int executeServerScriptTest(CommandSourceStack source, String id) {
         var definition = com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(id);
         if (definition == null) {
@@ -338,7 +336,7 @@ public final class TrainCommands {
                 id + " はサーバースクリプトを持っていません"), false);
             return 1;
         }
-        // キャッシュ済みだと 2 回目以降が素通りするので、必ず読み直す
+        // cache 2
         jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.forgetModelSet(id);
         var modelSet = jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getTrainModelSet(id);
         if (modelSet.serverSE == null) {
@@ -353,7 +351,7 @@ public final class TrainCommands {
     }
 
 
-    /** 調査用: モデルのグループを名前で隠す / 戻す。引数なしで一覧と全解除。 */
+    /** for: model group name / return argument list unregister */
     private static int executeHideGroup(CommandSourceStack source, String name) {
         if (name == null || name.isBlank()) {
             var hidden = com.portofino.realtrainmodunofficial.client.DebugHiddenGroups.listHidden();
@@ -416,7 +414,7 @@ public final class TrainCommands {
         }
     }
 
-    /** 本家系の列車 (jp.ngt.rtm.entity.train.EntityTrainBase —… */
+    /** train (jp.ngt.rtm.entity.train.EntityTrainBase — */
     private static int removeRtmTrainEntities(ServerLevel level) {
         List<Entity> targets = new ArrayList<>();
         int trainCount = 0;

@@ -13,12 +13,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
-/** 看板の文字に使う OS フォントを選ぶ画面。 */
+/** OS */
 public class FontSelectScreen extends Screen {
     private static final int ROW_H = 14;
     private static final int LIST_TOP = 50;
 
-    /** OS のフォント一覧は取得が重いので一度だけ読む。 */
+    /** OS list get */
     private static List<String> allFonts;
 
     private final Screen parent;
@@ -40,7 +40,7 @@ public class FontSelectScreen extends Screen {
         if (allFonts == null) {
             List<String> names = new ArrayList<>();
             try {
-                // headless でも取得できる (ウィンドウを作らないため)
+                // headless get ( )
                 java.util.Collections.addAll(names,
                         GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
             } catch (Throwable t) {
@@ -124,7 +124,7 @@ public class FontSelectScreen extends Screen {
             if (hovered) {
                 graphics.fill(left, y, right, y + ROW_H, 0x44FFFFFF);
             }
-            // 選択中のフォントは強調する
+            // Comment translated.
             int color = name.equals(current) ? 0xFFFF55 : 0xFFFFFF;
             graphics.drawString(this.font, name, left + 4, y + 3, color, false);
         }
@@ -133,7 +133,7 @@ public class FontSelectScreen extends Screen {
             graphics.drawString(this.font,
                     (scroll + 1) + " / " + (maxScroll() + 1), right - 40, this.height - 24, 0xAAAAAA, false);
         }
-        // ★super.render は renderBackground をもう一度呼び、描いた内容の上に…
+        // ★super.render renderBackground inner up …
         for (net.minecraft.client.gui.components.Renderable renderable : this.renderables) {
             renderable.render(graphics, mouseX, mouseY, partialTick);
         }
@@ -149,7 +149,7 @@ public class FontSelectScreen extends Screen {
         return false;
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

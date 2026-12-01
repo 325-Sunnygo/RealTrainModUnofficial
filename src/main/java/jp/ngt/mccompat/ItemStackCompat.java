@@ -2,7 +2,7 @@ package jp.ngt.mccompat;
 
 import net.minecraft.world.item.ItemStack;
 
-/** 1.7.10 ItemStack のスクリプト互換ラッパー。 */
+/** 1.7.10 ItemStack scriptcompatibility */
 public final class ItemStackCompat {
     public final ItemStack stack;
     private record TagView(jp.ngt.mccompat.nbt.NBTTagCompound tag,
@@ -24,7 +24,7 @@ public final class ItemStackCompat {
         return null;
     }
 
-    /** func_77973_b = getItem。 */
+    /** func_77973_b = getItem */
     public net.minecraft.world.item.Item func_77973_b() {
         net.minecraft.world.item.Item item = stack.getItem();
         if (item instanceof jp.ngt.rtm.item.ItemRail && jp.ngt.rtm.RTMItem.itemLargeRail != null) {
@@ -33,7 +33,7 @@ public final class ItemStackCompat {
         return item;
     }
 
-    /** 正規化していない実アイテム (Java 側から使う)。 */
+    /** item (Java from ) */
     public net.minecraft.world.item.Item rawItem() {
         return stack.getItem();
     }
@@ -50,7 +50,7 @@ public final class ItemStackCompat {
 
     /** func_77978_p = getTagCompound */
     public jp.ngt.mccompat.nbt.NBTTagCompound func_77978_p() {
-        // MCTEU (com.mattya.mcteunofficial) のミニチュアは、NGTO Bu…
+        // MCTEU (com.mattya.mcteunofficial) NGTO Bu…
         net.minecraft.nbt.CompoundTag mcteu = jp.ngt.mcte.McteuMiniatureBridge.getBlocksDataTag(stack);
         if (mcteu != null) {
             return new jp.ngt.mccompat.nbt.NBTTagCompound(mcteu);

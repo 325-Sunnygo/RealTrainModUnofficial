@@ -20,31 +20,31 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** レールの統合メッシュ (VBO) を RenderType ごとにまとめて 描く。 */
+/** rail mesh (VBO) RenderType */
 @EventBusSubscriber(modid = RealTrainModUnofficial.MODID, value = Dist.CLIENT)
 public final class RailDrawQueue {
 
-    /** 1 本ぶんの描画予約。 使い回されるので参照を持つとフレーム内で書き換わる) */
+    /** 1 rendering reference frameinner ) */
     private record Draw(VertexBuffer vbo, Matrix4f modelView, Matrix4f pose, Matrix3f normal) {
     }
 
-    // ★焼き込みは影 mod の有無に関係なく常に使う。 以前はシェーダー使用中だけ焼き込みを止めていた。
+    // ★ shadow mod front in use
 
     private static final Map<RenderType, List<Draw>> QUEUE = new LinkedHashMap<>();
 
     private RailDrawQueue() {
     }
 
-    /** レール 1 セクションの描画を予約する。 */
+    /** rail 1 rendering */
     public static boolean enqueue(VertexBuffer vbo, RenderType renderType, PoseStack poseStack) {
         if (vbo == null || vbo.isInvalid() || renderType == null) {
             return false;
         }
         PoseStack.Pose pose = poseStack.last();
         Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.pose());
-        // Iris 経路では「グローバルの ModelView に積む」ため、pose 単体も持っておく。
+        // Iris ModelView pose
         Matrix4f localPose = new Matrix4f(pose.pose());
-        // レールの pose は「カメラ相対の平行移動」だけで回転が無いことがほとんど。
+        // rail pose movement rotation
         Matrix3f normalMatrix = pose.normal();
         Matrix3f normal = isIdentity(normalMatrix) ? null : new Matrix3f(normalMatrix);
         QUEUE.computeIfAbsent(renderType, t -> new ArrayList<>()).add(
@@ -59,12 +59,12 @@ public final class RailDrawQueue {
             && m.m20() == 0.0F && m.m21() == 0.0F;
     }
 
-    /** ブロックエンティティの描画が終わった直後に、溜めたレールをまとめて描く。 */
+    /** blockentity rendering rear rail */
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        // エンティティ描画より前の段階で「いまワールドを描いている」印を付ける。
+        // entityrendering front world
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS) {
-            // シェーダーパックの ON/OFF を 1 フレームに 1 回だけ引き直す (判定はリフレクション)。
+            // ON/OFF 1 frame 1 (check )
             int prevEpoch = com.portofino.realtrainmodunofficial.client.ShaderCompat.epoch();
             com.portofino.realtrainmodunofficial.client.ShaderCompat.refresh();
             if (com.portofino.realtrainmodunofficial.client.ShaderCompat.epoch() != prevEpoch) {
@@ -82,9 +82,9 @@ public final class RailDrawQueue {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             return;
         }
-        // レール焼き込みの「1フレーム上限」枠を毎フレームここでリセットする (この段階はブロックエンティテ…
+        // rail 1frameup every frame reset ( block …
         RailMeshCache.beginFrame();
-        // 設置物の焼き込みも同じ枠でスパイクを散らす (ObjectMeshCache)
+        // same (ObjectMeshCache)
         ObjectMeshCache.beginFrame();
         RailScriptRenderers.beginFrame();
         flush();
@@ -98,7 +98,7 @@ public final class RailDrawQueue {
         Matrix4f projection = RenderSystem.getProjectionMatrix();
         boolean shaderPack = com.portofino.realtrainmodunofficial.client.ShaderCompat.active();
         Vector3f[] savedLights = null;
-        // 焼き込み VBO は drawWithShader で直接描く。
+        // VBO drawWithShader directly
         net.minecraft.client.renderer.LightTexture lightTex =
             net.minecraft.client.Minecraft.getInstance().gameRenderer.lightTexture();
         lightTex.turnOnLightLayer();
@@ -109,7 +109,7 @@ public final class RailDrawQueue {
                 if (draws.isEmpty()) {
                     continue;
                 }
-                // ★ ここが要点: ステート設定は RenderType ごとに 1 回だけ
+                // ★ : set RenderType 1
                 renderType.setupRenderState();
                 ClientRenderProfiler.countRailStateSetup();
                 try {
@@ -127,13 +127,13 @@ public final class RailDrawQueue {
                             }
                             applyRotatedLights(savedLights, draw.normal());
                         } else if (savedLights != null) {
-                            // 直前のレールで光源を回していたら戻す
+                            // front rail light source return
                             RenderSystem.setShaderLights(savedLights[0], savedLights[1]);
                             savedLights = null;
                         }
                         draw.vbo().bind();
                         if (shaderPack) {
-                            // ★Iris 経路。 drawWithShader(modelView, ...) は shader…
+                            // ★Iris drawWithShader(modelView, ...) shader…
                             org.joml.Matrix4fStack mvStack = RenderSystem.getModelViewStack();
                             mvStack.pushMatrix();
                             mvStack.mul(draw.pose());
@@ -166,7 +166,7 @@ public final class RailDrawQueue {
         }
     }
 
-    // ---- 光源方向 (回転のあるレールだけで使う) ----
+    // ---- light sourcedirection (rotation rail ) ----
 
     private static java.lang.reflect.Field shaderLightDirsField;
     private static boolean shaderLightDirsFailed;

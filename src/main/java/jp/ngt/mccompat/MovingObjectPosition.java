@@ -3,7 +3,7 @@ package jp.ngt.mccompat;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
-/** 1.7.10 MovingObjectPosition のスクリプト互換 (SRG フィールド名)。 */
+/** 1.7.10 MovingObjectPosition scriptcompatibility (SRG ) */
 public final class MovingObjectPosition {
     /** blockX */
     public final int field_72311_b;
@@ -15,10 +15,10 @@ public final class MovingObjectPosition {
     public final Vec3Compat field_72307_f;
     /** sideHit */
     public final int field_72310_e;
-    /** sideHit (1.8+ の EnumFacing 版)。 */
+    /** sideHit (1.8+ EnumFacing ) */
     public final net.minecraft.core.Direction field_178784_b;
 
-    /** typeOfHit: 0=MISS(TILE?), ここでは常にブロックヒットのみ生成 */
+    /** typeOfHit: 0=MISS(TILE?), block onlygenerate */
     public final String typeOfHit = "BLOCK";
 
     public MovingObjectPosition(BlockHitResult hit) {
@@ -42,7 +42,7 @@ public final class MovingObjectPosition {
         return null;
     }
 
-    /** 1.7.10 Vec3 互換 (xCoord/yCoord/zCoord の SRG 名)。 */
+    /** 1.7.10 Vec3 compatibility (xCoord/yCoord/zCoord SRG ) */
     public static final class Vec3Compat {
         /** xCoord */
         public final double field_72450_a;

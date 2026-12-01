@@ -18,13 +18,13 @@ public final class BundledPackStore {
     private BundledPackStore() {
     }
 
-    /** このパスが この MOD 自身の jar か。 */
+    /** path MOD jar */
     public static boolean isOwnModJar(Path path) {
         if (path == null) {
             return false;
         }
         String fileName = path.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
-        // 開発環境や配布名の揺れに備えて、ファイル名でも実体でも判定する。
+        // file check
         if (fileName.startsWith(RealTrainModUnofficial.MODID.toLowerCase(java.util.Locale.ROOT) + "-")
                 && fileName.endsWith(".jar")) {
             return true;
@@ -67,7 +67,7 @@ public final class BundledPackStore {
         }
     }
 
-    /** 同梱パックに付属する zip 以外のファイル (パック作者の Readme 等)。 */
+    /** zip outer file ( Readme ) */
     public static List<Path> listBundledExtras(String category) {
         List<Path> result = new ArrayList<>();
         try {

@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 
-/** 鉄柱。本家 jp.ngt.rtm.block.BlockIronPillar の移植。 */
+/** jp.ngt.rtm.block.BlockIronPillar */
 public class BlockIronPillar extends Block {
     public static final MapCodec<BlockIronPillar> CODEC = simpleCodec(p -> new BlockIronPillar());
 
@@ -27,7 +27,7 @@ public class BlockIronPillar extends Block {
         return CODEC;
     }
 
-    /** 本家 shouldSideBeRendered: 隣が同一ブロックのときだけ面を描かない。 */
+    /** shouldSideBeRendered: block */
     @Override
     protected boolean skipRendering(BlockState state, BlockState adjacentState, Direction direction) {
         return adjacentState.is(this);

@@ -13,7 +13,6 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
-/** jp.ngt.rtm.entity.train.EntityBogie 用レンダラ — 本家 Re… */
 public class RtmBogieRenderer extends EntityRenderer<EntityBogie> {
 
     public RtmBogieRenderer(EntityRendererProvider.Context context) {
@@ -52,7 +51,7 @@ public class RtmBogieRenderer extends EntityRenderer<EntityBogie> {
                 || BogieRenderer.isDummyBogieModel(bogieDef.modelFile())) {
             return;
         }
-        // ★蒸気機関車 (/9600 等) の二重描画対策。
+        // ★ (/9600 ) rendering
         double bogieFX = Mth.lerp(partialTicks, bogie.xOld, bogie.getX());
         double bogieFY = Mth.lerp(partialTicks, bogie.yOld, bogie.getY());
         double bogieFZ = Mth.lerp(partialTicks, bogie.zOld, bogie.getZ());
@@ -64,8 +63,8 @@ public class RtmBogieRenderer extends EntityRenderer<EntityBogie> {
         double chordX = v31.getX() + Mth.lerp(partialTicks, train.xOld, train.getX());
         double chordY = v31.getY() + Mth.lerp(partialTicks, train.yOld, train.getY());
         double chordZ = v31.getZ() + Mth.lerp(partialTicks, train.zOld, train.getZ());
-        // 本家 RenderBogie と同じ: 車体位置からの弦の位置を使う。
-        // 分岐で別枝へスナップする独自処理はガタガタの原因になるため持たない。
+        // Legacy behavior.
+        // processing
         double targetX = chordX;
         double targetY = chordY;
         double targetZ = chordZ;
@@ -81,7 +80,7 @@ public class RtmBogieRenderer extends EntityRenderer<EntityBogie> {
 
             float yaw = Mth.rotLerp(partialTicks, bogie.yRotO, bogie.getYRot());
             float pitch = Mth.lerp(partialTicks, bogie.xRotO, bogie.getXRot());
-            // renderWorldBogie が yaw(Y)/-pitch(X)/scale を適用する
+            // renderWorldBogie yaw(Y)/-pitch(X)/scale apply
             BogieRenderer.renderWorldBogie(poseStack, bogieDef, def, buffer, packedLight, yaw, pitch, partialTicks);
         } finally {
             poseStack.popPose();

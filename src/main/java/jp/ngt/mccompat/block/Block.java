@@ -2,7 +2,7 @@ package jp.ngt.mccompat.block;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 
-/** 1.7.10 net.minecraft.block.Block の static ユーティリティ… */
+/** 1.7.10 net.minecraft.block.Block static … */
 public final class Block {
     private Block() {
     }
@@ -28,7 +28,7 @@ public final class Block {
         return BuiltInRegistries.BLOCK.byId(id);
     }
 
-    /** func_149742_c = canPlaceBlockAt(world, x, y, z)。 */
+    /** func_149742_c = canPlaceBlockAt(world, x, y, z) */
     public static boolean func_149742_c(Object block, Object world, double x, double y, double z) {
         net.minecraft.world.level.block.Block b = asBlock(block);
         net.minecraft.world.level.Level level = unwrapLevel(world);
@@ -44,7 +44,7 @@ public final class Block {
         }
     }
 
-    /** isLeaves (1.7.10 の MCP 名) = 葉ブロックか。 */
+    /** isLeaves (1.7.10 MCP ) = block */
     public static boolean isLeaves(Object block, Object world, double x, double y, double z) {
         net.minecraft.world.level.block.Block b = asBlock(block);
         return b != null && b.defaultBlockState().is(net.minecraft.tags.BlockTags.LEAVES);

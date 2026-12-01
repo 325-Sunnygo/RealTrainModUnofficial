@@ -6,13 +6,13 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-/** レシーバがバニラの実クラスで、シムで包むことも継承することもできない MCP 名メソッドの受け皿。 */
+/** class inheritance MCP method */
 public final class VanillaCompat {
 
     private VanillaCompat() {
     }
 
-    /** func_177967_a = BlockPos.offset(EnumFacing, n)。 */
+    /** func_177967_a = BlockPos.offset(EnumFacing, n) */
     public static BlockPos func_177967_a(Object pos, Object facing, int n) {
         BlockPos p = asPos(pos);
         Direction d = asDirection(facing);
@@ -28,7 +28,7 @@ public final class VanillaCompat {
         return d == null ? 0 : d.get3DDataValue();
     }
 
-    /** func_173_d = ItemBlock.getBlock。 */
+    /** func_173_d = ItemBlock.getBlock */
     public static Block func_179223_d(Object item) {
         if (item instanceof BlockItem bi) {
             return bi.getBlock();
@@ -39,7 +39,7 @@ public final class VanillaCompat {
         return null;
     }
 
-    /** func_174878_a = TileEntity.setPos。 */
+    /** func_174878_a = TileEntity.setPos */
     public static void func_174878_a(Object tile, Object pos) {
         if (!(tile instanceof BlockEntity be)) {
             return;
@@ -48,7 +48,7 @@ public final class VanillaCompat {
         if (p == null || p.equals(be.getBlockPos())) {
             return;
         }
-        // 1.21 では worldPosition が final のため差し替え不可。
+        // 1.21 worldPosition final for
     }
 
     private static BlockPos asPos(Object o) {

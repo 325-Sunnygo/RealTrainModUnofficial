@@ -12,7 +12,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** ペインターの設定変更 (neo mcte)。手に持っているスタックだけに効く。 */
+/** setchange (neo mcte) stack */
 public record PainterSettingsPayload(boolean offHand, String block, int size, String shape, boolean onlySolid)
         implements CustomPacketPayload {
 

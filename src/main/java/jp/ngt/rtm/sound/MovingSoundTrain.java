@@ -5,7 +5,7 @@ import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 
-/** 本家 jp.ngt.rtm.sound.MovingSoundTrain の移植。 */
+/** jp.ngt.rtm.sound.MovingSoundTrain */
 public class MovingSoundTrain extends MovingSoundVehicle {
     public MovingSoundTrain(Entity train, ResourceLocation sound, boolean repeat, boolean changePitch) {
         this(train, sound, repeat, changePitch, 16.0F);

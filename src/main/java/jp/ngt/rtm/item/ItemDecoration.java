@@ -20,7 +20,7 @@ import net.minecraft.world.level.Level;
 
 import java.util.List;
 
-/** 装飾ブロックのアイテム。本家 jp.ngt.rtm.item.ItemDecoration の移植。 */
+/** block item jp.ngt.rtm.item.ItemDecoration */
 public class ItemDecoration extends Item {
 
     public ItemDecoration() {
@@ -53,7 +53,7 @@ public class ItemDecoration extends Item {
         tooltip.add(Component.literal("Model:" + getModelName(stack)).withStyle(ChatFormatting.GRAY));
     }
 
-    /** 本家はモデル json builtin/entity + RenderDecoration.ren… */
+    /** model json builtin/entity + RenderDecoration.ren */
     @Override
     public void initializeClient(java.util.function.Consumer<
             net.neoforged.neoforge.client.extensions.common.IClientItemExtensions> consumer) {

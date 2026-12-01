@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** 装飾ブロック。本家 jp.ngt.rtm.block.BlockDecoration の移植。 */
+/** block jp.ngt.rtm.block.BlockDecoration */
 public class BlockDecoration extends BaseEntityBlock {
 
     public static final MapCodec<BlockDecoration> CODEC = simpleCodec(p -> new BlockDecoration(p));
@@ -36,7 +36,7 @@ public class BlockDecoration extends BaseEntityBlock {
         return RenderShape.INVISIBLE;
     }
 
-    /** 本家 (fixRtm) getPickBlock: モデル名入りの装飾アイテムを返す。 */
+    /** (fixRtm) getPickBlock: model item return */
     @Override
     public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
         ItemStack stack = new ItemStack(

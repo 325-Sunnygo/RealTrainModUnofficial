@@ -6,11 +6,11 @@ import java.util.Arrays;
 import java.util.Random;
 import java.util.stream.IntStream;
 
-/** 本家 NGTLib (jp.ngt.ngtlib.math.NGTMath) の忠実移植。 */
+/** NGTLib (jp.ngt.ngtlib.math.NGTMath) */
 public final class NGTMath {
     public static final Random RANDOM = new Random();
 
-    /** 本家 NGTMath.generateHash: 配列から 0..bound-1 の決定的な値を作… */
+    /** NGTMath.generateHash: array from 0..bound-1 value */
     public static int generateHash(int[] data, int bound) {
         return new Random(Arrays.hashCode(data)).nextInt(bound);
     }
@@ -32,12 +32,12 @@ public final class NGTMath {
     private NGTMath() {
     }
 
-    /** ラジアンから度 */
+    /** from */
     public static float toDegrees(float par1) {
         return par1 * (float) TO_DEG;
     }
 
-    /** 度からラジアン */
+    /** from */
     public static float toRadians(float par1) {
         return par1 * (float) TO_RAD;
     }
@@ -142,7 +142,7 @@ public final class NGTMath {
         return (float) toDegrees(getAngle(sX, sY, eX, eY));
     }
 
-    /** 小数をある程度の精度で誤差を無視して比較 */
+    /** count ignore */
     public static boolean compare(double p1, double p2, int p3) {
         p1 *= pow(10.0D, p3);
         p2 *= pow(10.0D, p3);
@@ -151,22 +151,22 @@ public final class NGTMath {
         return i0 == i1;
     }
 
-    /** JavaScriptからの利用向け("sin"だとJava8では動かない) 単位:ラジアン */
+    /** JavaScript from for ("sin" Java8 ) : */
     public static float getSin(float par1) {
         return Mth.sin(par1);
     }
 
-    /** 単位:度 */
+    /** : */
     public static float getSinD(float par1) {
         return Mth.sin(toRadians(par1));
     }
 
-    /** JavaScriptからの利用向け("cos"だとJava8では動かない) 単位:ラジアン */
+    /** JavaScript from for ("cos" Java8 ) : */
     public static float getCos(float par1) {
         return Mth.cos(par1);
     }
 
-    /** 単位:度 */
+    /** : */
     public static float getCosD(float par1) {
         return Mth.cos(toRadians(par1));
     }
@@ -179,12 +179,12 @@ public final class NGTMath {
         return toDegrees(getAtan2(y, x));
     }
 
-    /** 単位:度 */
+    /** : */
     public static float sin(float par1) {
         return Mth.sin(toRadians(par1));
     }
 
-    /** 単位:度 */
+    /** : */
     public static float cos(float par1) {
         return Mth.cos(toRadians(par1));
     }

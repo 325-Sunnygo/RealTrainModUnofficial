@@ -2,13 +2,13 @@ package jp.ngt.mccompat;
 
 import net.minecraft.world.phys.AABB;
 
-/** 1.7.10 net.minecraft.util.AxisAlignedBB のスクリプト互換ラ… */
+/** 1.7.10 net.minecraft.util.AxisAlignedBB scriptcompatibility … */
 @SuppressWarnings("unused")
 public final class AxisAlignedBB {
 
     public final AABB aabb;
 
-    // === 1.7.10 SRG フィールド (スクリプトが直接読むことがある) ===
+    // === 1.7.10 SRG (script directly ) ===
     /** minX */
     public final double field_72340_a;
     /** minY */
@@ -42,7 +42,7 @@ public final class AxisAlignedBB {
         return new AxisAlignedBB(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
-    /** ラッパー / 実体どちらからでも 1.21 の AABB を取り出す。 */
+    /** / from 1.21 AABB */
     public static AABB unwrap(Object obj) {
         if (obj instanceof AxisAlignedBB w) {
             return w.aabb;
@@ -53,7 +53,7 @@ public final class AxisAlignedBB {
         return null;
     }
 
-    /** func_72314_b = expand(x, y, z)。1.21 では inflate。 */
+    /** func_72314_b = expand(x, y, z) 1.21 inflate */
     public AxisAlignedBB func_72314_b(double x, double y, double z) {
         return new AxisAlignedBB(this.aabb.inflate(x, y, z));
     }

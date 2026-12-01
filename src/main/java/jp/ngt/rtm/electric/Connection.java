@@ -1,15 +1,15 @@
 package jp.ngt.rtm.electric;
 
-/** 本家 jp.ngt.rtm.electric.Connection の移植。 */
+/** jp.ngt.rtm.electric.Connection */
 @SuppressWarnings("unused")
 public class Connection {
-    /** 接続元側か (張った側が root)。 */
+    /** connection ( root) */
     public final boolean isRoot;
     public int x;
     public int y;
     public int z;
     public final ConnectionType type;
-    /** 電線モデル名 (ModelWire)。 */
+    /** model (ModelWire) */
     public final String wireName;
 
     private Object connectedObject;
@@ -23,12 +23,12 @@ public class Connection {
         this.wireName = wireName == null ? "" : wireName;
     }
 
-    /** 本家 isVisible: この接続が描画対象か。 */
+    /** isVisible: connection rendering */
     public boolean isVisible() {
         return this.type.isVisible;
     }
 
-    /** 本家 getElectricalWiring: 接続先の配線タイルエンティティ。 */
+    /** getElectricalWiring: connection tile entity */
     public Object getElectricalWiring(Object world) {
         if (this.type != ConnectionType.WIRE && this.type != ConnectionType.TO_ENTITY) {
             return null;
@@ -49,7 +49,7 @@ public class Connection {
         return this.connectedObject;
     }
 
-    /** 本家 getIProvideElectricity: 直結先の給電元。 */
+    /** getIProvideElectricity: */
     public IProvideElectricity getIProvideElectricity(Object world) {
         if (this.type != ConnectionType.DIRECT) {
             return null;
@@ -62,7 +62,7 @@ public class Connection {
         return be instanceof IProvideElectricity p ? p : null;
     }
 
-    /** 本家 getPlayer: プレイヤーへ張った電線の相手。 */
+    /** getPlayer: player */
     public net.minecraft.world.entity.player.Player getPlayer(Object world) {
         if (this.type != ConnectionType.TO_PLAYER) {
             return null;
@@ -71,12 +71,12 @@ public class Connection {
         if (level == null) {
             return null;
         }
-        // TO_PLAYER は x にエンティティ ID を入れる (本家の {eID, -1, 0} 形…
+        // TO_PLAYER x entity ID (original {eID, -1, 0} …
         net.minecraft.world.entity.Entity e = level.getEntity(this.x);
         return e instanceof net.minecraft.world.entity.player.Player p ? p : null;
     }
 
-    /** 本家 isAvailable: 接続先が今も存在するか。 */
+    /** isAvailable: connection exists */
     public boolean isAvailable(Object world) {
         return switch (this.type) {
             case WIRE, TO_ENTITY -> this.getElectricalWiring(world) != null;
@@ -117,7 +117,7 @@ public class Connection {
     }
 
     public static Connection readFromNBT(net.minecraft.nbt.CompoundTag nbt) {
-        // IsRoot が無いのは v34 以前のデータ。当時は張った側しか保存しなかった
+        // IsRoot v34 front save
         boolean isRoot = !nbt.contains("IsRoot") || nbt.getBoolean("IsRoot");
         int type = nbt.getInt("type");
         String name = nbt.getString("ModelName");
@@ -167,7 +167,7 @@ public class Connection {
         TO_PLAYER(50, true);
 
         public final byte id;
-        /** 描画対象か。 */
+        /** rendering */
         public final boolean isVisible;
 
         ConnectionType(int id, boolean isVisible) {
@@ -175,7 +175,7 @@ public class Connection {
             this.isVisible = isVisible;
         }
 
-        /** NBT から復元する。未知の値は WIRE 扱い (描ける方に倒す)。 */
+        /** NBT from value WIRE ( ) */
         public static ConnectionType byId(byte id) {
             for (ConnectionType t : values()) {
                 if (t.id == id) {

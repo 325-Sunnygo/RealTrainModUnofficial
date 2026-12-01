@@ -12,7 +12,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** 装飾ブロックのモデル登録 (C2S)。本家 PacketNotice "decoration:js… */
 public record DecorationRegisterPayload(String json) implements CustomPacketPayload {
 
     public static final Type<DecorationRegisterPayload> TYPE = new Type<>(
@@ -40,7 +39,7 @@ public record DecorationRegisterPayload(String json) implements CustomPacketPayl
                     ItemDecoration.setModel(held, model.name);
                 }
             } catch (Exception e) {
-                e.printStackTrace();
+                jp.ngt.ngtlib.io.NGTLog.debug("[DecorationRegisterPayload] Model apply failed", e);
             }
         });
     }

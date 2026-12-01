@@ -24,13 +24,13 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
     private record RailSample(double x, double y, double z, float yaw, float pitch, float roll) {}
     private record RailCacheKey(BlockPos corePos, int mapId, int sampleMax) {}
     private static final Map<RailCacheKey, RailSample[]> SAMPLE_CACHE = new ConcurrentHashMap<>();
-    /** RTM本家の RailPartsRendererBase#createRailPos と同じ le… */
+    /** RTMoriginal RailPartsRendererBase#createRailPos same le… */
     private static int computeRailSampleMax(RailMap map, double length, RailDefinition definition) {
-        // RTM本家 RailPartsRendererBase#createRailPos と同じ len…
+        // RTMoriginal RailPartsRendererBase#createRailPos same len…
         return Math.max(1,jp.ngt.rtm.render.LegacyRailSampling.split(length,0));
     }
 
-/** 直線のみ: Baru 等は全サンプルでレールを描くため Z-fighting しやすい。 */
+/** only: Baru rail Z-fighting */
     private static float depthJitter(int pos) {
         return 0.0F;
     }
@@ -47,7 +47,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
     public RailCoreBlockEntityRenderer(BlockEntityRendererProvider.Context ctx) {
     }
 
-    /** packedLight (block/sky 各 16bit) を成分ごとに max 合成 */
+    /** packedLight (block/sky 16bit) max */
     private static int maxPackedLight(int a, int b) {
         int blockA = a & 0xFFFF;
         int blockB = b & 0xFFFF;
@@ -61,7 +61,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
         long profilerStart = ClientRenderProfiler.begin();
         try {
             if (!be.isLoaded()) return;
-            // ディスパッチャの packedLight はコア BE のブロック位置でサンプリングされる。
+            // packedLight BE blockposition
             if (be.getLevel() != null) {
                 int blockL = packedLight & 0xFFFF;
                 int skyL = (packedLight >> 16) & 0xFFFF;
@@ -80,12 +80,12 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
             RailMap[] maps = be.getAllRailMaps();
             if (maps == null || maps.length == 0) return;
 
-            // 重ねレール (サブレール): 同じ RailMap 上に各サブレール定義のモデルを描く。
+            // rail ( rail): same RailMap up rail model
             if (be.subRails != null && !be.subRails.isEmpty()) {
                 renderSubRails(be, maps, partialTick, poseStack, buffer, packedLight, packedOverlay);
             }
 
-            // 本家式レール描画 (作り直し後の標準パス)。
+            // Legacy behavior.
             com.portofino.realtrainmodunofficial.client.render.RailScriptRenderers.Scripted scripted =
                 com.portofino.realtrainmodunofficial.client.render.RailScriptRenderers.get(def);
             if (scripted != null) {
@@ -97,13 +97,13 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
                     be, maps, poseStack, buffer, packedLight, packedOverlay, model)) {
                 return;
             }
-            // ここから下は旧パイプライン。トング (可動レール) を持つ分岐コアだけがここに来る。
+            // fromdown ( rail)
             long legacyStart = ClientRenderProfiler.begin();
             try {
-                // ★ 焼き直しのキーは「トングの位置」で決める。
+                // ★ key position
                 long variant = staticRenderKey(be, model);
                 RailDefinition bakedDef = def;
-                // packedLight はこのメソッド内で再代入しているのでラムダに直接は渡せない
+                // packedLight methodinner directly
                 final int bakedLight = packedLight;
                 final long bakedVariant = variant;
                 boolean forceRebuild = be.shouldRerenderRail;
@@ -126,7 +126,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
         }
     }
 
-    /** 重ねレール (サブレール) をすべて描く。 */
+    /** rail ( rail) all */
     private void renderSubRails(TileEntityLargeRailCore be, RailMap[] maps, float partialTick,
                                 PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         java.util.List<jp.ngt.rtm.rail.util.RailProperty> subs = be.subRails;
@@ -143,14 +143,14 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
             if (subModel == null) {
                 continue;
             }
-            // 本家 RenderLargeRail と同じくサブレール i を railIndex = i+1…
+            // Legacy behavior.
             com.portofino.realtrainmodunofficial.client.render.RailScriptRenderers.renderSubRail(
                     be, maps, partialTick, poseStack, buffer, packedLight, packedOverlay, subDef, subModel, i + 1);
         }
     }
 
-    /** 焼いたメッシュの「見た目の要因」。トングの位置が変われば別物として焼き直す。 */
-    /** 本家 KaizPatchX createStaticRenderKey 相当。 */
+    /** mesh position */
+    /** KaizPatchX createStaticRenderKey */
     private static int staticRenderKey(TileEntityLargeRailCore be,
                                        com.portofino.realtrainmodunofficial.client.model.MqoModelLoader.MqoModel model) {
         try {
@@ -172,19 +172,19 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
         jp.ngt.rtm.rail.util.Point[] points = be.getSwitchPoints();
         if (points != null) {
             for (jp.ngt.rtm.rail.util.Point p : points) {
-                // getMovement を 8 段階に量子化して混ぜる。
+                // getMovement 8
                 int q = p == null ? 0 : Math.round(p.getMovement() * 8.0F);
                 key = key * 31L + q;
             }
         }
-        // Point を持たない分岐 (フォールバック描画) 用に開通方向も混ぜる
+        // Point ( rendering) for direction
         key = key * 31L + be.getActiveSegmentIndex();
         key = key * 31L + be.getPreviousSegmentIndex();
         return key;
     }
 
 
-    /** 旧パイプライン本体 (トング付き分岐)。統合メッシュへの焼き込みからも、逐次描画からも 同じコード… */
+    /** ( ) mesh from rendering from same … */
     private void renderLegacy(TileEntityLargeRailCore be, RailDefinition def,
                               MqoModelLoader.MqoModel model, RailMap[] maps, float partialTick,
                               PoseStack poseStack, MultiBufferSource buffer,
@@ -201,10 +201,10 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
                 int activeIndex = Mth.clamp(be.getActiveSegmentIndex(), 0, maps.length - 1);
                 int previousIndex = Mth.clamp(be.getPreviousSegmentIndex(), 0, maps.length - 1);
                 float switchProgress = be.getSwitchProgress(partialTick);
-                // 本家RTM準拠の分岐描画(LibRenderRail.js)。
+                // Legacy behavior.
                 jp.ngt.rtm.rail.util.Point[] points = be.getSwitchPoints();
                 if (points != null && points.length > 0 && railModelHasSwitchParts(model)) {
-                    // base/ballast/sleeper は本家同様 全 RailMap に沿って描画。
+                    // base/ballast/sleeper original RailMap rendering
                     for (int mi = 0; mi < maps.length; mi++) {
                         if (maps[mi] != null) {
                             renderMapGroups(be, maps[mi], poseStack, buffer, packedLight, ox, oy, oz, mo, scale, model,
@@ -219,7 +219,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
                     }
                     return;
                 }
-                // フォールバック(Point 情報やパーツが無い): 本家 createRailPos 同様、全 R…
+                // (Point info ): original createRailPos R…
                 for (int mapIndex = 0; mapIndex < maps.length; mapIndex++) {
                     RailMap map = maps[mapIndex];
                     if (map != null) {
@@ -294,7 +294,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
         RailSample[] samples = getOrCreateSamples(map, new BlockPos((int) ox, (int) oy, (int) oz), max);
         int stride = 1;
         int[] clip = computeSwitchClip(map, mapIndex, layout, activeIndex, previousIndex, switchProgress, max);
-        // 重なり除去: 基準ルート(primarySamples)と重なっている根元(先頭サンプル)は描かな…
+        // : (primarySamples) ( ) …
         int divergenceStart = primarySamples == null ? 0 : computeDivergenceStart(samples, primarySamples, 0.15);
         int startIndex = Math.min(Math.max(0, Math.max(clip[0], divergenceStart)), samples.length - 1);
         int endIndex = Math.max(startIndex, samples.length - 1 - Math.max(0, clip[1]));
@@ -348,7 +348,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
         }
     }
 
-    /** trimEnds 時、端 (先頭/末尾) のサンプルを半ピース (0.25m) 内側へ寄せた座標を… */
+    /** trimEnds ( / ) (0.25m) inner coordinates … */
     private static double[] trimmedSamplePos(RailSample[] samples, int index, boolean trimEnds) {
         RailSample sample = samples[index];
         double sx = sample.x;
@@ -370,16 +370,15 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
         return new double[]{sx, sy, sz};
     }
 
-    // ===== 本家RTM準拠の分岐レンダリング (LibRenderRail.js / Render…
+    // ===== original RTM rendering (LibRenderRail.js / Render…
     private static final float TONG_MOVE = 0.35F;
     private static final float TONG_POS = 1.0F / 10.0F;
     private static final float HALF_GAUGE = 0.5647F;
     private static final float YAW_RATE = 450.0F;
 
-    /** どのレールパーツ群を描画するか。 */
+    /** rail rendering */
     private enum RailGroup { BASE, NON_BRANCH, LEFT, RIGHT, TONG_FL, TONG_BL, TONG_FR, TONG_BR }
 
-    /** レールモデルが本家分岐パーツ(トング L0/L1/R0/R1 とレール railL/railR)を… */
     private static boolean railModelHasSwitchParts(MqoModelLoader.MqoModel model) {
         java.util.Set<String> groups = model.getAllNormalizedGroupNames();
         if (groups == null) return false;
@@ -419,7 +418,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
         return d1 * 0.75F + 0.25F;
     }
 
-    /** モデルの指定グループだけを現在の poseStack で描画(不透明+半透明)。 */
+    /** model group current poseStack rendering(opaque+translucent) */
     private void renderModelGroup(MqoModelLoader.MqoModel model, PoseStack poseStack, MultiBufferSource buffer,
                                   int packedLight, net.minecraft.world.phys.Vec3 mo, float scale, RailGroup group) {
         poseStack.pushPose();
@@ -435,7 +434,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
         poseStack.popPose();
     }
 
-    /** RailMap に沿って指定グループ(base/ballast 等)を全長描画する。 */
+    /** RailMap group(base/ballast ) rendering */
     private void renderMapGroups(TileEntityLargeRailCore be, RailMap map, PoseStack poseStack, MultiBufferSource buffer,
                                  int packedLight, double ox, double oy, double oz, net.minecraft.world.phys.Vec3 mo, float scale,
                                  MqoModelLoader.MqoModel model, RailDefinition def,
@@ -457,23 +456,23 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
         }
     }
 
-    /** 本家 LibRenderRail.renderPoint 移植。 */
+    /** LibRenderRail.renderPoint */
     private void renderSwitchPoint(TileEntityLargeRailCore be, jp.ngt.rtm.rail.util.Point point,
                                    float partialTick,
                                    PoseStack poseStack, MultiBufferSource buffer, int packedLight,
                                    double ox, double oy, double oz, net.minecraft.world.phys.Vec3 mo, float scale,
                                    MqoModelLoader.MqoModel model, RailDefinition def) {
         if (point.branchDir == jp.ngt.rtm.rail.util.RailDir.NONE || point.rmBranch == null) {
-            // 分岐なし区間: rmMain の半分(頂点→中間点)を両レールで描画。
+            // : rmMain (vertex→ ) rail rendering
             renderRailMapDynamic(be, point.rmMain, jp.ngt.rtm.rail.util.RailDir.NONE,
                 point.mainDirIsPositive, 0.0F, 0, poseStack, buffer, packedLight, ox, oy, oz, mo, scale, model, def, 0.0F);
             return;
         }
-        // partialTick 補間版を使い、トングの動きを frame 間で滑らかにする (素の get…
+        // partialTick frame ( get…
         float movement = point.getMovement(partialTick);
         int tongIndex = (int) Math.floor(point.rmMain.getLength() * 2.0 * TONG_POS);
         float move = movement * TONG_MOVE;
-        // rmMain は基準(bias 0)、rmBranch は分岐点付近で同位置に重なるため微小に持ち…
+        // rmMain (bias 0) rmBranch position …
         renderRailMapDynamic(be, point.rmMain, point.branchDir, point.mainDirIsPositive, move, tongIndex,
             poseStack, buffer, packedLight, ox, oy, oz, mo, scale, model, def, 0.0F);
         move = (1.0F - movement) * TONG_MOVE;
@@ -481,7 +480,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
             poseStack, buffer, packedLight, ox, oy, oz, mo, scale, model, def, 0.012F);
     }
 
-    /** 本家 LibRenderRail.renderRailMapDynamic 移植。 */
+    /** LibRenderRail.renderRailMapDynamic */
     private void renderRailMapDynamic(TileEntityLargeRailCore be, RailMap rms,
                                       jp.ngt.rtm.rail.util.RailDir dir, boolean par3, float move, int tongIndex,
                                       PoseStack poseStack, MultiBufferSource buffer, int packedLight,
@@ -493,7 +492,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
         double railLength = rms.getLength();
         int max = computeRailSampleMax(rms, railLength, def);
         int halfMax = max / 2;
-        // 中間点(halfMax)を隣の Point と二重描画して z-fight しないよう、後半側は…
+        // (halfMax) Point rendering z-fight rear …
         int startIndex = par3 ? 0 : halfMax + 1;
         int endIndex = par3 ? halfMax : max;
         RailSample[] samples = getOrCreateSamples(rms, new BlockPos((int) ox, (int) oy, (int) oz), max);
@@ -502,14 +501,14 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
         for (int i = startIndex; i <= endIndex && i < samples.length; i++) {
             RailSample s = samples[i];
             poseStack.pushPose();
-            // 本家 LibRenderRail と同じく yaw/pitch のみ(roll/カントは適用しない…
+            // Legacy behavior.
             poseStack.translate(s.x - ox, s.y - oy - 0.0625 + depthJitter(i) + depthBias, s.z - oz);
             poseStack.mulPose(Axis.YP.rotationDegrees(s.yaw));
             poseStack.mulPose(Axis.XP.rotationDegrees(-s.pitch));
-            // 分岐してない側のレール(開始位置が逆なら左右反対のパーツ)
+            // rail(startposition leftright )
             renderModelGroup(model, poseStack, buffer, packedLight, mo, scale, flip ? RailGroup.RIGHT : RailGroup.LEFT);
             if (dir != jp.ngt.rtm.rail.util.RailDir.NONE && halfMax > 0) {
-                // トング分離: 分岐点側ほど開く(sigmoid)。move=0 で開通(密着)。
+                // : (sigmoid) move=0 ( )
                 float sep = (float) (par3 ? i : (max - i)) / (float) halfMax;
                 sep = (1.0F - sigmoid2(sep)) * move * dirFixture;
                 float halfGaugeMove = dirFixture * HALF_GAUGE;
@@ -517,7 +516,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
                 float yaw2 = sep * YAW_RATE / (float) railLength * (par3 ? -1.0F : 1.0F);
                 poseStack.mulPose(Axis.YP.rotationDegrees(yaw2));
                 poseStack.translate(halfGaugeMove, 0.0D, 0.0D);
-                // 分岐してる側のレール/トング
+                // rail/
                 if (dir == LEFT) {
                     if (par3) {
                         if (i == tongIndex) renderModelGroup(model, poseStack, buffer, packedLight, mo, scale, RailGroup.TONG_BL);
@@ -536,20 +535,20 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
                     }
                 }
             } else {
-                // 分岐なし区間: 反対側レールも描画(両レール)。
+                // : rail rendering( rail)
                 renderModelGroup(model, poseStack, buffer, packedLight, mo, scale, flip ? RailGroup.LEFT : RailGroup.RIGHT);
             }
             poseStack.popPose();
         }
     }
 
-    /** RTM 互換: 分岐の非アクティブ方向をレールの「分岐点側」から徐々に切り詰めて 「割れている」見… */
+    /** RTM compatibility: direction rail from … */
     private static int[] computeSwitchClip(RailMap map, int mapIndex, RenderSwitchLayout layout,
                                            int activeIndex, int previousIndex, float switchProgress, int sampleMax) {
         if (layout == RenderSwitchLayout.NONE || sampleMax <= 0) {
             return new int[]{0, 0};
         }
-        // DIAMOND は単純な交差で、両方向とも常に有効
+        // DIAMOND direction enabled
         if (layout == RenderSwitchLayout.DIAMOND) {
             return new int[]{0, 0};
         }
@@ -564,22 +563,22 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
         if (active && previouslyActive) {
             clipRatio = 0.0F;
         } else if (active) {
-            // 切り替わって有効になる: 切り詰め量 1→0
+            // enabled : 1→0
             clipRatio = 1.0F - t;
         } else if (previouslyActive) {
-            // 有効から無効になる: 切り詰め量 0→1
+            // enabled fromdisabled : 0→1
             clipRatio = t;
         } else {
             clipRatio = 1.0F;
         }
 
-        // 最大 70% まで切り詰め、根本付近で「割れて」見えるようにする
+        // 70% to
         int maxClip = Math.max(1, sampleMax * 7 / 10);
         int clipStart = Math.round(maxClip * clipRatio);
         return new int[]{clipStart, 0};
     }
 
-    /** samples の先頭から、primary(基準ルート)と重なっている区間の長さ(クリップ数)を返… */
+    /** samples from primary( ) length( count) … */
     private static int computeDivergenceStart(RailSample[] samples, RailSample[] primary, double threshold) {
         if (samples == null || primary == null || samples.length == 0 || primary.length == 0) {
             return 0;
@@ -602,18 +601,18 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
                 return i; // ここから基準ルートと離れる=分岐開始
             }
         }
-        // 全サンプルが基準ルートと重なる(=同一/逆向きルート)。ほぼ全クリップして二重描画を避ける。
+        // (= / ) rendering avoid
         return samples.length - 1;
     }
 
     private static boolean isMapActiveForLayout(int mapIndex, int referenceIndex, RenderSwitchLayout layout) {
         if (layout == RenderSwitchLayout.SINGLE_CROSS) {
-            // 0,1 = 通常 (シングルクロスのストレート), 2 = 渡り
+            // 0,1 = ( ), 2 =
             if (referenceIndex == 2) return mapIndex == 2;
             return mapIndex == 0 || mapIndex == 1;
         }
         if (layout == RenderSwitchLayout.SCISSORS) {
-            // 信号 ON でストレート区間が有効、OFF で対角区間が有効。
+            // signal ON enabled OFF enabled
             return mapIndex == referenceIndex;
         }
         return mapIndex == referenceIndex;
@@ -750,7 +749,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
         float scale,
         MqoModelLoader.MqoModel model
     ) {
-        // 本家 1.7.10 の TESR と同じく「レールのその区間の位置」の明るさで描く。
+        // Legacy behavior.
         if (blockEntity.getLevel() != null) {
             net.minecraft.core.BlockPos sp = net.minecraft.core.BlockPos.containing(wx, wy + 0.25D, wz);
             int segLight = net.minecraft.client.renderer.LevelRenderer.getLightColor(blockEntity.getLevel(), sp);
@@ -777,7 +776,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
             groupName -> shouldRenderObject(blockEntity, groupName, max, pos),
             null
         );
-        // ★半透明パスは距離で切らない。 無条件 true で、距離やグループ名でレールを間引く仕組みそのも…
+        // ★translucentpath distance true distance group rail …
         if (model.hasTranslucentBatches()) {
             MqoModelLoader.renderModelWithoutScript(
                 model,
@@ -793,7 +792,6 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
         poseStack.popPose();
     }
 
-    /** この位置でこのグループを描くか。 本家 RailPartsRenderer.shouldRende… */
     private static boolean shouldRenderObject(TileEntityLargeRailCore be, String groupName, int max, int pos) {
         if (groupName == null || groupName.isBlank()) return true;
         if(!jp.ngt.rtm.render.LegacyRailSampling.crossSection(groupName,pos,max+1,be.shouldRenderRailStartCap(),be.shouldRenderRailEndCap())) return false;
@@ -808,7 +806,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
                 }
             }
         } catch (Throwable ignored) {
-            // スクリプトが転んでもレールは描く (本家の既定と同じ true)
+            // script rail (original same true)
         }
         return true;
     }
@@ -822,7 +820,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
 
     @Override
     public boolean shouldRenderOffScreen(TileEntityLargeRailCore blockEntity) {
-        // true 必須: false だとコアブロックのあるチャンクセクションが視界から外れた瞬間に レー…
+        // true required: false block chunk fromouter …
         return true;
     }
 

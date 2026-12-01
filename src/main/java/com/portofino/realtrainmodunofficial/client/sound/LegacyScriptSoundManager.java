@@ -19,15 +19,15 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class LegacyScriptSoundManager {
-    // 本家 SoundUpdaterVehicle.playingSounds の移植: (列車UUID…
+    // Legacy behavior.
     private static final Map<String, TrainScriptSound> ACTIVE = new ConcurrentHashMap<>();
     private static final Map<UUID, AutoRunningSoundState> AUTO_RUNNING = new ConcurrentHashMap<>();
-    // スピーカー等 playOriginal の在世界音を位置キーで保持 (stopAt で停止)。
+    // playOriginal positionkey keep (stopAt stop)
     private static final Map<String, jp.ngt.ngtlib.sound.MovingSoundBase> SPEAKER_SOUNDS = new ConcurrentHashMap<>();
-    // 消えた列車の登録を掃除する頻度 (play 呼び出し回数)
+    // train register frequency (play call count)
     private static int pruneCounter;
 
-    /** 音量を安全化。NaN → 0 (無音)。 パックの音スクリプトの音量補間 (fadeCon 等)… */
+    /** safe NaN → 0 ( ) script (fadeCon )… */
     static float safeVolume(float v, float max) {
         if (Float.isNaN(v)) {
             return 0.0F;
@@ -35,7 +35,7 @@ public final class LegacyScriptSoundManager {
         return Mth.clamp(v, 0.0F, max);
     }
 
-    /** ピッチを安全化。NaN → 1.0。 */
+    /** safe NaN → 1.0 */
     static float safePitch(float p) {
         if (Float.isNaN(p)) {
             return 1.0F;
@@ -51,14 +51,14 @@ public final class LegacyScriptSoundManager {
     private LegacyScriptSoundManager() {
     }
 
-    // ---- 列車エンティティの両対応 ---- RTMU には列車エンティティが 2 系統ある:
+    // ---- trainentity support ---- RTMU trainentity 2 :
 
-    /** その Entity が列車か。 */
+    /** Entity train */
     public static boolean isTrain(Entity e) {
         return e instanceof TrainEntity || e instanceof jp.ngt.rtm.entity.train.EntityTrainBase;
     }
 
-    /** クライアントのカメラ (プレイヤー視点) から distance ブロックより遠いか。 */
+    /** client (player ) from distance block */
     public static boolean beyondCameraRange(Entity entity, double distance) {
         Minecraft mc = Minecraft.getInstance();
         Entity camera = mc.getCameraEntity() != null ? mc.getCameraEntity() : mc.player;
@@ -68,19 +68,19 @@ public final class LegacyScriptSoundManager {
         return entity.distanceToSqr(camera) > distance * distance;
     }
 
-    /** 車両定義 ID (パックの ModelTrain_*.json の name)。 */
+    /** vehicle ID ( ModelTrain_*.json name) */
     private static String vehicleIdOf(Entity e) {
         if (e instanceof TrainEntity t) {
             return t.getVehicleId();
         }
         if (e instanceof jp.ngt.rtm.entity.train.EntityTrainBase t) {
-            // 本家側は getModelName が定義 ID にあたる
+            // Legacy behavior.
             return t.getModelName();
         }
         return "";
     }
 
-    /** ノッチ (負=ブレーキ, 正=力行)。 */
+    /** ( = , = ) */
     private static int notchOf(Entity e) {
         if (e instanceof TrainEntity t) {
             return t.getNotch();
@@ -91,7 +91,7 @@ public final class LegacyScriptSoundManager {
         return 0;
     }
 
-    /** 速度。 */
+    /** speed */
     private static float speedOf(Entity e) {
         if (e instanceof TrainEntity t) {
             return t.getSpeed();
@@ -130,13 +130,13 @@ public final class LegacyScriptSoundManager {
         play(train, namespace, soundName, volume, pitch, looping, false);
     }
 
-    /** ノッチ (マスコン/ブレーキハンドル) 操作音か。 */
+    /** ( / ) */
     private static boolean isNotchSound(ResourceLocation soundId) {
         String path = soundId.getPath().toLowerCase(java.util.Locale.ROOT);
         return path.contains("lever") || path.contains("notch");
     }
 
-    /** サーバー発の離散イベント音 (マスコンのレバー音・警笛など) 用。 */
+    /** server ( etc.) for */
     public static void play(Entity train, String namespace, String soundName, float volume, float pitch,
                             boolean looping, boolean bypassOneShotSuppression) {
         play(train,namespace,soundName,volume,pitch,looping,bypassOneShotSuppression,jp.ngt.rtm.RTMConfig.trainRunningSoundRange);
@@ -153,14 +153,14 @@ public final class LegacyScriptSoundManager {
         if (minecraft.getSoundManager() == null) {
             return;
         }
-        // 本家の離散イベント音 (レバー/警笛/ドア/緩解音など) は、 呼ばれた回数だけ重ねて鳴らす。
+        // Legacy behavior.
         if (!looping) {
             TrainScriptSound once = new TrainScriptSound(train, soundId, false, audibleRange);
             once.update(volume, pitch, audibleRange);
             minecraft.getSoundManager().play(once);
             return;
         }
-        // ---- 本家 SoundUpdaterVehicle.playSound の忠実移植 ----…
+        // ---- original SoundUpdaterVehicle.playSound ----…
         String key = key(train.getUUID(), soundId);
         TrainScriptSound sound = ACTIVE.get(key);
         if (sound != null && !sound.isStopped()) {
@@ -168,10 +168,10 @@ public final class LegacyScriptSoundManager {
             return;
         }
         if (sound != null) {
-            // 明示 stop 済み / 列車消滅で止まった残骸 → 作り直す
+            // stop / train →
             ACTIVE.remove(key, sound);
         }
-        // 新規作成: 音量 0 (無音) なら登録も再生もしない。
+        // newcreate: 0 ( ) register playif
         if (!TrainScriptSound.audible(volume, audibleRange)) {
             return;
         }
@@ -179,14 +179,14 @@ public final class LegacyScriptSoundManager {
         sound.update(volume, pitch,audibleRange);
         ACTIVE.put(key, sound);
         minecraft.getSoundManager().play(sound);
-        // 消えた列車の登録をたまに掃除 (ラッチは isStopped=false なので消えない)
+        // train register ( isStopped=false )
         if (++pruneCounter >= 256) {
             pruneCounter = 0;
             ACTIVE.entrySet().removeIf(entry -> !entry.getValue().train.isAlive());
         }
     }
 
-    /** 本家 ClientProxy.playSound のクライアント側処理: エンティティなら Mov… */
+    /** ClientProxy.playSound client processing: entity Mov */
     public static void playOriginal(int entityId, double x, double y, double z,
                                     String soundIdStr, float volume, float pitch, float range) {
         if (soundIdStr == null || soundIdStr.isBlank()) {
@@ -228,7 +228,7 @@ public final class LegacyScriptSoundManager {
         minecraft.getSoundManager().play(instance);
     }
 
-    /** 指定位置(ブロック)で playOriginal した音を停止する。スピーカーブロック破壊時に呼ぶ。 */
+    /** position(block) playOriginal stop block call */
     public static void stopAt(double x, double y, double z) {
         jp.ngt.ngtlib.sound.MovingSoundBase s = SPEAKER_SOUNDS.remove(posKey(x, y, z));
         if (s != null) {
@@ -236,7 +236,7 @@ public final class LegacyScriptSoundManager {
         }
     }
 
-    /** 位置キー(整数ブロック座標)。同一ブロックの再生を1つに保つ。 */
+    /** positionkey( countblockcoordinates) block play 1 */
     private static String posKey(double x, double y, double z) {
         return (int) Math.floor(x) + "," + (int) Math.floor(y) + "," + (int) Math.floor(z);
     }
@@ -273,12 +273,12 @@ public final class LegacyScriptSoundManager {
         }
         state.currentSoundId = soundId;
 
-        // 本家の自動走行音は setVolume しない: 音量 = range/16 のまま。
+        // Legacy behavior.
         float pitch = runningSoundPitch(definition, speed);
         play(train, soundId.getNamespace(), soundId.getPath(), -1.0F, pitch, true);
     }
 
-    /** 本家 SoundUpdaterTrain.getSound の移植。 */
+    /** SoundUpdaterTrain.getSound */
     private static String selectJsonRunningSound(VehicleDefinition definition, Entity train,
                                                  float speed, boolean moving, boolean ignoredAccelerating) {
         if (!moving) {
@@ -291,7 +291,7 @@ public final class LegacyScriptSoundManager {
         return acceleration > 0.0F ? definition.getSoundAcceleration() : definition.getSoundDeceleration();
     }
 
-    /** 本家 MovingSoundTrain.func_73660_a のピッチ。 */
+    /** MovingSoundTrain.func_73660_a */
     private static float runningSoundPitch(VehicleDefinition definition, float speed) {
         float low = maxSpeedAt(definition, 0);
         if (speed < low) {
@@ -305,7 +305,7 @@ public final class LegacyScriptSoundManager {
         return (speed - low) / range + 1.0F;
     }
 
-    /** JSON の maxSpeed[i]。本家は blocks/tick のまま速度と直接比較する。 */
+    /** JSON maxSpeed[i] blocks/tick speed directly */
     private static float maxSpeedAt(VehicleDefinition definition, int index) {
         if (definition == null) {
             return 0.0F;
@@ -328,7 +328,7 @@ public final class LegacyScriptSoundManager {
         return "";
     }
 
-    /** 本家 SoundUpdaterVehicle.stopSound: 登録から外して停止。 */
+    /** SoundUpdaterVehicle.stopSound: register fromouter stop */
     public static void stop(Entity train, String namespace, String soundName) {
         if (train == null) {
             return;
@@ -346,7 +346,6 @@ public final class LegacyScriptSoundManager {
         }
     }
 
-    /** その列車が鳴らしている音を全部止める (本家 SoundUpdater.stopAllSounds… */
     public static void stopAll(Entity train) {
         if (train == null) {
             return;
@@ -380,7 +379,7 @@ public final class LegacyScriptSoundManager {
         if (minecraft.getSoundManager() == null) {
             return;
         }
-        // 何らかの経路でノッチ操作が毎tick/毎フレーム発火すると、レバー音が「だだだだ」と高速連続する。
+        // every tick/every frame fast
         long now = System.currentTimeMillis();
         if (now - lastLeverClickMs < LEVER_CLICK_DEBOUNCE_MS) {
             return;
@@ -398,13 +397,13 @@ public final class LegacyScriptSoundManager {
         if (soundName == null || soundName.isBlank()) {
             return null;
         }
-        // 生成側 (ExternalSoundPackBridge) と同じ規則で空白・大文字を安全化してか…
+        // generate (ExternalSoundPackBridge) same safe …
         String resolvedNamespace = namespace == null || namespace.isBlank() ? "minecraft" : ExternalSoundPackBridge.sanitizeSoundPath(namespace);
         String resolvedPath = ExternalSoundPackBridge.sanitizeSoundPath(soundName.trim().replace('\\', '/'));
         if (resolvedPath.startsWith("sounds/")) {
             resolvedPath = resolvedPath.substring("sounds/".length());
         } else if (resolvedPath.startsWith("sound/")) {
-            // 1.7.10 のアセットは sounds/ ではなく sound/ 配下。
+            // 1.7.10 set sounds/ sound/ down
             resolvedPath = resolvedPath.substring("sound/".length());
         }
         if (resolvedPath.endsWith(".ogg")) {
@@ -442,11 +441,11 @@ public final class LegacyScriptSoundManager {
         private float previousSpeed;
     }
 
-    /** 本家 MovingSoundEntity の移植: 列車に追従する MovingSound。 */
+    /** MovingSoundEntity : train MovingSound */
     private static final class TrainScriptSound extends AbstractTickableSoundInstance {
         private final Entity train;
         private final boolean repeat;
-        /** 最後にスクリプトから再生要求された時刻 (ms)。ループ音の鳴りっぱなし対策に使う。 */
+        /** last script fromplay (ms) */
         private volatile long lastRequestMs;
         private float range;
 
@@ -458,7 +457,7 @@ public final class LegacyScriptSoundManager {
             this.looping = repeat;
             this.delay = 0;
             this.range = Float.isFinite(range) ? Mth.clamp(range, 0.0F, 256.0F) : 16.0F;
-            // 本家 MovingSoundCustom: 初期音量 = range/16 (setVolume…
+            // Legacy behavior.
             this.volume = this.range / 16.0F;
             this.pitch = 1.0F;
             this.relative = false;
@@ -469,7 +468,7 @@ public final class LegacyScriptSoundManager {
             this.z = train.getZ();
         }
 
-        /** 新規作成してよいか (無音の登録を防ぐ)。volume < 0 は自動音量 (range/16)。 */
+        /** newcreate ( register prevent) volume < 0 (range/16) */
         static boolean audible(float volume, float range) {
             float effective = volume < 0.0F
                     ? (Float.isFinite(range) ? Mth.clamp(range, 0.0F, 256.0F) : 16.0F) / 16.0F
@@ -482,7 +481,7 @@ public final class LegacyScriptSoundManager {
             this.pitch = safePitch(pitch);
             this.lastRequestMs = System.currentTimeMillis();
             if (volume >= 0.0F && Float.isFinite(volume)) {
-                // 本家 setVolume: volume = volume * trainSoundVol。
+                // Legacy behavior.
                 this.volume = Math.max(volume * jp.ngt.rtm.RTMConfig.trainSoundVol, 0.0F);
             }
             this.x = train.getX();
@@ -498,14 +497,14 @@ public final class LegacyScriptSoundManager {
 
         @Override
         public void tick() {
-            // 本家 MovingSoundEntity.update: 列車が消えたら停止、生きていれば追従
+            // Legacy behavior.
             if (!train.isAlive()) {
                 ACTIVE.remove(key(train.getUUID(), this.getLocation()), this);
                 AUTO_RUNNING.remove(train.getUUID());
                 stop();
                 return;
             }
-            // ループ音が要求されなくなったら止める (チャンク遠方等の鳴りっぱなし対策)。
+            // (chunk )
             if (this.repeat && System.currentTimeMillis() - this.lastRequestMs > 400L) {
                 ACTIVE.remove(key(train.getUUID(), this.getLocation()), this);
                 stop();

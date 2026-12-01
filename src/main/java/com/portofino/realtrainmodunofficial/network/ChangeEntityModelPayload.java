@@ -10,7 +10,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** 設置済みエンティティのモデル差し替え (本家 GuiSelectModel → PacketSel… */
 public record ChangeEntityModelPayload(int entityId, String modelId, String dataMapValue,
                                        String customName, int color)
         implements CustomPacketPayload {
@@ -65,7 +64,7 @@ public record ChangeEntityModelPayload(int entityId, String modelId, String data
             if (!(entity instanceof jp.ngt.rtm.entity.vehicle.EntityVehicleBase<?> vehicle)) {
                 return;
             }
-            // 本家と同じ範囲チェック (GUI を開いた相手から離れていないか)
+            // Legacy behavior.
             if (player.distanceToSqr(vehicle) > 64.0D * 64.0D) {
                 return;
             }
@@ -83,7 +82,7 @@ public record ChangeEntityModelPayload(int entityId, String modelId, String data
                 }
             }
 
-            // モデルが変わると座席位置 (slotPos) も変わるので、床を作り直させる。
+            // model position (slotPos)
             vehicle.onModelChanged();
             if (entity instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity train) {
                 train.getSoundUpdater().onModelChanged();

@@ -13,7 +13,6 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 
-/** 溶けた金属 / コークスの粒の描画。本家 jp.ngt.rtm.entity.fluid.Rend… */
 public class FluidRenderer extends EntityRenderer<EntityFluid> {
 
     public FluidRenderer(EntityRendererProvider.Context context) {
@@ -32,7 +31,7 @@ public class FluidRenderer extends EntityRenderer<EntityFluid> {
         poseStack.scale(scale, scale, scale);
 
         if (entity.getFluidType().type == FluidType.Type.SOLID) {
-            // 本家: 固体は個体ごとに少しだけ傾ける
+            // Legacy behavior.
             switch (entity.getId() % 4) {
                 case 0 -> poseStack.mulPose(Axis.XP.rotationDegrees(5.0F));
                 case 1 -> poseStack.mulPose(Axis.ZP.rotationDegrees(5.0F));
@@ -47,7 +46,7 @@ public class FluidRenderer extends EntityRenderer<EntityFluid> {
         super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
     }
 
-    /** 本家 renderMetaball。GL_TRIANGLE_STRIP を 1.21 の QUAD… */
+    /** renderMetaball GL_TRIANGLE_STRIP 1.21 QUAD */
     private void renderMetaball(EntityFluid entity, PoseStack poseStack, MultiBufferSource buffer) {
         float normTemp = entity.getNormalizedTemperture();
         boolean isSolid = (entity.getFluidType().type == FluidType.Type.SOLID);

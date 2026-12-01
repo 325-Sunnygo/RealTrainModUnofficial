@@ -1,11 +1,11 @@
 package jp.ngt.ngtlib.renderer.model;
 
-/** 本家 jp.ngt.ngtlib.renderer.model.TextureSet の移植 (ス… */
+/** jp.ngt.ngtlib.renderer.model.TextureSet ( */
 public class TextureSet {
     public Material material;
-    /** 発光テクスチャ (***_light0/1/2.png)。無ければ null。 */
+    /** emissivetexture (***_light0/1/2.png) null */
     public jp.ngt.mccompat.ResourceLocation[] subTextures;
-    /** α ブレンドするマテリアルか。 */
+    /** α material */
     public boolean doAlphaBlend;
     public boolean lightOptionDeclared;
 
@@ -13,7 +13,7 @@ public class TextureSet {
         this.material = material;
     }
 
-    /** 本家 TextureSet(material, subTexturesSize, alpha, a… */
+    /** TextureSet(material, subTexturesSize, alpha, a */
     public TextureSet(Material material, int subTexturesSize, boolean doAlphaBlend, String... args) {
         this.material = material;
         this.doAlphaBlend = doAlphaBlend;

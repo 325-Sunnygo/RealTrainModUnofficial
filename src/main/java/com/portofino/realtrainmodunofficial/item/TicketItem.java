@@ -11,13 +11,13 @@ import net.minecraft.world.item.component.CustomData;
 
 import java.util.List;
 
-/** 本家 jp.ngt.rtm.item.ItemTicket の移植。 */
+/** jp.ngt.rtm.item.ItemTicket */
 public class TicketItem extends Item {
 
     private static final String KEY_RIDES = "Rides";
     private static final String KEY_ENTERED = "Entered";
 
-    /** 発券時の残り回数。本家: 切符=1, 回数券=11。 */
+    /** count : =1, count =11 */
     private final int defaultRides;
 
     public TicketItem(int defaultRides) {
@@ -25,21 +25,21 @@ public class TicketItem extends Item {
         this.defaultRides = defaultRides;
     }
 
-    /** 券売機が発券する新品。 */
+    /** */
     public ItemStack createIssued() {
         ItemStack stack = new ItemStack(this);
         write(stack, defaultRides, false);
         return stack;
     }
 
-    /** 改札を通ったときの処理。 */
+    /** processing */
     public ItemStack consume(ItemStack stack) {
         CompoundTag tag = read(stack);
         int rides = tag.contains(KEY_RIDES) ? tag.getInt(KEY_RIDES) : defaultRides;
         boolean entered = tag.getBoolean(KEY_ENTERED);
 
         if (entered) {
-            // 出場。残っていれば入場済み印を外して返す。使い切っていたら回収。
+            // outer return
             if (rides <= 0) {
                 return ItemStack.EMPTY;
             }
@@ -47,7 +47,7 @@ public class TicketItem extends Item {
             write(out, rides, false);
             return out;
         }
-        // 入場。残り 0 の券では入れない (通常は起こらない)。
+        // 0 ( )
         if (rides <= 0) {
             return ItemStack.EMPTY;
         }
@@ -67,7 +67,7 @@ public class TicketItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        // 本家: 回数券だけ残り回数を出す。
+        // Legacy behavior.
         if (defaultRides > 1) {
             tooltip.add(Component.translatable("tooltip.realtrainmodunofficial.ticket.remaining", getRides(stack))
                 .withStyle(ChatFormatting.GRAY));

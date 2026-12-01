@@ -6,13 +6,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** 本家 jp.ngt.rtm.block.BlockLinePole の スクリプト互換ファサード。 */
+/** jp.ngt.rtm.block.BlockLinePole scriptcompatibility */
 public final class BlockLinePole {
 
     private BlockLinePole() {
     }
 
-    /** 本家 BlockLinePole.isConnected。指定座標が「柱として繋がる相手」かを返す。 */
+    /** BlockLinePole.isConnected coordinates return */
     public static boolean isConnected(Object world, int x, int y, int z, int type) {
         if (type != 0 && type != 1 && type != 2) {
             return true;
@@ -22,7 +22,7 @@ public final class BlockLinePole {
         }
         BlockPos pos = new BlockPos(x, y, z);
         BlockState state = level.getBlockState(pos);
-        // 本家: linePole / framework / signal が「柱」。
+        // Legacy behavior.
         boolean isPole = false;
         if (level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be) {
             InstalledObjectCategory category = be.getCategory();

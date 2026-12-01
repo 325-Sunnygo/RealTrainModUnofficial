@@ -3,15 +3,15 @@ package com.portofino.realtrainmodunofficial.client;
 import net.neoforged.fml.ModList;
 
 /**
- * Sodium / Embeddium 連携。
+ * Sodium / Embeddium
  *
- * <p>RTMU の車両描画は高速化のため「モデルごとの焼き込み VBO 経路」を既定で使う
- * (MqoModelLoader の entityVbo)。これは Sodium の有無に依存せず常に有効で、
- * Sodium 併用時もそのまま機能する (Sodium はチャンク/標準エンティティパイプラインを
- * 高速化するが、カスタムエンティティレンダラー上の独自描画には効かないため)。
+ * <p>RTMU vehiclerendering speed up for model VBO
+ * (MqoModelLoader entityVbo) Sodium enabled
+ * Sodium for feature (Sodium chunk/ entity
+ * speed up entity up rendering )
  *
- * <p>ここでは検出と設定の報告だけを行い、Sodium 特有の描画二重化などは
- * 各レンダラー側でこの検出結果を使ってガードする。
+ * <p> set Sodium rendering etc.
+ * result
  */
 public final class SodiumCompat {
     private static volatile Boolean present;
@@ -20,7 +20,7 @@ public final class SodiumCompat {
     private SodiumCompat() {
     }
 
-    /** Sodium / Embeddium (Sodium 互換フォーク) が入っているか。 */
+    /** Sodium / Embeddium (Sodium compatibility ) */
     public static boolean isSodiumPresent() {
         Boolean p = present;
         if (p == null) {
@@ -36,7 +36,7 @@ public final class SodiumCompat {
         return p;
     }
 
-    /** 起動時に 1 回だけ状態を報告する (F8/描画統計と併せて見る用)。 */
+    /** 1 state (F8/rendering for) */
     public static void report() {
         if (reported) {
             return;

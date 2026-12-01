@@ -15,7 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Half;
 
-/** 1.7.10 のブロック名 + メタ を 1.21 の BlockState に変換する共通処理。 */
+/** 1.7.10 block + 1.21 BlockState convert commonprocessing */
 public final class LegacyBlockStates {
     private LegacyBlockStates() {
     }
@@ -39,11 +39,11 @@ public final class LegacyBlockStates {
     private static BlockState resolve(String rawName, int meta) {
         String name = rawName.contains(":") ? rawName.substring(rawName.indexOf(':') + 1) : rawName;
         name = name.toLowerCase(Locale.ROOT);
-        // ★空気を先に返す。byName は「AIR が返ってきたら未知」と見なすので、 ここを通さないとパ…
+        // ★ return byName AIR …
         if (name.equals("air") || name.equals("cave_air") || name.equals("void_air")) {
             return Blocks.AIR.defaultBlockState();
         }
-        // 1.7.10 の植物系 (NGTO Builder2 の Plants ブラシ .ngto が使う)
+        // 1.7.10 (NGTO Builder2 Plants .ngto )
         BlockState plant = switch (name) {
             case "tallgrass" -> byNameOr((meta & 15) == 2 ? "fern" : "short_grass", "fern");
             case "double_plant" -> switch (meta & 7) {
@@ -94,14 +94,14 @@ public final class LegacyBlockStates {
         if (direct == null) {
             return Blocks.AIR.defaultBlockState();
         }
-        // 階段は 1.7.10 のメタが 向き(0-3) + 上下反転(4)
+        // 1.7.10 (0-3) + updown (4)
         if (direct.getBlock() instanceof StairBlock) {
             return applyStairMeta(direct, meta);
         }
         return direct;
     }
 
-    /** 1.7.10 の階段メタ: 0=東 1=西 2=南 3=北、+4 で天地逆。 */
+    /** 1.7.10 : 0= 1= 2= 3= +4 */
     private static BlockState applyStairMeta(BlockState state, int meta) {
         Direction facing = switch (meta & 3) {
             case 0 -> Direction.EAST;
@@ -124,7 +124,7 @@ public final class LegacyBlockStates {
         };
     }
 
-    /** 1.7.10 → 1.21 で名前が変わったもの。 */
+    /** 1.7.10 → 1.21 name */
     private static final Map<String, String> RENAMED = Map.ofEntries(
         Map.entry("quartz_block", "quartz_block"),
         Map.entry("stone_slab", "smooth_stone_slab"),

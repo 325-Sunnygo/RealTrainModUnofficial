@@ -3,12 +3,12 @@ package jp.ngt.mccompat.input;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 
-/** LWJGL2 org.lwjgl.input.Keyboard のスクリプト互換 (GLFW ベー… */
+/** LWJGL2 org.lwjgl.input.Keyboard scriptcompatibility (GLFW … */
 public final class Keyboard {
     private Keyboard() {
     }
 
-    // === LWJGL2 キーコード定数 (スクリプトが参照する分 + 主要キー) ===
+    // === LWJGL2 key constant (script reference + key) ===
     public static final int KEY_ESCAPE = 1;
     public static final int KEY_1 = 2;
     public static final int KEY_2 = 3;
@@ -35,7 +35,7 @@ public final class Keyboard {
     public static final int KEY_O = 24;
     public static final int KEY_P = 25;
     public static final int KEY_RETURN = 28;
-    /** KEY_NONE = 0。本家 LWJGL2 の「キー未割り当て」。 */
+    /** KEY_NONE = 0 LWJGL2 key */
     public static final int KEY_NONE = 0;
 
     public static final int KEY_LCONTROL = 29;
@@ -83,7 +83,7 @@ public final class Keyboard {
         }
     }
 
-    /** 本家 Keyboard.getKeyName。 */
+    /** Keyboard.getKeyName */
     public static String getKeyName(int lwjgl2Key) {
         if (lwjgl2Key == KEY_NONE) {
             return "NONE";
@@ -96,7 +96,7 @@ public final class Keyboard {
                     return name.toUpperCase(java.util.Locale.ROOT);
                 }
             } catch (Throwable ignored) {
-                // 名前を持たないキー (ENTER 等) はここに来る
+                // name key (ENTER )
             }
             String fixed = fixedKeyName(glfwKey);
             if (fixed != null) {
@@ -106,7 +106,7 @@ public final class Keyboard {
         return String.valueOf(lwjgl2Key);
     }
 
-    /** glfwGetKeyName が null を返す特殊キーの表示名。 */
+    /** glfwGetKeyName null return key display */
     private static String fixedKeyName(int glfwKey) {
         return switch (glfwKey) {
             case GLFW.GLFW_KEY_ENTER -> "ENTER";
@@ -128,7 +128,7 @@ public final class Keyboard {
         };
     }
 
-    /** 本家 Keyboard.isCreated 互換 */
+    /** Keyboard.isCreated compatibility */
     public static boolean isCreated() {
         return true;
     }

@@ -2,23 +2,23 @@ package jp.ngt.rtm.electric;
 
 import java.util.Arrays;
 
-/** 本家 jp.ngt.rtm.electric.SignalLevel の忠実移植。 */
+/** jp.ngt.rtm.electric.SignalLevel */
 public enum SignalLevel {
-    /** 高速進行 */
+    /** fastproceed */
     HIGH_SPEED_PROCEED(6, 1.2F, 1.5F),
-    /** 進行 */
+    /** proceed */
     PROCEED(5, 0.9F, 1.2F),
-    /** 減速 */
+    /** */
     SLOW_DOWN(4, 0.6F, 0.9F),
-    /** 注意 */
+    /** note */
     CAUTION(3, 0.3F, 0.6F),
-    /** 警戒 */
+    /** */
     VIGILANCE(2, 0.3F, 0.6F),
-    /** 停止 */
+    /** stop */
     STOP(1, 0.0F, 0.0F);
 
     public final int level;
-    /** =時速/72 */
+    /** = /72 */
     public final float speedLowerLimit, speedUpperLimit;
 
     SignalLevel(int par1, float par2, float par3) {

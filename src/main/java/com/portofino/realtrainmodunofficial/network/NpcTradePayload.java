@@ -18,7 +18,6 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** NPC の商売 (C2S)。本家 GuiSalesperson の buy/sell/regist… */
 public record NpcTradePayload(int entityId, int action, int menuIndex, int count, int price)
         implements CustomPacketPayload {
 
@@ -106,7 +105,7 @@ public record NpcTradePayload(int entityId, int action, int menuIndex, int count
         });
     }
 
-    /** プレイヤーの所持金合計。 */
+    /** player total */
     public static int countMoney(net.minecraft.world.entity.player.Player player) {
         int total = 0;
         for (int i = 0; i < player.getInventory().getContainerSize(); ++i) {
@@ -118,13 +117,13 @@ public record NpcTradePayload(int entityId, int action, int menuIndex, int count
         return total;
     }
 
-    /** price 円をインベントリの紙幣から支払う。釣り銭は紙幣で返す。 */
+    /** price from return */
     private static boolean pay(ServerPlayer player, int price) {
         int total = countMoney(player);
         if (total < price) {
             return false;
         }
-        // 全部回収して釣りを返す (額面の組合せ問題を避ける)
+        // return ( avoid)
         int collected = 0;
         for (int i = 0; i < player.getInventory().getContainerSize() && collected < price; ++i) {
             ItemStack stack = player.getInventory().getItem(i);
@@ -139,7 +138,7 @@ public record NpcTradePayload(int entityId, int action, int menuIndex, int count
         return true;
     }
 
-    /** amount 円を紙幣で渡す (大きい額面から)。 */
+    /** amount pass (large from) */
     private static void payOut(ServerPlayer player, int amount) {
         TreeMap<Integer, Item> denominations = new TreeMap<>();
         for (var entry : RealTrainModUnofficialItems.MONEY_ITEMS.entrySet()) {
@@ -162,7 +161,7 @@ public record NpcTradePayload(int entityId, int action, int menuIndex, int count
         }
     }
 
-    /** entry.item と同じ物を need 個回収。足りなければ何もしないで false。 */
+    /** entry.item same need if false */
     private static boolean removeItems(ServerPlayer player, ItemStack sample, int need) {
         int have = 0;
         for (int i = 0; i < player.getInventory().getContainerSize(); ++i) {

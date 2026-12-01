@@ -8,22 +8,22 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/** 本家 SignboardText の描画/アニメ部の移植 (クライアント専用)。 */
+/** SignboardText rendering/ (clientdedicated) */
 public final class SignboardTextRenderer {
     private static final Map<SignboardText, SignboardTextRenderer> CACHE =
             Collections.synchronizedMap(new WeakHashMap<>());
 
     private static final float TO_SEC = 0.001F;
-    /** フォント画像の高さ(px)。UV の切り出し幅の計算に使う。 */
+    /** height(px) UV width calculate */
     private static final float IMAGE_SIZE = SignboardText.IMAGE_SIZE;
 
-    /** 表示候補。通常は '|' 区切り、時刻表モードでは列車ごとの文字列 + 末尾に空白。 */
+    /** display '|' mode train string + */
     private FontImage[] images = new FontImage[0];
-    /** images を作ったときの見た目キー。変わったら焼き直す。 */
+    /** images key */
     private String builtKey = "";
-    /** images を作ったときの時刻表設定。変わったら焼き直す。 */
+    /** images set */
     private String builtTtSetting = "";
-    /** images を作ったときの FontImage キャッシュ世代。 */
+    /** images FontImage cache */
     private int builtGeneration = -1;
     private StationTimeTable stationTimeTable;
 
@@ -34,7 +34,7 @@ public final class SignboardTextRenderer {
     private SignboardTextRenderer() {
     }
 
-    /** この文字の「今このフレームで描くべき内容」を返す。 */
+    /** frame inner return */
     public static Frame frameFor(SignboardText text, String ttSetting) {
         return CACHE.computeIfAbsent(text, k -> new SignboardTextRenderer()).nextFrame(text, ttSetting);
     }
@@ -54,7 +54,7 @@ public final class SignboardTextRenderer {
         boolean visible = true;
 
         if (text.animeType == SignboardAnimeType.SCROLL) {
-            // 本家: animeSpeed 秒で UV を1周させる。
+            // Legacy behavior.
             float u = prevMinU + difSec / Math.max(0.001F, text.animeSpeed);
             minU = u % 1.0F;
             float tw = IMAGE_SIZE * text.width / text.size / image.getWidth();
@@ -62,7 +62,7 @@ public final class SignboardTextRenderer {
             prevTime = time;
             prevMinU = minU;
         } else if (text.animeType == SignboardAnimeType.FLASH) {
-            // 本家: animeSpeed 秒 表示 → animeSpeed 秒 非表示 の繰り返し。
+            // Legacy behavior.
             if (difSec >= text.animeSpeed) {
                 visible = false;
                 if (difSec >= text.animeSpeed * 2.0F) {
@@ -78,7 +78,7 @@ public final class SignboardTextRenderer {
                     return Frame.HIDDEN;
                 }
             }
-            // 本家: 指定した幅に収まるぶんだけ UV を切り出す。
+            // Legacy behavior.
             int tw = (int) (IMAGE_SIZE * text.width / text.size);
             maxU = (float) tw / image.getWidth();
             if (maxU > 1.0F) {
@@ -95,7 +95,7 @@ public final class SignboardTextRenderer {
             return null;
         }
         if (stationTimeTable != null) {
-            // 時刻表モード: 「次に発車する列車」を基準に offset 本先を出す。
+            // mode: departure train offset
             int idx = stationTimeTable.getMatchTrainIndex(stationTimeTable.track) + text.getTimeTableOffset();
             if (idx >= images.length) {
                 idx = images.length - 1;
@@ -132,7 +132,7 @@ public final class SignboardTextRenderer {
                 String s = stt.getData(i, col);
                 built[i] = FontImage.create(s, text.font, text.style, text.color, SignboardText.IMAGE_SIZE);
             }
-            // 本家: 末尾は「該当列車なし」用の空白。
+            // Legacy behavior.
             built[size] = FontImage.create(" ", text.font, text.style, text.color, SignboardText.IMAGE_SIZE);
             this.images = built;
         } else {
@@ -146,7 +146,7 @@ public final class SignboardTextRenderer {
         }
     }
 
-    /** このフレームで描くべき内容。 */
+    /** frame inner */
     public record Frame(FontImage image, float minU, float maxU, float width, boolean visible) {
         static final Frame HIDDEN = new Frame(null, 0.0F, 1.0F, 0.0F, false);
 

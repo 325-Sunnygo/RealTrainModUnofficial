@@ -2,7 +2,7 @@ package jp.ngt.rtm.render;
 
 import jp.ngt.ngtlib.math.NGTMath;
 
-/** 本家 jp.ngt.rtm.render.NPCPartsRenderer の移植。 */
+/** jp.ngt.rtm.render.NPCPartsRenderer */
 @SuppressWarnings("unused")
 public class NPCPartsRenderer extends EntityPartsRenderer {
     public float headAngleX, headAngleY, headAngleZ;
@@ -16,7 +16,7 @@ public class NPCPartsRenderer extends EntityPartsRenderer {
         super(args);
     }
 
-    /** 本家 setRotationAngles: 歩行モーションから各関節角を求める。 */
+    /** setRotationAngles: from */
     public void setRotationAngles(Object entity, float partialTicks) {
         if (entity == null)
             return;
@@ -136,7 +136,7 @@ public class NPCPartsRenderer extends EntityPartsRenderer {
                     || e.getUseItem().getItem() instanceof jp.ngt.rtm.item.ItemGun);
     }
 
-    /** 手に何か持っているか (0=無, 1=有)。 */
+    /** (0= , 1= ) */
     public int heldItemRight(Object entity) {
         return entity instanceof net.minecraft.world.entity.LivingEntity e
                 && !e.getMainHandItem().isEmpty() ? 1 : 0;
@@ -152,25 +152,25 @@ public class NPCPartsRenderer extends EntityPartsRenderer {
                 ? e.getAttackAnim(partialTicks) : 0.0F;
     }
 
-    /** 本家 getRendererArg1: 歩行距離 (位相)。 */
+    /** getRendererArg1: distance ( ) */
     public float getRendererArg1(Object entity, float partialTicks) {
         return entity instanceof net.minecraft.world.entity.LivingEntity e
                 ? e.walkAnimation.position(partialTicks) : 0.0F;
     }
 
-    /** 本家 getRendererArg2: 歩幅 (速さ)。 */
+    /** getRendererArg2: width ( ) */
     public float getRendererArg2(Object entity, float partialTicks) {
         return entity instanceof net.minecraft.world.entity.LivingEntity e
                 ? e.walkAnimation.speed(partialTicks) : 0.0F;
     }
 
-    /** 本家 getRendererArg3: 経過 tick。 */
+    /** getRendererArg3: tick */
     public float getRendererArg3(Object entity, float partialTicks) {
         return entity instanceof net.minecraft.world.entity.Entity e
                 ? e.tickCount + partialTicks : 0.0F;
     }
 
-    /** 本家 getRendererArg4: 頭と体のヨー差 (度)。 */
+    /** getRendererArg4: ( ) */
     public float getRendererArg4(Object entity, float partialTicks) {
         if (!(entity instanceof net.minecraft.world.entity.LivingEntity e)) {
             return 0.0F;
@@ -179,7 +179,7 @@ public class NPCPartsRenderer extends EntityPartsRenderer {
                 - net.minecraft.util.Mth.rotLerp(partialTicks, e.yBodyRotO, e.yBodyRot);
     }
 
-    /** 本家 getRendererArg5: ピッチ (度)。 */
+    /** getRendererArg5: ( ) */
     public float getRendererArg5(Object entity, float partialTicks) {
         return entity instanceof net.minecraft.world.entity.Entity e
                 ? net.minecraft.util.Mth.lerp(partialTicks, e.xRotO, e.getXRot()) : 0.0F;

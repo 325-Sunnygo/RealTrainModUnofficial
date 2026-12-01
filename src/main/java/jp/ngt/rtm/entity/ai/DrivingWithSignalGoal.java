@@ -9,7 +9,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import java.util.Arrays;
 import java.util.EnumSet;
 
-/** 本家 jp.ngt.rtm.entity.ai.EntityAIDrivingWithSignal… */
+/** jp.ngt.rtm.entity.ai.EntityAIDrivingWithSignal */
 public class DrivingWithSignalGoal extends Goal {
 
     protected static final int UPDATE_INTERVAL = 4;
@@ -25,7 +25,7 @@ public class DrivingWithSignalGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        // 別 mod が運転を握っている間は本家 AI を止める (打ち消し合って動かなくなる)
+        // mod driving original AI ( )
         if (this.motorman.isExternallyDriven()) {
             return false;
         }
@@ -69,7 +69,7 @@ public class DrivingWithSignalGoal extends Goal {
         this.train.setNotch(notch);
     }
 
-    /** 本家 getSuitableNotch。 */
+    /** getSuitableNotch */
     private EnumNotch getSuitableNotch(float par1, float par2) {
         float gap = par1 - par2;
         if (gap > 0.0F) {

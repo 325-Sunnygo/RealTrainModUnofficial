@@ -9,18 +9,18 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
-/** 本家 jp.ngt.rtm.modelpack.ScriptExecuter 相当。 */
+/** jp.ngt.rtm.modelpack.ScriptExecuter */
 public class ScriptExecuter {
 
 
-    /** 本家 count: スクリプトから経過 tick として読まれる。 */
+    /** count: script from tick */
     public long count;
 
     private ServerLevel level;
     private Vec3 pos;
     private final String name;
 
-    /** 本家と同じ引数なし生成 (KaizPatchX ScriptExecuter は new Scri… */
+    /** sameargument generate (KaizPatchX ScriptExecuter new Scri */
     public ScriptExecuter() {
         this.name = "RTM Script Executer";
     }
@@ -31,7 +31,7 @@ public class ScriptExecuter {
         this.name = name;
     }
 
-    /** 本家 callMethod/getEntityWorld 相当: caller から world… */
+    /** callMethod/getEntityWorld : caller from world */
     private void bindCaller(Object caller) {
         this.level = null;
         this.pos = Vec3.ZERO;
@@ -49,8 +49,8 @@ public class ScriptExecuter {
         }
     }
 
-    /** スクリプトから呼ばれる。バニラコマンドを実行する。 */
-    /** 本家 ScriptExecuter.fireBullet (1.12 系): 火砲スクリプトが弾を… */
+    /** script from execute */
+    /** ScriptExecuter.fireBullet (1.12 ): script */
     public void fireBullet(Object world, Object entity, String type, double x, double y, double z,
                            double motionX, double motionY, double motionZ) {
         net.minecraft.world.level.Level level = null;
@@ -102,7 +102,7 @@ public class ScriptExecuter {
         }
     }
 
-    /** 本家 func_70005_c_ = getCommandSenderName */
+    /** func_70005_c_ = getCommandSenderName */
     public String func_70005_c_() {
         return this.name;
     }
@@ -111,7 +111,7 @@ public class ScriptExecuter {
         return this.name;
     }
 
-    /** 本家 func_130014_f_ = getEntityWorld */
+    /** func_130014_f_ = getEntityWorld */
     public jp.ngt.mccompat.WorldCompat func_130014_f_() {
         return this.level == null ? null : new jp.ngt.mccompat.WorldCompat(this.level);
     }
@@ -124,26 +124,26 @@ public class ScriptExecuter {
         return this.count;
     }
 
-    /** 本家 getCommandSenderName。 */
+    /** getCommandSenderName */
     public String getCommandSenderName() {
         return this.name;
     }
 
-    /** 本家 func_145748_c_: 表示名。 */
+    /** func_145748_c_: display */
     public Component func_145748_c_() {
         return Component.literal(this.name);
     }
 
-    /** 本家 addChatMessage: スクリプト実行者への出力は捨てる。 */
+    /** addChatMessage: scriptexecute output */
     public void addChatMessage(Object message) {
     }
 
-    /** 本家 canCommandSenderUseCommand: コマンドブロック相当 (レベル 2… */
+    /** canCommandSenderUseCommand: block ( 2 */
     public boolean canCommandSenderUseCommand(int permLevel, String commandName) {
         return permLevel <= 2;
     }
 
-    /** 本家 getPlayerCoordinates: {チャンクX, Y, チャンクZ}。 */
+    /** getPlayerCoordinates: {chunkX, Y, chunkZ} */
     public jp.ngt.mccompat.ChunkCoordinates getPlayerCoordinates() {
         Vec3 position = this.pos == null ? Vec3.ZERO : this.pos;
         return new jp.ngt.mccompat.ChunkCoordinates(
@@ -164,12 +164,12 @@ public class ScriptExecuter {
         return this.canCommandSenderUseCommand(level, command);
     }
 
-    /** 本家 callMethod: 対象のサーバースクリプト側の関数を名前で呼ぶ。 */
+    /** callMethod: serverscript function name call */
     public Object callMethod(Object selector, String name, Object... args) {
         if (selector == null || name == null) {
             return null;
         }
-        // 本家 ScriptExecuter.callMethod と同じ: スクリプトエンジンは必ず ge…
+        // Legacy behavior.
         javax.script.ScriptEngine engine = null;
         if (selector instanceof IModelSelector modelSelector) {
             Object modelSet = modelSelector.getModelSet();
@@ -186,7 +186,6 @@ public class ScriptExecuter {
         return this.callMethod(selector, eventName, args);
     }
 
-    /** The original advances count even if onUpdate is m… */
     public void execScript(Object selector) {
         try {
             this.execScript(selector, "onUpdate", selector, this);
@@ -205,7 +204,7 @@ public class ScriptExecuter {
         }
     }
 
-    /** 本家 execScript と同じ意味だが、エンジンを呼び出し側が持っている経路用。 */
+    /** execScript same call for */
     public void beginScript(Object caller) {
         this.bindCaller(caller);
     }

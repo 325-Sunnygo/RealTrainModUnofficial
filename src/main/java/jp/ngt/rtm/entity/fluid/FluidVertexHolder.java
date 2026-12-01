@@ -2,7 +2,6 @@ package jp.ngt.rtm.entity.fluid;
 
 import jp.ngt.ngtlib.renderer.ModelSolid;
 
-/** 流体 1 粒の表面頂点。本家 jp.ngt.rtm.entity.fluid.FluidVerte… */
 public final class FluidVertexHolder {
     public static final int SPLIT_H = 4;
     public static final int SPLIT_W = 8;
@@ -44,7 +43,7 @@ public final class FluidVertexHolder {
                 double distanceSq = dx * dx + dy * dy + dz * dz;
                 if (distanceSq < thresholdSq) {
                     double d0 = metaballCoef / distanceSq;
-                    // normal * (1/距離) * 係数
+                    // normal * (1/distance) * count
                     x += (target.getX() - entity.getX()) * d0;
                     y += (target.getY() - entity.getY()) * d0;
                     z += (target.getZ() - entity.getZ()) * d0;

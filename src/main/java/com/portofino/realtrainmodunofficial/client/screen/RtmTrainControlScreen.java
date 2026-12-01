@@ -19,7 +19,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 
-/** jp.ngt 列車の運転台メニュー — 本家 GuiTrainCtrl 相当 (RTM 風テクスチ… */
 public class RtmTrainControlScreen extends Screen {
     private static final ResourceLocation TAB_INVENTORY_TEXTURE =
             ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "textures/gui/tab_inventory.png");
@@ -63,9 +62,9 @@ public class RtmTrainControlScreen extends Screen {
             addArrowButton(left + 4, top + 52, "<", "toggle_chunk_loader", 0);
             addButton(left + 28, top + 52, 120, "チャンクロード" + (loaderOn ? " ON" : " OFF"), "toggle_chunk_loader", 0);
             addArrowButton(left + 152, top + 52, ">", "toggle_chunk_loader", 0);
-            // 方向幕/種別/アナウンスの3行は、チャンクロードの下で行間を詰める (高さ18)。
+            // direction / / 3 chunk down (height18)
             final int rowH = 18;
-            // 方向幕: 持っていないパックでは null と出して押せなくする
+            // direction : null
             int destCount = rollsignNames().length;
             if (destCount == 0) {
                 addArrowButton(left + 4, top + 73, rowH, "<", "noop", 0);
@@ -81,7 +80,7 @@ public class RtmTrainControlScreen extends Screen {
                 addArrowButton(left + 152, top + 73, rowH, ">", "set_destination",
                         Math.floorMod(dest + 1, destCount));
             }
-            // RTMU 追加: 種別幕。方向幕のすぐ下に同じ操作感で並べる。
+            // RTMU add: direction down same
             int typeCount = typeSignNames().length;
             if (typeCount == 0) {
                 addArrowButton(left + 4, top + 92, rowH, "<", "noop", 0);
@@ -97,10 +96,10 @@ public class RtmTrainControlScreen extends Screen {
                 addArrowButton(left + 152, top + 92, rowH, ">", "set_type",
                         Math.floorMod(type + 1, typeCount));
             }
-            // アナウンスも方向幕と同じ回し方にする。 以前は上限も循環も無く、パックのアナウンス数を超えて増え続…
+            // direction same front up count …
             int announceCount = announcementCount();
             if (announceCount == 0) {
-                // アナウンスを持たないパック: 空欄ではなく null と出して、押せなくする
+                // : null
                 addArrowButton(left + 4, top + 111, rowH, "<", "noop", 0);
                 addButton(left + 28, top + 111, 120, rowH, "アナウンス null", "noop", 0);
                 addArrowButton(left + 152, top + 111, rowH, ">", "noop", 0);
@@ -124,7 +123,7 @@ public class RtmTrainControlScreen extends Screen {
                 int value = train.getResourceState() == null ? 0
                         : train.getResourceState().getDataMap().getInt("Button" + i);
                 List<String> optionList = options.get(i);
-                // スライダー型: customButtons のエントリを ["slider:名前"] と書くと 0…
+                // : customButtons ["slider:name"] 0…
                 if (optionList.size() == 1 && optionList.get(0).startsWith("slider:")) {
                     String label = optionList.get(0).substring("slider:".length());
                     int shown = value <= 0 ? 100 : Math.min(100, value);
@@ -143,7 +142,7 @@ public class RtmTrainControlScreen extends Screen {
     }
 
     private String[] rollsignNames() {
-        // N2100 など rollsignNames を持たないパックでは null が返る。
+        // N2100 etc. rollsignNames null
         jp.ngt.rtm.modelpack.cfg.TrainConfig config = null;
         try {
             config = train == null ? null : train.getConfig();
@@ -203,13 +202,13 @@ public class RtmTrainControlScreen extends Screen {
         return train.getTrainStateData(TrainStateType.State_Pantograph.id) != 0 ? "パンタ 上" : "パンタ 下";
     }
 
-    /** このパックが持つアナウンスの数。0 ならアナウンス機能なし。 */
+    /** count 0 feature */
     private int announcementCount() {
         VehicleDefinition definition = VehicleRegistry.getById(train.getModelName());
         return definition == null ? 0 : definition.getAnnouncementSounds().size();
     }
 
-    /** 本家 sound_Announcement は [[表示名, 音声パス], ...] なので、指定… */
+    /** sound_Announcement [[display , path], ...] */
     private String announcementLabel(int announce) {
         VehicleDefinition definition = VehicleRegistry.getById(train.getModelName());
         List<String> names = definition != null ? definition.getAnnouncementNames() : List.of();
@@ -231,7 +230,7 @@ public class RtmTrainControlScreen extends Screen {
         return "方向幕 " + names[dest];
     }
 
-    // RTMU 追加: 種別幕 (typeSignNames)。
+    // RTMU add: (typeSignNames)
     private String[] typeSignNames() {
         VehicleDefinition def = VehicleRegistry.getById(train.getModelName());
         return def == null ? new String[0] : def.getTypeSignNames().toArray(new String[0]);
@@ -250,7 +249,7 @@ public class RtmTrainControlScreen extends Screen {
         if ("noop".equals(action)) {
             return;
         }
-        // カスタムボタンは描画がクライアント DataMap を読むためローカルにも反映
+        // rendering client DataMap reflect
         if ("cycle_custom_button".equals(action)) {
             int index = (value >>> 8) & 0xFF;
             int current = value & 0xFF;
@@ -268,13 +267,13 @@ public class RtmTrainControlScreen extends Screen {
             }
         }
         PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), action, value));
-        // スライダーはドラッグ中に毎回 applyValue が呼ばれる — 再構築すると ウィジェットが差…
+        // applyValue — …
         if (!"set_custom_button".equals(action)) {
             rebuildTabWidgets();
         }
     }
 
-    /** スライダー型カスタムボタン (0-100%)。 */
+    /** (0-100%) */
     private class CustomSliderButton extends net.minecraft.client.gui.components.AbstractSliderButton {
         private final String label;
         private final int index;
@@ -292,7 +291,7 @@ public class RtmTrainControlScreen extends Screen {
 
         @Override
         protected void applyValue() {
-            // 0 は「未設定=100%」の予約値なので最低 1
+            // 0 set=100% value 1
             int percent = Math.max(1, currentPercent());
             if (train.getResourceState() != null) {
                 train.getResourceState().getDataMap().setInt("Button" + this.index, percent, 0);
@@ -306,16 +305,16 @@ public class RtmTrainControlScreen extends Screen {
         }
     }
 
-    /** TrainState はサーバー→クライアント同期のため、少し遅れてラベルへ反映する */
+    /** TrainState server→clientsync for reflect */
     @Override
     public void tick() {
         super.tick();
-        // 列車が撤去/アンロードされた後に残った画面で NPE を起こさない。
+        // train / rear NPE
         if (this.train == null || this.train.isRemoved()) {
             this.onClose();
             return;
         }
-        // スライダードラッグ中に再構築するとドラッグ状態が失われる
+        // state
         if (this.isDragging()) {
             return;
         }
@@ -369,7 +368,7 @@ public class RtmTrainControlScreen extends Screen {
         if (selectedTab != ControlTab.FORMATION) {
             return;
         }
-        // 本家 GuiVehicleControlPanel の編成タブ移植: 連結中の各車両を tab_f…
+        // Legacy behavior.
         jp.ngt.rtm.entity.train.util.Formation formation = train.getFormation();
         int size = formation == null ? 0 : formation.size();
         if (size <= 0) {
@@ -387,11 +386,11 @@ public class RtmTrainControlScreen extends Screen {
             int x = left + 8 + (i % 5) * 32;
             int y = top + 25 + (i / 5) * 32;
             graphics.blit(TAB_FORMATION_TEXTURE, x, y, 192 + u * 32, v * 16, 32, 16, 256, 256);
-            // 自分が乗っている(=このメニューを開いた)車両に「ここにいる」マーカー。
+            // (= )vehicle
             if (entry.train == train) {
                 graphics.blit(TAB_FORMATION_TEXTURE, x + 12, y - 16, 180, 0, 10, 16, 256, 256);
             }
-            // 号車番号を中央に。
+            // number center
             String num = String.valueOf(entry.entryId + 1);
             graphics.drawString(font, num, x + 16 - font.width(num) / 2, y + 4, 0x000000, false);
         }
@@ -477,12 +476,12 @@ public class RtmTrainControlScreen extends Screen {
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
-    // タブのアイコン (左から順に並ぶ)。 触らない (入れ替えるとインベントリ内の全アイテムの見た目が…
+    // (left from ) ( inner item …
     private enum ControlTab {
         INVENTORY(TAB_INVENTORY_TEXTURE, new ItemStack(Blocks.CHEST)),
         SETTING(TAB_SETTING_TEXTURE, new ItemStack(RealTrainModUnofficialItems.CROWBAR_ITEM.get())),
         FUNCTION(TAB_SETTING_TEXTURE, new ItemStack(RealTrainModUnofficialItems.WRENCH_ITEM.get())),
-        // ★ドア(専用)タブは廃止。中身だった速度設定はパックの JSON (KaizPatchX Trai…
+        // ★ (dedicated) speedset JSON (KaizPatchX Trai…
         FORMATION(TAB_FORMATION_TEXTURE, new ItemStack(RealTrainModUnofficialItems.TRAIN_ITEM.get()));
 
         final ResourceLocation background;
@@ -507,7 +506,7 @@ public class RtmTrainControlScreen extends Screen {
         @Override
         protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             int doorState = train.getTrainStateData(TrainStateType.State_Door.id);
-            // 車両自身のドア byte は常に「その車両の物理左右」(Formation が entry.dir…
+            // vehicle byte vehicle leftright (Formation entry.dir…
             boolean dir = (train.getCabDirection() & 1) == 0;
             int bit = leftDoor ? (dir ? 1 : 2) : (dir ? 2 : 1);
             boolean opened = (doorState & bit) == bit;
@@ -518,7 +517,7 @@ public class RtmTrainControlScreen extends Screen {
         }
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

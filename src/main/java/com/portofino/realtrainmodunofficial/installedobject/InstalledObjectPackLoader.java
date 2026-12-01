@@ -94,7 +94,7 @@ public final class InstalledObjectPackLoader {
                     loadPack(input, path.getFileName().toString());
                 }
             }
-            // RTM-Official-Assets (コネクタ Input01/Output01 等の本家デフ…
+            // RTM-Official-Assets ( Input01/Output01 original …
             for (Path path : BundledPackStore.listBundledPacks("official")) {
                 try (InputStream input = Files.newInputStream(path)) {
                     loadPack(input, path.getFileName().toString());
@@ -126,7 +126,7 @@ public final class InstalledObjectPackLoader {
                         }
                     });
             }
-            // ★旗の既定 (Flag_*.json) は models/json ではなく textures/f…
+            // ★ (Flag_*.json) models/json textures/f…
             Path flagDir = modFile.findResource("assets", "minecraft", "textures", "flag");
             if (flagDir != null && Files.isDirectory(flagDir)) {
                 try (var stream = Files.list(flagDir)) {
@@ -143,7 +143,7 @@ public final class InstalledObjectPackLoader {
                 }
             }
 
-            // ★看板の既定 (SignBoard_*.json) は models/json ではなく text…
+            // ★ (SignBoard_*.json) models/json text…
             Path signboardDir = modFile.findResource("assets", "minecraft", "textures", "signboard");
             if (signboardDir != null && Files.isDirectory(signboardDir)) {
                 try (var stream = Files.list(signboardDir)) {
@@ -160,7 +160,7 @@ public final class InstalledObjectPackLoader {
                 }
             }
 
-            // 標識 (RRS) は JSON を持たず textures/rrs/*.png 自体が選択肢になる。
+            // (RRS) JSON textures/rrs/*.png
             Path rrsDir = modFile.findResource("assets", "minecraft", "textures", "rrs");
             if (rrsDir != null && Files.isDirectory(rrsDir)) {
                 try (var stream = Files.list(rrsDir)) {
@@ -217,7 +217,7 @@ public final class InstalledObjectPackLoader {
         if (!fileName.endsWith(".zip") && !fileName.endsWith(".jar")) {
             return false;
         }
-        // mods/ に置かれた自分自身の jar をパックとして読み直さない。
+        // mods/ jar
         return !BundledPackStore.isOwnModJar(path);
     }
 
@@ -250,7 +250,7 @@ public final class InstalledObjectPackLoader {
         loadPack(zipInput, packName, 0, java.nio.charset.StandardCharsets.UTF_8);
     }
 
-    /** エントリ名が Shift-JIS の zip (Windows 製の日本語名パック) は UTF-… */
+    /** Shift-JIS zip (Windows ) UTF-… */
     private static void loadPackFile(Path path, String packName) throws Exception {
         com.portofino.realtrainmodunofficial.util.PackZip.readWithFallback(
             () -> Files.newInputStream(path), packName,
@@ -310,7 +310,7 @@ public final class InstalledObjectPackLoader {
         }
     }
 
-    // ---- 標識 (本家 RRS) ---- 本家の標識だけは他の設置物と違って JSON を持たな…
+    // ---- (original RRS) ---- original JSON …
 
     private static boolean isRrsTexture(String path) {
         String lower = normalize(path).toLowerCase(Locale.ROOT);
@@ -324,20 +324,20 @@ public final class InstalledObjectPackLoader {
         if (index < 0) {
             return;
         }
-        // パックテクスチャの解決は "textures/..." からの相対パスで行う (MqoModelL…
+        // texture "textures/..." from path (MqoModelL…
         String texture = normalized.substring(index);
         String name = leaf(texture).replace(".png", "");
         String id = InstalledObjectCategory.RAILROAD_SIGN.name().toLowerCase(Locale.ROOT) + ":" + packName + ":" + name;
         OrderedPackTasks.publish(new InstalledObjectDefinition(
             id, name, packName, InstalledObjectCategory.RAILROAD_SIGN,
-            // モデルは無い。板とポールは BER が直接描く (本家 RenderRailroadSign と同…
+            // model BER directly (original RenderRailroadSign …
             "", "", texture, Map.of(),
             Vec3.ZERO, 1.0F, false,
             1.0F, 1.0F, 0.125F, texture, "", "",
             Map.of(), List.of(), Vec3.ZERO, 1, 0), LOADED::add);
     }
 
-    /** コネクタ定義がパックから読めなかった場合の保険: 本家デフォルト (Input01/Output0… */
+    /** from : originaldefault (Input01/Output0… */
     private static void ensureDefaultConnectors() {
         boolean hasInput = LOADED.stream().anyMatch(d -> d.getCategory() == InstalledObjectCategory.CONNECTOR_INPUT);
         boolean hasOutput = LOADED.stream().anyMatch(d -> d.getCategory() == InstalledObjectCategory.CONNECTOR_OUTPUT);
@@ -367,7 +367,7 @@ public final class InstalledObjectPackLoader {
         return def;
     }
 
-    /** 本家 FlagConfig の移植。既定値は FlagConfig.init と同じ (resol… */
+    /** FlagConfig value FlagConfig.init same (resol */
     private static void parseFlag(JsonObject obj, String packName, String file) {
         try {
             String texture = obj.get("texture").getAsString();
@@ -412,17 +412,17 @@ public final class InstalledObjectPackLoader {
             || file.startsWith("modelconnector_")
             || file.startsWith("modelwire_")
             || file.startsWith("modelcrossing_")
-            // 本家 ModelOrnament_ (蛍光灯/架線柱)。
+            // Legacy behavior.
             || file.startsWith("modelornament_")
             || file.startsWith("signboard_")
-            // 貨物 (コンテナ / 火砲)。設置物ではないが、走査はこのローダーに相乗りしている。
+            // ( / )
             || file.startsWith("modelcontainer_")
             || file.startsWith("modelfirearm_")
-            // 本家 ModelFlag_ / ModelMechanism_
+            // Legacy behavior.
             || file.startsWith("modelflag_")
             || file.startsWith("modelmechanism_")
             || file.startsWith("modelnpc_")
-            // 本家の既定旗 (textures/flag/Flag_*.json)。モデルでなくテクスチャ記述子。
+            // Legacy behavior.
             || file.startsWith("flag_")
         );
     }
@@ -448,12 +448,12 @@ public final class InstalledObjectPackLoader {
                 parseSignboard(obj, packName, file);
                 return;
             }
-            // 本家の旗記述子 (textures/flag/Flag_*.json)。
+            // Legacy behavior.
             if (lower.startsWith("flag_") && obj.has("texture") && !obj.has("model")) {
                 parseFlag(obj, packName, file);
                 return;
             }
-            // 貨物 (コンテナ / 火砲) は設置物ではないので専用の受け皿へ渡す。
+            // ( / ) dedicated pass
             if (com.portofino.realtrainmodunofficial.cargo.CargoPackLoader.tryParse(obj, lower, packName)) {
                 return;
             }
@@ -463,7 +463,7 @@ public final class InstalledObjectPackLoader {
 
             InstalledObjectCategory category = categoryFor(obj, lower);
             if (category == null) {
-                // 未対応の飾り(足場/階段/パイプ/植物)。登録しない。
+                // support ( / / / ) register
                 return;
             }
             JsonObject model = getObject(obj, "model");
@@ -483,7 +483,7 @@ public final class InstalledObjectPackLoader {
             );
             Vec3 offset = parseVec3(model, "offset", 1.0 / 16.0);
             float scale = parseFloat(model, "scale", 1.0F);
-            // 本家 ModelConfig.smoothing の既定値は false (JSON で明示された…
+            // Legacy behavior.
             boolean smoothing = getBoolean(obj, "smoothing", false);
             Map<String, String> textures = new HashMap<>(parseTextures(model));
             if (category == InstalledObjectCategory.SIGNAL) {
@@ -508,12 +508,12 @@ public final class InstalledObjectPackLoader {
                 1.0F,
                 0.125F,
                 "",
-                // 点灯用テクスチャ (本家 SignalConfig.lightTexture / TextureS…
+                // fortexture (original SignalConfig.lightTexture / TextureS…
                 (category == InstalledObjectCategory.SIGNAL || category == InstalledObjectCategory.LIGHT)
                     ? firstNonBlank(getString(obj, "lightTexture"), getString(obj, "emissiveTexture"))
                     : "",
                 runningSound,
-                // 照明(LIGHT)も信号と同じ "lights": ["S(1) P(部品名)"] 形式で発光パー…
+                // (LIGHT) signal same "lights": ["S(1) P( )"] emissive …
                 (category == InstalledObjectCategory.SIGNAL || category == InstalledObjectCategory.LIGHT)
                     ? parseSignalLights(obj) : Map.of(),
                 parseRenderObjects(model, modelPartsBody),
@@ -522,7 +522,7 @@ public final class InstalledObjectPackLoader {
                 1
             );
             if (category == InstalledObjectCategory.SIGNAL) {
-                // 本家 SignalConfig.modelPartsFixture / rotateBody。
+                // Legacy behavior.
                 JsonObject modelPartsFixture = getObject(obj, "modelPartsFixture");
                 def.setSignalParts(
                     parseRenderObjects(modelPartsFixture),
@@ -530,28 +530,28 @@ public final class InstalledObjectPackLoader {
                     getBoolean(obj, "rotateBody", false));
             }
             if (category == InstalledObjectCategory.WIRE) {
-                // ワイヤーは sectionLength(モデル1個分の長さ)と deflectionCoeffic…
+                // sectionLength(model1 length) deflectionCoeffic…
                 float sectionLength = parseFloat(obj, "sectionLength", 0.5F);
                 float deflection = parseFloat(obj, "deflectionCoefficient", 0.0F);
                 float lengthCoef = parseFloat(obj, "lengthCoefficient", 0.0F);
                 def.setWireParams(sectionLength, deflection, lengthCoef);
             }
-            // 本家 KaizPatchX の customIconTexture。
+            // Legacy behavior.
             def.setCustomIconTexture(firstNonBlank(getString(obj, "customIconTexture"),
                 model == null ? null : getString(model, "customIconTexture")));
             def.setWireAttachPos(parseVec3(obj, "wirePos", 1.0));
-            // 本家 connectorType ("Relay"/"Input"/"Output")。
+            // Legacy behavior.
             def.setSubType(firstNonBlank(getString(obj, "connectorType"), getString(obj, "ConnectorType")));
-            // 本家 MachineConfig.rotateByMetadata。
+            // Legacy behavior.
             boolean rotByMeta = getBoolean(obj, "rotateByMetadata", false)
                 || (model != null && getBoolean(model, "rotateByMetadata", false));
             def.setRotateByMetadata(rotByMeta);
-            // 本家 MachineConfig.followRailAngle (ATC/列車検知器/車止め)。
+            // Legacy behavior.
             def.setFollowRailAngle(getBoolean(obj, "followRailAngle", false)
                 || (model != null && getBoolean(model, "followRailAngle", false)));
-            // 本家 ModelConfig.serverScriptPath。
+            // Legacy behavior.
             def.setServerScriptPath(getString(obj, "serverScriptPath"));
-            // 本家 ModelConfig.defaultValues: DataMap の既定値 (スクリプト…
+            // Legacy behavior.
             if (obj.has("defaultValues") && obj.get("defaultValues").isJsonArray()) {
                 for (JsonElement dve : obj.getAsJsonArray("defaultValues")) {
                     if (!dve.isJsonObject()) {
@@ -573,7 +573,7 @@ public final class InstalledObjectPackLoader {
                         getString(dv, "value"), dvValues));
                 }
             }
-            // 本家 ModelConfig.customForm: 機械右クリックの DataMap 編集フォー…
+            // Legacy behavior.
             if (obj.has("customForm") && obj.get("customForm").isJsonObject()) {
                 JsonObject form = obj.getAsJsonObject("customForm");
                 java.util.List<InstalledObjectDefinition.FormField> fields = new java.util.ArrayList<>();
@@ -595,9 +595,9 @@ public final class InstalledObjectPackLoader {
                 }
                 def.setCustomForm(new InstalledObjectDefinition.CustomForm(getString(form, "title"), fields));
             }
-            // 本家 ModelConfig.doCulling (既定 false = 両面描画)。
+            // Legacy behavior.
             def.setDoCulling(getBoolean(obj, "doCulling", false));
-            // 本家 OrnamentConfig.conveyorSpeed (足場/エスカレーターが乗った物を…
+            // Legacy behavior.
             def.setConveyorSpeed(getFloat(obj, "conveyorSpeed", 0.0F));
             OrderedPackTasks.publish(def, LOADED::add);
         } catch (Exception e) {
@@ -613,7 +613,7 @@ public final class InstalledObjectPackLoader {
         String name = file.replace(".json", "");
         String id = InstalledObjectCategory.SIGNBOARD.name().toLowerCase(Locale.ROOT) + ":" + packName + ":" + name;
         int frame = (int) getDouble(obj, "frame", 1.0);
-        // 本家 SignboardConfig.backTexture は初期化子が無く init でも補正…
+        // Legacy behavior.
         int backTexture = (int) getDouble(obj, "backTexture", 0.0);
         InstalledObjectDefinition def = new InstalledObjectDefinition(
             id,
@@ -638,7 +638,7 @@ public final class InstalledObjectPackLoader {
             frame,
             backTexture
         );
-        // 本家 SignboardConfig: アニメ周期 / 板の側面色 / 発光量。
+        // Legacy behavior.
         def.setSignboardParams(
             (int) getDouble(obj, "animationCycle", 1.0),
             (int) getDouble(obj, "color", 0.0),
@@ -662,7 +662,7 @@ public final class InstalledObjectPackLoader {
         return "textures/signboard/" + normalized + ".png";
     }
 
-    /** JSON から設置物カテゴリを決める。 */
+    /** JSON from category */
     private static InstalledObjectCategory categoryFor(JsonObject obj, String lowerFile) {
         String machineType = firstNonBlank(getString(obj, "machineType"), getString(obj, "MachineType")).toLowerCase(Locale.ROOT);
         String ornamentType = firstNonBlank(getString(obj, "ornamentType"), getString(obj, "OrnamentType")).toLowerCase(Locale.ROOT);
@@ -673,9 +673,9 @@ public final class InstalledObjectPackLoader {
             getObject(obj, "model") == null ? null : getString(getObject(obj, "model"), "sound_Running"),
             getObject(obj, "model") == null ? null : getString(getObject(obj, "model"), "soundRunning")
         ).toLowerCase(Locale.ROOT);
-        // モデル/レンダラのパスも分類材料に含める。
+        // model/ path
         JsonObject modelObjForCat = getObject(obj, "model");
-        // getString はキーが無いと null を返すので null 安全に(以前は null.to…
+        // getString key null return null safe ( front null.to…
         String rendererPathRaw = modelObjForCat == null ? null : getString(modelObjForCat, "rendererPath");
         String modelFileRaw = modelObjForCat == null ? null : getString(modelObjForCat, "modelFile");
         String rendererPath = rendererPathRaw == null ? "" : rendererPathRaw.toLowerCase(Locale.ROOT);
@@ -694,10 +694,10 @@ public final class InstalledObjectPackLoader {
         boolean looksLikeSpeaker = lowerFile.contains("speaker")
             || name.contains("speaker")
             || machineType.contains("speaker");
-        // 分類対象文字列(ファイル名+name+machineType+modelFile+ornament…
+        // string(file +name+machineType+modelFile+ornament…
         String hay = lowerFile + " " + name + " " + machineType + " " + modelFile + " " + ornamentType;
 
-        // 明示プレフィックスを最優先。 本家 ModelConnector_*.json の connect…
+        // Legacy behavior.
         String connectorType = firstNonBlank(getString(obj, "connectorType"), getString(obj, "ConnectorType"));
         if (connectorType != null && !connectorType.isBlank()) {
             if (connectorType.equalsIgnoreCase("Input")) {
@@ -713,20 +713,20 @@ public final class InstalledObjectPackLoader {
         if (lowerFile.startsWith("modelwire_")) {
             return InstalledObjectCategory.WIRE;
         }
-        // 本家 ModelOrnament_*.json は ornamentType (Lamp/Pole…
+        // Legacy behavior.
         if (lowerFile.startsWith("modelornament_")) {
-            // ★判定は lowerFile ではなく hay (modelFile/ornamentType を…
+            // ★check lowerFile hay (modelFile/ornamentType …
             if (ornamentType.equals("lamp") || containsAny(hay, "fluorescent", "蛍光灯")) {
                 return InstalledObjectCategory.FLUORESCENT;
             }
             if (ornamentType.equals("pole") || containsAny(hay, "pole", "架線柱")) {
                 return InstalledObjectCategory.OVERHEAD_LINE_POLE;
             }
-            // 本家 ModelOrnament_Pipe01 / Pipe01_Connectable (orn…
+            // Legacy behavior.
             if (ornamentType.equals("pipe") || containsAny(hay, "pipe", "パイプ")) {
                 return InstalledObjectCategory.PIPE;
             }
-            // 本家 ornamentType の残り。以前は null で捨てていたので、同梱パックの Plan…
+            // Legacy behavior.
             if (ornamentType.equals("plant") || containsAny(hay, "plant", "植物")) {
                 return InstalledObjectCategory.PLANT;
             }
@@ -745,13 +745,13 @@ public final class InstalledObjectPackLoader {
         if (lowerFile.startsWith("modelmechanism_")) {
             return InstalledObjectCategory.MECHANISM;
         }
-        // 踏切は改札より先に判定する(CrossingGate を "gate" で改札に誤分類しないため)。
+        // crossing check (CrossingGate "gate" )
         if (lowerFile.startsWith("modelcrossing_") || looksLikeCrossing
                 || machineType.equals("gate")
                 || containsAny(hay, "crossing", "fumikiri", "踏切", "toryanse")) {
             return InstalledObjectCategory.CROSSING;
         }
-        // 改札(Turnstile / TicketGate / 改札)。"gate" 単独では拾わない。
+        // (Turnstile / TicketGate / ) "gate"
         if (containsAny(hay, "turnstile", "ticketgate", "ticket_gate", "ticketmachine",
                 "kaisatsu", "改札", "automaticgate", "iccard")) {
             return InstalledObjectCategory.TICKET_GATE;
@@ -759,15 +759,15 @@ public final class InstalledObjectPackLoader {
         if (looksLikeSpeaker || containsAny(hay, "speaker", "スピーカ")) {
             return InstalledObjectCategory.SPEAKER;
         }
-        // 本家 ModelMachine_BumpingPost_Type2.json: machineTy…
+        // Legacy behavior.
         if (machineType.equals("bumpingpost") || containsAny(hay, "bumpingpost", "bumping_post", "車止め")) {
             return InstalledObjectCategory.BUMPING_POST;
         }
-        // 本家 ModelMachine_Point01M/A.json: machineType="Poi…
+        // Legacy behavior.
         if (machineType.equals("point") || lowerFile.startsWith("modelmachine_point") || hay.contains("転轍")) {
             return InstalledObjectCategory.POINT;
         }
-        // 本家 ModelMachine_Vendor01/02.json: machineType="Ve…
+        // Legacy behavior.
         if (machineType.equals("vendor") || containsAny(hay, "ticketvendor", "ticket_vendor", "券売")) {
             return InstalledObjectCategory.TICKET_VENDOR;
         }
@@ -778,27 +778,27 @@ public final class InstalledObjectPackLoader {
         if (containsAny(hay, "signboard", "sign_board", "billboard", "看板")) {
             return InstalledObjectCategory.SIGNBOARD;
         }
-        // 本家 ATC 地上子: ModelMachine_ATC_01/02.json の machine…
+        // Legacy behavior.
         if (machineType.equals("antenna_send") || lowerFile.startsWith("modelmachine_atc")
                 || containsAny(hay, "antenna_send", "地上子")) {
             return InstalledObjectCategory.ATC;
         }
-        // 本家 列車検知器: ModelMachine_TrainDetector_01.json の ma…
+        // Legacy behavior.
         if (containsAny(hay, "antenna_receive", "traindetector", "train_detector", "列車検知", "電車検知")) {
             return InstalledObjectCategory.TRAIN_DETECTOR;
         }
-        // 照明系(明確なキーワードを持つものだけ)。これで照明カテゴリが何でも箱にならない。
+        // ( key ) category
         if (containsAny(hay, "light", "lamp", "lantern", "照明", "ライト", "beacon")) {
             return InstalledObjectCategory.LIGHT;
         }
-        // ★安全網: 別名 JSON (ModelOrnament_ で始まらない) でも、中身 (mode…
+        // ★safe : JSON (ModelOrnament_ ) (mode…
         if (containsAny(hay, "scaffold", "足場")) {
             return InstalledObjectCategory.SCAFFOLD;
         }
         if (containsAny(hay, "stair", "階段")) {
             return InstalledObjectCategory.STAIR;
         }
-        // それ以外の汎用 ModelMachine_(鳥居/モニタ/自販機等)は照明に置く(従来の落とし先)。
+        // otherwise for ModelMachine_( / / ) ( )
         if (lowerFile.startsWith("modelmachine_")) {
             return InstalledObjectCategory.LIGHT;
         }

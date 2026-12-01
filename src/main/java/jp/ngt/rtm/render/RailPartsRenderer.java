@@ -4,7 +4,7 @@ import jp.ngt.ngtlib.io.ScriptUtil;
 import jp.ngt.rtm.rail.TileEntityLargeRailCore;
 import jp.ngt.rtm.rail.TileEntityLargeRailSwitchCore;
 
-/** 本家 jp.ngt.rtm.render.RailPartsRenderer の移植。 */
+/** jp.ngt.rtm.render.RailPartsRenderer */
 public class RailPartsRenderer extends PartsRenderer {
     public RailPartsRenderer() { this(new String[0]); }
     public RailPartsRenderer(String... args) {
@@ -49,13 +49,13 @@ public class RailPartsRenderer extends PartsRenderer {
         return getRailBrightness(level, new net.minecraft.core.BlockPos(x, y, z), positions);
     }
 
-    /** 現在描画中のレール index (0=メイン, 1..=subRails)。 */
+    /** currentrendering rail index (0= , 1..=subRails) */
     public int currentRailIndex;
 
-    /** 分岐コア用: renderStaticParts が描画する RailMap の差し替え。 */
+    /** for: renderStaticParts rendering RailMap */
     public jp.ngt.rtm.rail.util.RailMap renderMapOverride;
 
-    /** 本家: モデルの全グループ名 (renderKey 計算やスクリプトが使う)。 */
+    /** model group (renderKey calculate script ) */
     public String[] getAllObjNames() {
         ModelObject mo = this.getModelObject();
         if (mo == null || mo.model == null) {
@@ -66,7 +66,7 @@ public class RailPartsRenderer extends PartsRenderer {
                 .toArray(String[]::new);
     }
 
-    /** 本家: レール描画原点 (先頭 RailPosition のブロック端数)。 */
+    /** railrendering ( RailPosition block count) */
     public double[] getRailRenderOrigin(Object tileObj) {
         if (!(tileObj instanceof jp.ngt.rtm.rail.TileEntityLargeRailCore core)) {
             return new double[]{0.0D, 0.0D, 0.0D};
@@ -99,7 +99,7 @@ public class RailPartsRenderer extends PartsRenderer {
         }
     }
 
-    /** 通常パイプラインの各オブジェクトを描画するかどうか (端のトリミング等)。 */
+    /** object rendering ( ) */
     public boolean shouldRenderObject(TileEntityLargeRailCore tile, String objName, double len, double pos) {
         if (this.script == null) {
             return true;
@@ -111,11 +111,11 @@ public class RailPartsRenderer extends PartsRenderer {
         return true;
     }
 
-    /** 描画対象モデルのオブジェクト名一覧 (renderStaticParts 用)。 */
+    /** rendering model object list (renderStaticParts for) */
     public java.util.Set<String> modelGroupNames = java.util.Set.of();
 
-    /** 本家のデフォルトレール描画。 renderer.renderStaticParts(tileEnt… */
-    /** 本家 renderRailMapStatic の忠実移植 (GLRecorder 記録)。 */
+    /** defaultrailrendering renderer.renderStaticParts(tileEnt */
+    /** renderRailMapStatic (GLRecorder ) */
     public void renderRailMapStatic(Object tileObj, Object railMapObj, int max, int startIndex, int endIndex, Parts... pArray) {
         if (!(tileObj instanceof jp.ngt.rtm.rail.TileEntityLargeRailSwitchCore tileEntity)
                 || !(railMapObj instanceof jp.ngt.rtm.rail.util.RailMap rm)) {
@@ -127,11 +127,11 @@ public class RailPartsRenderer extends PartsRenderer {
         }
         double[] origPos = rm.getRailPos(max, 0);
         double origHeight = rm.getRailHeight(max, 0);
-        // 本家 KaizPatchX RailPartsRenderer.renderRailMapStatic: origin は
-        // 「core ブロック + railPositions[0] の実位置 (posX - blockX)」。
-        // SRB3 の freePos RP や rp[0]≠コア始点マーカーの分岐・クロッシングでも正しく描ける。
-        // 描画姿勢は blockPos 基準 (BlockEntityRenderer の pose)。点はワールド座標なので
-        // 「ワールド点 - blockPos」で相対化する (本家は +origin を後から掛ける分だけ異なる)。
+        // Legacy behavior.
+        // core block + railPositions[0] position (posX - blockX)
+        // SRB3 freePos RP rp[0]≠
+        // rendering blockPos (BlockEntityRenderer pose) worldcoordinates
+        // world - blockPos (original +origin rear from different)
         float moveX = (float) (origPos[1] - tileEntity.getBlockPos().getX());
         float moveZ = (float) (origPos[0] - tileEntity.getBlockPos().getZ());
 
@@ -156,7 +156,7 @@ public class RailPartsRenderer extends PartsRenderer {
         }
     }
 
-    /** レール 1 区間の明るさ。レール面のすぐ上で拾う。 */
+    /** rail 1 brightness rail up */
     private static int sampleBrightness(TileEntityLargeRailCore tile, double wx, double wy, double wz) {
         net.minecraft.world.level.Level level = tile.getLevel();
         if (level == null) {
@@ -173,7 +173,7 @@ public class RailPartsRenderer extends PartsRenderer {
         return light;
     }
 
-    /** 本家 RailPartsRendererBase.createRailPos の忠実移植。 */
+    /** RailPartsRendererBase.createRailPos */
     public static float[][] createRailPos(TileEntityLargeRailCore tile) {
         jp.ngt.rtm.rail.util.RailMap[] rms = tile.getAllRailMaps();
         if (rms == null || rms.length == 0) {
@@ -188,7 +188,7 @@ public class RailPartsRenderer extends PartsRenderer {
             if(max<1) continue;
             double[] stPoint = rm.getRailPos(max, 0);
             double startH = rm.getStartRP().posY;
-            // 描画姿勢は blockPos 基準。
+            // rendering blockPos
             float moveX = (float) (stPoint[1] - tile.getBlockPos().getX());
             float moveZ = (float) (stPoint[0] - tile.getBlockPos().getZ());
             for (int i = 0; i <= LegacyRailSampling.lastIndex(max,tile.getRailRenderEndOffset()); ++i) {
@@ -205,7 +205,7 @@ public class RailPartsRenderer extends PartsRenderer {
         return list.isEmpty() ? null : list.toArray(new float[0][]);
     }
 
-    /** 本家 getRailBrightness の忠実移植。各点の位置で明るさを拾う。 */
+    /** getRailBrightness position brightness */
     public static int[] getRailBrightness(net.minecraft.world.level.Level level,
                                           net.minecraft.core.BlockPos origin, float[][] rp) {
         int[] out = new int[rp.length];
@@ -221,7 +221,7 @@ public class RailPartsRenderer extends PartsRenderer {
         return out;
     }
 
-    /** 本家 getBrightness: 0 なら 1 段上へ逃がす。 */
+    /** getBrightness: 0 1 up */
     private static int brightnessAt(net.minecraft.world.level.Level level, int x, int y, int z) {
         net.minecraft.core.BlockPos p = new net.minecraft.core.BlockPos(x, y, z);
         int b = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, p);
@@ -231,7 +231,7 @@ public class RailPartsRenderer extends PartsRenderer {
         return b;
     }
 
-    /** 本家 KaizPatchX createStaticRenderKey の忠実移植。 */
+    /** KaizPatchX createStaticRenderKey */
     public static int createStaticRenderKey(float[][] fa, int[] brightness, int modelKey) {
         int key = 31 * java.util.Arrays.deepHashCode(fa) + java.util.Arrays.hashCode(brightness);
         return 31 * key + modelKey;
@@ -245,7 +245,7 @@ public class RailPartsRenderer extends PartsRenderer {
         if (rec == null) {
             return;
         }
-        // ★本家 createRailPos と同じく全 RailMap を 1 回の呼び出しで回す。
+        // ★original createRailPos same RailMap 1 call
         jp.ngt.rtm.rail.util.RailMap[] maps;
         if (this.renderMapOverride != null) {
             maps = new jp.ngt.rtm.rail.util.RailMap[]{this.renderMapOverride};
@@ -290,12 +290,12 @@ public class RailPartsRenderer extends PartsRenderer {
             float pitch = map.getRailPitch(max, i);
             float roll = map.getRailRoll(max, i);
 
-            // 描画姿勢は blockPos 基準。 x/y/z はスクリプト渡しのオフセット。
+            // rendering blockPos x/y/z script set
             float relX = (float) (x + p1[1] - origin.getX());
             float relY = (float) (y + h - origin.getY() - 0.0625D);
             float relZ = (float) (z + p1[0] - origin.getZ());
 
-            // 本家 renderRailMapStatic と同じく、明るさは区間ごとにサンプリングする。
+            // Legacy behavior.
             rec.brightness(sampleBrightness(tile, origin.getX() + relX, origin.getY() + relY, origin.getZ() + relZ));
             rec.push();
             rec.translate(relX, relY, relZ);

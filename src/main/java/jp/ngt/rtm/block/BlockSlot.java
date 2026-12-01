@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.MapColor;
 import org.jetbrains.annotations.Nullable;
 
-/** スロット (吸込口)。本家 jp.ngt.rtm.block.BlockSlot の移植。 */
+/** ( ) jp.ngt.rtm.block.BlockSlot */
 public class BlockSlot extends Block implements EntityBlock {
     public static final MapCodec<BlockSlot> CODEC = simpleCodec(p -> new BlockSlot());
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
@@ -44,7 +44,7 @@ public class BlockSlot extends Block implements EntityBlock {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        // 本家 getStateForPlacement: クリックした面の反対を向く
+        // Legacy behavior.
         return this.defaultBlockState().setValue(FACING, context.getClickedFace().getOpposite());
     }
 
@@ -68,7 +68,7 @@ public class BlockSlot extends Block implements EntityBlock {
         };
     }
 
-    /** 本家 inhaleLiquid: 向いている先の液体を吸い、反対側へ移す。 */
+    /** inhaleLiquid: */
     public void inhaleLiquid(Level level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof BlockSlot)) {

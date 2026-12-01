@@ -23,12 +23,12 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** 設置済みミニチュア (neo mcte)。本家 MCTE BlockMiniature 相当。 */
+/** (neo mcte) MCTE BlockMiniature */
 public class MiniatureBlock extends BaseEntityBlock {
 
     public static final MapCodec<MiniatureBlock> CODEC = simpleCodec(p -> new MiniatureBlock());
 
-    /** 当たり判定は 1 ブロック丸ごとではなく中央の小さな箱。模型の周りを歩けるようにする。 */
+    /** check 1 block center */
     private static final VoxelShape SHAPE = Shapes.box(0.25D, 0.0D, 0.25D, 0.75D, 0.5D, 0.75D);
 
     public MiniatureBlock() {
@@ -53,7 +53,7 @@ public class MiniatureBlock extends BaseEntityBlock {
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        // 中身はブロックエンティティレンダラが描く。ブロック本体は描かない。
+        // blockentity block
         return RenderShape.INVISIBLE;
     }
 
@@ -75,7 +75,7 @@ public class MiniatureBlock extends BaseEntityBlock {
         return 0;
     }
 
-    /** 壊したら中身ごとアイテムに戻す。 これが無いと設置した瞬間に中身が失われる。 */
+    /** item return */
     @Override
     public ItemStack getCloneItemStack(net.minecraft.world.level.LevelReader level, BlockPos pos, BlockState state) {
         return createItem(level.getBlockEntity(pos));

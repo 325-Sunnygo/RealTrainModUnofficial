@@ -13,7 +13,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** 本家 BlockMachineBase の DataForm GUI (customForm) の… */
+/** BlockMachineBase DataForm GUI (customForm) */
 public class MachineConfigScreen extends Screen {
 
     private final BlockPos pos;

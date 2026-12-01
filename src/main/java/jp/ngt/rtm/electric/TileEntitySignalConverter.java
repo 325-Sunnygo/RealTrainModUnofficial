@@ -13,19 +13,18 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 信号変換機。本家 jp.ngt.rtm.electric.TileEntitySignalConv… */
 public class TileEntitySignalConverter extends BlockEntity implements IProvideElectricity {
 
-    /** 本家 comparator。RSOut の比較演算子。 */
+    /** comparator RSOut */
     private ComparatorType comparator = ComparatorType.EQUAL;
-    /** 本家 signalOnTrue: RS_ON のとき流す値 / RSOut の閾値 / 無線のチャ… */
+    /** signalOnTrue: RS_ON value / RSOut value / */
     private int signalOnTrue;
-    /** 本家 signalOnFalse: RS_OFF のとき流す値 / 無線のチャンク読み込み範囲。 */
+    /** signalOnFalse: RS_OFF value / chunkloadrange */
     private int signalOnFalse;
-    /** 本家 signal: 変換器が今持っている値 (RSOut では比較結果の 0/1)。 */
+    /** signal: convert value (RSOut result 0/1) */
     private int signal;
 
-    /** RSIn がレッドストーンの変化を拾うための前回値。 */
+    /** RSIn previousvalue */
     private int prevInputSignal = Integer.MIN_VALUE;
 
     public TileEntitySignalConverter(BlockPos pos, BlockState state) {
@@ -37,12 +36,12 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
         return SignalConverterType.getType(this.getBlockState().getValue(BlockSignalConverter.TYPE));
     }
 
-    // ───── 本家 readFromNBT / writeToNBT ─────
+    // ───── original readFromNBT / writeToNBT ─────
 
     @Override
     protected void loadAdditional(CompoundTag nbt, HolderLookup.Provider provider) {
         super.loadAdditional(nbt, provider);
-        // 本家のキー。旧 RTMU のキーも読めるようにしておく (既存ワールド互換)
+        // Legacy behavior.
         int index = nbt.contains("comparatorIndex") ? nbt.getInt("comparatorIndex") : nbt.getInt("comparator");
         int i0 = nbt.contains("signal_0") ? nbt.getInt("signal_0")
             : (nbt.contains("signalOnTrue") ? nbt.getInt("signalOnTrue") : 15);
@@ -60,7 +59,6 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
         nbt.putInt("signal_1", this.signalOnFalse);
     }
 
-    /** ★本家 markDirty は sendPacket() でクライアントへも配る。 */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider provider) {
         return this.saveWithoutMetadata(provider);
@@ -71,18 +69,18 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    // ───── 本家 getComparator / getSignalLevel / setSign…
+    // ───── original getComparator / getSignalLevel / setSign…
 
     public ComparatorType getComparator() {
         return this.comparator;
     }
 
-    /** 本家 getSignalLevel: {RS_ON のとき, RS_OFF のとき}。 */
+    /** getSignalLevel: {RS_ON , RS_OFF } */
     public int[] getSignalLevel() {
         return new int[]{this.signalOnTrue, this.signalOnFalse};
     }
 
-    /** 本家 setSignalProp。 */
+    /** setSignalProp */
     public void setSignalProp(int par1, int par2, ComparatorType par3) {
         this.signalOnTrue = par1;
         this.signalOnFalse = par2;
@@ -92,33 +90,33 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
             if (this.getConverterType() == SignalConverterType.Wireless) {
                 this.registerWireless();   // 本家 updateAntennaList (チャンネル変更で入り直す)
             }
-            // 本家 markDirty → sendPacket 相当 (クライアントへ同期)
+            // Legacy behavior.
             this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
-            // 設定が変わったら今の値で流し直す (本家はプル型なので次の読み取りで反映される)
+            // set value (original read reflect )
             this.prevInputSignal = Integer.MIN_VALUE;
         }
     }
 
-    /** GUI パケット用 (比較演算子は id)。 */
+    /** GUI packet for ( id) */
     public void setSignalProp(int onTrue, int onFalse, int comparatorId) {
         this.setSignalProp(onTrue, onFalse, ComparatorType.getType(comparatorId));
     }
 
-    // ───── 本家 getElectricity / setElectricity (種類ごと) ─…
+    // ───── original getElectricity / setElectricity (type ) ─…
 
-    /** 本家 各 TileEntitySC_*.getElectricity。 */
+    /** TileEntitySC_*.getElectricity */
     @Override
     public int getElectricity() {
         return switch (this.getConverterType()) {
-            // 本家 TileEntitySC_RSIn: どこかの面がレッドストーンで押されていれば signa…
+            // Legacy behavior.
             case RSIn -> this.isPoweredBySide() ? this.signalOnTrue : this.signalOnFalse;
-            // 本家 TileEntitySC_RSOut: 配線へは何も出さない
+            // Legacy behavior.
             case RSOut -> 0;
             default -> this.signal;
         };
     }
 
-    /** 本家 TileEntitySC_RSIn.getElectricity の world.isSid… */
+    /** TileEntitySC_RSIn.getElectricity world.isSid */
     private boolean isPoweredBySide() {
         if (this.level == null) {
             return false;
@@ -131,15 +129,15 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
         return false;
     }
 
-    /** 本家 各 TileEntitySC_*.setElectricity。 */
+    /** TileEntitySC_*.setElectricity */
     @Override
     public void setElectricity(int x, int y, int z, int level) {
         switch (this.getConverterType()) {
             case RSIn -> {
-                // 本家 TileEntitySC_RSIn.setElectricity は空 (入力専用)
+                // Legacy behavior.
             }
             case RSOut -> {
-                // 本家 TileEntitySC_RSOut: 閾値 (signalOnTrue) と比べて 0/1
+                // Legacy behavior.
                 int i0 = switch (this.comparator) {
                     case EQUAL -> level == this.signalOnTrue ? 1 : 0;
                     case GREATER_EQUAL -> level >= this.signalOnTrue ? 1 : 0;
@@ -151,17 +149,17 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
                 if (i0 != this.signal) {
                     this.signal = i0;
                     if (this.level != null && !this.level.isClientSide()) {
-                        // 本家 world.notifyNeighborsOfStateChange
+                        // Legacy behavior.
                         this.level.updateNeighborsAt(this.worldPosition, this.getBlockState().getBlock());
                     }
                 }
             }
-            // 本家 TileEntitySC_Increment: 0 より大きければ +1、0 なら 0 (上…
+            // Legacy behavior.
             case Increment -> this.signal = level > 0 ? level + 1 : 0;
-            // 本家 TileEntitySC_Decrement: 1 より大きければ -1、それ以外はそのまま…
+            // Legacy behavior.
             case Decrement -> this.signal = level > 1 ? level - 1 : level;
             case Wireless -> {
-                // 本家 TileEntitySC_Wireless.setElectricity: 同じチャンネルの…
+                // Legacy behavior.
                 this.signal = level;
                 if (this.level != null && !this.level.isClientSide()) {
                     broadcastWireless(this, level);
@@ -170,13 +168,12 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
         }
     }
 
-    /** 本家 getRSOutput: この変換器がレッドストーンへ出す強さ。 */
+    /** getRSOutput: convert */
     public int getRSOutput() {
-        // 本家: RSOut 以外は 0
+        // Legacy behavior.
         return this.getConverterType() == SignalConverterType.RSOut && this.signal == 1 ? 15 : 0;
     }
 
-    /** RSIn の監視。 ★本家はプル型なので tick を持たないが、RTMU の配線はプッシュ型なの… */
     public static void tick(Level level, BlockPos pos, BlockState state, TileEntitySignalConverter be) {
         if (level.isClientSide()) {
             return;
@@ -191,20 +188,20 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
         }
     }
 
-    // ───── 本家 TileEntitySC_Wireless ─────
+    // ───── original TileEntitySC_Wireless ─────
 
-    /** 本家 ADAPTER_MAP。key は 次元 + チャンネル。 */
+    /** ADAPTER_MAP key + */
     private static final Map<String, Set<TileEntitySignalConverter>> WIRELESS_MAP = new ConcurrentHashMap<>();
-    /** RTMU はプッシュ型なので、配り直しが無限に回らないようにする。 */
+    /** RTMU */
     private static boolean broadcasting;
     private String wirelessKey;
 
-    /** 本家 getChannel: チャンネルは signalOnTrue (GUI の上段)。 */
+    /** getChannel: signalOnTrue (GUI up ) */
     public int getChannel() {
         return this.signalOnTrue;
     }
 
-    /** 本家 getChunkLoadRange: signalOnFalse (GUI の下段)。 */
+    /** getChunkLoadRange: signalOnFalse (GUI down ) */
     public int getChunkLoadRange() {
         return this.signalOnFalse;
     }
@@ -245,7 +242,7 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
         }
     }
 
-    /** 本家 setElectricity → 各機の setWirelessSignal。 */
+    /** setElectricity → setWirelessSignal */
     private static void broadcastWireless(TileEntitySignalConverter sender, int level) {
         if (broadcasting) {
             return;
@@ -268,7 +265,7 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
         }
     }
 
-    // ★onLoad は NeoForge 拡張でバニラ (Fabric) に無い。
+    // ★onLoad NeoForge (Fabric)
     @Override
     public void clearRemoved() {
         super.clearRemoved();
@@ -284,7 +281,7 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
         this.unregisterWireless();
     }
 
-    /** 本家 TileEntitySignalConverter.ComparatorType。 */
+    /** TileEntitySignalConverter.ComparatorType */
     public enum ComparatorType {
         EQUAL(0, "=="),
         GREATER_THAN(1, ">"),

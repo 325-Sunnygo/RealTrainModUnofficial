@@ -5,7 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 
-/** 1台車のレール追従状態。 補間によってなめらかな座標・角度を計算する。 */
+/** 1bogie rail state coordinates angle calculate */
 public final class BogieTracker {
 
     public static final int SPLIT_PER_METER = 32;
@@ -14,33 +14,33 @@ public final class BogieTracker {
     private static final float MAX_ENDPOINT_YAW_DIFF = 35.0F;
     private static final int MAX_WALK_GUARDS = 24;
 
-    // --- 台車状態（公開: TrainEntity の連結コードが直接アクセスする） ---
+    // --- bogiestate : TrainEntity coupling directly ---
     public jp.ngt.rtm.rail.TileEntityLargeRailCore core;
     public RailMap map;
     public int split;
-    /** 小数インデックス [0, split]。補間に使用。 */
+    /** countindex [0, split] use */
     public double index;
-    /** +1: index増加が列車前進方向、-1: index減少が列車前進方向。 */
+    /** +1: index trainforwarddirection -1: index trainforwarddirection */
     public int direction = 1;
     public double worldX, worldY, worldZ;
-    /** Minecraft yaw 規約（東=-90°）。 */
+    /** Minecraft yaw =-90° */
     public float yaw;
     public float pitch;
     public float roll;
 
-    /** レール上に有効な位置を持つか。 */
+    /** railup enabled position */
     public boolean isValid() {
         return map != null && split > 0;
     }
 
-    /** 前台車を meters メートル前進させる。 レール区間の端に達したら隣接区間へ乗り換える。 */
+    /** frontbogie meters forward rail */
     public void advance(double meters, Level level) {
         if (!isValid()) return;
         walkInPlace(meters, level);
         sampleState();
     }
 
-    /** source 台車の位置から offset メートルだけレールを遡って自身を配置する。 */
+    /** source bogie position from offset rail */
     public void walkFrom(BogieTracker source, double offset, Level level) {
         if (!source.isValid()) return;
         this.core = source.core;
@@ -53,7 +53,7 @@ public final class BogieTracker {
         alignYawTo(source.yaw);
     }
 
-    /** 指定ワールド座標の近傍レールを探して位置を初期化する。 */
+    /** worldcoordinates rail position initialize */
     public boolean initAt(double x, double y, double z, float initYaw, Level level) {
         jp.ngt.rtm.rail.TileEntityLargeRailCore c = findCore(level, x, y, z);
         if (c == null) c = this.core;
@@ -65,7 +65,7 @@ public final class BogieTracker {
         this.map = m;
         this.split = splitForMap(m);
         this.index = Mth.clamp(m.getNearlestPoint(this.split, x, z), 0, this.split);
-        // 初期方向を initYaw から推定
+        // direction initYaw from
         float rawYaw = -m.getRailYaw(this.split, (int) this.index);
         float diff = Mth.wrapDegrees(initYaw - rawYaw);
         this.direction = (Math.abs(diff) <= 90.0F) ? 1 : -1;
@@ -73,7 +73,7 @@ public final class BogieTracker {
         return true;
     }
 
-    /** 全フィールドをリセット（レールから降りたとき用）。 */
+    /** reset rail from for */
     public void reset() {
         core = null;
         map = null;
@@ -90,7 +90,7 @@ public final class BogieTracker {
 
     // -------------------------------------------------…
 
-    /** meters メートル分だけ現在の map/index を前進させる。 */
+    /** meters current map/index forward */
     private void walkInPlace(double meters, Level level) {
         int dir = meters >= 0 ? this.direction : -this.direction;
         double remaining = Math.abs(meters);
@@ -110,12 +110,12 @@ public final class BogieTracker {
                 break;
             }
 
-            // 端点に到達
+            // Comment translated.
             remaining -= metersToBoundary;
             int endpointIdx = dir > 0 ? split : 0;
             index = endpointIdx;
 
-            // 端点での接線 yaw を求める
+            // yaw
             float epTangent = -map.getRailYaw(split, endpointIdx);
             float outgoingYaw = dir > 0 ? epTangent : Mth.wrapDegrees(epTangent + 180.0F);
 
@@ -126,13 +126,13 @@ public final class BogieTracker {
             this.map = next.map;
             this.split = next.split;
             this.index = next.startIndex;
-            // 新区間での前進方向を更新
+            // forwarddirection update
             dir = next.entryDir;
             this.direction = dir;
         }
     }
 
-    /** 小数 index を補間して worldX/Y/Z と yaw/pitch/roll を更新する。 */
+    /** count index worldX/Y/Z yaw/pitch/roll update */
     private void sampleState() {
         if (map == null || split <= 0) return;
         double clamped = Mth.clamp(index, 0.0, (double) split);
@@ -162,12 +162,12 @@ public final class BogieTracker {
         this.roll = map.getCant(split, low);
     }
 
-    /** 後台車用: source の yaw を参照して自身の yaw 方向を決定し直す。 */
+    /** rearbogie for: source yaw reference yaw direction */
     private void alignYawTo(float referenceYaw) {
         if (map == null || split <= 0) return;
         int idx = Math.max(0, Math.min(split, (int) Math.round(this.index)));
         float rawYaw = -map.getRailYaw(split, idx);
-        // 後台車: referenceYaw（前台車の yaw）の反対方向を向く
+        // rearbogie: referenceYaw frontbogie yaw direction
         float oppositeRef = Mth.wrapDegrees(referenceYaw + 180.0F);
         this.yaw = snapYaw(oppositeRef, rawYaw);
         this.pitch = snapPitch(map.getRailPitch(split, idx), rawYaw, this.yaw);
@@ -231,13 +231,13 @@ public final class BogieTracker {
 
     // -------------------------------------------------…
 
-    /** マップの分割数を計算する（RTM 本家と同一ロジック）。 */
+    /** map count calculate RTM */
     public static int splitForMap(RailMap map) {
         if (map == null) return 0;
         return Math.max(2, (int) (map.getHorizontalPathLength() * SPLIT_PER_METER));
     }
 
-    /** ブロック位置のレールから本家コア (jp.ngt.rtm.rail.TileEntityLarge… */
+    /** blockposition rail fromoriginal (jp.ngt.rtm.rail.TileEntityLarge… */
     public static jp.ngt.rtm.rail.TileEntityLargeRailCore findCoreDirect(Level level, BlockPos pos) {
         if (level.getBlockEntity(pos) instanceof jp.ngt.rtm.rail.TileEntityLargeRailCore core && core.isLoaded()) {
             return core;
@@ -251,17 +251,17 @@ public final class BogieTracker {
         return null;
     }
 
-    /** ワールド座標近傍のレールコアを探す。 まず真上~下の列を検索し、見つからなければ XZ ±1 ブロ… */
+    /** worldcoordinates rail up~down search from XZ ±1 … */
     public static jp.ngt.rtm.rail.TileEntityLargeRailCore findCore(Level level, double x, double y, double z) {
         int px = (int) Math.floor(x);
         int py = (int) Math.floor(y);
         int pz = (int) Math.floor(z);
-        // 中心列を先に検索
+        // search
         for (int dy = 2; dy >= -2; dy--) {
             jp.ngt.rtm.rail.TileEntityLargeRailCore c = findCoreDirect(level, new BlockPos(px, py + dy, pz));
             if (c != null) return c;
         }
-        // 隣接 XZ も検索
+        // XZ search
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 if (dx == 0 && dz == 0) continue;
@@ -274,7 +274,7 @@ public final class BogieTracker {
         return null;
     }
 
-    /** コアが持つ全マップの中で (x, z) に最も近いものを返す。 */
+    /** map (x, z) return */
     public static RailMap bestMap(jp.ngt.rtm.rail.TileEntityLargeRailCore core, double x, double z) {
         if (core == null) return null;
         RailMap best = null;
@@ -294,7 +294,7 @@ public final class BogieTracker {
         return best;
     }
 
-    /** 移動方向 forwardYaw に近い方向の railYaw（またはその逆）を返す。 */
+    /** movementdirection forwardYaw direction railYaw return */
     public static float snapYaw(float forwardYaw, float railYaw) {
         float diff = Mth.wrapDegrees(forwardYaw - railYaw);
         if (diff > 90.0F) return Mth.wrapDegrees(railYaw + 180.0F);
@@ -302,7 +302,7 @@ public final class BogieTracker {
         return railYaw;
     }
 
-    /** レール勾配を台車の向きに合わせて符号を修正する。 */
+    /** rail bogie fix */
     public static float snapPitch(float railPitch, float railYaw, float bogieYaw) {
         float diff = Math.abs(Mth.wrapDegrees(bogieYaw - railYaw));
         return diff > 45.0F ? -railPitch : railPitch;

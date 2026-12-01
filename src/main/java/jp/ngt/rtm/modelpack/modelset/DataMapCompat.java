@@ -3,7 +3,7 @@ package jp.ngt.rtm.modelpack.modelset;
 import java.util.HashMap;
 import java.util.Map;
 
-/** 本家 ResourceState.getDataMap 相当 (スクリプトが値を出し入れする箱)。 */
+/** ResourceState.getDataMap (script value ) */
 public class DataMapCompat {
     private final Map<String, Object> values = new HashMap<>();
 
@@ -16,31 +16,31 @@ public class DataMapCompat {
         return v instanceof Number n ? n.intValue() : 0;
     }
 
-    /** ★GraalJS 互換: スクリプトは boolean 値を setInt で入れることがある。 */
+    /** ★GraalJS compatibility: script boolean value setInt */
     public void setInt(String key, boolean value, int flag) { this.setBoolean(key, value, flag); }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void setBoolean(String key, int value, int flag) { this.setBoolean(key, value != 0, flag); }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void setDouble(String key, boolean value, int flag) { this.setBoolean(key, value, flag); }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void setDouble(String key, int value, int flag) { this.setFloat(key, (float) value, flag); }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void setFloat(String key, int value, int flag) { this.setFloat(key, (float) value, flag); }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void setInt(String key, int value, boolean flag) { this.setInt(key, value, flag ? 1 : 0); }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void setBoolean(String key, boolean value, boolean flag) { this.setBoolean(key, value, flag ? 1 : 0); }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void setString(String key, String value, boolean flag) { this.setString(key, value, flag ? 1 : 0); }
 
-    /** ★GraalJS 互換。 */
+    /** ★GraalJS compatibility */
     public void setFloat(String key, double value, boolean flag) { this.setFloat(key, (float) value, flag); }
 
     public void setInt(String key, int value, int flag) {

@@ -4,11 +4,11 @@ public class VehicleConfig extends VehicleBaseConfig implements IConfigWithType 
     public static final String TYPE = "ModelVehicle";
 
     /**
-     * 名前(重複不可)
+     * name( )
      */
     private String name;
     /**
-     * モデル
+     * model
      */
     public ModelSource model;
     /**
@@ -16,25 +16,25 @@ public class VehicleConfig extends VehicleBaseConfig implements IConfigWithType 
      */
     public String vehicleType;
 
-    //以下浮動小数の配列{OnGround, InAir}
+    //or less count array{OnGround, InAir}
     /**
-     * 滑りやすさ
+     * Comment translated.
      */
     private float[] friction;
     /**
-     * 加速度
+     * speed
      */
     private float[] acceleration;
     /**
-     * 最大速度
+     * speed
      */
     private float[] maxSpeed;
     /**
-     * 最大Y軸回転
+     * Y rotation
      */
     private float[] maxYaw;
     /**
-     * 係数
+     * count
      */
     //private float[] speedCoefficient;
     private float[] yawCoefficient;
@@ -129,7 +129,7 @@ public class VehicleConfig extends VehicleBaseConfig implements IConfigWithType 
         return cfg;
     }
 
-    /** RTMU: アダプタ (VehicleConfigAdapter) から name を設定するためのセッター。 */
+    /** RTMU: (VehicleConfigAdapter) from name set */
     public void setName(String name) {
         this.name = name;
     }

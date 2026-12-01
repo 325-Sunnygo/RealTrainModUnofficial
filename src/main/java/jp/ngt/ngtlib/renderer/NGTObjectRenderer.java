@@ -1,6 +1,6 @@
 package jp.ngt.ngtlib.renderer;
 
-/** 本家 jp.ngt.ngtlib.renderer.NGTObjectRenderer のスクリプ… */
+/** jp.ngt.ngtlib.renderer.NGTObjectRenderer */
 @SuppressWarnings("unused")
 public final class NGTObjectRenderer {
     public static final NGTObjectRenderer INSTANCE = new NGTObjectRenderer();

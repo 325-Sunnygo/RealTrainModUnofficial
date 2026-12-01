@@ -10,7 +10,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** レールのカント設定 (レンチでマーカーをシフト右クリック)。 */
+/** rail set ( right ) */
 public class MarkerCantScreen extends Screen {
     private final TileEntityMarker marker;
     private EditBox fieldCantEdge;
@@ -56,7 +56,7 @@ public class MarkerCantScreen extends Screen {
             rp.cantCenter = Float.parseFloat(fieldCantCenter.getValue().trim());
         } catch (Exception ignored) {
         }
-        // ローカルのプレビュー再構築 + サーバーへ RP 全体を送信 (アンカー編集と同じ経路)
+        // + server RP send ( same )
         marker.onChangeRailShape();
         PacketDistributor.sendToServer(new MarkerAnchorPayload(marker.getBlockPos(), rp.writeToNBT()));
     }
@@ -76,7 +76,7 @@ public class MarkerCantScreen extends Screen {
         return false;
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

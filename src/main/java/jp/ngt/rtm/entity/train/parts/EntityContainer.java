@@ -17,7 +17,7 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.List;
 
-/** コンテナ。本家 jp.ngt.rtm.entity.train.parts.EntityConta… */
+/** jp.ngt.rtm.entity.train.parts.EntityConta */
 public class EntityContainer extends EntityCargoWithModel implements Container {
     public static final int SLOTS = 6 * 7;
 
@@ -49,7 +49,7 @@ public class EntityContainer extends EntityCargoWithModel implements Container {
         ContainerHelper.saveAllItems(nbt, this.containerSlots, true, this.registryAccess());
     }
 
-    /** 本家 processInitialInteract: コンテナアイテムを持って右クリックすると上に… */
+    /** processInitialInteract: item right up */
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
         InteractionResult parent = super.interact(player, hand);
@@ -66,7 +66,7 @@ public class EntityContainer extends EntityCargoWithModel implements Container {
             return InteractionResult.sidedSuccess(this.level().isClientSide());
         }
 
-        // 本家: バールで右クリックすると壊れる
+        // Legacy behavior.
         if (this.isIndependent && held.is(com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.CROWBAR_ITEM.get())) {
             if (!this.level().isClientSide()) {
                 this.dropCargoItem();
@@ -86,7 +86,7 @@ public class EntityContainer extends EntityCargoWithModel implements Container {
         return InteractionResult.CONSUME;
     }
 
-    /** 本家: 真上に積まれているコンテナの一番上へ、高さぶんずらして新しいコンテナを置く。 */
+    /** up up height new */
     private void stackOnTop(Player player, ItemStack held) {
         double d0 = 1.5D;
         double d1 = 256.0D;
@@ -156,7 +156,7 @@ public class EntityContainer extends EntityCargoWithModel implements Container {
 
     @Override
     public void setChanged() {
-        // 中身はアイテム側にも書き戻す (壊すとその中身のまま落ちる)
+        // item return ( )
         this.writeCargoToItem();
     }
 
@@ -170,7 +170,7 @@ public class EntityContainer extends EntityCargoWithModel implements Container {
         this.containerSlots.clear();
     }
 
-    /** 本家 getCollisionBox: 列車・台車・床とはぶつからない。 */
+    /** getCollisionBox: train bogie from */
     @Override
     public boolean canBeCollidedWith() {
         return true;

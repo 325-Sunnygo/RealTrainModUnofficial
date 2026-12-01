@@ -7,20 +7,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/** 本家 jp.ngt.rtm.block.tt.TimeTable の移植 (tt_*.csv の解… */
+/** jp.ngt.rtm.block.tt.TimeTable (tt_*.csv */
 public class TimeTable {
     public final String fileName;
     public String name;
     public String description;
-    /** true=現実時間, false=マイクラ時間。 */
+    /** true= time, false= time */
     public boolean useRealTime;
-    /** 列車名の正規表現 → 文字色。 */
+    /** train → color */
     public final Map<Pattern, Integer> textColorMap = new LinkedHashMap<>();
-    /** [駅index][列車index]。通過(ﾚ)や設定なし(･･)は null。 */
+    /** [stationindex][trainindex] pass( ) set ( ) null */
     public TTEntry[][] ttData = new TTEntry[0][];
-    /** 列車名 (列車index順)。 */
+    /** train (trainindex ) */
     public String[] trainName = new String[0];
-    /** 駅名 → 駅index。 */
+    /** station → stationindex */
     public final Map<String, Integer> stationAxis = new LinkedHashMap<>();
     public final List<String> colNames = new ArrayList<>();
 
@@ -38,12 +38,12 @@ public class TimeTable {
 
         for (String[] sa : csv) {
             if (sa == null || sa.length == 0) {
-                // "," だけの行 (空行)。本家同様、行カウントも進めない。
+                // "," ( ) original count
                 continue;
             }
             String first = sa[0];
             if (first.startsWith("#")) {
-                // コメント行。本家は行カウントだけ進めるので合わせる。
+                // Legacy behavior.
                 ++sectionCount;
                 continue;
             }
@@ -73,18 +73,18 @@ public class TimeTable {
                         try {
                             this.textColorMap.put(Pattern.compile(kv[0]), Integer.decode(kv[1]));
                         } catch (Exception ignored) {
-                            // 壊れた色指定は無視する (時刻表全体を落とさない)。
+                            // color ignore ( )
                         }
                     }
                 }
                 case TimeTable -> {
                     if (sectionCount == 1) {
-                        // 列車番号の行。本家は trainAxis に入れるだけで、表示には使わない。
+                        // trainnumber original trainAxis display
                     } else if (sectionCount == 2) {
                         this.trainName = new String[Math.max(0, sa.length - 1)];
                         System.arraycopy(sa, 1, this.trainName, 0, this.trainName.length);
                     } else {
-                        // 駅の行。1列目が駅名、2列目以降が EntryID。
+                        // station 1 station 2 EntryID
                         this.stationAxis.putIfAbsent(first, stationRow);
                         List<String> ids = new ArrayList<>(sa.length - 1);
                         for (int i = 1; i < sa.length; i++) {
@@ -113,20 +113,20 @@ public class TimeTable {
             List<String> ids = idRows.get(i);
             TTEntry[] row = new TTEntry[ids.size()];
             for (int j = 0; j < ids.size(); j++) {
-                // 通過(ﾚ)や未設定(･･)は entryMap に無いので null のまま。
+                // pass( ) set( ) entryMap null
                 row[j] = entryMap.get(ids.get(j));
             }
             this.ttData[i] = row;
         }
     }
 
-    /** "key=value" の value 側。value に '=' が含まれる場合も落とさない。 */
+    /** "key=value" value value '=' */
     private static String parseValue(String s) {
         int i = s.indexOf('=');
         return i < 0 || i + 1 >= s.length() ? "" : s.substring(i + 1);
     }
 
-    /** 列車名にマッチする強制色。無ければ -1。 */
+    /** train color -1 */
     public int getForcedColor(String trainName) {
         if (trainName == null) {
             return -1;
@@ -152,7 +152,7 @@ public class TimeTable {
             this.trackNum = trackNum;
         }
 
-        /** 本家 TTEntry(String[]) 相当。 */
+        /** TTEntry(String[]) */
         static TTEntry parse(String[] entry) {
             if (entry.length < 4) {
                 return null;
@@ -164,7 +164,7 @@ public class TimeTable {
             }
         }
 
-        /** "H:MM" → 0時からの秒数。 */
+        /** "H:MM" → 0 from secondscount */
         private static int convertTime(String s) {
             String[] sa = s.split(":");
             if (sa.length < 2) {

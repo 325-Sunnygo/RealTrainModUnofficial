@@ -22,8 +22,8 @@ public class RealTrainModUnofficial {
     public static final String MODID = "realtrainmodunofficial";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    /** ビルド刻印。 サーバー/クライアントにどのビルドが入っているかはこれでしか判別できない。 */
-    /** 起動ログに出すバージョン。ハードコードすると jar と食い違う (1.0.18 のまま等) ので… */
+    /** build server/client build */
+    /** log jar (1.0.18 ) … */
     public static final String BUILD_TAG = net.neoforged.fml.ModList.get()
         .getModContainerById(MODID)
         .map(c -> c.getModInfo().getVersion().toString())
@@ -32,7 +32,6 @@ public class RealTrainModUnofficial {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
         DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
 
-    /** 本家 RTM にあるものを本家の並び順で出すタブ。 */
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN_TAB =
         CREATIVE_MODE_TABS.register("main_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.realtrainmodunofficial"))
@@ -40,7 +39,7 @@ public class RealTrainModUnofficial {
             .icon(() -> RealTrainModUnofficialItems.RAIL_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> acceptMainTab(output)).build());
 
-    /** 本家 CreativeTabRTM.tabIndustry (工業)。 */
+    /** CreativeTabRTM.tabIndustry ( ) */
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> INDUSTRY_TAB =
         CREATIVE_MODE_TABS.register("industry_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.realtrainmodunofficial.industry"))
@@ -48,7 +47,7 @@ public class RealTrainModUnofficial {
             .icon(() -> RealTrainModUnofficialItems.PIPE_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> acceptIndustryTab(output)).build());
 
-    /** 本家 CreativeTabRTM.tabRTMTools (道具)。 */
+    /** CreativeTabRTM.tabRTMTools ( ) */
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TOOLS_TAB =
         CREATIVE_MODE_TABS.register("tools_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.realtrainmodunofficial.tools"))
@@ -56,11 +55,11 @@ public class RealTrainModUnofficial {
             .icon(() -> RealTrainModUnofficialItems.WRENCH_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> acceptToolsTab(output)).build());
 
-    // ★RTMU タブとシグコンタブは廃止 (要望)。
+    // ★RTMU ( )
 
-    /** クリエイティブタブの並び順。本家 RTM (1.7.10) と同じ順番にしてある。 */
+    /** RTM (1.7.10) same */
     private static void acceptMainTab(net.minecraft.world.item.CreativeModeTab.Output output) {
-        // ===== 本家 tabRailway ===== ★並びは本家の登録順そのまま: RTMBloc…
+        // ===== original tabRailway ===== ★ original register : RTMBloc…
         output.accept(RealTrainModUnofficialItems.IRON_PILLAR_ITEM.get());          // ironPillar
         output.accept(RealTrainModUnofficialItems.STATION_CORE_ITEM.get());         // stationCore
         output.accept(RealTrainModUnofficialItems.MARKER_ITEM.get());               // marker
@@ -101,22 +100,23 @@ public class RealTrainModUnofficial {
         output.accept(RealTrainModUnofficialItems.SPEAKER_ITEM.get());         // SPEAKER(23)
         output.accept(RealTrainModUnofficialItems.MECHANISM_ITEM.get());       // MECHANISM(24)
 
-        // itemtrain: メタ 0=気動車 1=電車 2=貨物 3=タンク 127=試験
+        // itemtrain: 0= 1= 2= 3= 127=
         output.accept(RealTrainModUnofficialItems.TRAIN_DIESEL_ITEM.get());
         output.accept(RealTrainModUnofficialItems.TRAIN_ITEM.get());
         output.accept(RealTrainModUnofficialItems.TRAIN_FREIGHT_ITEM.get());
         output.accept(RealTrainModUnofficialItems.TRAIN_TANKER_ITEM.get());
         output.accept(RealTrainModUnofficialItems.TRAIN_TEST_ITEM.get());
-        // itemMotorman: メタ 0=運転士 1=NPC
+        // itemMotorman: 0=driving 1=NPC
         output.accept(RealTrainModUnofficialItems.MOTORMAN_ITEM.get());
         output.accept(RealTrainModUnofficialItems.NPC_ITEM.get());
-        // itemCargo: メタ 0=コンテナ 1=火砲 2=貨物用枕木
+        // itemCargo: 0= 1= 2= for
         for (int i = 0; i < 3; ++i) {
             output.accept(jp.ngt.rtm.item.ItemCargo.create(
                 RealTrainModUnofficialItems.ITEM_CARGO.get(), i));
         }
         output.accept(RealTrainModUnofficialItems.RAIL_ITEM.get());            // itemLargeRail
-        acceptRailVariants(output);                                            // 本家 ItemRail.getSubItems 相当
+        // itemLargeRail: original getSubItems — add one entry per rail model+ballast combo
+        acceptRailItems(output);
         output.accept(RealTrainModUnofficialItems.CAR_ITEM.get());             // itemVehicle
         output.accept(RealTrainModUnofficialItems.WIRE_ITEM.get());            // itemWire
         output.accept(RealTrainModUnofficialItems.ITEM_DECORATION.get());      // decoration_block
@@ -128,18 +128,18 @@ public class RealTrainModUnofficial {
         output.accept(RealTrainModUnofficialItems.TICKET_BOOK_ITEM.get());     // ticketBook
         output.accept(RealTrainModUnofficialItems.IC_CARD_ITEM.get());         // icCard
 
-        // ===== 本家 tabIndustry ===== 製鉄設備・足場・鋼材は RTMU に無い (…
+        // ===== original tabIndustry ===== RTMU (…
 
-        // ===== 本家 tabRTMTools ===== 本家 money は RTMU に無い 銃器…
+        // ===== original tabRTMTools ===== original money RTMU …
 
-        // ===== 旧シグコンタブ + 旧 RTMU タブ (廃止・要望) ===== RTM_鉄道 の一…
+        // ===== + RTMU ( ) ===== RTM_ …
         acceptNeoMcteTab(output);
     }
 
-    /** RTMU 独自タブ。本家 RTM に無いものだけ。 */
-    /** 本家 tabIndustry。 */
-    /** 本家 CreativeTabRTM.INDUSTRY。 */
-    /** 本家 CreativeTabRTM.INDUSTRY。 */
+    /** RTMU RTM */
+    /** tabIndustry */
+    /** CreativeTabRTM.INDUSTRY */
+    /** CreativeTabRTM.INDUSTRY */
     private static void acceptIndustryTab(net.minecraft.world.item.CreativeModeTab.Output output) {
         // --- RTMBlock.init() (INDUSTRY) ---
         output.accept(RealTrainModUnofficialItems.STEEL_MATERIAL_ITEM.get());  // steelMaterial
@@ -149,7 +149,7 @@ public class RealTrainModUnofficial {
         output.accept(RealTrainModUnofficialItems.BRICK_SLAB_ITEM.get());      // brickSlab --- RTMItem.init() (INDUSTRY) ---
         output.accept(RealTrainModUnofficialItems.MIRROR_ITEM.get());
         output.accept(RealTrainModUnofficialItems.MIRROR_CUBE_ITEM.get());
-        // bucket_liquid: 本家 getSubItems と同じで 銑鉄 / 鋼鉄 の満タンを出す
+        // bucket_liquid: original getSubItems same /
         for (jp.ngt.rtm.entity.fluid.FluidType type : jp.ngt.rtm.item.ItemBucketLiquid.FLUID_LIST) {
             output.accept(jp.ngt.rtm.item.ItemBucketLiquid.getItem(
                 type, jp.ngt.rtm.item.ItemBucketLiquid.MAX_COUNT - 1, type.meltingPoint));
@@ -161,9 +161,9 @@ public class RealTrainModUnofficial {
         output.accept(RealTrainModUnofficialItems.COKE_ITEM.get());            // coke
     }
 
-    /** 本家 tabRTMTools。 */
-    /** 本家 CreativeTabRTM.TOOLS。 */
-    /** 本家 CreativeTabRTM.TOOLS。並びは RTMItem.init の登録順。 */
+    /** tabRTMTools */
+    /** CreativeTabRTM.TOOLS */
+    /** CreativeTabRTM.TOOLS RTMItem.init register */
     private static void acceptToolsTab(net.minecraft.world.item.CreativeModeTab.Output output) {
         output.accept(RealTrainModUnofficialItems.CROWBAR_ITEM.get());         // crowbar
         output.accept(RealTrainModUnofficialItems.WRENCH_ITEM.get());          // wrench (本家tab=null・要望で表示)
@@ -185,20 +185,43 @@ public class RealTrainModUnofficial {
         output.accept(RealTrainModUnofficialItems.MAGAZINE_SR_ITEM.get());
         output.accept(RealTrainModUnofficialItems.MAGAZINE_SMG_ITEM.get());
         output.accept(RealTrainModUnofficialItems.MAGAZINE_AMR_ITEM.get());
-        // bullet: 弾種ごとに 弾薬/弾/薬莢
+        // bullet: / /
         jp.ngt.rtm.item.ItemAmmunition.forEachSubItem(
             output::accept, RealTrainModUnofficialItems.BULLET_ITEM.get());
     }
 
-    /** Neo MCTE タブの中身。main タブ末尾から呼ぶ。 */
+    /** Neo MCTE main fromcall */
     private static void acceptNeoMcteTab(net.minecraft.world.item.CreativeModeTab.Output output) {
-        // SignalControllerMod (masa300) 移植: 信号制御器と位置設定ツール
+        // SignalControllerMod (masa300) : signal positionset
         output.accept(RealTrainModUnofficialItems.SIGNAL_CONTROLLER_ITEM.get());
         output.accept(RealTrainModUnofficialItems.POS_SETTING_TOOL_0.get());
         output.accept(RealTrainModUnofficialItems.POS_SETTING_TOOL_1.get());
     }
 
-    /** mods フォルダの 1.7.10 建材 mod からかき集めたブロックを全部並べる専用タブ。 */
+    /**
+     * Accept rail items — one entry per rail model+ballast combo (matches original RTM getSubItems behavior)
+     */
+    private static void acceptRailItems(net.minecraft.world.item.CreativeModeTab.Output output) {
+        java.util.List<com.portofino.realtrainmodunofficial.rail.RailDefinition> defs =
+            com.portofino.realtrainmodunofficial.rail.RailRegistry.getAll();
+        if (defs.isEmpty()) {
+            output.accept(RealTrainModUnofficialItems.RAIL_ITEM.get());
+            return;
+        }
+        for (var def : defs) {
+            net.minecraft.world.item.ItemStack stack =
+                new net.minecraft.world.item.ItemStack(RealTrainModUnofficialItems.RAIL_ITEM.get());
+            stack.set(com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents.SELECTED_MODEL_ID.get(), def.getId());
+            var ballastSets = def.getBallastSets();
+            if (ballastSets != null && !ballastSets.isEmpty()) {
+                stack.set(com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents.SELECTED_BALLAST.get(),
+                    ballastSets.get(0).blockId());
+            }
+            output.accept(stack);
+        }
+    }
+
+    /** mods 1.7.10 mod from block dedicated */
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> EXTERNAL_BUILDING_TAB =
         CREATIVE_MODE_TABS.register("external_building_tab", () -> CreativeModeTab.builder()
             .title(Component.literal("外部建材 (1.7.10)"))
@@ -213,9 +236,9 @@ public class RealTrainModUnofficial {
             }).build());
 
     public RealTrainModUnofficial(IEventBus modEventBus, ModContainer modContainer, Dist dist) {
-        // どのビルドが動いているかの唯一の証拠 (バージョン番号は再利用しているため)。
+        // build ( number reuse )
         LOGGER.info("[RTMU] {}", BUILD_TAG);
-        // 軽量化: 既定のログレベルは INFO に固定する(描画には無関係)。
+        // lightweight optimization: log INFO (rendering )
         try {
             org.apache.logging.log4j.core.config.Configurator.setLevel(
                 "com.portofino.realtrainmodunofficial",
@@ -234,7 +257,7 @@ public class RealTrainModUnofficial {
             com.portofino.realtrainmodunofficial.modelpack.transfer.ServerPackSender.forget(event.getEntity().getUUID()));
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(this::registerNetwork);
-        // 本家 RTM のチャンクローダー (列車の State_ChunkLoader) 用チケットコント…
+        // Legacy behavior.
         modEventBus.addListener((net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent event) ->
             event.register(com.portofino.realtrainmodunofficial.world.TrainChunkLoader.CONTROLLER));
 
@@ -242,13 +265,13 @@ public class RealTrainModUnofficial {
         RealTrainModUnofficialMenus.MENUS.register(modEventBus);
         com.portofino.realtrainmodunofficial.recipe.RealTrainModUnofficialRecipes.RECIPE_TYPES.register(modEventBus);
         com.portofino.realtrainmodunofficial.recipe.RealTrainModUnofficialRecipes.RECIPE_SERIALIZERS.register(modEventBus);
-        // mods フォルダの 1.7.10 建材 mod をスキャンし、ブロックテクスチャをフルキューブブ…
+        // mods 1.7.10 mod blocktexture queue …
         com.portofino.realtrainmodunofficial.building.ExternalBuildingBlocks.init(modEventBus);
-        // jp.ngt.rtm.rail: 本家忠実移植のレール/マーカー (Phase 1)
+        // jp.ngt.rtm.rail: original rail/ (Phase 1)
         jp.ngt.rtm.rail.RTMRailBlocks.REGISTER.register(modEventBus);
         jp.ngt.rtm.rail.RTMRailBlockEntities.REGISTER.register(modEventBus);
         jp.ngt.rtm.item.RTMItems.REGISTER.register(modEventBus);
-        // jp.ngt.rtm.entity: 本家忠実移植の列車/台車 (Phase 2)
+        // jp.ngt.rtm.entity: original train/bogie (Phase 2)
         jp.ngt.rtm.entity.RTMEntities.REGISTER.register(modEventBus);
         RealTrainModUnofficialItems.ITEMS.register(modEventBus);
         RealTrainModUnofficialEntities.ENTITIES.register(modEventBus);
@@ -258,11 +281,11 @@ public class RealTrainModUnofficial {
         RealTrainModUnofficialComponents.REGISTRAR.register(modEventBus);
         RealTrainModUnofficialSounds.SOUNDS.register(modEventBus);
         RealTrainModUnofficialArmorMaterials.ARMOR_MATERIALS.register(modEventBus);
-        // WebCTC は別 mod (RTMU-WebCTC_1.21.1, webctc サブプロジェク…
+        // WebCTC mod (RTMU-WebCTC_1.21.1, webctc …
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
             (net.neoforged.neoforge.event.server.ServerStartingEvent e) ->
                 com.portofino.realtrainmodunofficial.installedobject.SpeakerSoundConfig.load());
-        // 装飾ブロックのモデル (ワールドの ngt/rtm/decoration/*.json) をロード
+        // block model (world ngt/rtm/decoration/*.json)
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
             (net.neoforged.neoforge.event.server.ServerStartingEvent e) ->
                 jp.ngt.rtm.block.decoration.DecorationStore.INSTANCE.loadModels(e.getServer()));
@@ -285,7 +308,7 @@ public class RealTrainModUnofficial {
             com.portofino.realtrainmodunofficial.rail.RailPackLoader.load();
             com.portofino.realtrainmodunofficial.vehicle.VehiclePackLoader.load();
             com.portofino.realtrainmodunofficial.installedobject.InstalledObjectPackLoader.load();
-            // 本家同様、前提パックが足りなければここで落とす (黙って崩れた見た目で動かさない)。
+            // Legacy behavior.
             com.portofino.realtrainmodunofficial.pack.PackPrerequisiteCheck.verify();
             com.portofino.realtrainmodunofficial.script.TrainScriptSystem.getInstance().initialize();
         });
@@ -296,43 +319,5 @@ public class RealTrainModUnofficial {
     }
 
 
-    /** レールを種類ごとにクリエイティブへ並べる (本家 ItemRail.getSubItems と同じ… */
-    private static void acceptRailVariants(net.minecraft.world.item.CreativeModeTab.Output output) {
-        try {
-            for (com.portofino.realtrainmodunofficial.rail.RailDefinition def
-                    : com.portofino.realtrainmodunofficial.rail.RailRegistry.getAll()) {
-                if (def.getId() == null || def.getId().isBlank()) {
-                    continue;
-                }
-                // 本家 ItemRail.getSubItems と同じ: defaultBallast に書いてあ…
-                java.util.List<com.portofino.realtrainmodunofficial.rail.RailDefinition.Ballast> sets =
-                    def.getBallastSets();
-                if (sets.isEmpty()) {
-                    continue;
-                }
-                for (com.portofino.realtrainmodunofficial.rail.RailDefinition.Ballast set : sets) {
-                    output.accept(railStack(def.getId(), set));
-                }
-            }
-        } catch (Throwable t) {
-            // パックが読めていない段階でも、素のレールアイテムだけは出るようにする
-            LOGGER.warn("レールの種類別アイテムを並べられませんでした", t);
-        }
-    }
-
-    /** 種類と道床を焼き込んだレールアイテム 1 つ。 */
-    private static net.minecraft.world.item.ItemStack railStack(String railId, com.portofino.realtrainmodunofficial.rail.RailDefinition.Ballast ballast) {
-        net.minecraft.world.item.ItemStack stack =
-            new net.minecraft.world.item.ItemStack(RealTrainModUnofficialItems.RAIL_ITEM.get());
-        stack.set(RealTrainModUnofficialComponents.SELECTED_MODEL_ID.get(), railId);
-        String ballastId=ballast.blockId();
-        if (ballastId != null && !ballastId.isBlank()) {
-            stack.set(RealTrainModUnofficialComponents.SELECTED_BALLAST.get(), ballastId);
-        }
-        var block=jp.ngt.rtm.rail.util.RailProperty.resolveBlock(ballastId,ballast.meta());
-        jp.ngt.rtm.item.ItemRail.writePropToItem(new jp.ngt.rtm.rail.util.RailProperty(
-                railId,block,ballast.meta(),ballast.height()),stack);
-        return stack;
-    }
 
 }

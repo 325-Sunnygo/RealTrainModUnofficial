@@ -1,21 +1,21 @@
 package jp.ngt.ngtlib.renderer.model;
 
-/** 本家 jp.ngt.ngtlib.renderer.model.Face のスクリプト互換移植。 */
+/** jp.ngt.ngtlib.renderer.model.Face scriptcompatibility */
 public class Face {
-    /** ミラー軸ごとの符号反転パターン (本家 MIRROR_PATTERN)。 */
+    /** ( MIRROR_PATTERN) */
     private static final float[][] MIRROR_PATTERN = {
             {-1.0F, 1.0F, 1.0F},
             {1.0F, -1.0F, 1.0F},
             {1.0F, 1.0F, -1.0F}};
 
     public final Vertex[] vertices;
-    /** 頂点順の u,v (長さ vertices.length*2)。UV 無しは null。 */
+    /** vertex u,v (length vertices.length*2) UV null */
     public final float[] uvs;
     public final int materialId;
     public Vertex faceNormal;
-    /** スムージング用の頂点法線。calcVertexNormals で作られる。 */
+    /** for vertexnormal calcVertexNormals */
     public Vertex[] vertexNormals;
-    /** textureCoordinates ビューのキャッシュ (初回アクセス時に uvs から作る)。 */
+    /** textureCoordinates cache ( uvs from ) */
     private TextureCoordinate[] texCoordView;
 
     public Face(Vertex[] vertices, float[] uvs, int materialId) {
@@ -24,12 +24,12 @@ public class Face {
         this.materialId = materialId;
     }
 
-    /** 本家 Face(size, material): 空の面を作る (addVertex で埋める)。 */
+    /** Face(size, material): (addVertex ) */
     public Face(int size, int material) {
         this(new Vertex[size], new float[size * 2], material);
     }
 
-    /** 本家 textureCoordinates。 */
+    /** textureCoordinates */
     public TextureCoordinate[] getTextureCoordinates() {
         if (this.texCoordView == null) {
             int n = this.vertices.length;
@@ -48,7 +48,7 @@ public class Face {
         return this.vertexNormals;
     }
 
-    /** 本家 addVertex: 指定位置に頂点と UV を入れる。 */
+    /** addVertex: position vertex UV */
     public void addVertex(int index, Vertex vertex, TextureCoordinate coord) {
         this.vertices[index] = vertex;
         if (this.uvs != null && coord != null && index * 2 + 1 < this.uvs.length) {
@@ -59,7 +59,7 @@ public class Face {
         this.texCoordView[index]=coord;
     }
 
-    /** 本家 calcVertexNormals: 隣接面の法線をスムージング角以内なら足し込んで頂点法線… */
+    /** calcVertexNormals: normal inner vertexnormal */
     public void calcVertexNormals(java.util.Map<Vertex, java.util.List<Face>> map, float angleCos, VecAccuracy accuracy) {
         if (this.faceNormal == null) {
             this.calculateFaceNormal(accuracy);
@@ -77,7 +77,7 @@ public class Face {
                     if (other == this || other.faceNormal == null) {
                         continue;
                     }
-                    // 法線同士の角がスムージング角以内なら足す (cos 比較)
+                    // normal inner (cos )
                     double dot = (double)base.getX() * other.faceNormal.getX()
                             + (double)base.getY() * other.faceNormal.getY()
                             + (double)base.getZ() * other.faceNormal.getZ();
@@ -94,12 +94,12 @@ public class Face {
         }
     }
 
-    /** 本家 addFaceForRender: tessellator へ自分の頂点を積む。 */
+    /** addFaceForRender: tessellator vertex */
     public void addFaceForRender(Object tessellator, boolean smoothing) {
         jp.ngt.ngtlib.renderer.NGTRenderHelper.addFace(this, tessellator, smoothing);
     }
 
-    /** 本家 getMirror: 指定軸で反転した面を返す。type は 0=X, 1=Y, 2=Z。 */
+    /** getMirror: return type 0=X, 1=Y, 2=Z */
     public Face getMirror(int type, java.util.Map<Vertex, Vertex> mirrorVertex, VecAccuracy accuracy) {
         if (type < 0 || type > 2) {
             return this.copy();
@@ -112,7 +112,7 @@ public class Face {
             int index = i > 0 ? size - i : 0;
             Vertex mirrored;
             if (mirrorVertex != null && mirrorVertex.containsKey(src)) {
-                // 元で共有していた頂点は反転後も共有させる
+                // vertex rear
                 mirrored = mirrorVertex.get(src);
             } else {
                 float x = src.getX() * MIRROR_PATTERN[type][0];

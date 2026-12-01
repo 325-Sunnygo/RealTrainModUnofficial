@@ -22,9 +22,9 @@ import net.minecraft.world.phys.HitResult;
 
 import java.util.List;
 
-/** 液体入りバケツ。本家 jp.ngt.rtm.item.ItemBucketLiquid の移植。 */
+/** jp.ngt.rtm.item.ItemBucketLiquid */
 public class ItemBucketLiquid extends Item {
-    /** 本家がクリエイティブに出す 2 種。 */
+    /** 2 */
     public static final FluidType[] FLUID_LIST = {FluidType.PIG_IRON, FluidType.STEEL};
     public static final int MAX_COUNT = 16;
 
@@ -56,7 +56,7 @@ public class ItemBucketLiquid extends Item {
         return InteractionResultHolder.sidedSuccess(itemStack, level.isClientSide());
     }
 
-    /** ブロックを狙って右クリックした場合も同じ動きにする。 */
+    /** block right same */
     @Override
     public net.minecraft.world.InteractionResult useOn(UseOnContext context) {
         Player player = context.getPlayer();

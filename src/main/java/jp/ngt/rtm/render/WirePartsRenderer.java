@@ -5,17 +5,17 @@ import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.ngtlib.math.Vec3;
 import jp.ngt.ngtlib.renderer.GLRecorder;
 
-/** 本家 jp.ngt.rtm.render.WirePartsRenderer の移植。 */
+/** jp.ngt.rtm.render.WirePartsRenderer */
 public class WirePartsRenderer extends TileEntityPartsRenderer {
     private boolean useScript = true;
 
-    /** 定義 (ModelWire_*.json) の値。 */
+    /** (ModelWire_*.json) value */
     public float sectionLength = 1.0F;
     public float deflectionCoefficient = 0.0F;
     public float lengthCoefficient = 0.0F;
     public boolean smoothing;
 
-    /** モデルの全グループ名。parts 未指定 (本家 model.renderAll) のときに使う。 */
+    /** model group parts ( model.renderAll) */
     public java.util.Set<String> modelGroupNames = java.util.Set.of();
 
     public WirePartsRenderer(String... par1) {
@@ -65,7 +65,7 @@ public class WirePartsRenderer extends TileEntityPartsRenderer {
         rec.pop();
     }
 
-    /** 本家 renderWire: static → dynamic の順に呼ぶ。 */
+    /** renderWire: static → dynamic call */
     public void renderWire(Object tile, Object connection, Object vec, float partialTicks, int pass) {
         this.renderWireStatic(tile, connection, vec, partialTicks, pass);
         this.renderWireDynamic(tile, connection, vec, partialTicks, pass);
@@ -75,7 +75,7 @@ public class WirePartsRenderer extends TileEntityPartsRenderer {
         if (this.useScript) callWireScript("renderWireStatic", tile, connection, vec, partialTicks, pass);
     }
 
-    /** 本家 renderWireDynamic。 */
+    /** renderWireDynamic */
     public void renderWireDynamic(Object tile, Object connection, Object vec, float partialTicks, int pass) {
         if (this.useScript && this.script != null) {
             callWireScript("renderWireDynamic", tile, connection, vec, partialTicks, pass);
@@ -88,10 +88,10 @@ public class WirePartsRenderer extends TileEntityPartsRenderer {
         }
     }
 
-    /** 既にログした失敗 (関数名, 例外) の組。 */
+    /** alreadylog failure (function , exception) */
     private final java.util.Set<String> loggedFailures = new java.util.HashSet<>();
 
-    /** 架線スクリプトを呼ぶ。 ★例外を握りつぶさない。 */
+    /** catenaryscript call ★exception */
     private void callWireScript(String function, Object tile, Object connection, Object vec,
                                 float partialTicks, int pass) {
         if (this.script == null) {
@@ -101,7 +101,7 @@ public class WirePartsRenderer extends TileEntityPartsRenderer {
             ScriptUtil.doScriptFunction(this.script, function, tile, connection, vec, partialTicks, pass);
         } catch (Throwable t) {
             Throwable cause = t.getCause() != null ? t.getCause() : t;
-            // 関数を持たないのは異常ではない (renderWireStatic が空のパックがある)
+            // function (renderWireStatic )
             if (cause instanceof NoSuchMethodException) {
                 return;
             }
@@ -114,7 +114,7 @@ public class WirePartsRenderer extends TileEntityPartsRenderer {
         }
     }
 
-    /** セクション i を描くか (端の間引き等)。スクリプトが未定義なら常に描く。 */
+    /** i ( ) script */
     public boolean shouldRenderObject(Object tile, int split, int index, int pass) {
         if (this.script == null) {
             return true;
@@ -126,7 +126,7 @@ public class WirePartsRenderer extends TileEntityPartsRenderer {
         return true;
     }
 
-    /** 本家 renderWireStraight: 取付点から相手までを sectionLength ご… */
+    /** renderWireStraight: from to sectionLength */
     public void renderWireStraight(Object tile, Object connection, Object vecObj, float partialTicks, int pass, Parts parts) {
         GLRecorder rec = GLRecorder.active();
         Vec3 target = toVec3(vecObj);
@@ -153,7 +153,7 @@ public class WirePartsRenderer extends TileEntityPartsRenderer {
         rec.pop();
     }
 
-    /** 本家 renderWireDeflection: 電線のたるみ (放物線) に沿って敷き詰める。 */
+    /** renderWireDeflection: ( ) */
     public void renderWireDeflection(Object tile, Object connection, Object vecObj, float partialTicks, int pass, Parts parts) {
         GLRecorder rec = GLRecorder.active();
         Vec3 target = toVec3(vecObj);
@@ -199,7 +199,7 @@ public class WirePartsRenderer extends TileEntityPartsRenderer {
         rec.pop();
     }
 
-    /** parts 指定ならそのパーツ、無指定なら本家 model.renderAll 相当でモデル全体。 */
+    /** parts model.renderAll model */
     private void renderPartsOrModel(Parts parts) {
         if (parts != null) {
             parts.render(this);

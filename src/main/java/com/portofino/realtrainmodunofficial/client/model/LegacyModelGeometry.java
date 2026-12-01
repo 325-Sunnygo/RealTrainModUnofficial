@@ -33,7 +33,7 @@ public final class LegacyModelGeometry {
                 Vector3f normal = face.faceNormal != null
                         ? new Vector3f(face.faceNormal.getX(), face.faceNormal.getY(), face.faceNormal.getZ())
                         : faceNormal(face, idx);
-                // ★頂点法線があればそちらを使う (本家 NGTRenderHelper.addFace の smo…
+                // ★vertexnormal (original NGTRenderHelper.addFace smo…
                 Vertex[] vertexNormals = smoothing ? face.vertexNormals : null;
                 for (int k = 0; k < 4; k++) {
                     Vertex vert = face.vertices[idx[k]];
@@ -101,7 +101,7 @@ public final class LegacyModelGeometry {
         float ax = v1.x - v0.x, ay = v1.y - v0.y, az = v1.z - v0.z;
         float bx = v2.x - v0.x, by = v2.y - v0.y, bz = v2.z - v0.z;
         Vector3f n = new Vector3f(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
-        // ★大きさで捨てない (細かい文字の三角形が真上を向く)。
+        // ★ ( up )
         com.portofino.realtrainmodunofficial.client.model.FaceNormals.normalize(n);
         return n;
     }

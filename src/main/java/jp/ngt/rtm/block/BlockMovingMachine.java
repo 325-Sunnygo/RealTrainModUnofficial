@@ -20,11 +20,11 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
-/** 移動装置。本家 jp.ngt.rtm.block.BlockMovingMachine の移植。 */
+/** movement jp.ngt.rtm.block.BlockMovingMachine */
 public class BlockMovingMachine extends BaseEntityBlock {
     public static final MapCodec<BlockMovingMachine> CODEC = simpleCodec(p -> new BlockMovingMachine(false));
 
-    /** true = 乗り物生成器 (本家メタ 1)。 */
+    /** true = generate ( 1) */
     public final boolean generator;
 
     public BlockMovingMachine(boolean generator) {
@@ -63,7 +63,7 @@ public class BlockMovingMachine extends BaseEntityBlock {
         };
     }
 
-    /** バール = 繋ぐ / それ以外 = 設定画面。 */
+    /** = / otherwise = set */
     @Override
     protected net.minecraft.world.ItemInteractionResult useItemOn(
             ItemStack stack, BlockState state, Level level, BlockPos pos,
@@ -72,7 +72,7 @@ public class BlockMovingMachine extends BaseEntityBlock {
             if (!level.isClientSide()
                 && level.getBlockEntity(pos) instanceof TileEntityMovingMachine tile) {
                 if (this.generator) {
-                    // 本家メタ 1: バールで乗り物を生成
+                    // Legacy behavior.
                     tile.generateVehicle(player);
                 } else if (!tile.hasPair()) {
                     tile.searchMM();
@@ -92,7 +92,7 @@ public class BlockMovingMachine extends BaseEntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
-    /** 信号が変わったら進む向きを見直す。 */
+    /** signal */
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
                                    BlockPos fromPos, boolean movedByPiston) {
@@ -101,7 +101,7 @@ public class BlockMovingMachine extends BaseEntityBlock {
         }
     }
 
-    /** 壊したら運んでいるブロックを戻してから解除する。 */
+    /** block fromunregister */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof TileEntityMovingMachine tile) {

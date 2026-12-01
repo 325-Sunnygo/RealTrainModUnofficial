@@ -1,6 +1,6 @@
 package jp.masa.signalcontrollermod;
 
-/** SignalControllerMod (作者: masa300, https://github.… */
+/** SignalControllerMod ( : masa300, https://github.… */
 public enum SignalType {
     signal2a {
         public int upSignalLevel(int signalLevel) {

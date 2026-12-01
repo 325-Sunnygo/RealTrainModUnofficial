@@ -1,12 +1,12 @@
 package jp.ngt.ngtlib.renderer;
 
-/** 本家 jp.ngt.ngtlib.renderer.NGTRenderer のスクリプト互換。 */
+/** jp.ngt.ngtlib.renderer.NGTRenderer scriptcompatibility */
 @SuppressWarnings("unused")
 public final class NGTRenderer {
     private NGTRenderer() {
     }
 
-    /** NGTObject のプレビュー描画 (isOldVer 分岐: renderNGTObject(… */
+    /** NGTObject rendering (isOldVer : renderNGTObject(… */
     public static void renderNGTObject(Object ngto, boolean translucent) {
         GLRecorder rec = GLRecorder.active();
         if (rec == null || !(ngto instanceof jp.ngt.ngtlib.block.NGTObject obj)) {
@@ -24,12 +24,12 @@ public final class NGTRenderer {
         }
     }
 
-    /** 本家 renderNGTObject(world, ngto, changeLighting, m… */
+    /** renderNGTObject(world, ngto, changeLighting, m */
     public static void renderNGTObject(Object world, Object ngto, boolean changeLighting, int mode, int pass) {
         renderNGTObject(ngto, changeLighting);
     }
 
-    /** 本家 renderPole: 半径 r・長さ length の円柱を tessellator へ積… */
+    /** renderPole: radius r length length tessellator */
     public static void renderPole(Object tessellator, double r, double length, boolean useTexture) {
         if (!(tessellator instanceof NGTTessellator tess)) {
             return;
@@ -68,7 +68,7 @@ public final class NGTRenderer {
         }
     }
 
-    /** 本家 renderSphere: 半径 r の球を tessellator へ積む (8 段 ×… */
+    /** renderSphere: radius r tessellator (8 × */
     public static void renderSphere(Object tessellator, double r) {
         if (!(tessellator instanceof NGTTessellator tess)) {
             return;
@@ -98,7 +98,7 @@ public final class NGTRenderer {
         }
     }
 
-    /** 本家 renderFrame: 直方体の 12 辺を線で描く (選択枠)。 */
+    /** renderFrame: 12 ( ) */
     public static void renderFrame(double minX, double minY, double minZ,
                                    double width, double height, double depth, int color, int alpha) {
         double maxX = minX + width;
@@ -131,7 +131,7 @@ public final class NGTRenderer {
         t.addVertex(x1, y1, z1);
     }
 
-    /** 本家 renderBlock: RenderBlocks でブロックを描く。 */
+    /** renderBlock: RenderBlocks block */
     public static void renderBlock(double x, double y, double z, double par4, double par5, double par6,
                                    Object renderer, Object block) {
         recordBlock(block, x, y, z);
@@ -168,7 +168,7 @@ public final class NGTRenderer {
         }
     }
 
-    /** 本家 renderTileEntities / renderEntities: NGTWorld… */
+    /** renderTileEntities / renderEntities: NGTWorld */
     public static void renderTileEntities(Object world, float partialTicks, int pass) {
     }
 

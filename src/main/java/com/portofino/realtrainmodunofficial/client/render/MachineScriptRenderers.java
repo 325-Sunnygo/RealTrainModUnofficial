@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 本家式の設置物 (踏切等) スクリプト描画。 */
+/** (crossing ) scriptrendering */
 public final class MachineScriptRenderers {
 
 
@@ -48,10 +48,10 @@ public final class MachineScriptRenderers {
                 RealTrainModUnofficial.LOGGER.warn("Machine script not found: {} ({})", def.getId(), def.getScriptPath());
                 return INVALID;
             }
-            // Shift_JIS のパックがあるため必ず PackTextDecoder を通す (生 UTF-…
+            // Shift_JIS PackTextDecoder ( UTF-…
             String source = com.portofino.realtrainmodunofficial.util.PackTextDecoder.decodeText(bytes);
 
-            // 機械/信号スクリプトも列車と同じフル・プレリュード + 互換リマップを使う。
+            // /signalscript train same + compatibility map
             ScriptEngine se = ScriptUtil.doScript(
                     com.portofino.realtrainmodunofficial.script.PackScriptSource.PRELUDE
                         + com.portofino.realtrainmodunofficial.script.PackScriptSource.prepare(source, def.getScriptPath()));
@@ -66,17 +66,17 @@ public final class MachineScriptRenderers {
             } catch (NoSuchMethodException e) {
                 instance = rc.getDeclaredConstructor().newInstance();
             }
-            // 踏切/改札 (MachinePartsRenderer) に加え、信号 (SignalPartsR…
+            // crossing/ (MachinePartsRenderer) signal (SignalPartsR…
             if (!(instance instanceof TileEntityPartsRenderer renderer)) {
                 RealTrainModUnofficial.LOGGER.warn("renderClass {} is not a TileEntityPartsRenderer ({})", rcName, def.getId());
                 return INVALID;
             }
             renderer.setScript(se);
-            // どのパックのスクリプトが落ちたか追えるように名前を持たせる
+            // script name
             renderer.scriptName = def.getId() + " (" + def.getScriptPath() + ")";
             se.put("renderer", renderer);
 
-            // ModelObject: テクスチャ + モデルグラフ
+            // ModelObject: texture + model
             ModelObject mo = new ModelObject(new TextureSet[0]);
             byte[] modelBytes = NGTFileLoader.findAsset("models/" + def.getModelFile());
             if (modelBytes == null) {
@@ -85,7 +85,7 @@ public final class MachineScriptRenderers {
             mo.model = modelBytes != null ? ModelLoader.parse(modelBytes, def.getModelFile()) : new PolygonModel();
             mo.setTextures(jp.ngt.ngtlib.renderer.model.LegacyTextureLayout.create(mo.model, def.getTextureOverrides()));
 
-            // getModelName は本家 config.getName 相当、つまり 素のモデル名 ("C…
+            // getModelName original config.getName model ("C…
             jp.ngt.rtm.modelpack.cfg.TrainConfig cfg = new jp.ngt.rtm.modelpack.cfg.TrainConfig();
             cfg.trainName = def.getDisplayName();
             cfg.init();
@@ -101,15 +101,15 @@ public final class MachineScriptRenderers {
     public static final class Scripted {
         private final TileEntityPartsRenderer renderer;
         private final ModelObject modelObject;
-        /** スクリプトが searchBlockAndMeta で真下のブロックから現示を決めるブロック検知型… */
+        /** script searchBlockAndMeta down block from block … */
         private final boolean blockDetection;
 
-        /** 使い回す記録 (通常パス / 透過パス / 発光パス)。 */
+        /** ( path / path / emissivepath) */
         private static final ThreadLocal<GLRecorder> SCRATCH0 = ThreadLocal.withInitial(GLRecorder::new);
         private static final ThreadLocal<GLRecorder> SCRATCH1 = ThreadLocal.withInitial(GLRecorder::new);
         private static final ThreadLocal<GLRecorder> SCRATCH2 = ThreadLocal.withInitial(GLRecorder::new);
 
-        // ★焼き込みキャッシュは ObjectMeshCache が持つ (本家 te.glLists 相当…
+        // ★ cache ObjectMeshCache (original te.glLists …
 
         Scripted(TileEntityPartsRenderer renderer, ModelObject modelObject, boolean blockDetection) {
             this.renderer = renderer;
@@ -117,13 +117,13 @@ public final class MachineScriptRenderers {
             this.blockDetection = blockDetection;
         }
 
-        /** ブロック検知型 (searchBlockAndMeta) の信号か。 */
+        /** block (searchBlockAndMeta) signal */
         public boolean isBlockDetection() {
             return this.blockDetection;
         }
 
         
-        /** モデル選択画面のプレビュー用。BlockEntity が無い状態でスクリプトを走らせる。 */
+        /** model for BlockEntity state script */
         public boolean renderForPreview(PoseStack poseStack, MultiBufferSource buffer,
                                         int packedLight, int packedOverlay,
                                         MqoModelLoader.MqoModel model) {
@@ -133,10 +133,10 @@ public final class MachineScriptRenderers {
         public boolean render(InstalledObjectBlockEntity be, float partialTick, PoseStack poseStack,
                               MultiBufferSource buffer, int packedLight, int packedOverlay,
                               MqoModelLoader.MqoModel model) {
-            // replay 経路では renderNamedGroups に entity が渡らないため、遅延…
+            // replay renderNamedGroups entity delay…
             com.portofino.realtrainmodunofficial.client.DeferredTranslucentRenderer.setCurrentVehicle(be);
             try {
-                // ActionParts の ID 解決用に一覧を記録する (色ピッキングは renderInner…
+                // ActionParts ID for list (color renderInner…
                 com.portofino.realtrainmodunofficial.client.ActionPartsPicker.record(be, null, this.renderer);
                 return renderInner(be, partialTick, poseStack, buffer, packedLight, packedOverlay, model);
             } finally {
@@ -144,7 +144,7 @@ public final class MachineScriptRenderers {
             }
         }
 
-        /** 本家 RenderEntityInstalledObject 準拠: レール上設置物エンティティ… */
+        /** RenderEntityInstalledObject : railup entity */
         public boolean renderEntity(jp.ngt.rtm.entity.EntityInstalledObject entity, float partialTick,
                                     PoseStack poseStack, MultiBufferSource buffer,
                                     int packedLight, int packedOverlay, MqoModelLoader.MqoModel model) {
@@ -160,7 +160,7 @@ public final class MachineScriptRenderers {
                 } finally {
                     GLRecorder.deactivate();
                 }
-                // スクリプトが何も描かずに落ちた場合は isEmpty ではなく hasGeometry で見る (…
+                // script then isEmpty hasGeometry (…
                 if (!rec0.hasGeometry()) {
                     return false;
                 }
@@ -173,10 +173,10 @@ public final class MachineScriptRenderers {
                     this.renderer.render(entity, jp.ngt.rtm.render.RenderPass.TRANSPARENT.id, partialTick);
                 } finally {
                     GLRecorder.deactivate();
-                    // ★フォールバック廃止: 記録は常に活かす
+                    // ★ :
                 }
 
-                // ★ActionParts 対話: 本家 PartsRenderer は描画中に当たりを取る。
+                // ★ActionParts : original PartsRenderer rendering
                 com.portofino.realtrainmodunofficial.client.ActionPartsPicker.record(entity, null, this.renderer);
                 boolean pick = com.portofino.realtrainmodunofficial.client.ActionPartsPicker
                         .shouldCapture(entity, this.renderer);
@@ -187,7 +187,7 @@ public final class MachineScriptRenderers {
                     VehicleScriptRenderers.replay(rec0, poseStack, buffer, packedLight, packedOverlay, model, graph,
                             jp.ngt.rtm.render.RenderPass.NORMAL.id, null);
                     if (rec1.hasGeometry()) {
-                        // pass1 = 透過。replay 側が window/α ブレンドを有効にする。
+                        // pass1 = replay window/α enabled
                         VehicleScriptRenderers.replay(rec1, poseStack, buffer, packedLight, packedOverlay, model, graph,
                                 jp.ngt.rtm.render.RenderPass.TRANSPARENT.id, null);
                     }
@@ -208,9 +208,9 @@ public final class MachineScriptRenderers {
                               MqoModelLoader.MqoModel model) {
             PolygonModel graph = this.modelObject != null ? this.modelObject.model : null;
 
-            // ★スクリプトの実行回数は RTMU では制御しない (スクリプト任せ)。
+            // ★script execute count RTMU (script )
 
-            // 本家 ModelObject.render の 2 段構成をそのまま再現する: pass 0 =…
+            // Legacy behavior.
             GLRecorder rec0 = SCRATCH0.get();
             rec0.clear();
             GLRecorder.activate(rec0);
@@ -224,20 +224,20 @@ public final class MachineScriptRenderers {
             rec2.clear();
             GLRecorder.activate(rec2);
             try {
-                // 本家 GLHelper.setLightmapMaxBrightness 相当 (発光はフルブライ…
+                // Legacy behavior.
                 rec2.brightness(0xF000F0);
                 this.renderer.render(be, 2, partialTick);
             } finally {
                 GLRecorder.deactivate();
-                // ★フォールバック廃止: 記録は常に活かす
+                // ★ :
             }
-            // ★ isEmpty ではなく hasGeometry。
+            // ★ isEmpty hasGeometry
             boolean drew = rec0.hasGeometry();
             if (!drew) {
                 return false;
             }
 
-            // ★色ピッキング: 本家 PartsRenderer は通常描画のたびに当たりを取る。
+            // ★color : original PartsRenderer rendering
             com.portofino.realtrainmodunofficial.client.ActionPartsHost pickHost =
                 com.portofino.realtrainmodunofficial.client.ActionPartsPicker.hostOf(be);
             if (pickHost != null && com.portofino.realtrainmodunofficial.client.ActionPartsPicker.shouldCapture(be)) {
@@ -255,7 +255,7 @@ public final class MachineScriptRenderers {
                 return true;
             }
 
-            // ★視点依存の光エフェクト (normal 付き renderLightEffect) はカメラを動…
+            // ★ (normal renderLightEffect) …
             if (rec2.isViewDependent()) {
                 int key0 = jp.ngt.ngtlib.renderer.GLRecorder.mixKey(rec0.contentKey());
                 boolean baked0 = ObjectMeshCache.draw(be, poseStack, key0, buf -> {
@@ -272,12 +272,12 @@ public final class MachineScriptRenderers {
                 return true;
             }
 
-            // ★本家 RailPartsRenderer.renderRailStatic と同じ流れ: 内容キ…
+            // ★original RailPartsRenderer.renderRailStatic same : inner …
             int key = 31 * (31 * jp.ngt.ngtlib.renderer.GLRecorder.mixKey(rec0.contentKey())
                     + jp.ngt.ngtlib.renderer.GLRecorder.mixKey(rec2.contentKey()))
                     + packedLight;
             boolean baked = ObjectMeshCache.draw(be, poseStack, key, buf -> {
-                // 焼くときは単位行列で再生する (カメラ相対の pose で焼くと視点に付いてくる)。
+                // play ( pose )
                 PoseStack local = new PoseStack();
                 VehicleScriptRenderers.replay(rec0, local, buf, packedLight, packedOverlay, model, graph);
                 if (rec2.hasGeometry()) {
@@ -286,7 +286,7 @@ public final class MachineScriptRenderers {
                 }
             });
             if (!baked) {
-                // シェーダーパック使用中など、焼き込みを使えないときは従来どおり CPU で提出
+                // in use etc. CPU
                 VehicleScriptRenderers.replay(rec0, poseStack, buffer, packedLight, packedOverlay, model, graph);
                 if (rec2.hasGeometry()) {
                     VehicleScriptRenderers.replay(rec2, poseStack, buffer, packedLight, packedOverlay, model,

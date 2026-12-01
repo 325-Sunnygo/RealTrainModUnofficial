@@ -8,43 +8,43 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4fStack;
 import org.joml.Vector3f;
 
-/** 本家 1.7.10 と同じ「頂点はモデルローカルのまま、位置と角度は GPU の行列で」を再現する。 */
+/** 1.7.10 same vertex model position angle GPU */
 public final class LocalSpaceBatch {
 
-    /** 切り戻し用。false にすると全部が今までどおり CPU 変換＋バニラのバッファへ流れる。 */
+    /** for false to CPU convert buffer */
     public static final boolean ENABLED = true;
 
-    /** 貯める先。1 本を使い回す。 RenderType が切り替わると前の分が自動で流れる。 */
+    /** 1 RenderType front */
     private static final ByteBufferBuilder BUFFER = new ByteBufferBuilder(1 << 20);
     private static final MultiBufferSource.BufferSource SOURCE = MultiBufferSource.immediate(BUFFER);
 
-    /** 使い回す単位行列の PoseStack。描画側は push/pop するので、抜けたら深さを確かめ… */
+    /** PoseStack rendering push/pop … */
     private static PoseStack identity = new PoseStack();
 
-    /** push が戻っていなかったときの作り直し。汚れた行列を次の車両へ持ち越さない。 */
+    /** push vehicle */
     private static void resetIdentity() {
         identity = new PoseStack();
     }
 
-    /** 入れ子防止。中でもう一度呼ばれたら、そこは今までどおりの経路にする。 */
+    /** to */
     private static boolean inside;
 
     private LocalSpaceBatch() {
     }
 
-    /** #run に渡す中身。 */
+    /** #run pass */
     public interface Body {
         boolean run(PoseStack pose, MultiBufferSource buffer);
     }
 
-    /** モデルローカル空間で描く。 */
+    /** model */
     public static boolean run(PoseStack poseStack, MultiBufferSource fallback, Body body) {
         if (!ENABLED || inside || poseStack == null || com.portofino.realtrainmodunofficial.client.ShaderCompat.active()) {
             return body.run(poseStack, fallback);
         }
 
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
-        // ★ここが glPushMatrix + glMultMatrix。以降 GPU が頂点を変換する
+        // ★ glPushMatrix + glMultMatrix GPU vertex convert
         modelView.pushMatrix();
         modelView.mul(poseStack.last().pose());
         RenderSystem.applyModelViewMatrix();
@@ -56,7 +56,7 @@ public final class LocalSpaceBatch {
         } finally {
             inside = false;
             try {
-                // ★ここが tessellator.draw()。実際の描画はこの瞬間
+                // ★ tessellator.draw() rendering
                 SOURCE.endBatch();
             } catch (Throwable t) {
                 com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
@@ -69,7 +69,7 @@ public final class LocalSpaceBatch {
             modelView.popMatrix();
             RenderSystem.applyModelViewMatrix();
             if (!identity.clear()) {
-                // 描画側が push を戻し忘れた場合。次の車両へ持ち越さないよう捨てて作り直す
+                // rendering push vehicle
                 com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
                     "Local-space batch left the pose stack unbalanced");
                 resetIdentity();
@@ -77,7 +77,7 @@ public final class LocalSpaceBatch {
         }
     }
 
-    /** 平行光を車両ローカルへ回す。戻り値は元の向き (復元用)。取れなければ null。 */
+    /** vehicle return value ( for) null */
     private static Vector3f[] pushLocalLights(PoseStack poseStack) {
         java.lang.reflect.Field field = lightDirsField();
         if (field == null) {
@@ -100,7 +100,7 @@ public final class LocalSpaceBatch {
         }
     }
 
-    /** RenderSystem.shaderLightDirections。 */
+    /** RenderSystem.shaderLightDirections */
     private static java.lang.reflect.Field shaderLightDirsField;
     private static boolean shaderLightDirsFailed;
 

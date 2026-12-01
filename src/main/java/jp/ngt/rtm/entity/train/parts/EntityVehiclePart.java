@@ -12,7 +12,7 @@ import net.minecraft.world.level.Level;
 
 import java.util.UUID;
 
-/** 本家 jp.ngt.rtm.entity.train.parts.EntityVehiclePar… */
+/** jp.ngt.rtm.entity.train.parts.EntityVehiclePar */
 public abstract class EntityVehiclePart extends Entity {
     private static final EntityDataAccessor<Integer> DATA_VEHICLE =
             SynchedEntityData.defineId(EntityVehiclePart.class, EntityDataSerializers.INT);
@@ -23,12 +23,12 @@ public abstract class EntityVehiclePart extends Entity {
     private static final EntityDataAccessor<Float> DATA_VEC_Z =
             SynchedEntityData.defineId(EntityVehiclePart.class, EntityDataSerializers.FLOAT);
 
-    /** 設置してあるならtrue, 列車の上にあるならfalse */
+    /** true, train up false */
     protected boolean isIndependent;
     private EntityVehicleBase<?> parent;
     private UUID unloadedParent;
 
-    /** 最後に車体から位置を押してもらった時刻。親を引けなくても「生きている」証拠になる。 */
+    /** last fromposition */
     private long lastFollowTick;
 
     public EntityVehiclePart(EntityType<?> type, Level level) {
@@ -84,7 +84,7 @@ public abstract class EntityVehiclePart extends Entity {
         return false;
     }
 
-    /** EntityVehicleBaseへ自身の登録を行う。(セーブデータからの読み込み時のみ) */
+    /** EntityVehicleBase register ( from load only) */
     public abstract void onLoadVehicle();
 
     @Override
@@ -92,7 +92,7 @@ public abstract class EntityVehiclePart extends Entity {
         return !this.isRemoved() && !this.isOrphan();
     }
 
-    /** 親を失ったパーツはクリック対象にしない。 掃除役が回収するまでの数 tick でも、取り残された当… */
+    /** to count tick … */
     @Override
     public boolean isPickable() {
         return !this.isRemoved() && !this.isOrphan();
@@ -113,19 +113,19 @@ public abstract class EntityVehiclePart extends Entity {
             if (vehicle != null) {
                 this.updatePartPos(vehicle);
             } else if (!this.level().isClientSide && this.isOrphan()) {
-                // 親車両が居ないパーツは即座に消す。 座れない当たり判定だけが残る」状態になる (ユーザー報告)。
+                // vehicle check state ( )
                 this.discard();
             }
         }
     }
 
-    /** 座席/床パーツはワールドに保存しない。 これらは車体の設定 (slotPos) から毎回作り直され… */
+    /** / world save set (slotPos) from … */
     @Override
     public boolean shouldBeSaved() {
         return false;
     }
 
-    /** 位置を更新 (両サイド: クライアントは補間済みの車体位置に追従)。 */
+    /** position update ( : client position ) */
     public void updatePartPos(EntityVehicleBase<?> vehicle) {
         this.lastFollowTick = this.level().getGameTime();
         Vec3 v3 = this.getPartVec();
@@ -135,29 +135,29 @@ public abstract class EntityVehiclePart extends Entity {
         this.setPos(vehicle.getX() + v3.getX(), vehicle.getY() + v3.getY(), vehicle.getZ() + v3.getZ());
     }
 
-    /** 乗員の視点回転には一切干渉しない */
+    /** rotation */
     @Override
     public void onPassengerTurned(net.minecraft.world.entity.Entity rider) {
     }
 
-    /** 本家 setPositionAndRotation2 相当。ただしトラッカー座標をそのまま使わない。 */
+    /** setPositionAndRotation2 coordinates */
     @Override
     public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps) {
         EntityVehicleBase<?> vehicle = this.getVehicle();
         if (vehicle != null) {
             this.updatePartPos(vehicle);
         }
-        // ★親が引けないときはトラッカー座標を使わない。
+        // ★ coordinates
     }
 
-    /** ワールドに追加された時点で車体の一覧へ登録する。 */
+    /** world add list register */
     @Override
     public void onAddedToLevel() {
         super.onAddedToLevel();
         this.registerToVehicle();
     }
 
-    /** 車体の追従リストへ自分を登録する (座席のみ。両サイド)。 */
+    /** register ( only ) */
     protected void registerToVehicle() {
         EntityVehicleBase<?> vehicle = this.getVehicle();
         if (vehicle != null && this instanceof EntityFloor floor) {
@@ -170,7 +170,7 @@ public abstract class EntityVehiclePart extends Entity {
         this.parent = vehicle;
     }
 
-    /** 親車体。居なくなっていたら必ず null を返す。 */
+    /** null return */
     public EntityVehicleBase<?> getVehicle() {
         if (this.parent == null || this.parent.isRemoved()) {
             this.parent = null;
@@ -182,12 +182,12 @@ public abstract class EntityVehiclePart extends Entity {
         return this.parent;
     }
 
-    /** 親車体のエンティティ ID (車体が既に消えていても引ける)。 */
+    /** entity ID ( already ) */
     public int getVehicleId() {
         return this.entityData.get(DATA_VEHICLE);
     }
 
-    /** 親を失っていて、もうワールドに居てはいけない状態か。 */
+    /** world state */
     public boolean isOrphan() {
         if (this.isIndependent) {
             return false;// 設置型パーツは単独で存在してよい
@@ -198,23 +198,23 @@ public abstract class EntityVehiclePart extends Entity {
         if (this.getVehicle() != null) {
             return false;
         }
-        // ★自分では親を引けなくても、車体が位置を押してくれているなら生きている。
+        // ★ position
         return this.level().getGameTime() - this.lastFollowTick > 40L;
     }
 
-    /** EntityTrainとの相対位置を保存 */
+    /** EntityTrain position save */
     public void setPartPos(float x, float y, float z) {
         this.entityData.set(DATA_VEC_X, x);
         this.entityData.set(DATA_VEC_Y, y);
         this.entityData.set(DATA_VEC_Z, z);
     }
 
-    /** EntityTrainとの相対位置を取得 */
+    /** EntityTrain position get */
     public Vec3 getPartVec() {
         return new Vec3(this.entityData.get(DATA_VEC_X), this.entityData.get(DATA_VEC_Y), this.entityData.get(DATA_VEC_Z));
     }
 
-    /** 本家 needsUpdatePos: 次 tick に位置を親車両へ追従させるか。 */
+    /** needsUpdatePos: tick position vehicle */
     public boolean needsUpdatePos = true;
 
 }

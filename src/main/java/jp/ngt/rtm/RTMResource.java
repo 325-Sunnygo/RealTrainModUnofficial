@@ -1,6 +1,6 @@
 package jp.ngt.rtm;
 
-/** 本家 jp.ngt.rtm.RTMResource のスクリプト互換 (リソース種別の stati… */
+/** jp.ngt.rtm.RTMResource scriptcompatibility ( stati */
 @SuppressWarnings("unused")
 public final class RTMResource {
     private RTMResource() {

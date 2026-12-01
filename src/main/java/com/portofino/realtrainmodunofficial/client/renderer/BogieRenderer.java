@@ -54,7 +54,7 @@ public class BogieRenderer {
         poseStack.pushPose();
         try {
             Vec3 offset = entity != null ? entity.getBogieRenderOffset(bogieIndex, bogieDef, baseYaw, partialTicks) : bogieDef.position();
-            // 本家RTM準拠: 台車は車体と同じレール面基準(getBogieRenderOffset 側で算出…
+            // Legacy behavior.
             poseStack.translate(offset.x, offset.y, offset.z);
             if (entity != null) {
                 float yawApplied = entity.getBogieYawOffset(bogieIndex, bogieDef, baseYaw, partialTicks);
@@ -86,7 +86,7 @@ public class BogieRenderer {
         if (parentDef == null) {
             return 0.0D;
         }
-        // ★親車体の縮尺は掛けない。本家は台車を別のモデルセットとして描くので、 車体側 ModelConf…
+        // ★ original bogie modelset ModelConf…
         return RTM_BOGIE_RENDER_LIFT + BOGIE_VISUAL_LIFT;
     }
 
@@ -149,7 +149,7 @@ public class BogieRenderer {
             if (Math.abs(pitch) > 0.001F) {
                 poseStack.mulPose(Axis.XP.rotationDegrees(-pitch));
             }
-            // 台車は本家どおり親の縮尺を継がない (上の getStandaloneRenderLift の説明…
+            // bogie original (up getStandaloneRenderLift …
             MqoModelLoader.renderModel(bogieModel, poseStack, buffer, packedLight);
         } finally {
             poseStack.popPose();
@@ -166,7 +166,7 @@ public class BogieRenderer {
             return null;
         }
         Map<String, String> textureOverrides = bogieDef.textureOverrides();
-        // 本家組込の ModelBogie.class は移植済み (ClassModelGeometry)…
+        // Legacy behavior.
         if (modelFile.toLowerCase(Locale.ROOT).endsWith(".class")
                 && !com.portofino.realtrainmodunofficial.client.model.ClassModelGeometry.isSupported(modelFile)) {
             modelFile = DEFAULT_CLASS_BOGIE_MODEL;
@@ -175,7 +175,7 @@ public class BogieRenderer {
             }
         }
 
-        // ★読み込めなかったら描かない。本家 RenderBogie も isDummy なら欠落表示に落と…
+        // ★ original RenderBogie isDummy display …
         return MqoModelLoader.loadModelForVehiclePart(parentDef, modelFile, textureOverrides, bogieDef.scriptPath());
     }
 

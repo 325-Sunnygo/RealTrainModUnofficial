@@ -22,7 +22,7 @@ public class RealTrainModUnofficialEntities {
             .build("car")
     );
 
-    // === 本家 EntityInstalledObject 系 (レール上に置く設置物。
+    // === original EntityInstalledObject (railup
 
     public static final Supplier<EntityType<jp.ngt.rtm.entity.EntityATC>> ATC = ENTITY_TYPES.register(
         "atc",

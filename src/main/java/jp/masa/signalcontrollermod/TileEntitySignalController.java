@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.ArrayList;
 import java.util.List;
 
-/** SignalControllerMod (作者: masa300, https://github.… */
+/** SignalControllerMod ( : masa300, https://github.… */
 public class TileEntitySignalController extends BlockEntity {
     private SignalType signalType = SignalType.signal3;
     private List<BlockPos> nextSignal = new ArrayList<>();
@@ -34,12 +34,12 @@ public class TileEntitySignalController extends BlockEntity {
         this(com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlockEntities.SIGNAL_CONTROLLER.get(), pos, state);
     }
 
-    /** 信号状態の毎5秒フルダンプ + RS変化ログ (NGTLog.debug は INFO 出力)。 */
+    /** signalstate 5seconds + RS log (NGTLog.debug INFO output) */
     private static final boolean DEBUG_LOG = false;
     private long lastDebugLog;
     private boolean prevRSPowered;
 
-    /** 原作 updateEntity (Server Only) */
+    /** updateEntity (Server Only) */
     public void tick() {
         Level world = this.getLevel();
         if (world == null || world.isClientSide) {
@@ -63,7 +63,7 @@ public class TileEntitySignalController extends BlockEntity {
         }
         int nextSignalLevel = (this.last) ? 1 : nextSignalList.stream().mapToInt(v -> v).max().orElse(0);
 
-        // RS入力(停止現示)。getBestNeighborSignal に加え、直接通電 (hasNei…
+        // RSinput(stop ) getBestNeighborSignal directly (hasNei…
         boolean isRSPowered = world.getBestNeighborSignal(this.worldPosition) > 0
                 || world.hasNeighborSignal(this.worldPosition)
                 || world.getDirectSignalTo(this.worldPosition) > 0;
@@ -75,7 +75,7 @@ public class TileEntitySignalController extends BlockEntity {
             }
         }
 
-        // 表示する信号機の制御 (変化したときだけ変更して負荷を減らす — 原作コメント)
+        // display signal ( change — )
         int signalLevel = (this.repeat && (3 <= nextSignalLevel && nextSignalLevel <= 4))
                 ? nextSignalLevel : this.signalType.upSignalLevel(nextSignalLevel);
         if (signalLevel > MAXSIGNALLEVEL) signalLevel = MAXSIGNALLEVEL;
@@ -112,7 +112,7 @@ public class TileEntitySignalController extends BlockEntity {
         }
     }
 
-    /** 当 MOD の信号機 (SIGNAL カテゴリ) から現示レベルを取得。信号機以外は null。 */
+    /** MOD signal (SIGNAL category) from get signal outer null */
     private Integer getSignal(Level world, BlockPos pos) {
         BlockEntity tile = world.getBlockEntity(pos);
         if (tile instanceof InstalledObjectBlockEntity be && be.getCategory() == InstalledObjectCategory.SIGNAL) {
@@ -124,12 +124,12 @@ public class TileEntitySignalController extends BlockEntity {
     private void setSignal(Level world, BlockPos pos, int level) {
         BlockEntity tile = world.getBlockEntity(pos);
         if (tile instanceof InstalledObjectBlockEntity be && be.getCategory() == InstalledObjectCategory.SIGNAL) {
-            // 本家 TileEntitySignal.setElectricity 同様 — 信号機は電気レベル…
+            // Legacy behavior.
             be.setElectricity(level);
         }
     }
 
-    /** 原作 searchSignalAboveY: 直上 32 ブロックから信号機を探す */
+    /** searchSignalAboveY: up 32 block fromsignal */
     private BlockPos searchSignalAbove(Level world) {
         int searchMaxCount = 32;
         for (int i = 1; i <= searchMaxCount; i++) {
@@ -206,7 +206,7 @@ public class TileEntitySignalController extends BlockEntity {
         }
     }
 
-    // ===== 原作の accessor / リスト操作 =====
+    // ===== accessor / =====
 
     public SignalType getSignalType() {
         return (this.signalType == null) ? this.signalType = SignalType.signal3 : this.signalType;

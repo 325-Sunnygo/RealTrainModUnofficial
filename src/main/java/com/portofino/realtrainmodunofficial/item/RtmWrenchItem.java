@@ -28,21 +28,21 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
 
-/** 本家 jp.ngt.rtm.item.ItemWrench (KaizPatchX) の忠実移植。 */
+/** jp.ngt.rtm.item.ItemWrench (KaizPatchX) */
 public class RtmWrenchItem extends Item {
-    // モード 9 (アンカー移動) 中はアンカー線を右クリックで掴んで動かす (MarkerBlockE…
+    // mode 9 ( movement) right (MarkerBlockE…
     private static final int[] MODE_CYCLE = {0, 1, 2, 6, 7, 8, 9, 10, 11, 12};
-    /** マーカーをブロック未満の位置に動かす (本家に無い。ペンマーカーの代わり)。 */
+    /** block less than position ( ) */
     public static final int MODE_OFFSET = 12;
     public static final int MODE_ANCHOR = 9;
-    /** RailPosition.direction (8方位) → マーカー blockstate fa… */
+    /** RailPosition.direction (8 ) → blockstate fa… */
     private static final int[] DIRECTION_META_MAP = {2, 5, 1, 4, 0, 7, 3, 6};
 
     public RtmWrenchItem() {
         super(new Properties().stacksTo(1));
     }
 
-    // ---- モード管理 (本家はダメージ値 + NBT ModeLocked) ----
+    // ---- mode (original value + NBT ModeLocked) ----
 
     public static int getMode(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
@@ -86,7 +86,7 @@ public class RtmWrenchItem extends Item {
         };
     }
 
-    /** 本家 onItemRightClick: 空中右クリックでモード切替 (スニークでロック切替) */
+    /** onItemRightClick: right mode ( ) */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
@@ -128,7 +128,7 @@ public class RtmWrenchItem extends Item {
         return InteractionResultHolder.success(stack);
     }
 
-    /** 本家 onItemUse: 上面クリックでマーカー設置 / レール復元 */
+    /** onItemUse: up / rail */
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
@@ -140,7 +140,7 @@ public class RtmWrenchItem extends Item {
         int mode = getMode(stack);
         BlockPos pos = context.getClickedPos();
 
-        // マーカーをクリックした場合は BlockMarker 側 (useItemOn) が処理する。
+        // then BlockMarker (useItemOn) processing
         if (level.getBlockState(pos).getBlock() instanceof BlockMarker) {
             if (player.isShiftKeyDown()) {
                 if (level.isClientSide
@@ -167,7 +167,7 @@ public class RtmWrenchItem extends Item {
         switch (mode) {
             case 0 -> this.placeMarker(player, level, above, jp.ngt.rtm.rail.RTMRailBlocks.MARKER.get());
             case 1 -> this.placeMarker(player, level, above, jp.ngt.rtm.rail.RTMRailBlocks.MARKER_SWITCH.get());
-            // 本家 onItemUse case 2: 直線マーカー (RTMBlock.markerStrai…
+            // Legacy behavior.
             case 2 -> this.placeMarker(player, level, above, jp.ngt.rtm.rail.RTMRailBlocks.MARKER_STRAIGHT.get());
             default -> {
                 return InteractionResult.PASS;
@@ -176,7 +176,7 @@ public class RtmWrenchItem extends Item {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** 本家 placeMarker: プレイヤーの向き (8方位) から facing を決めて設置 */
+    /** placeMarker: player (8 ) from facing */
     private void placeMarker(Player player, Level level, BlockPos pos, Block block) {
         if (level.isClientSide) {
             return;
@@ -189,12 +189,12 @@ public class RtmWrenchItem extends Item {
         BlockState state = block.defaultBlockState().setValue(BlockMarker.META, meta);
         level.setBlock(pos, state, 3);
         if (block instanceof BlockMarker marker) {
-            // 本家 setPlacedBy 相当の初期化 (プレビュー表示)
+            // Legacy behavior.
             marker.setPlacedBy(level, pos, state, player, ItemStack.EMPTY);
         }
     }
 
-    /** 本家 revertRailToMarker: レールを撤去して RailPosition からマー… */
+    /** revertRailToMarker: rail RailPosition from */
     public void revertRailToMarker(Level level, BlockPos pos) {
         BlockEntity tile = level.getBlockEntity(pos);
         if (!(tile instanceof TileEntityLargeRailBase rail)) {
@@ -205,7 +205,7 @@ public class RtmWrenchItem extends Item {
             return;
         }
         RailPosition[] rps = core.getRailPositions();
-        // 先に撤去 (onRemove の破壊チェーンでレール全体が消える)
+        // (onRemove rail )
         level.removeBlock(pos, false);
         if (rps == null) {
             return;
@@ -226,7 +226,7 @@ public class RtmWrenchItem extends Item {
         }
     }
 
-    /** 本家 onRightClickMarker: BlockMarker から呼ばれる (C/S 両方) */
+    /** onRightClickMarker: BlockMarker from (C/S ) */
     public void onRightClickMarker(ItemStack stack, Level level, Player player, TileEntityMarker marker) {
         switch (getMode(stack)) {
             case 6 -> {
@@ -244,7 +244,7 @@ public class RtmWrenchItem extends Item {
                 }
             }
             case MODE_OFFSET -> {
-                // ブロック未満の位置調整。ブロック単位でしか置けないマーカーの弱点を埋める。
+                // block less than position block
                 if (level.isClientSide) {
                     com.portofino.realtrainmodunofficial.ClientHooks.openMarkerOffsetScreen(marker);
                 }
@@ -254,7 +254,7 @@ public class RtmWrenchItem extends Item {
         }
     }
 
-    /** 本家 changeMarkerHeight */
+    /** changeMarkerHeight */
     private void changeMarkerHeight(Level level, Player player, TileEntityMarker marker) {
         marker.setDisplayMode((byte) 2);
         byte b = marker.increaseHeight();

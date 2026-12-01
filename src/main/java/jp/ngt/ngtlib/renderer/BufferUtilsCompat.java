@@ -4,7 +4,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 
-/** LWJGL2 の org.lwjgl.BufferUtils 互換。 */
+/** LWJGL2 org.lwjgl.BufferUtils compatibility */
 public final class BufferUtilsCompat {
 
     private BufferUtilsCompat() {

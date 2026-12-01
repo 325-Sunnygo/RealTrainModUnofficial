@@ -2,16 +2,16 @@ package jp.ngt.rtm.entity;
 
 import net.minecraft.util.Mth;
 
-/** クライアント側の位置・姿勢の遅延バッファ。 */
+/** client position delaybuffer */
 public final class ClientMotionBuffer {
 
-    /** 貯める標本の数。1 tick 1 個で 1 秒分あれば足りる。 */
+    /** count 1 tick 1 1 seconds */
     private static final int CAPACITY = 24;
 
-    /** 1 tick の長さ (ナノ秒)。 */
+    /** 1 tick length ( seconds) */
     private static final double TICK_NANOS = 50.0D * 1000000.0D;
 
-    /** 何 tick ぶん後ろを再生するか。既定 2 tick (100ms)。 */
+    /** tick rear play 2 tick (100ms) */
     private static double delayTicks = 2.0D;
 
     public static void setDelayMillis(int millis) {
@@ -28,27 +28,27 @@ public final class ClientMotionBuffer {
     private final float[] yaw = new float[CAPACITY];
     private final float[] pitch = new float[CAPACITY];
     private final float[] roll = new float[CAPACITY];
-    /** 次に書く位置。 */
+    /** position */
     private int head;
-    /** 入っている数。 */
+    /** count */
     private int size;
-    /** これまでに受け取った総数。標本 i の通し番号 = totalPushed − size + i。 */
+    /** to count i number = totalPushed − size + i */
     private long totalPushed;
-    /** 再生ヘッド (通し番号。小数)。 */
+    /** play ( number count) */
     private double playhead;
     private long lastSampleNanos;
     private boolean started;
 
-    // 直近の取り出し結果
+    // result
     public double outX, outY, outZ;
     public float outYaw, outPitch, outRoll;
 
-    /** パケットが届いた。並び順で貯める (到着時刻は使わない)。 */
+    /** packet ( ) */
     public void push(double px, double py, double pz, float pyaw, float ppitch, float proll) {
         this.x[this.head] = px;
         this.y[this.head] = py;
         this.z[this.head] = pz;
-        // 角度は直前の値の近くへ展開して入れる (179→−179 で逆回りしないように)
+        // angle front value decompress (179→−179 )
         if (this.size > 0) {
             int last = (this.head - 1 + CAPACITY) % CAPACITY;
             this.yaw[this.head] = this.yaw[last] + Mth.wrapDegrees(pyaw - this.yaw[last]);
@@ -66,7 +66,7 @@ public final class ClientMotionBuffer {
         }
     }
 
-    /** 一番新しい標本の姿勢だけ入れ替える。 位置はバニラの移動パケット、姿勢は float 同期 (en… */
+    /** new position movementpacket float sync (en… */
     public void setLatestRotation(float pyaw, float ppitch, float proll) {
         if (this.size == 0) {
             return;
@@ -94,7 +94,7 @@ public final class ClientMotionBuffer {
         return (this.head - this.size + i + CAPACITY * 2) % CAPACITY;
     }
 
-    /** 再生ヘッドの状態を取り出して out* に入れる。 */
+    /** play state out* */
     public boolean sample() {
         if (this.size < 2) {
             return false;
@@ -111,12 +111,12 @@ public final class ClientMotionBuffer {
         } else {
             double dt = (now - this.lastSampleNanos) / TICK_NANOS;
             this.lastSampleNanos = now;
-            // 暴れた分は捨てる (一時停止・画面切替でまとめて進むのを防ぐ)
+            // (pause prevent)
             this.playhead += Math.max(0.0D, Math.min(4.0D, dt));
-            // ずれをゆっくり直す。急に直すとそこで飛ぶ
+            // Comment translated.
             this.playhead += (desired - this.playhead) * 0.05D;
         }
-        // 貯まっている範囲から出さない (先へ進めない・古すぎる所へ戻さない)
+        // range from ( )
         this.playhead = Math.max(oldest, Math.min(newest, this.playhead));
 
         int i1i = (int) Math.floor(this.playhead - oldest);
@@ -126,12 +126,12 @@ public final class ClientMotionBuffer {
         int i1 = idx(i1i);
         int i2 = idx(i1i + 1);
 
-        // 角度は素直に線形。角度に曲線を当てるとラップの扱いで壊れやすい
+        // angle angle
         this.outYaw = (float) (this.yaw[i1] + (this.yaw[i2] - this.yaw[i1]) * f);
         this.outPitch = (float) (this.pitch[i1] + (this.pitch[i2] - this.pitch[i1]) * f);
         this.outRoll = (float) (this.roll[i1] + (this.roll[i2] - this.roll[i1]) * f);
 
-        // 位置は前後 1 点ずつ取れるなら Catmull-Rom で折れ目を消す
+        // position frontrear 1 Catmull-Rom
         if (i1i - 1 >= 0 && i1i + 2 <= this.size - 1) {
             int i0 = idx(i1i - 1);
             int i3 = idx(i1i + 2);
@@ -155,7 +155,7 @@ public final class ClientMotionBuffer {
         this.outRoll = this.roll[i];
     }
 
-    /** 一様 Catmull-Rom。p1→p2 の間を、前後の点で向きを合わせて通る。 */
+    /** Catmull-Rom p1→p2 frontrear */
     private static double catmullRom(double p0, double p1, double p2, double p3, double t) {
         double t2 = t * t;
         double t3 = t2 * t;

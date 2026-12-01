@@ -3,7 +3,7 @@ package jp.ngt.rtm.sound;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 
-/** 本家 jp.ngt.rtm.sound.MovingSoundVehicle の移植。 */
+/** jp.ngt.rtm.sound.MovingSoundVehicle */
 public class MovingSoundVehicle extends MovingSoundEntity {
     protected boolean changePitch;
 

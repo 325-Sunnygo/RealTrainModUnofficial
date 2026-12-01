@@ -3,7 +3,7 @@ package jp.ngt.ngtlib.util;
 import jp.ngt.mccompat.EntityCompatUtil;
 import net.minecraft.world.entity.Entity;
 
-/** 本家 jp.ngt.ngtlib.util.MCWrapper のスクリプト互換。 */
+/** jp.ngt.ngtlib.util.MCWrapper scriptcompatibility */
 @SuppressWarnings("unused")
 public final class MCWrapper {
     private MCWrapper() {
@@ -34,38 +34,38 @@ public final class MCWrapper {
         return e != null ? e.getXRot() : 0.0D;
     }
 
-    /** 本家 getEntityId。 */
+    /** getEntityId */
     public static int getEntityId(Object entity) {
         Entity e = EntityCompatUtil.unwrapEntity(entity);
         return e != null ? e.getId() : -1;
     }
 
-    /** 本家 getEntityById。world は実 Level / WorldCompat のどち… */
+    /** getEntityById world Level / WorldCompat */
     public static Entity getEntityById(Object world, int id) {
         net.minecraft.world.level.Level level = unwrapLevel(world);
         return level != null ? level.getEntity(id) : null;
     }
 
-    /** 本家 getWorld: エンティティ / ブロックエンティティのワールド。 */
+    /** getWorld: entity / blockentity world */
     public static Object getWorld(Object entity) {
         net.minecraft.world.level.Level level = levelOf(entity);
         return level != null ? new jp.ngt.mccompat.WorldCompat(level) : null;
     }
 
-    /** 本家 getRandom。 */
+    /** getRandom */
     public static net.minecraft.util.RandomSource getRandom(Object world) {
         net.minecraft.world.level.Level level = unwrapLevel(world);
         return level != null ? level.getRandom() : net.minecraft.util.RandomSource.create();
     }
 
-    /** 本家 getDistanceSq: 2 エンティティ間の距離の 2 乗。 */
+    /** getDistanceSq: 2 entity distance 2 */
     public static double getDistanceSq(Object entity1, Object entity2) {
         Entity a = EntityCompatUtil.unwrapEntity(entity1);
         Entity b = EntityCompatUtil.unwrapEntity(entity2);
         return a != null && b != null ? a.distanceToSqr(b) : 0.0D;
     }
 
-    /** 本家 getEntities: 範囲内の全エンティティ。 */
+    /** getEntities: rangeinner entity */
     public static java.util.List<Entity> getEntities(Object world,
                                                      double x1, double y1, double z1,
                                                      double x2, double y2, double z2) {
@@ -78,7 +78,7 @@ public final class MCWrapper {
                 Math.max(x1, x2), Math.max(y1, y2), Math.max(z1, z2)), e -> true);
     }
 
-    /** 本家 setBlockToAir。 */
+    /** setBlockToAir */
     public static void setBlockToAir(Object world, double x, double y, double z) {
         net.minecraft.world.level.Level level = unwrapLevel(world);
         if (level == null) {
@@ -87,7 +87,7 @@ public final class MCWrapper {
         level.removeBlock(net.minecraft.core.BlockPos.containing(x, y, z), false);
     }
 
-    /** 本家 breakBlock: 乗っているプレイヤーの手でブロックを壊す (除雪車/工事車両が線路上… */
+    /** breakBlock: player block ( / vehicle trackup */
     public static void breakBlock(Object entity, double x, double y, double z) {
         Entity e = EntityCompatUtil.unwrapEntity(entity);
         if (e == null) {
@@ -105,7 +105,7 @@ public final class MCWrapper {
         level.destroyBlock(pos, true, player);
     }
 
-    /** ブロックエンティティ / エンティティ / WorldCompat から Level を取り出す。 */
+    /** blockentity / entity / WorldCompat from Level */
     private static net.minecraft.world.level.Level levelOf(Object o) {
         if (o instanceof net.minecraft.world.level.block.entity.BlockEntity be) {
             return be.getLevel();
@@ -127,7 +127,7 @@ public final class MCWrapper {
         return null;
     }
 
-    /** 本家 getPosX/Y/Z(TileEntity) 相当。 */
+    /** getPosX/Y/Z(TileEntity) */
     public static int getPosX(net.minecraft.world.level.block.entity.BlockEntity be) {
         return be == null ? 0 : be.getBlockPos().getX();
     }

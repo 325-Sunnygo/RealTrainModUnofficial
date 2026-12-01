@@ -2,7 +2,7 @@ package jp.ngt.mccompat;
 
 import net.minecraft.util.Mth;
 
-/** パックスクリプト互換: 1.7.10/1.12 の net.minecraft.util.Math… */
+/** scriptcompatibility: 1.7.10/1.12 net.minecraft.util.Math… */
 @SuppressWarnings("unused")
 public final class MathHelper {
     private MathHelper() {
@@ -73,7 +73,7 @@ public final class MathHelper {
         return Mth.clamp(value, min, max);
     }
 
-    // ---- 1.7.10 難読化名エイリアス ---- 一部のパックスクリプト (SL の Rend…
+    // ---- 1.7.10 ---- script (SL Rend…
     public static float func_76134_b(float rad) { return cos(rad); }           // cos
     public static float func_76126_a(float rad) { return sin(rad); }           // sin
     public static float func_76129_c(float value) { return sqrt_float(value); } // sqrt_float

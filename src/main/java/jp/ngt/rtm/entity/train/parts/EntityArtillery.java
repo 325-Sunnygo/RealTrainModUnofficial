@@ -22,17 +22,17 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-/** 火砲。本家 jp.ngt.rtm.entity.train.parts.EntityArtille… */
+/** jp.ngt.rtm.entity.train.parts.EntityArtille */
 public class EntityArtillery extends EntityCargoWithModel {
     private static final EntityDataAccessor<Float> BARREL_YAW =
         SynchedEntityData.defineId(EntityArtillery.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> BARREL_PITCH =
         SynchedEntityData.defineId(EntityArtillery.class, EntityDataSerializers.FLOAT);
-    /** 装填中の弾種。-1 = 空。本家の hasAmmo() と同じ意味。 */
+    /** 1 = hasAmmo() same */
     private static final EntityDataAccessor<Integer> AMMO_TYPE =
         SynchedEntityData.defineId(EntityArtillery.class, EntityDataSerializers.INT);
 
-    /** 装填数 (本家は負で持つが、ここは素直に正で持つ)。 */
+    /** count ( ) */
     private int ammoCount;
 
     public EntityArtillery(EntityType<? extends EntityArtillery> type, Level level) {
@@ -86,7 +86,6 @@ public class EntityArtillery extends EntityCargoWithModel {
         nbt.putInt("ammoCount", this.ammoCount);
     }
 
-    /** 本家: 乗っている人の視線で砲を回す。範囲はパックの yaw/pitch (Max, Min の順… */
     @Override
     public void tick() {
         super.tick();
@@ -103,7 +102,7 @@ public class EntityArtillery extends EntityCargoWithModel {
 
         float yaw = Mth.wrapDegrees(rider.getYRot() - this.getYRot());
         float pitch = -rider.getXRot();
-        // 本家の配列は [Max, Min]
+        // Legacy behavior.
         this.entityData.set(BARREL_YAW, clampRange(yaw, yawRange));
         this.entityData.set(BARREL_PITCH, clampRange(pitch, pitchRange));
     }
@@ -131,7 +130,7 @@ public class EntityArtillery extends EntityCargoWithModel {
         CargoDefinition def = this.getDefinition();
         int magazine = def == null ? 1 : def.getMagazineSize();
 
-        // 装填: 弾薬アイテム (弾種 * 4 + 1 = 弾) を入れる
+        // : item ( * 4 + 1 = )
         if (held.getItem() instanceof ItemAmmunition) {
             int type = ItemAmmunition.getVariant(held) / 4;
             if (!this.level().isClientSide()) {
@@ -146,7 +145,7 @@ public class EntityArtillery extends EntityCargoWithModel {
             return InteractionResult.sidedSuccess(this.level().isClientSide());
         }
 
-        // 発射: パドル
+        // :
         if (held.is(RealTrainModUnofficialItems.PADDLE_ITEM.get())) {
             if (!this.level().isClientSide() && this.getAmmoType() >= 0 && this.ammoCount > 0) {
                 BulletType type = BulletType.getBulletType(this.getAmmoType());
@@ -165,7 +164,7 @@ public class EntityArtillery extends EntityCargoWithModel {
         return InteractionResult.sidedSuccess(this.level().isClientSide());
     }
 
-    /** 本家 fireOnServer: 砲口の位置と向きを、パーツの位置差を順に回して出す。 */
+    /** fireOnServer: position position */
     protected void fireOnServer(BulletType type) {
         CargoDefinition cfg = this.getDefinition();
         if (cfg == null) {
@@ -182,7 +181,7 @@ public class EntityArtillery extends EntityCargoWithModel {
         bullet.setOwner(this);
         bullet.setBulletType(type);
         bullet.setPos(muzzle.x, muzzle.y, muzzle.z);
-        // 本家 EntityArtillery 用のコンストラクタ: ロケットだけ初速 1.25、他は 10…
+        // Legacy behavior.
         float speed = (type == BulletType.rocket) ? 1.25F : 10.0F;
         bullet.shootFrom(dir.x, dir.y, dir.z, speed);
         this.level().addFreshEntity(bullet);
@@ -191,7 +190,7 @@ public class EntityArtillery extends EntityCargoWithModel {
             SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 4.0F, 0.6F);
     }
 
-    /** 本家の変換の連鎖をそのまま。 */
+    /** convert */
     private Vec3 transformPart(CargoDefinition cfg, Vec3 point) {
         Vec3 v = point.subtract(cfg.getPartsPosX());
         v = rotateAroundX(v, -this.getBarrelPitch());
@@ -216,7 +215,7 @@ public class EntityArtillery extends EntityCargoWithModel {
         return new Vec3(v.x * cos + v.z * sin, v.y, v.z * cos - v.x * sin);
     }
 
-    /** 本家 playerPos: 砲手はここに座る。 */
+    /** playerPos: */
     @Override
     protected void positionRider(Entity passenger, Entity.MoveFunction callback) {
         CargoDefinition cfg = this.getDefinition();

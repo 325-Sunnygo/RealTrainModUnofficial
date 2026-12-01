@@ -1,6 +1,6 @@
 package com.portofino.realtrainmodunofficial.util;
 
-/** ログに出すファイルパスから利用者の個人情報を伏せるヘルパ。 */
+/** log filepath from for info */
 public final class LogPaths {
 
     private static final String HOME = System.getProperty("user.home", "");
@@ -8,7 +8,7 @@ public final class LogPaths {
     private LogPaths() {
     }
 
-    /** ログ出力用にパスを無害化する。ホームディレクトリ配下なら先頭を ~ に置き換える。 */
+    /** logoutput for path platformdirectory down ~ */
     public static Object safe(Object path) {
         if (path == null) {
             return null;

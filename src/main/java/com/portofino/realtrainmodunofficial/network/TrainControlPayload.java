@@ -42,12 +42,12 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
             if (!(context.player() instanceof ServerPlayer player)) {
                 return;
             }
-            // Phase 2: 本家忠実列車 (jp.ngt) — 乗車中の車両を TrainState 系で直…
+            // Phase 2: original train (jp.ngt) — vehicle TrainState …
             if (player.getVehicle() instanceof jp.ngt.rtm.entity.train.EntityTrainBase rtmTrain) {
                 handleRtmTrain(rtmTrain, player, payload.action(), payload.value());
                 return;
             }
-            // slotPos 座席 (EntityFloor): 降車のみ
+            // slotPos (EntityFloor): only
             if (player.getVehicle() instanceof jp.ngt.rtm.entity.train.parts.EntityFloor) {
                 if ("dismount".equals(payload.action())) {
                     player.stopRiding();
@@ -119,7 +119,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                         controlTrain.playNotchSound();
                     }
                 }
-                // 本家 KEY_ATS: signal=1 を確認 (-1)、EB 中なら復帰 (0)
+                // Legacy behavior.
                 case "ats" -> {
                     int signal = controlTrain.getSignal();
                     if (signal == 1) {
@@ -128,7 +128,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                         controlTrain.setSignal2(0);
                     }
                 }
-                // 本家 KEY_EB: 非常ブレーキ + 警笛
+                // Legacy behavior.
                 case "eb" -> {
                     controlTrain.setNotchForFormation(-controlTrain.getMaxBrakeNotch());
                     playHorn(sourceTrain, controlTrain);
@@ -157,7 +157,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                         controlTrain.playReversalSound();
                     }
                 }
-                // ↑↓ キーのレバーサ操作。↑=前(+1)/↓=後(-1) に 1 段ずつ。中立(0)を挟む 3 段。
+                // ↑↓ key ↑=front(+1)/↓=rear(-1) 1 (0) 3
                 case "reverser_up", "reverser_down" -> {
                     if (!driverPassenger) {
                         return;
@@ -205,7 +205,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
         });
     }
 
-    /** jp.ngt.rtm.entity.train.EntityTrainBase 用の操作処理 (P… */
+    /** jp.ngt.rtm.entity.train.EntityTrainBase for processing (P… */
     private static void handleRtmTrain(jp.ngt.rtm.entity.train.EntityTrainBase train,
                                        ServerPlayer player, String action, int value) {
         var doorType = jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Door;
@@ -215,7 +215,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
         switch (action) {
             case "mascon_power" -> train.addNotch(player, 1);
             case "mascon_brake" -> train.addNotch(player, -1);
-            // ノッチ 0 に戻すのもマスコン操作なので、本家 addNotch と同じレバー音を鳴らす
+            // 0 return original addNotch same
             case "mascon_neutral" -> {
                 if (train.setNotch(0)) {
                     train.playNotchSound();
@@ -228,7 +228,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                     train.playReversalSound();
                 }
             }
-            // ↑↓ キーのレバーサ操作。 ★動かせるのはマスコンが非常ブレーキ位置のとき (ユーザー要望)。
+            // ↑↓ key ★ position ( )
             case "reverser_up", "reverser_down" -> {
                 if (train.getNotch() == train.getEmergencyBrakeNotch()) {
                     var dirType = jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Direction;
@@ -253,7 +253,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                 jp.ngt.rtm.entity.npc.macro.MacroRecorder.recDoor(player,
                         jp.ngt.rtm.entity.train.util.TrainState.getState(doorType.id, next));
             }
-            // ドアボタンの左右→ドアビット変換。 なので、運転士から見た左右は運転台の向き (cabDirect…
+            // leftright→ convert driving from leftright driving (cabDirect…
             case "toggle_door_left" -> {
                 byte data = train.getTrainStateData(doorType.id);
                 boolean dir = (train.getCabDirection() & 1) == 0;
@@ -270,13 +270,13 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                 jp.ngt.rtm.entity.npc.macro.MacroRecorder.recDoor(player,
                         jp.ngt.rtm.entity.train.util.TrainState.getState(doorType.id, next));
             }
-            // 運転席GUI (ドアタブ) の速度設定。JSON から読まなくなったぶんをここで決める。
+            // driving GUI ( ) speedset JSON from
             case "toggle_door_cut" -> {
                 var cutType = jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_DoorCut;
                 byte data = train.getTrainStateData(cutType.id);
                 train.setTrainStateData(cutType.id, (byte) (data == 0 ? 1 : 0));
             }
-            // 連結解除: value = 解除する台車側 (0/1)。運転台メニューのボタンから。
+            // couplingunregister: value = unregister bogie (0/1) driving from
             case "decouple_rtm" -> {
                 jp.ngt.rtm.entity.train.util.Formation formation = train.getFormation();
                 if (formation != null) {
@@ -305,7 +305,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                     jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Direction.id, (byte) value);
             case "set_destination" -> train.setTrainStateData(
                     jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Destination.id, (byte) value);
-            // 方向幕の送り/戻し。 (=設置される列車) 側ハンドラに case が無く、行先が一切変わらなかっ…
+            // direction / (= train) case …
             case "next_destination", "prev_destination" -> {
                 VehicleDefinition destDef = VehicleRegistry.getById(train.getModelName());
                 int count = destDef != null ? Math.max(1, destDef.getRollsignNames().size()) : 1;
@@ -315,12 +315,12 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                 int next = Math.floorMod(cur + step, count);
                 train.setTrainStateData(destType.id, (byte) next);
             }
-            // RTMU 追加: 種別幕の選択 (方向幕とは独立した State_Type)
+            // RTMU add: (direction State_Type)
             case "set_type" -> train.setTrainStateData(
                     jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Type.id, (byte) value);
             case "set_announcement" -> train.setTrainStateData(
                     jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Announcement.id, (byte) value);
-            // 本家 KEY_ATS / KEY_EB (RTMKeyHandlerServer.setATS / setTrainNotch 相当)
+            // Legacy behavior.
             case "ats" -> {
                 int signal = train.getSignal();
                 if (signal == 1) {
@@ -351,7 +351,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                 int step = "next_sound".equals(action) ? 1 : -1;
                 train.syncTrainStateData(announceType.id, (byte) Math.floorMod(cur + step, count));
             }
-            // 車内放送: 選択中のアナウンス (TrainState の Announcement が本家のイン…
+            // inner : (TrainState Announcement original …
             case "play_selected_announcement" -> {
                 VehicleDefinition def = VehicleRegistry.getById(train.getModelName());
                 List<String> sounds = def != null ? def.getAnnouncementSounds() : List.of();
@@ -379,7 +379,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                         : (currentValue == 0 ? 1 : 0);
                 train.getResourceState().getDataMap().setInt("Button" + index, next, 1);
             }
-            // スライダー型カスタムボタン: 上位8bit=index, 下位8bit=値 (0-100)
+            // : up 8bit=index, down 8bit=value (0-100)
             case "set_custom_button" -> {
                 int index = (value >>> 8) & 0xFF;
                 int sliderValue = value & 0xFF;
@@ -390,7 +390,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
         }
     }
 
-    /** 本家 RTMKeyHandlerClient の KEY_CHIME_NEXT/PREV と同じ。 */
+    /** RTMKeyHandlerClient KEY_CHIME_NEXT/PREV same */
     private static int resolveNextSoundIndex(TrainEntity controlTrain, int delta) {
         jp.ngt.rtm.entity.train.util.TrainState.TrainStateType type =
             jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Announcement;
@@ -398,7 +398,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
         return i0 < type.min ? type.max : (i0 > type.max ? 0 : i0);
     }
 
-    /** 本家 RTMKeyHandlerClient.playSound(player, 3) と同じ。 */
+    /** RTMKeyHandlerClient.playSound(player, 3) same */
     private static void playSelectedAnnouncement(TrainEntity sourceTrain, TrainEntity controlTrain) {
         VehicleDefinition definition = VehicleRegistry.getById(controlTrain.getVehicleId());
         if (definition == null) {

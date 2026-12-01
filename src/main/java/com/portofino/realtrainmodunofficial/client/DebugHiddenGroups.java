@@ -4,7 +4,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** モデルのグループを名前で一時的に隠す (調査用)。 */
+/** model group name temporary ( for) */
 public final class DebugHiddenGroups {
 
     private static final Set<String> HIDDEN = ConcurrentHashMap.newKeySet();
@@ -33,7 +33,7 @@ public final class DebugHiddenGroups {
         return Set.copyOf(HIDDEN);
     }
 
-    /** 隠す指定があるか。1 つも指定が無ければ即 false (通常時の負荷をゼロにする)。 */
+    /** 1 false ( ) */
     public static boolean isHidden(String groupName) {
         if (HIDDEN.isEmpty() || groupName == null) {
             return false;

@@ -7,10 +7,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 
-/** 本家 jp.ngt.rtm.entity.vehicle.EntityVehicleBase の最… */
+/** jp.ngt.rtm.entity.vehicle.EntityVehicleBase */
 public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         implements jp.ngt.rtm.modelpack.IModelSelector {
-    /** 本家 EntityVehicleBase.getBrightnessForRender 相当。 */
+    /** EntityVehicleBase.getBrightnessForRender */
     @Override
     public net.minecraft.world.phys.Vec3 getLightProbePosition(float partialTicks) {
         return new net.minecraft.world.phys.Vec3(
@@ -25,16 +25,16 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     public float rotationRoll;
     public float prevRotationRoll;
 
-    /** 転換クロスシートの回転量 (-#MAX_SEAT_ROTATION 〜 #MAX_SEAT_ROT… */
+    /** rotation (-#MAX_SEAT_ROTATION #MAX_SEAT_ROT… */
     public int seatRotation;
     public int doorMoveL;
     public int doorMoveR;
-    /** 方向幕スクロールアニメ (幕回し) の現在位置 (1/16 単位)。 */
+    /** direction ( ) currentposition (1/16 ) */
     public int rollsignAnimation;
-    /** 方向幕スクロールの目標位置 (= 行先 index * 16)。 */
+    /** direction position (= index * 16) */
     public int rollsignV;
 
-    /** RTMU 追加: 転換クロスシートの向き 等の train スクリプトが読む)。 */
+    /** RTMU add: train script ) */
     private int seatBoardDirection = -1;
 
     public int getSeatDirection() {
@@ -45,7 +45,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     protected void addPassenger(Entity passenger) {
         super.addPassenger(passenger);
         if (this.seatBoardDirection < 0 && passenger instanceof net.minecraft.world.entity.player.Player) {
-            // 乗車時のプレイヤー向きと車両向きの差で前/後ろ向きを決める
+            // player vehicle front/rear
             float rel = Mth.wrapDegrees(passenger.getYRot() - this.getYRot());
             this.seatBoardDirection = Math.abs(rel) <= 90.0F ? 0 : 1;
         }
@@ -63,12 +63,12 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     public float wheelRotationR;
     public float wheelRotationL;
 
-    // パックスクリプト互換 (1.7.10 SRG 名を直接参照するスクリプトのため tick 毎に更新…
+    // scriptcompatibility (1.7.10 SRG directlyreference script for tick update…
     public jp.ngt.mccompat.WorldCompat field_70170_p;
     public int field_70173_aa;
     public float field_70177_z;
     public float field_70125_A;
-    // prevRotationYaw / prevRotationPitch。
+    // prevRotationYaw / prevRotationPitch
     public float field_70126_B;
     public float field_70127_C;
     public Entity field_70153_n;
@@ -76,7 +76,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     public double field_70165_t;
     public double field_70163_u;
     public double field_70161_v;
-    // lastTickPosX / lastTickPosY / lastTickPosZ (列車検知器…
+    // lastTickPosX / lastTickPosY / lastTickPosZ (train …
     public double field_70169_q;
     public double field_70167_r;
     public double field_70166_s;
@@ -87,21 +87,21 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     // boundingBox
     public jp.ngt.mccompat.AxisAlignedBB field_70121_D;
 
-    /** 本家 EntityVehicleBase:43 と同じく、車両 1 体につき 1 個の Scrip… */
+    /** EntityVehicleBase:43 same vehicle 1 1 Scrip */
     public final jp.ngt.rtm.modelpack.ScriptExecuter scriptExecuter = new jp.ngt.rtm.modelpack.ScriptExecuter();
 
     private final jp.ngt.rtm.modelpack.state.ResourceState resourceState =
             new jp.ngt.rtm.modelpack.state.ResourceState(this::getResourceName, this::getResourceSetForScript);
 
-    // 本家 vehicleFloors (slotPos 座席)
+    // Legacy behavior.
     protected final java.util.List<jp.ngt.rtm.entity.train.parts.EntityFloor> vehicleFloors = new java.util.ArrayList<>();
     protected boolean floorLoaded;
 
     public float prevRotationYawVehicle;
     public float prevRotationPitchVehicle;
 
-    // 本家 setPositionAndRotation2/updatePosAndRotationCl…
-    /** ★滑らかさのための遅延バッファ。 漸近方式 (1/inc ずつ寄せる) は速度が一定にならず、常に… */
+    // Legacy behavior.
+    /** ★ for delaybuffer (1/inc ) speed … */
     protected final jp.ngt.rtm.entity.ClientMotionBuffer motionBuffer =
         new jp.ngt.rtm.entity.ClientMotionBuffer();
     protected int vehiclePosRotationInc;
@@ -111,17 +111,17 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
 
     public EntityVehicleBase(EntityType<?> type, Level level) {
         super(type, level);
-        // 本家 EntityVehicleBase:85 this.ignoreFrustumCheck =…
+        // Legacy behavior.
         this.noCulling = true;
         this.noPhysics = true;
-        // スクリプトは初回 tick 前 (スポーン直後の描画) にも参照する
+        // script tick front ( rear rendering) reference
         this.field_70170_p = new jp.ngt.mccompat.WorldCompat(level);
     }
 
-    /** 本家 getModelSet.getConfig 相当。暫定: サブクラスが供給。 */
+    /** getModelSet.getConfig : class */
     public abstract T getConfig();
 
-    /** スクリプトの entity.getResourceState.getResourceSet 用。 */
+    /** script entity.getResourceState.getResourceSet for */
     protected jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getResourceSetForScript() {
         return null;
     }
@@ -150,22 +150,23 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
 
         this.applyPhysicalEffect();
 
-        // 床/座席パーツを「車体が動き終わったこの時点」の位置へ揃える。 ★これが無いと走行中に座れなくなる。
+        // / position ★
         this.updateFloorPositions();
 
 
-        // パックスクリプト互換 SRG フィールドの更新
+        // scriptcompatibility SRG update
         if (this.field_70170_p == null || this.field_70170_p.level != this.level()) {
             this.field_70170_p = new jp.ngt.mccompat.WorldCompat(this.level());
         }
         this.field_70173_aa = this.tickCount;
-        // 前 tick の角度は「今の値で上書きする前」に退避する (スクリプトが partialTick…
+        // front tick angle value up front (script partialTick…
         this.field_70126_B = this.yRotO;
         this.field_70127_C = this.xRotO;
         this.field_70177_z = this.getYRot();
         this.field_70125_A = this.getXRot();
-        this.field_70153_n = this.getPassengers().isEmpty() ? null : this.getPassengers().get(0);
-        // 前 tick の位置は「今の値で上書きする前」に退避する (進行方向の算出に使われる)
+        java.util.List<Entity> passengers = this.getPassengers();
+        this.field_70153_n = passengers.isEmpty() ? null : passengers.get(0);
+        // front tick position value up front (proceeddirection )
         this.field_70169_q = this.xOld;
         this.field_70167_r = this.yOld;
         this.field_70166_s = this.zOld;
@@ -175,10 +176,13 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         this.field_70165_t = this.getX();
         this.field_70163_u = this.getY();
         this.field_70161_v = this.getZ();
-        this.field_70121_D = new jp.ngt.mccompat.AxisAlignedBB(this.getBoundingBox());
+        net.minecraft.world.phys.AABB bb = this.getBoundingBox();
+        if (this.field_70121_D == null || this.field_70121_D.aabb != bb) {
+            this.field_70121_D = new jp.ngt.mccompat.AxisAlignedBB(bb);
+        }
     }
 
-    /** 本家 updateAnimation (Client): 車輪回転。ドア/パンタ/座席はサブクラス。 */
+    /** updateAnimation (Client): wheelrotation / / class */
     protected void updateAnimation() {
         float speed = this.getVehicleSpeed();
         float f0 = speed * TO_ANGULAR_VELOCITY * this.getConfig().wheelRotationSpeed * this.getMoveDir();
@@ -190,11 +194,11 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         return 1.0F;
     }
 
-    /** 本家 setupFloors (Server Only): config の slotPos ごと… */
+    /** setupFloors (Server Only): config slotPos */
     protected void setupFloors() {
         this.vehicleFloors.stream().filter(java.util.Objects::nonNull).forEach(Entity::discard);
         this.vehicleFloors.clear();
-        // ★実行時の一覧だけでは足りない。 空なのに、ワールドには前の座席が生きたまま残っていることがある。
+        // ★execute list world front
         this.discardStrayFloors();
 
         this.floorLoaded = true;
@@ -219,7 +223,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         }
     }
 
-    /** 車体が消えたら座席も消える。 理由を問わず片付ける。 */
+    /** */
     @Override
     public void remove(RemovalReason reason) {
         super.remove(reason);
@@ -230,48 +234,48 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         }
     }
 
-    /** 本家 getSpeed 相当 (アニメ用)。 */
+    /** getSpeed ( for) */
     public float getVehicleSpeed() {
         return 0.0F;
     }
 
-    /** 本家 getSpeed: 車両速度 (ブロック/tick)。列車側がオーバーライドする。 */
+    /** getSpeed: vehiclespeed (block/tick) train override */
     public float getSpeed() {
         return this.getVehicleSpeed();
     }
 
-    /** 本家 getModelName: 選択中のモデル名。 */
+    /** getModelName: model */
     public String getModelName() {
         return this.getResourceName();
     }
 
-    /** 本家 setModelName: 既定は何もしない (列車/車が実装)。 */
+    /** setModelName: if (train/ implementation) */
     public void setModelName(String name) {
     }
 
-    /** 本家 getDefaultName: モデル未指定時のフォールバック名。 */
+    /** getDefaultName: model */
     public String getDefaultName() {
         return "";
     }
 
-    /** 本家 getModelSet: このモデル名に対応する ModelSet。 */
+    /** getModelSet: model support ModelSet */
     public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getModelSet() {
         return this.getResourceSetForScript();
     }
 
-    /** 本家 getModelType: モデル種別 ("ModelTrain" 等)。 */
+    /** getModelType: model ("ModelTrain" ) */
     public String getModelType() {
         return jp.ngt.rtm.modelpack.cfg.TrainConfig.TYPE;
     }
 
-    // ---- 本家 EntityVehicle (1.12 系) の戦車/車両スクリプト API --…
+    // ---- original EntityVehicle (1.12 ) /vehiclescript API --…
 
-    /** 砲塔の旋回 (度)。スクリプトの entity.getBarrelYaw() が読む。 */
+    /** ( ) script entity.getBarrelYaw() */
     protected float barrelYaw;
     protected float barrelPitch;
-    /** 発砲後のリコイル 0..1。 */
+    /** rear 0..1 */
     protected float recoil;
-    /** 前後/横の加速度。サウンドスクリプト (sound_crusader 等) が読む。 */
+    /** frontrear/ speed script (sound_crusader ) */
     protected double accelForward;
     protected double accelStrafe;
 
@@ -307,23 +311,23 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         this.recoil = value;
     }
 
-    /** 本家 Entity.onGround をメソッド名で読むスクリプト用 (RenderNGT-18… */
+    /** Entity.onGround method script for (RenderNGT-18 */
     public boolean isOnGround() {
         return this.onGround();
     }
 
 
-    /** 本家 useInteriorLight: 室内灯を点けるか (設定で常時オフに出来る)。 */
+    /** useInteriorLight: inner (set ) */
     public boolean useInteriorLight() {
         return true;
     }
 
-    /** 本家 getBoundingBox。 */
+    /** getBoundingBox */
     public net.minecraft.world.phys.AABB getBoundingBox2() {
         return this.getBoundingBox();
     }
 
-    /** 本家 getCollisionBox: 自分に属する台車/パーツとは当たり判定を持たない。 */
+    /** getCollisionBox: bogie/ check */
     public net.minecraft.world.phys.AABB getCollisionBox(net.minecraft.world.entity.Entity other) {
         if (other instanceof jp.ngt.rtm.entity.train.parts.EntityVehiclePart part && part.getVehicle() == this) {
             return null;
@@ -334,7 +338,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         return other == null ? null : other.getBoundingBox();
     }
 
-    /** この車体に紐づく座席がワールドに残っていれば片付ける。 判定はエンティティ IDで行う。 */
+    /** world check entity ID */
     private void discardStrayFloors() {
         if (this.level().isClientSide()) {
             return;
@@ -348,10 +352,10 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         }
     }
 
-    /** 本家 onModelChanged: モデルが差し替わった時の後始末。 */
+    /** onModelChanged: model rear */
     public void onModelChanged() {
         if (!this.level().isClientSide()) {
-            // 古い座席を消してから作り直す (新モデルの slotPos で並べ直すため)
+            // old from ( model slotPos )
             this.vehicleFloors.stream().filter(java.util.Objects::nonNull).forEach(Entity::discard);
             this.vehicleFloors.clear();
             this.floorLoaded = false;
@@ -360,17 +364,17 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         }
     }
 
-    /** 本家 setFloor: EntityFloor から自分を登録してもらう。 */
+    /** setFloor: EntityFloor from register */
     public void setFloor(jp.ngt.rtm.entity.train.parts.EntityFloor floor) {
         if (floor != null && floor.getVehicleId() == this.getId() && !this.vehicleFloors.contains(floor)) {
             this.vehicleFloors.add(floor);
         }
     }
 
-    /** 次に座席の取りこぼしを探しに行くまでの残り tick。 */
+    /** to tick */
     private int floorScanCooldown;
 
-    /** config 上あるべき座席の数。 */
+    /** config up count */
     private int expectedFloorCount() {
         T cfg = this.getConfig();
         if (cfg == null) {
@@ -380,7 +384,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         return slots == null ? 0 : slots.length;
     }
 
-    /** 一覧に載っていない自分の座席を周囲から拾い直す。 */
+    /** list from */
     private void rescanFloors() {
         if (this.floorScanCooldown > 0) {
             --this.floorScanCooldown;
@@ -390,7 +394,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         if (this.vehicleFloors.size() >= this.expectedFloorCount()) {
             return;
         }
-        // 置いていかれた座席は車体から離れている可能性があるので広めに探す。
+        // from possible
         net.minecraft.world.phys.AABB area = this.getBoundingBox().inflate(64.0D, 32.0D, 64.0D);
         for (jp.ngt.rtm.entity.train.parts.EntityFloor floor
                 : this.level().getEntitiesOfClass(jp.ngt.rtm.entity.train.parts.EntityFloor.class, area)) {
@@ -398,21 +402,21 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         }
     }
 
-    /** 床/座席パーツを今の車体位置へ揃える。 パーツ自身の tick でも追従しているが、tick 順に… */
+    /** / position tick tick … */
     protected void updateFloorPositions() {
-        // ★空でも return しない。空こそが「追従が完全に止まっている」状態で、 ここで拾い直さないと…
+        // ★ return state …
         this.rescanFloors();
         if (this.vehicleFloors.isEmpty()) {
             return;
         }
-        // 消えた床は取り除く (クライアントでは床が個別に消えるので溜まる)
+        // (client )
         this.vehicleFloors.removeIf(f -> f == null || f.isRemoved());
         for (jp.ngt.rtm.entity.train.parts.EntityFloor floor : this.vehicleFloors) {
             floor.updatePartPos(this);
         }
     }
 
-    /** 本家 fixRiderPos: 降車時に車体の内側へ埋まらないよう、 車体 AABB の外の足場へ… */
+    /** fixRiderPos: inner AABB outer */
     public static void fixRiderPos(net.minecraft.world.entity.LivingEntity entity,
                                    net.minecraft.world.entity.Entity vehicle) {
         if (entity == null || vehicle == null) {
@@ -425,7 +429,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         }
         double range = 0.5D;
         int y = net.minecraft.util.Mth.floor(aabb.minY);
-        // 車体 AABB のすぐ外側 4 方向のうち、立てる所へ寄せる
+        // AABB outer 4 direction
         double[][] candidates = {
                 {aabb.minX - range, entity.getZ()},
                 {aabb.maxX + range, entity.getZ()},
@@ -452,32 +456,32 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         return this.resourceState;
     }
 
-    /** 本家getRoll: 車体ロール角。 */
+    /** originalgetRoll: */
     public float getRoll() {
         return this.rotationRoll;
     }
 
-    /** 本家setSpeed: 既定は何もしない(列車側がオーバーライド)。 */
+    /** originalsetSpeed: if (train override) */
     public void setSpeed(float par1) {
     }
 
-    /** 本家setRollAndSpeed。 */
+    /** originalsetRollAndSpeed */
     public void setRollAndSpeed(float speed, float roll) {
         this.setSpeed(speed);
         this.vehicleRoll = roll;
     }
 
-    /** 本家closeGui。 */
+    /** originalcloseGui */
     public boolean closeGui(String par1, Object par2) {
         return true;
     }
 
-    /** 本家getPos: {entityId, -1, 0}。 */
+    /** originalgetPos: {entityId, -1, 0} */
     public int[] getPos() {
         return new int[]{this.getId(), -1, 0};
     }
 
-    /** 本家shouldUseInteriorLight: 周囲光が暗ければ室内灯を使う。 */
+    /** originalshouldUseInteriorLight: inner */
     public boolean shouldUseInteriorLight() {
         int x = net.minecraft.util.Mth.floor(this.getX());
         int y = net.minecraft.util.Mth.floor(this.getY() + 0.5D);
@@ -485,50 +489,50 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         return jp.ngt.ngtlib.util.NGTUtil.getLightValue(this.level(), x, y, z) < 7;
     }
 
-    // ---- 本家スクリプト互換 API ---- RTM 標準のレンダースクリプト (Render.…
+    // ---- originalscriptcompatibility API ---- RTM script (Render.…
 
-    /** #seatRotation の生の値 (-45〜45)。 */
+    /** #seatRotation value (-45 45) */
     public int getSeatRotationRaw() {
         return this.seatRotation;
     }
 
-    /** 本家スクリプト互換 API: 転換クロスシートの回転量を -1.0〜1.0 に正規化して返す。 */
+    /** originalscriptcompatibility API: rotation -1.0 1.0 return */
     public float getSeatRotation() {
         return (float) this.seatRotation / (float) MAX_SEAT_ROTATION;
     }
 
-    /** 本家 EntityTrainBase.getRollsignAnimation: 方向幕のスクロー… */
+    /** EntityTrainBase.getRollsignAnimation: direction */
     public float getRollsignAnimation() {
         return (float) this.rollsignAnimation / 16.0F;
     }
 
-    /** 本家 EntityTrainBase.setRollsignAnimation: 方向幕スクロール… */
+    /** EntityTrainBase.setRollsignAnimation: direction */
     public void setRollsignAnimation(int destination) {
         this.rollsignV = destination * 16;
     }
 
-    /** ResourceState.getResourceName 用 (モデル名)。 */
+    /** ResourceState.getResourceName for (model ) */
     protected String getResourceName() {
         return "";
     }
 
-    // ---- パックスクリプト互換 (1.7.10/1.12 SRG メソッド) ----
+    // ---- scriptcompatibility (1.7.10/1.12 SRG method) ----
 
-    /** 本家 setDead。 */
+    /** setDead */
     public void setDead() {
         this.discard();
     }
 
-    /** 本家 onUpdate。tick 系は各自で処理済み。 */
+    /** onUpdate tick processing */
     public void onUpdate() {
     }
 
-    /** 本家 canBePushed。 */
+    /** canBePushed */
     public boolean canBePushed() {
         return false;
     }
 
-    /** 本家 shouldRenderInPass: light/alphaBlend モデルは全パスで描… */
+    /** shouldRenderInPass: light/alphaBlend model path */
     public boolean shouldRenderInPass(int pass) {
         if (pass == 0) {
             return true;
@@ -543,27 +547,27 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         return model != null && (model.light || model.alphaBlend) && pass >= 0;
     }
 
-    /** 本家 getBrightnessForRender(float)。 */
+    /** getBrightnessForRender(float) */
     public int getBrightnessForRender(float partialTick) {
         return this.func_70070_b();
     }
 
-    /** 本家 moveEntity: 位置を delta だけずらす。 */
+    /** moveEntity: position delta */
     public void moveEntity(double x, double y, double z) {
         this.setPos(this.getX() + x, this.getY() + y, this.getZ() + z);
     }
 
-    /** 本家 addVelocity。 */
+    /** addVelocity */
     public void addVelocity(double x, double y, double z) {
         this.setDeltaMovement(this.getDeltaMovement().add(x, y, z));
     }
 
-    /** 本家 setVelocity。 */
+    /** setVelocity */
     public void setVelocity(double x, double y, double z) {
         this.setDeltaMovement(x, y, z);
     }
 
-    /** 本家 Entity.setPositionAndRotation。 */
+    /** Entity.setPositionAndRotation */
     public void setPositionAndRotation(double x, double y, double z, float yaw, float pitch) {
         this.setPos(x, y, z);
         this.setRot(yaw, pitch);
@@ -589,7 +593,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         return !this.getPassengers().isEmpty();
     }
 
-    /** 本家 EntityVehicleBase.setPositionAndRotation2 相当 (… */
+    /** EntityVehicleBase.setPositionAndRotation2 ( */
     @Override
     public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps) {
         this.vehiclePosRotationInc = steps;
@@ -597,21 +601,21 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         this.vehicleY = y;
         this.vehicleZ = z;
         if (!this.clientRotInit) {
-            // スポーン直後の初期姿勢のみパケット値を採用 (以降は float 同期)
+            // rear onlypacketvalue for ( float sync)
             this.vehicleYaw = yaw;
             this.vehiclePitch = pitch;
         }
-        // 遅延バッファへ到着時刻つきで積む。姿勢は float 同期側の値を使う
+        // delaybuffer float sync value
         this.motionBuffer.push(x, y, z, this.vehicleYaw, this.vehiclePitch, this.vehicleRoll);
     }
 
-    /** 本家 updatePosAndRotationClient の忠実移植 (クライアント補間)。 */
-    /** クライアント側で初期姿勢を入れ終えたか。 */
+    /** updatePosAndRotationClient (client ) */
+    /** client */
     protected boolean isClientRotInit() {
         return this.clientRotInit;
     }
 
-    /** クライアントで姿勢を補間せず即座に合わせる。 */
+    /** client */
     protected void snapClientRotation(float yaw, float pitch) {
         this.vehicleYaw = yaw;
         this.vehiclePitch = pitch;
@@ -632,7 +636,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
             this.rotationRoll = this.vehicleRoll;
             this.prevRotationRoll = this.vehicleRoll;
         }
-        // ★まず遅延バッファ。届いた位置を時刻で再生するので速度が一定になる。
+        // ★ delaybuffer position play speed
         if (this.motionBuffer.sample()) {
             this.setPos(this.motionBuffer.outX, this.motionBuffer.outY, this.motionBuffer.outZ);
             this.setRot(this.motionBuffer.outYaw, this.motionBuffer.outPitch);
@@ -645,7 +649,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
             double x = this.getX() + (this.vehicleX - this.getX()) * d0;
             double y = this.getY() + (this.vehicleY - this.getY()) * d0;
             double z = this.getZ() + (this.vehicleZ - this.getZ()) * d0;
-            // 回転も位置と同じ 1/inc で補間。ヨーはラップ跨ぎ (179→-179 等) で逆回りしないよ…
+            // rotation position same 1/inc (179→-179 ) …
             float yaw = this.getYRot() + Mth.wrapDegrees(this.vehicleYaw - this.getYRot()) * d0;
             float pitch = this.getXRot() + (this.vehiclePitch - this.getXRot()) * d0;
             this.rotationRoll += (this.vehicleRoll - this.rotationRoll) * d0;
@@ -685,8 +689,8 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     }
 
 
-    // ==== ★GraalJS 互換オーバーロード (tools/generate_graaljs_overloads.py が生成) ====
-    /** ★GraalJS 互換オーバーロード (生成) */
+    // ==== ★GraalJS compatibility (tools/generate_graaljs_overloads.py generate) ====
+    /** ★GraalJS compatibility (generate) */
     public void lerpTo(double x, double y, double z, double yaw, double pitch, double steps) {
     this.lerpTo(x, y, z, (float) yaw, (float) pitch, (int) steps);
     }

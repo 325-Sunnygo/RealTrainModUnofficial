@@ -14,10 +14,10 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
-/** ミニチュアアイテムの描画 (neo mcte)。 */
+/** item rendering (neo mcte) */
 public class MiniatureItemRenderer extends BlockEntityWithoutLevelRenderer {
 
-    /** アイコン用の描画ブロック数上限。インベントリに何十個も並ぶので厳しめ。 */
+    /** for renderingblockcountup */
     private static final int MAX_BLOCKS_ICON = 512;
 
     public MiniatureItemRenderer() {
@@ -41,9 +41,9 @@ public class MiniatureItemRenderer extends BlockEntityWithoutLevelRenderer {
         var dispatcher = Minecraft.getInstance().getBlockRenderer();
 
         poseStack.pushPose();
-        // アイテムの原点はモデル空間の (0,0,0)。中央へ寄せてから縮める。
+        // item model (0,0,0) center from
         poseStack.translate(0.5D, 0.5D, 0.5D);
-        // 少し傾けて立体的に見せる (アイコンで正面から見ると板に見えるため)
+        // ( from )
         if (context == ItemDisplayContext.GUI) {
             poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(30.0F));
             poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-45.0F));
@@ -64,7 +64,7 @@ public class MiniatureItemRenderer extends BlockEntityWithoutLevelRenderer {
             try {
                 dispatcher.renderSingleBlock(set.state, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY);
             } catch (Throwable ignored) {
-                // 描けないブロックは飛ばす。1 個の失敗でアイコンごと消さない。
+                // block 1 failure
             }
             poseStack.popPose();
         }

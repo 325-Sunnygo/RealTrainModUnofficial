@@ -39,7 +39,7 @@ public record TrainSoundPayload(int trainEntityId, String soundId, float volume,
         return TYPE;
     }
 
-    /** サーバーから、その列車を見ている全プレイヤーへ 1 回だけ音を鳴らす。 */
+    /** server from train player 1 */
     public static void broadcast(net.minecraft.world.entity.Entity train, String legacySoundId, float volume, float pitch) {
         broadcast(train,legacySoundId,volume,pitch,16F);
     }
@@ -47,7 +47,7 @@ public record TrainSoundPayload(int trainEntityId, String soundId, float volume,
         if (train == null || train.level().isClientSide() || legacySoundId == null || legacySoundId.isBlank() || range<=0) {
             return;
         }
-        // 本家 PacketPlaySound と同じ 256 ブロック以内へ送る (範囲はクライアント減衰で決まる)。
+        // Legacy behavior.
         if (train.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
             var payload = new TrainSoundPayload(train.getId(), legacySoundId, volume, pitch, range);
             for (net.minecraft.server.level.ServerPlayer player : serverLevel.players()) {
@@ -64,10 +64,10 @@ public record TrainSoundPayload(int trainEntityId, String soundId, float volume,
             if (minecraft.level == null || payload.soundId() == null || payload.soundId().isBlank()) {
                 return;
             }
-            // 旧 TrainEntity / 本家系 EntityTrainBase のどちらでも鳴らす (以前…
+            // TrainEntity / original EntityTrainBase ( front…
             net.minecraft.world.entity.Entity entity = minecraft.level.getEntity(payload.trainEntityId());
             if (LegacyScriptSoundManager.isTrain(entity) || entity instanceof jp.ngt.rtm.entity.train.EntityBogie) {
-                // サーバー発の離散イベント音 (レバー/警笛/緩解音等): 抑制なしで送られた回数だけ鳴らす (連続…
+                // server ( / / ): suppress count ( …
                 LegacyScriptSoundManager.playLegacyId(entity, payload.soundId(), payload.volume(), payload.pitch(), false, true,payload.range());
             }
         });

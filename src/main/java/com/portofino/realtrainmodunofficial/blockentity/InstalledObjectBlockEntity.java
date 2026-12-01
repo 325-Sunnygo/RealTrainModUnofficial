@@ -31,36 +31,35 @@ import java.util.Map;
 public class InstalledObjectBlockEntity extends BlockEntity
         implements jp.ngt.rtm.electric.TileEntityInsulator, jp.ngt.ngtlib.block.TileEntityPlaceable,
                    jp.ngt.rtm.modelpack.IModelSelector {
-    /** 本家 BlockTurnstile.openGate: tile.setCount(30) — 開… */
+    /** BlockTurnstile.openGate: tile.setCount(30) — */
     private static final int TICKET_GATE_OPEN_TICKS = 30;
     private static final int TICKET_GATE_MOVE_TICKS = 12;
     private String definitionId = "";
-    /** 張ってある架線のモデル。碍子の定義とは別に持つ (本家は Connection がモデルを持ち、碍… */
     private String wireModel = "";
     private String category = InstalledObjectCategory.LIGHT.name();
-    // ATS 地上子ビーコン (server_ATS_Beacon.js) が、連動信号機の現示を NG…
+    // ATS up (server_ATS_Beacon.js) signal NG…
     @SuppressWarnings("unused")
     private int signalLevel;
-    // --- 派生値キャッシュ (definitionId から一意に決まる不変値を毎tick/毎fra…
+    // --- valuecache (definitionId from value every tick/ fra…
     private transient String crossingLogicKey;
     private transient boolean crossingLogicVal;
     private transient String brokenFluorescentKey;
     private transient boolean brokenFluorescentVal;
     private float yaw;
-    // 壁(横面)挿し時に碍子を横倒しにするためのピッチ(度)。0=通常(縦置き)。
+    // ( ) ( ) 0= ( )
     private float mountPitch;
-    // yaw の後に掛けるロール(度)。列車検知器をレールのカント(横傾き)に合わせるために使う。
+    // yaw rear ( ) train rail ( )
     private float mountRoll;
-    // 本家 meta 相当のクリック面 (0-5)。-1 = 旧方式
+    // Legacy behavior.
     private int mountFace = -1;
-    // 本家 ResourceState.color 相当 (電線の頂点色)。
+    // Legacy behavior.
     private int wireColor = 0xFFFFFF;
-    // 本家 TileEntityPlaceable の微調整 (GuiChangeOffset): 追加…
+    // Legacy behavior.
     private float adjustRoll;
     private float adjustPitch;
     private float adjustYaw;
     private float adjustScale = 1.0F;
-    /** 本家 TileEntityElectricalWiring.connections の移植。 */
+    /** TileEntityElectricalWiring.connections */
     private final java.util.List<jp.ngt.rtm.electric.Connection> connections =
         new java.util.ArrayList<>();
 
@@ -73,26 +72,26 @@ public class InstalledObjectBlockEntity extends BlockEntity
     private double offsetX;
     private double offsetY;
     private double offsetZ;
-    /** 本家 TileEntitySignal.setOrigBlock 用: 信号を置くときに置き換えた… */
+    /** TileEntitySignal.setOrigBlock for: signal */
     private BlockState signalOrigBlock;
-    /** 本家 TileEntitySignal.origTileEntity: 置き換えた元タイルの NB… */
+    /** TileEntitySignal.origTileEntity: NB */
     private CompoundTag signalOrigTileNbt;
-    /** 本家 TileEntitySignal の「本体向き (rotation)」。 */
+    /** TileEntitySignal (rotation) */
     private float signalBodyYaw;
     private int signalChannel = -1;
     private int signalAspect = SignalAspect.STOP.getId();
-    // 本家 electric: コネクタの信号レベル (配線網)
+    // Legacy behavior.
     private int electricity;
     private int prevConnectorInput = -1;
-    /** 本家 Connection(DIRECT): コネクタが取り付いている相手ブロック。 */
+    /** Connection(DIRECT): block */
     private BlockPos directTarget;
-    /** 本家 TileEntityConnector.prevOutputSignal。 */
+    /** TileEntityConnector.prevOutputSignal */
     private int prevOutputSignal = Integer.MIN_VALUE;
-    // スピーカー: 音が聞こえる範囲(ブロック)。GUIで可変。
+    // : range(block) GUI
     private int speakerRange = 32;
     private final Map<String, String> scriptData = new HashMap<>();
 
-    /** DataMap (scriptData) の値設定。 */
+    /** DataMap (scriptData) valueset */
     public void putScriptData(String key, String value) {
         if (key == null || key.isBlank()) {
             return;
@@ -108,60 +107,60 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return new HashMap<>(this.scriptData);
     }
 
-    /** DataMapCompat と同じ「毎tick値 (powered 等) を除いた」生の保存値。 */
+    /** DataMapCompat same every tickvalue (powered ) savevalue */
     public String getScriptDataValue(String key) {
         return this.scriptData.getOrDefault(key, "");
     }
 
-    // ---- 蛍光灯 (本家 TileEntityFluorescent) ---- 本家 dirF:…
+    // ---- (original TileEntityFluorescent) ---- original dirF:…
     private byte fluorescentDir;
-    // 本家 BlockFluorescent.getLightValue: meta==2 (壊れた蛍光…
+    // Legacy behavior.
     private int fluorescentFlickerTick;
     private int fluorescentLight = 15;
 
-    // ---- 転轍機 (本家 TileEntityPoint) ---- activated: レッド…
+    // ---- (original TileEntityPoint) ---- activated: …
     private boolean pointActivated;
-    // move: 本家既定 24.0。符号がレバー/本体の向き(左右どちら側に付くか)を決める。
+    // move: original 24.0 / (leftright )
     private float pointMove = 24.0F;
 
-    // ---- 看板 (本家 TileEntitySignBoard / ResourceStateSi…
-    /** 板に貼り付けた文字。看板エディタ (SignboardScreen) で編集する。 */
+    // ---- (original TileEntitySignBoard / ResourceStateSi…
+    /** (SignboardScreen) */
     private final List<SignboardText> signTexts = new ArrayList<>();
-    /** 時刻表の参照設定。本家形式 "tt=<file>,station=<駅名>,track=<番線>"。 */
+    /** referenceset "tt=<file>,station=<station >,track=< >" */
     private String signTtSetting = DEFAULT_TT_SETTING;
-    /** 本家 direction (0-3)。設置時のプレイヤー向きで、板の面が向く方角を決める。 */
+    /** direction (0-3) player */
     private byte signDirection;
-    /** クライアント: フレームアニメ用カウンタ (frame * animationCycle で1周)。 */
+    /** client: frame for (frame * animationCycle 1 ) */
     private int signCounter;
-    /** サーバー: lightValue == -16 (ランダム点滅) 用の現在の明るさ。 */
+    /** server: lightValue == -16 ( ) for current brightness */
     private int signFlicker;
-    /** サーバー: 最後にライトエンジンへ渡した明るさ。 */
+    /** server: last brightness */
     private int signLastLight = -1;
 
-    // ---- 列車検知器 (本家 EntityTrainDetector) ----
-    /** 検知したときにレッドストーンブロックを置く/消す座標。未設定なら null (何もしない)。 */
+    // ---- train (original EntityTrainDetector) ----
+    /** block / coordinates set null ( if ) */
     private BlockPos detectorTarget;
-    /** true = 列車を検知したら「置く」 (居なくなったら消す) false = 列車を検知したら「… */
+    /** true = train ( ) false = train … */
     private boolean detectorPlaceOnDetect = true;
-    /** 真下のレールに列車が乗っているか。クライアントにも同期して GUI に出す。 */
+    /** down rail train client sync GUI */
     private boolean detectorTrainOnRail;
 
     private static final String DEFAULT_TT_SETTING = "tt=tt_sample.csv,station=西京,track=-1";
     private static final RandomSource SIGN_RANDOM = RandomSource.create();
-    /** 本家 EntityTrainDetector: 自分の位置から真下に最大 8 ブロックまでレールを… */
+    /** EntityTrainDetector: position from down 8 block torail */
     private static final int DETECTOR_RAIL_SEARCH_DEPTH = 8;
-    /** 検知の間隔(tick)。毎tickでなくても列車の検知には十分。 */
+    /** interval(tick) every tick train */
     private static final int DETECTOR_INTERVAL = 5;
 
     public InstalledObjectBlockEntity(BlockPos pos, BlockState blockState) {
         super(RealTrainModUnofficialBlockEntities.INSTALLED_OBJECT.get(), pos, blockState);
-        // 本家スクリプト互換 (1.7.10 の TileEntity 座標フィールド)。
+        // originalscriptcompatibility (1.7.10 TileEntity coordinates )
         this.field_145851_c = pos.getX();
         this.field_145848_d = pos.getY();
         this.field_145849_e = pos.getZ();
     }
 
-    // ---- 本家スクリプト互換 (SRG 名) ---- 架線柱パックのスクリプトは RTMCore…
+    // ---- originalscriptcompatibility (SRG ) ---- catenary script RTMCore…
 
     /** 1.7.10 TileEntity.xCoord */
     public int field_145851_c;
@@ -172,7 +171,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     private jp.ngt.mccompat.WorldCompat worldCompat;
 
-    /** func_145831_w = getWorldObj。 */
+    /** func_145831_w = getWorldObj */
     public jp.ngt.mccompat.WorldCompat func_145831_w() {
         if (this.level == null) {
             return null;
@@ -183,28 +182,28 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return this.worldCompat;
     }
 
-    // ---- 本家 EntityInstalledObject 互換 (サーバースクリプト用) ---…
+    // ---- original EntityInstalledObject compatibility (serverscript for) ---…
 
     /** 1.7.10 Entity.worldObj */
     public jp.ngt.mccompat.WorldCompat field_70170_p;
-    /** posX (ブロック中心) */
+    /** posX (block ) */
     public double field_70165_t;
     /** posY */
     public double field_70163_u;
-    /** posZ (ブロック中心) */
+    /** posZ (block ) */
     public double field_70161_v;
-    /** rotationYaw。検知器は自分の向きと列車の進行方向を突き合わせて通過方向を判定する。 */
+    /** rotationYaw train proceeddirection passdirection check */
     public float field_70177_z;
-    /** boundingBox。検知器はこれを上下に広げて中の列車を探す。設置物は 1 ブロック大。 */
+    /** boundingBox updown train 1 block */
     public jp.ngt.mccompat.AxisAlignedBB field_70121_D;
 
     private jp.ngt.rtm.modelpack.ScriptExecuter scriptExecuter;
 
-    /** サーバースクリプトを呼ぶ直前に、上の SRG フィールドを実際の値に合わせる。 */
+    /** serverscript call front up SRG value */
     public void refreshScriptFields() {
         this.field_70170_p = this.func_145831_w();
         this.field_70165_t = this.worldPosition.getX() + 0.5D;
-        // ATC 地上子はレール吸着でレールの 1 つ上のブロックに置かれる。
+        // ATC up rail rail 1 up block
         this.field_70163_u = getCategory() == InstalledObjectCategory.ATC
                 ? this.worldPosition.getY() - 1.0D
                 : this.worldPosition.getY();
@@ -216,7 +215,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
     }
 
-    /** サーバースクリプトの第 2 引数。設置物ごとに 1 個作って使い回す (count を貯めるため)。 */
+    /** serverscript 2 argument 1 (count ) */
     public jp.ngt.rtm.modelpack.ScriptExecuter getScriptExecuter(net.minecraft.server.level.ServerLevel serverLevel) {
         if (this.scriptExecuter == null) {
             this.scriptExecuter = new jp.ngt.rtm.modelpack.ScriptExecuter(
@@ -228,10 +227,10 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return this.scriptExecuter;
     }
 
-    /** 本家 TileEntityInsulator.wirePos (電線の取付点)。 */
+    /** TileEntityInsulator.wirePos ( ) */
     @Override
     public jp.ngt.ngtlib.math.Vec3 getWirePos() {
-        // 碍子 (INSULATOR) も対象に含める。
+        // (INSULATOR)
         InstalledObjectCategory cat = getCategory();
         if (cat != InstalledObjectCategory.CONNECTOR_INPUT && cat != InstalledObjectCategory.CONNECTOR_OUTPUT
                 && cat != InstalledObjectCategory.INSULATOR) {
@@ -242,19 +241,19 @@ public class InstalledObjectBlockEntity extends BlockEntity
             return null;
         }
         net.minecraft.world.phys.Vec3 wp = def.getWireAttachPos();
-        // ★ここはモデル座標のままの生の取付点を返す。
+        // ★ modelcoordinates return
         return wp == null ? null : new jp.ngt.ngtlib.math.Vec3(wp.x, wp.y, wp.z);
     }
 
-    /** NGTO Builder の Wire ツール互換: スクリプトの setModelName (N… */
-    /** 見つからなかったモデル名を 1 回だけ知らせる。 */
+    /** NGTO Builder Wire compatibility: script setModelName (N… */
+    /** from model 1 */
     private static final java.util.Set<String> WARNED_MODEL_NAME =
         java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public void applyScriptModelName(String bareName) {
         InstalledObjectDefinition def = InstalledObjectRegistry.getByBareName(bareName, InstalledObjectCategory.INSULATOR);
         if (def == null && bareName != null) {
-            // 完全一致で見つからないときは末尾一致でも拾う ("pack:Name" 形式や接頭辞違いで来ること…
+            // from ("pack:Name" …
             String needle = bareName.substring(bareName.lastIndexOf(':') + 1);
             for (InstalledObjectDefinition d : InstalledObjectRegistry.getAll()) {
                 if (d.getBareName().equalsIgnoreCase(needle)) {
@@ -264,7 +263,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             }
         }
         if (def == null) {
-            // ★黙って諦めない。ここで返すと「ブロックは置かれたのにモデルが付かない (＝何も見えない)」になり…
+            // ★ return block model ( ) …
             if (WARNED_MODEL_NAME.size() < 32 && WARNED_MODEL_NAME.add(String.valueOf(bareName))) {
                 com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
                     "[RTMU] スクリプトが指定したモデルが見つかりません: \"{}\" (碍子/設置物として解決できず)",
@@ -280,15 +279,15 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
     }
 
-    // ---- 1.7.10 srg 名のシム (NGTO Builder 等のパックスクリプトが直接呼…
+    // ---- 1.7.10 srg (NGTO Builder script directly …
 
-    /** 本家 TileEntity.readFromNBT。 */
+    /** TileEntity.readFromNBT */
     public void func_145839_a(Object nbt) {
         net.minecraft.nbt.CompoundTag tag = jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt);
         if (tag == null || this.level == null) {
             return;
         }
-        // ★パックの NBT は部分的 (ModelName/offset だけ等)。
+        // ★ NBT (ModelName/offset )
         String prevDefinition = this.definitionId;
         String prevCategory = this.category;
         String prevWireModel = this.wireModel;
@@ -312,7 +311,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             this.yaw = prevYaw;
         }
         if (!tag.contains("MountFace")) {
-            // 本家は取付面をブロックメタが持つので NBT 適用では変わらない。
+            // Legacy behavior.
             this.mountFace = prevMountFace >= 0 ? prevMountFace : 1;
         }
         if (!tag.contains("WireStartX")) {
@@ -325,7 +324,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             this.connections.clear();
             this.connections.addAll(prevConnections);
         }
-        // 1.7.10 のパックが手で入れるキーも受ける (RTMU の保存形式には無い)
+        // 1.7.10 key (RTMU save )
         if (tag.contains("ModelName")) {
             this.applyScriptModelName(tag.getString("ModelName"));
         }
@@ -338,7 +337,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
     }
 
-    /** 本家 TileEntity.writeToNBT。 */
+    /** TileEntity.writeToNBT */
     public void func_145841_b(Object nbt) {
         net.minecraft.nbt.CompoundTag tag = jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt);
         if (tag == null || this.level == null) {
@@ -348,7 +347,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         tag.putInt("x", this.worldPosition.getX());
         tag.putInt("y", this.worldPosition.getY());
         tag.putInt("z", this.worldPosition.getZ());
-        // パックが読み書きする 1.7.10 のキーも一緒に出す
+        // 1.7.10 key
         tag.putString("ModelName", bareModelName(this.definitionId));
         net.minecraft.world.phys.Vec3 off = this.getRenderOffset();
         tag.putFloat("offsetX", (float) off.x);
@@ -356,7 +355,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         tag.putFloat("offsetZ", (float) off.z);
     }
 
-    /** "insulator:pack:Name" → "Name" (パックが期待する素の名前)。 */
+    /** "insulator:pack:Name" → "Name" ( name) */
     private static String bareModelName(String id) {
         if (id == null || id.isEmpty()) {
             return "";
@@ -397,12 +396,12 @@ public class InstalledObjectBlockEntity extends BlockEntity
         tag.putFloat("MountRoll", mountRoll);
         tag.putInt("MountFace", mountFace);
         if (directTarget != null) {
-            // 本家 Connection(DIRECT) の相手座標
+            // Legacy behavior.
             tag.putInt("DirectX", directTarget.getX());
             tag.putInt("DirectY", directTarget.getY());
             tag.putInt("DirectZ", directTarget.getZ());
         }
-        // 本家 ResourceState と同じキー名 (本家ワールドのデータをそのまま読める)。
+        // Legacy behavior.
         tag.putInt("Color", wireColor);
         tag.putFloat("AdjustRoll", adjustRoll);
         tag.putFloat("AdjustPitch", adjustPitch);
@@ -423,14 +422,14 @@ public class InstalledObjectBlockEntity extends BlockEntity
         tag.putInt("BarMoveCount", barMoveCount);
         tag.putInt("LightCount", lightCount);
         tag.putInt("TickCountOnActive", tickCountOnActive);
-        // 本家 TileEntityPlaceable:33 と同じキー名・型 (小文字 offsetX /…
+        // Legacy behavior.
         tag.putFloat("offsetX", (float) offsetX);
         tag.putFloat("offsetY", (float) offsetY);
         tag.putFloat("offsetZ", (float) offsetZ);
         tag.putInt("SignalChannel", signalChannel);
         tag.putInt("SignalAspect", signalAspect);
         tag.putInt("SpeakerRange", speakerRange);
-        // 蛍光灯 / 転轍機 (本家 TileEntityFluorescent.dir, TileEnti…
+        // / (original TileEntityFluorescent.dir, TileEnti…
         tag.putByte("FluorescentDir", fluorescentDir);
         tag.putBoolean("PointActivated", pointActivated);
         tag.putFloat("PointMove", pointMove);
@@ -439,7 +438,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             scriptData.forEach(scriptDataTag::putString);
             tag.put("ScriptData", scriptDataTag);
         }
-        // 看板: 本家 ResourceStateSignboard と同じキー名なので、本家ワールドのデー…
+        // : original ResourceStateSignboard samekey originalworld …
         if (!signTexts.isEmpty()) {
             ListTag list = new ListTag();
             for (SignboardText text : signTexts) {
@@ -449,7 +448,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
         tag.putString("TimeTableSetting", signTtSetting);
         tag.putByte("SignDir", signDirection);
-        // 列車検知器
+        // train
         if (detectorTarget != null) {
             tag.putInt("DetectorTargetX", detectorTarget.getX());
             tag.putInt("DetectorTargetY", detectorTarget.getY());
@@ -488,7 +487,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         mountPitch = tag.getFloat("MountPitch");
         mountRoll = tag.getFloat("MountRoll");
         mountFace = tag.contains("MountFace") ? tag.getInt("MountFace") : -1;
-        // 未設定なら本家 ResourceState.color の既定 (0xFFFFFF = 白)。
+        // set original ResourceState.color (0xFFFFFF = )
         wireColor = tag.contains("Color") ? tag.getInt("Color") : 0xFFFFFF;
         adjustRoll = tag.getFloat("AdjustRoll");
         adjustPitch = tag.getFloat("AdjustPitch");
@@ -501,20 +500,20 @@ public class InstalledObjectBlockEntity extends BlockEntity
         barMoveCount = tag.getInt("BarMoveCount");
         lightCount = tag.contains("LightCount") ? tag.getInt("LightCount") : -1;
         tickCountOnActive = tag.getInt("TickCountOnActive");
-        // 本家キー (小文字 float) を優先し、旧 RTMU セーブ ("OffsetX" doubl…
+        // originalkey ( float) RTMU ("OffsetX" doubl…
         offsetX = tag.contains("offsetX") ? tag.getFloat("offsetX") : tag.getDouble("OffsetX");
         offsetY = tag.contains("offsetY") ? tag.getFloat("offsetY") : tag.getDouble("OffsetY");
         offsetZ = tag.contains("offsetZ") ? tag.getFloat("offsetZ") : tag.getDouble("OffsetZ");
         signalChannel = tag.contains("SignalChannel") ? tag.getInt("SignalChannel") : -1;
         signalAspect = tag.contains("SignalAspect") ? tag.getInt("SignalAspect") : SignalAspect.STOP.getId();
-        // 旧セーブ互換: 信号機は現示 (SignalAspect) と electricity を単一状態…
+        // compatibility: signal (SignalAspect) electricity singlestate…
         if (getCategory() == InstalledObjectCategory.SIGNAL && electricity == 0) {
             electricity = SignalAspect.byId(signalAspect).getLegacyValue();
         }
         speakerRange = tag.contains("SpeakerRange") ? tag.getInt("SpeakerRange") : 32;
         fluorescentDir = tag.getByte("FluorescentDir");
         pointActivated = tag.getBoolean("PointActivated");
-        // 本家 TileEntityPoint の既定は 24.0。
+        // Legacy behavior.
         pointMove = tag.contains("PointMove") ? tag.getFloat("PointMove") : 24.0F;
         scriptData.clear();
         if (tag.contains("ScriptData")) {
@@ -523,9 +522,9 @@ public class InstalledObjectBlockEntity extends BlockEntity
                 scriptData.put(key, scriptDataTag.getString(key));
             }
         }
-        // 既設ワールドの設置物にも defaultValues を補完する (未設定キーのみ)
+        // world defaultValues ( setkey only)
         this.applyDefaultScriptData();
-        // 看板
+        // Comment translated.
         signTexts.clear();
         if (tag.contains("Texts")) {
             ListTag list = tag.getList("Texts", Tag.TAG_COMPOUND);
@@ -535,7 +534,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
         signTtSetting = tag.contains("TimeTableSetting") ? tag.getString("TimeTableSetting") : DEFAULT_TT_SETTING;
         signDirection = tag.getByte("SignDir");
-        // 列車検知器
+        // train
         detectorTarget = tag.contains("DetectorTargetX")
                 ? new BlockPos(tag.getInt("DetectorTargetX"), tag.getInt("DetectorTargetY"), tag.getInt("DetectorTargetZ"))
                 : null;
@@ -546,14 +545,13 @@ public class InstalledObjectBlockEntity extends BlockEntity
                 : null;
     }
 
-    // ───── 本家 TileEntityConnector (入出力コネクタ) ─────
+    // ───── original TileEntityConnector ( output ) ─────
 
     public void setDirectTarget(BlockPos pos) {
         this.directTarget = pos == null ? null : pos.immutable();
         this.setChanged();
     }
 
-    /** 取り付け先ブロック。本家 ItemInstalledObject はコネクタを置いた瞬間に set… */
     public BlockPos getDirectTarget() {
         if (this.directTarget != null) {
             return this.directTarget;
@@ -562,11 +560,10 @@ public class InstalledObjectBlockEntity extends BlockEntity
         if (face < 0 || face >= net.minecraft.core.Direction.values().length) {
             return null;
         }
-        // 取付面 = クリックした面。コネクタはその面の 1 つ手前に置かれるので、逆向きが相手
+        // = 1 front
         return this.worldPosition.relative(net.minecraft.core.Direction.values()[face].getOpposite());
     }
 
-    /** 取り付け先が持っている信号 (本家 Connection.getIProvideElectrici… */
     private int readAttachedElectricity() {
         BlockPos target = this.getDirectTarget();
         if (this.level == null || target == null) {
@@ -579,7 +576,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         if (be instanceof InstalledObjectBlockEntity io) {
             return io.getElectricity();
         }
-        // ★本家はエンティティ (EntityElectricalWiring: ATC/列車検知器/車止め…
+        // ★original entity (EntityElectricalWiring: ATC/train / …
         jp.ngt.rtm.entity.EntityElectricalWiring wiring =
             jp.ngt.rtm.entity.EntityElectricalWiring.find(this.level, target);
         if (wiring != null) {
@@ -588,7 +585,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return 0;
     }
 
-    /** 本家 TileEntityConnector.sendElectricity (INPUT かつ… */
+    /** TileEntityConnector.sendElectricity (INPUT */
     public void deliverToAttached(int levelValue) {
         BlockPos target = this.getDirectTarget();
         if (this.level == null || target == null) {
@@ -601,7 +598,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         } else if (be instanceof InstalledObjectBlockEntity io) {
             io.setElectricity(levelValue);
         } else {
-            // 本家は ATC/列車検知器/車止め (EntityElectricalWiring) も取り付け先…
+            // Legacy behavior.
             jp.ngt.rtm.entity.EntityElectricalWiring wiring =
                     jp.ngt.rtm.entity.EntityElectricalWiring.find(this.level, target);
             if (wiring != null) {
@@ -631,7 +628,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         setChanged();
     }
 
-    /** 本家 ModelConfig.defaultValues を DataMap (scriptDat… */
+    /** ModelConfig.defaultValues DataMap (scriptDat */
     private void applyDefaultScriptData() {
         InstalledObjectDefinition def = this.getDefinition();
         if (def == null) {
@@ -648,9 +645,9 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
     }
 
-    /** 張ってある架線のモデル ID。空なら未指定。 */
+    /** catenary model ID */
     public String getWireModelId() {
-        // 旧ワールド互換: definitionId を書き換える方式で保存されたものはそれを使う
+        // worldcompatibility: definitionId save
         if ((this.wireModel == null || this.wireModel.isEmpty())
                 && getCategory() == InstalledObjectCategory.WIRE) {
             return this.definitionId;
@@ -683,7 +680,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         setChanged();
     }
 
-    /** yaw の後に掛けるロール(度)。列車検知器のカント用。 */
+    /** yaw rear ( ) train for */
     public float getMountRoll() {
         return mountRoll;
     }
@@ -693,7 +690,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         setChanged();
     }
 
-    /** 本家 ItemInstalledObject の meta (クリック面 0-5)。 */
+    /** ItemInstalledObject meta ( 0-5) */
     public int getMountFace() {
         return mountFace;
     }
@@ -703,7 +700,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         setChanged();
     }
 
-    // ===== 本家 GuiChangeOffset の微調整 (追加回転/スケール) =====
+    // ===== original GuiChangeOffset (addrotation/ ) =====
 
     public float getAdjustRoll() {
         return adjustRoll;
@@ -747,7 +744,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return new Vec3(offsetX, offsetY, offsetZ);
     }
 
-    /** 本家 TileEntitySignal.renderBlock: 信号が置き換えた元ブロック。 */
+    /** TileEntitySignal.renderBlock: signal block */
     public void setSignalOrigBlock(BlockState state) {
         this.signalOrigBlock = state;
         setChanged();
@@ -757,7 +754,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return this.signalOrigBlock;
     }
 
-    /** 本家 TileEntitySignal.origTileEntity: 置き換えた元タイルの NB… */
+    /** TileEntitySignal.origTileEntity: NB */
     public void setSignalOrigTileNbt(CompoundTag nbt) {
         this.signalOrigTileNbt = nbt;
         setChanged();
@@ -767,7 +764,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return this.signalOrigTileNbt;
     }
 
-    /** 本家 TileEntitySignal.getRotation (= 本体向き)。 */
+    /** TileEntitySignal.getRotation (= ) */
     public float getSignalBodyYaw() {
         return this.signalBodyYaw;
     }
@@ -781,23 +778,23 @@ public class InstalledObjectBlockEntity extends BlockEntity
         this.wireStart = start;
         this.wireEnd = end;
         setChanged();
-        // 電気配線網に登録 (本家 WireManager)
+        // register (original WireManager)
         if (level != null && !level.isClientSide && start != null && end != null) {
             jp.ngt.rtm.electric.WireManager.register(level, start, end);
         }
-        // 架線ジオメトリはパンタの上昇停止位置に使う。描画はクライアント側なので両サイドで登録する
+        // catenary up stopposition rendering client register
         if (level != null && start != null && end != null) {
             jp.ngt.rtm.electric.WireManager.INSTANCE.addWire(level, start, end);
         }
     }
 
-    /** 本家 electric: コネクタの信号レベル */
+    /** electric: signal */
     public int getElectricity() {
         return electricity;
     }
 
     public void setElectricity(int levelValue) {
-        // ★本家 TileEntitySignal.setElectricity: 現示はモデルが出せる上限…
+        // ★original TileEntitySignal.setElectricity: model up …
         if (getCategory() == InstalledObjectCategory.SIGNAL) {
             com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition def =
                 com.portofino.realtrainmodunofficial.installedobject.InstalledObjectRegistry
@@ -809,16 +806,16 @@ public class InstalledObjectBlockEntity extends BlockEntity
                 }
             }
         }
-        // 信号機は「電気値は同じだが現示 (aspect) がズレている」ことがある (ミラー導入前の設置物…
+        // signal value same (aspect) ( front …
         boolean signalDesynced = getCategory() == InstalledObjectCategory.SIGNAL
                 && getLegacySignalState() != levelValue;
         if (this.electricity != levelValue || signalDesynced) {
             this.electricity = levelValue;
-            // 本家 TileEntitySpeaker.setElectricity: レベル 1-64 = そ…
+            // Legacy behavior.
             if (isSpeaker() && levelValue >= 1 && levelValue <= 64) {
                 playSpeakerSound(levelValue);
             }
-            // 本家 TileEntitySignal.setElectricity 同様、信号機は電気レベル=現…
+            // Legacy behavior.
             if (getCategory() == InstalledObjectCategory.SIGNAL) {
                 this.signalAspect = com.portofino.realtrainmodunofficial.signal.SignalAspect
                         .byLegacyValue(levelValue).getId();
@@ -826,7 +823,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             setChanged();
             if (level != null && !level.isClientSide) {
                 if (getCategory() == InstalledObjectCategory.CONNECTOR_OUTPUT) {
-                    // レッドストーン出力の更新
+                    // output update
                     level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
                 }
                 level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
@@ -853,7 +850,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
     }
 
-    /** 隣接レッドストーン入力があるか。 */
+    /** input */
     private boolean redstoneOn(Level level, BlockPos pos) {
         return level.getBestNeighborSignal(pos) > 0;
     }
@@ -862,9 +859,9 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return powered;
     }
 
-    // ---- 看板 ----
+    // ---- ----
 
-    /** 板に貼られている文字。描画側から触るので変更不可で返す。 */
+    /** rendering from change return */
     public List<SignboardText> getSignTexts() {
         return Collections.unmodifiableList(signTexts);
     }
@@ -873,7 +870,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return signTtSetting;
     }
 
-    /** 看板エディタ (SignboardScreen) の保存。サーバー側で呼ばれる。 */
+    /** (SignboardScreen) save server */
     public void setSignboardData(List<SignboardText> texts, String ttSetting) {
         signTexts.clear();
         if (texts != null) {
@@ -886,7 +883,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
     }
 
-    /** 本家 direction (0-3)。板が向く方角。 */
+    /** direction (0-3) */
     public byte getSignDirection() {
         return signDirection;
     }
@@ -896,12 +893,12 @@ public class InstalledObjectBlockEntity extends BlockEntity
         setChanged();
     }
 
-    /** クライアント: フレームアニメの現在位置 (0 .. */
+    /** client: frame currentposition (0 .. */
     public int getSignCounter() {
         return signCounter;
     }
 
-    /** 描画結果を左右する状態のシグネチャ (スクリプト描画キャッシュ用)。 */
+    /** renderingresult leftright state (scriptrenderingcache for) */
     public long renderStateSignature() {
         long h = 1125899906842597L;
         for (Map.Entry<String, String> e : scriptData.entrySet()) {
@@ -915,7 +912,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return h;
     }
 
-    /** 本家 BlockSignBoard.getLightValue の移植。 */
+    /** BlockSignBoard.getLightValue */
     public int getSignboardLightEmission() {
         InstalledObjectDefinition definition = getDefinition();
         if (definition == null) {
@@ -931,37 +928,37 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return powered ? Math.min(15, -value) : 0;
     }
 
-    // ---- 列車検知器 ----
+    // ---- train ----
 
-    /** 検知時にレッドストーンブロックを操作する座標。未設定なら null。 */
+    /** block coordinates set null */
     @javax.annotation.Nullable
     public BlockPos getDetectorTarget() {
         return detectorTarget;
     }
 
-    /** true = 検知したら「置く」 / false = 検知したら「消す」。 */
+    /** true = / false = */
     public boolean isDetectorPlaceOnDetect() {
         return detectorPlaceOnDetect;
     }
 
-    /** 真下のレールに列車が乗っているか (GUI 表示用)。 */
+    /** down rail train (GUI display for) */
     public boolean isDetectorTrainOnRail() {
         return detectorTrainOnRail;
     }
 
-    /** 検知器の設定 (GUI から)。サーバー側で呼ばれる。 */
+    /** set (GUI from) server */
     public void configureDetector(@javax.annotation.Nullable BlockPos target, boolean placeOnDetect) {
         this.detectorTarget = target == null ? null : target.immutable();
         this.detectorPlaceOnDetect = placeOnDetect;
         setChanged();
         if (level != null && !level.isClientSide) {
-            // 設定を変えた瞬間に対象ブロックを今の在線状態に合わせる。
+            // set block state
             applyDetectorOutput(level, detectorTrainOnRail);
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
     }
 
-    /** 本家 EntityTrainDetector 準拠: 自分の真下 8 ブロック以内で最初に見つかっ… */
+    /** EntityTrainDetector : down 8 block inner first */
     private static boolean detectTrainOnRailBelow(Level level, BlockPos pos) {
         for (int i = 0; i < DETECTOR_RAIL_SEARCH_DEPTH; i++) {
             BlockPos p = pos.below(i);
@@ -975,13 +972,13 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return false;
     }
 
-    /** 検知結果を対象座標のレッドストーンブロックに反映する。 */
+    /** result coordinates block reflect */
     private void applyDetectorOutput(Level level, boolean detected) {
         BlockPos target = detectorTarget;
         if (target == null || level.isClientSide || !level.isLoaded(target)) {
             return;
         }
-        // 置くモード: 検知中 = レッドストーンブロックあり / 消すモード: 検知中 = なし
+        // mode: = block / mode: =
         boolean wantRedstone = detected == detectorPlaceOnDetect;
         BlockState current = level.getBlockState(target);
         if (wantRedstone) {
@@ -1028,8 +1025,8 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return getCategory() == InstalledObjectCategory.SPEAKER;
     }
 
-    /** スピーカーが音を鳴らす範囲(ブロック)。 */
-    /** 本家 TileEntitySpeaker.setSound/getSound 相当 (スピーカーご… */
+    /** range(block) */
+    /** TileEntitySpeaker.setSound/getSound ( */
     public void setSpeakerSound(int index, String sound) {
         scriptData.put("SpeakerSound" + index, sound == null ? "" : sound);
         setChanged();
@@ -1046,7 +1043,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return com.portofino.realtrainmodunofficial.installedobject.SpeakerSoundConfig.getSound(index);
     }
 
-    /** 本家 TileEntitySpeaker.setElectricity 相当の発音 (index… */
+    /** TileEntitySpeaker.setElectricity (index */
     public void playSpeakerSound(int index) {
         if (level == null || level.isClientSide || !isSpeaker()) {
             return;
@@ -1097,7 +1094,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return this.getModelSet().serverSE;
     }
 
-    /** 本家 IModelSelector.getModelSet。 */
+    /** IModelSelector.getModelSet */
     public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getModelSet() {
         InstalledObjectDefinition def = this.getDefinition();
         String key = "machine:" + (def == null ? "" : def.getId());
@@ -1127,13 +1124,13 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return set;
     }
 
-    /** 本家 EntityInstalledObject.getModelType は設置物では常に "M… */
+    /** EntityInstalledObject.getModelType "M */
     @Override
     public String getModelType() {
         return "ModelMachine";
     }
 
-    /** 本家 IModelSelector.setModelName: 設置物のモデルを差し替える。 */
+    /** IModelSelector.setModelName: model */
     @Override
     public void setModelName(String name) {
         if (name == null || name.isBlank()) {
@@ -1155,7 +1152,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
     /** The installed-object renderer already applies blo… */
     @Override
     public float getRotation() {
-        // 本家 TileEntityPlaceable.getRotation。
+        // Legacy behavior.
         return this.yaw;
     }
 
@@ -1212,7 +1209,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
     public void setSignalAspect(SignalAspect aspect, boolean updateClient) {
         SignalAspect a = aspect == null ? SignalAspect.STOP : aspect;
         this.signalAspect = a.getId();
-        // electricity と双方向ミラー (setElectricity 側のコメント参照)
+        // electricity direction (setElectricity reference)
         this.electricity = a.getLegacyValue();
         setChanged();
         if (updateClient && level != null) {
@@ -1239,14 +1236,14 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return Math.floorMod(Math.round(yaw / 90.0F), 4);
     }
 
-    // ---- 蛍光灯 (本家 TileEntityFluorescent) ----
+    // ---- (original TileEntityFluorescent) ----
 
     public void setFluorescentDir(byte dir) {
         this.fluorescentDir = dir;
         setChanged();
     }
 
-    /** 壊れた蛍光灯 (本家 meta==2 / モデル名 *Broken) か。 */
+    /** ( meta==2 / model *Broken) */
     public boolean isBrokenFluorescent() {
         if (!definitionId.equals(brokenFluorescentKey)) {
             brokenFluorescentKey = definitionId;
@@ -1256,12 +1253,12 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return brokenFluorescentVal;
     }
 
-    /** 本家 BlockFluorescent.getLightValue: 壊れた蛍光灯は 0/4/8/… */
+    /** BlockFluorescent.getLightValue: 0/4/8/ */
     public int getFluorescentLightValue() {
         return isBrokenFluorescent() ? fluorescentLight : 15;
     }
 
-    /** 壊れた蛍光灯の明滅。3tick ごとに明るさを振り直して再ライティングを要求する。 */
+    /** 3tick brightness */
     private static void tickFluorescentFlicker(Level level, BlockPos pos, InstalledObjectBlockEntity be) {
         if (!be.isBrokenFluorescent()) {
             return;
@@ -1278,14 +1275,14 @@ public class InstalledObjectBlockEntity extends BlockEntity
         };
         if (next != be.fluorescentLight) {
             be.fluorescentLight = next;
-            // 本家 world.checkLight(pos) 相当。
+            // Legacy behavior.
             level.getLightEngine().checkBlock(pos);
         }
     }
 
-    // ---- 転轍機 (本家 TileEntityPoint) ----
+    // ---- (original TileEntityPoint) ----
 
-    /** 本家 (1.12 系) TileEntityPoint.isActivated。 */
+    /** (1.12 ) TileEntityPoint.isActivated */
     public boolean isActivated() {
         return this.isPointActivated();
     }
@@ -1304,7 +1301,6 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return pointMove;
     }
 
-    /** バールでの右クリックで符号が反転し、転轍機の本体が線路の反対側に移る (本家 BlockPoint… */
     public void setPointMove(float move) {
         this.pointMove = move;
         setChanged();
@@ -1317,7 +1313,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
     }
 
-    /** 指定方向 (RTM side 0-5) の隣に接続相手がいるか。 */
+    /** direction (RTM side 0-5) connection */
     public boolean isConnected(int side) {
         if (level == null || side < 0 || side > 5 || getCategory() != InstalledObjectCategory.PIPE) {
             return false;
@@ -1327,7 +1323,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             && io.getCategory() == InstalledObjectCategory.PIPE;
     }
 
-    /** このブロックが貼り付いている面 (0=下,1=上,2-5=NSWE)。 */
+    /** block (0=down,1=up,2-5=NSWE) */
     public int getAttachedSide() {
         if (getCategory() == InstalledObjectCategory.PIPE) {
             return mountFace >= 0 ? mountFace : 1;
@@ -1342,7 +1338,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return InstalledObjectRegistry.getById(definitionId);
     }
 
-    /** 本家 ResourceState.color 相当。 */
+    /** ResourceState.color */
     public int getWireColor() {
         return wireColor;
     }
@@ -1352,9 +1348,8 @@ public class InstalledObjectBlockEntity extends BlockEntity
         setChanged();
     }
 
-    // --- NGTO Builder の Wire ツール互換 ---
+    // --- NGTO Builder Wire compatibility ---
 
-    /** Wire ツールが碍子の微調整オフセットを設定する (本家 TileEntityConnector… */
     @Override
     public void setOffset(double x, double y, double z, boolean sync) {
         this.offsetX = x;
@@ -1366,13 +1361,12 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
     }
 
-    /** Wire ツールが「この碍子から (x,y,z) の碍子へワイヤーを張る」ときに呼ぶ (本家 se… */
-    /** 本家 getConnectionList。描画側が root だけを拾う。 */
+    /** getConnectionList rendering root */
     public java.util.List<jp.ngt.rtm.electric.Connection> getConnectionList() {
         return this.connections;
     }
 
-    /** 本家 setConnectionFrom: 張られた側 (root でない) の接続を足す。 */
+    /** setConnectionFrom: (root ) connection */
     public void setConnectionFrom(int x, int y, int z, jp.ngt.rtm.electric.Connection.ConnectionType type,
                                   String wireName) {
         this.connections.removeIf(c -> c.x == x && c.y == y && c.z == z);
@@ -1383,7 +1377,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
     }
 
-    /** 逆接続 (張られた側) を削除する。エンティティ側の接続解除から呼ばれる。 */
+    /** connection ( ) delete entity connectionunregister from */
     public void removeConnectionAt(int x, int y, int z) {
         this.connections.removeIf(c -> c.x == x && c.y == y && c.z == z);
         setChanged();
@@ -1393,13 +1387,13 @@ public class InstalledObjectBlockEntity extends BlockEntity
     }
 
     public void setConnectionTo(int x, int y, int z, Object connectionType, Object modelState) {
-        // 本家 TileEntityElectricalWiring.setConnectionTo の移植。
+        // Legacy behavior.
         jp.ngt.rtm.electric.Connection.ConnectionType type =
             connectionType instanceof jp.ngt.rtm.electric.Connection.ConnectionType ct
                 ? ct : jp.ngt.rtm.electric.Connection.ConnectionType.WIRE;
         net.minecraft.core.BlockPos targetPos = new net.minecraft.core.BlockPos(x, y, z);
         if (type == jp.ngt.rtm.electric.Connection.ConnectionType.NONE) {
-            // 切断 (本家と同じ): 自分と相手の両方から外す
+            // disconnect (original same): fromouter
             this.connections.removeIf(c -> c.x == x && c.y == y && c.z == z);
             if (level != null && level.getBlockEntity(targetPos)
                     instanceof InstalledObjectBlockEntity target) {
@@ -1424,7 +1418,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         } else if (modelState instanceof String s) {
             wireModelId = s;
         }
-        // 本家: 自分に root の接続を足し、相手には root でない接続を足す (setConnec…
+        // Legacy behavior.
         this.connections.removeIf(c -> c.x == x && c.y == y && c.z == z);
         this.connections.add(new jp.ngt.rtm.electric.Connection(
             true, x, y, z, type, wireModelId == null ? "" : wireModelId));
@@ -1436,12 +1430,12 @@ public class InstalledObjectBlockEntity extends BlockEntity
         setChanged();
         if (level != null && !level.isClientSide) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-            // 電気グラフ (WebCTC 連動等)。再読込時は onLoad が接続から再登録する。
+            // (WebCTC ) onLoad connection from register
             jp.ngt.rtm.electric.WireManager.register(level, this.worldPosition, targetPos);
         }
     }
 
-    /** ロード済み設置物 (WebCTC の信号地図 API が使用。 */
+    /** (WebCTC signal API use */
     private static final java.util.Set<InstalledObjectBlockEntity> LOADED_OBJECTS =
             java.util.Collections.synchronizedSet(
                     java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
@@ -1454,14 +1448,14 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
     }
 
-    // ★@Override を付けないこと: これは NeoForge が足したメソッドで、バニラには無い
+    // ★@Override : NeoForge method
     public void onLoad() {
-        // super.onLoad; — バニラの BlockEntity には onLoad が無い
+        // super.onLoad; — BlockEntity onLoad
         LOADED_OBJECTS.add(this);
         if (level instanceof ServerLevel serverLevel && isSignal()) {
             SignalNetworkSavedData.get(serverLevel).syncLoadedSignal(serverLevel, this);
         }
-        // ワイヤーは配線網 (本家 WireManager) へ登録
+        // (original WireManager) register
         if (level != null && getCategory() == InstalledObjectCategory.WIRE
                 && wireStart != null && wireEnd != null) {
             if (!level.isClientSide) {
@@ -1469,7 +1463,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             }
             jp.ngt.rtm.electric.WireManager.INSTANCE.addWire(level, wireStart, wireEnd);
         }
-        // 接続式 (本家構造) の配線も同様に登録
+        // connection (original ) register
         if (level != null) {
             for (jp.ngt.rtm.electric.Connection c : this.connections) {
                 if (!c.isRoot || c.type != jp.ngt.rtm.electric.Connection.ConnectionType.WIRE) {
@@ -1493,11 +1487,11 @@ public class InstalledObjectBlockEntity extends BlockEntity
             }
             jp.ngt.rtm.electric.WireManager.INSTANCE.removeWire(level, wireStart, wireEnd);
         }
-        // 本家 EntityATC.attackEntityFrom: ATC を撤去したらレールの信号を…
+        // Legacy behavior.
         if (level != null && !level.isClientSide && getCategory() == InstalledObjectCategory.ATC) {
             setRailSignal(level, worldPosition, 0);
         }
-        // 接続式 (本家構造) の配線も解除
+        // connection (original ) unregister
         if (level != null) {
             for (jp.ngt.rtm.electric.Connection c : this.connections) {
                 if (!c.isRoot || c.type != jp.ngt.rtm.electric.Connection.ConnectionType.WIRE) {
@@ -1513,20 +1507,20 @@ public class InstalledObjectBlockEntity extends BlockEntity
         super.setRemoved();
     }
 
-    /** ATC 地上子: 下のレールの signal に値を書き込む。 */
+    /** ATC up : down rail signal value */
     private void emitAtcSignal(Level level, BlockPos pos) {
         int value = Math.max(0, Math.min(15, this.electricity));
         setRailSignal(level, pos, value);
     }
 
-    /** 本家でエンティティ実装になっているカテゴリか (ATC / 列車検知器 / 車止め)。 */
+    /** entityimplementation category (ATC / train / ) */
     private static boolean isLegacyEntityCategory(InstalledObjectCategory category) {
         return category == InstalledObjectCategory.ATC
             || category == InstalledObjectCategory.TRAIN_DETECTOR
             || category == InstalledObjectCategory.BUMPING_POST;
     }
 
-    /** 旧ワールドの該当設置物ブロックを、本家と同じエンティティへ変換する (移行処理)。 */
+    /** world block sameentity convert ( processing) */
     private void convertToInstalledEntity(Level level, BlockPos pos) {
         jp.ngt.rtm.entity.EntityInstalledObject entity = switch (getCategory()) {
             case ATC -> new jp.ngt.rtm.entity.EntityATC(
@@ -1543,7 +1537,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             return;
         }
         entity.setModelName(this.getDefinitionId());
-        // 移行も本家の位置 (レールブロックの Y) に合わせる。
+        // Legacy behavior.
         net.minecraft.world.phys.Vec3 off = this.getRenderOffset();
         entity.moveTo(pos.getX() + 0.5D + off.x, pos.getY() - 1.0D + off.y, pos.getZ() + 0.5D + off.z,
             this.getYaw(), 0.0F);
@@ -1551,7 +1545,6 @@ public class InstalledObjectBlockEntity extends BlockEntity
         level.removeBlock(pos, false);
     }
 
-    /** レールの signal へ書き込む (本家 EntityATC.setSignalToRail 相… */
     private void setRailSignal(Level level, BlockPos pos, int value) {
         jp.ngt.rtm.rail.TileEntityLargeRailBase rail =
                 jp.ngt.rtm.rail.TileEntityLargeRailBase.getRailFromCoordinates(
@@ -1564,38 +1557,38 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
     }
 
-    /** 本家 TileEntityMachineBase.isGettingPower: スクリプトがフィ… */
+    /** TileEntityMachineBase.isGettingPower: script */
     public boolean isGettingPower;
 
     public static void tick(Level level, BlockPos pos, BlockState state, InstalledObjectBlockEntity be) {
-        // 本家 TileEntityMachineBase.isGettingPower を毎 tick 更…
+        // Legacy behavior.
         be.isGettingPower = be.isPowered();
-        // ATS 連動: 信号機は現示 (legacy 値) を signalLevel フィールドに毎 t…
+        // ATS : signal (legacy value) signalLevel t…
         if (be.getCategory() == InstalledObjectCategory.SIGNAL) {
             be.signalLevel = be.getLegacySignalState();
         }
-        // 蛍光灯は明滅以外にやることが無い。明るさはクライアント/サーバー両方で使うので サイド分岐より前に…
+        // outer brightness client/server front …
         if (be.getCategory() == InstalledObjectCategory.FLUORESCENT) {
             tickFluorescentFlicker(level, pos, be);
             return;
         }
         if (level.isClientSide) {
-            // 看板: 本家 TileEntitySignBoard.update — フレームアニメを進める。
+            // : original TileEntitySignBoard.update — frame
             if (be.getCategory() == InstalledObjectCategory.SIGNBOARD) {
                 InstalledObjectDefinition signDef = be.getDefinition();
                 int period = signDef == null ? 1 : Math.max(1, signDef.getSignFrame() * signDef.getAnimationCycle());
                 be.signCounter = (be.signCounter + 1) % period;
             }
-            // sound_Running を持つ設置オブジェクト(スピーカー/サイレン/踏切など)は種別を問わず…
+            // sound_Running object( / /crossing etc.) …
             InstalledObjectDefinition definition = be.getDefinition();
             String running = definition == null ? null : definition.getRunningSound();
             if (running != null && !running.isBlank()) {
                 ClientHooks.tickCrossingGateSound(be);
             }
-            // 軽量化: 走行音を持たない設置物 (標識/照明/架線柱/信号機など大多数) は「鳴らす音が無い＝…
+            // lightweight optimization: ( / /catenary /signal etc. count) …
             return;
         }
-        // 本家 EntityInstalledObject.onUpdate: サーバー側では毎 tick、…
+        // Legacy behavior.
         if (isLegacyEntityCategory(be.getCategory())) {
             be.convertToInstalledEntity(level, pos);
             return;
@@ -1610,12 +1603,12 @@ public class InstalledObjectBlockEntity extends BlockEntity
                 be.refreshScriptFields();
                 be.getScriptExecuter(serverLevel).execScript(be);
             }
-            // ★ここで return してよいのは検知器だけ。
+            // ★ return
             if (be.getCategory() == InstalledObjectCategory.TRAIN_DETECTOR) {
                 return;
             }
         }
-        // 看板: 本家 TileEntitySignBoard.update — レッドストーン状態とランダ…
+        // : original TileEntitySignBoard.update — state …
         if (be.isSpeaker()) {
             boolean sig = be.redstoneOn(level, pos);
             if (sig && !be.powered) {
@@ -1633,7 +1626,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
                 be.setChanged();
             }
             if (lightValue == -16) {
-                // 本家: ランダム点滅 (0,3,6,9,12,15)
+                // Legacy behavior.
                 be.signFlicker = SIGN_RANDOM.nextInt(6) * 3;
             }
             int light = be.getSignboardLightEmission();
@@ -1643,7 +1636,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             }
             return;
         }
-        // 列車検知器: 本家 EntityTrainDetector — 真下のレールの在線を見る。
+        // train : original EntityTrainDetector — down rail
         if (be.getCategory() == InstalledObjectCategory.TRAIN_DETECTOR) {
             if ((level.getGameTime() + pos.asLong()) % DETECTOR_INTERVAL != 0L) {
                 return;
@@ -1654,18 +1647,18 @@ public class InstalledObjectBlockEntity extends BlockEntity
                 be.setChanged();
                 level.sendBlockUpdated(pos, state, state, 3);
             }
-            // ★本家 EntityTrainDetector.getElectricity(): 検知=STOP…
+            // ★original EntityTrainDetector.getElectricity(): =STOP…
             int detectLevel = onRail ? 0 : 5;
             if (be.electricity != detectLevel) {
                 be.setElectricity(detectLevel);
                 be.setChanged();
                 level.sendBlockUpdated(pos, state, state, 3);
             }
-            // 毎回「あるべき状態」に合わせる (壊された/チャンクを読み直した場合も復旧する)
+            // state ( /chunk )
             be.applyDetectorOutput(level, onRail);
             return;
         }
-        // ★本家 TileEntityConnector.checkSignalOutput: 出力コネクタ…
+        // ★original TileEntityConnector.checkSignalOutput: output …
         if (be.getCategory() == InstalledObjectCategory.CONNECTOR_OUTPUT) {
             int sig = be.readAttachedElectricity();
             if (sig != be.prevOutputSignal) {
@@ -1680,7 +1673,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
         if (be.getCategory() == InstalledObjectCategory.TICKET_GATE) {
             boolean changed = false;
-            // 本家 BlockTurnstile は切符で開くだけ (RS 開扉は本家に無い独自拡張だったため撤…
+            // Legacy behavior.
             if (be.powered) {
                 if (be.barMoveCount < 90) {
                     be.barMoveCount = Math.min(90, be.barMoveCount + Math.max(1, 90 / TICKET_GATE_MOVE_TICKS));
@@ -1704,23 +1697,23 @@ public class InstalledObjectBlockEntity extends BlockEntity
             }
             return;
         }
-        // 照明 (ミラーボール・赤色灯・サーチライト等): レッドストーンで点灯/回転する。
+        // ( color ): /rotation
         if (be.getCategory() == InstalledObjectCategory.LIGHT) {
             boolean redstone = be.redstoneOn(level, pos);
             if (be.powered != redstone) {
                 be.powered = redstone;
                 be.setChanged();
                 level.sendBlockUpdated(pos, state, state, 3);
-                // 光源レベルが powered で変わる (InstalledObjectBlock.getLigh…
+                // light source powered (InstalledObjectBlock.getLigh…
                 level.getLightEngine().checkBlock(pos);
             }
             return;
         }
-        // サーバー側: 遮断桿アニメ等は踏切ロジック対象のみ
+        // server : crossing only
         if (!be.shouldHandleCrossingLogic()) {
             return;
         }
-        // 踏切のレッドストーン受信を毎tick再評価する。
+        // crossing receive every tick evaluate
         boolean redstone = be.redstoneOn(level, pos);
         boolean changed = false;
         if (be.powered != redstone) {
@@ -1914,7 +1907,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             }
         }
 
-        /** 本家 (1.12 系) DataMap: 配列。 */
+        /** (1.12 ) DataMap: array */
         public Object[] getArray(String key) {
             Object value = get(key);
             if (value instanceof Object[] arr) {
@@ -1957,7 +1950,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             }
         }
 
-        /** "x y z" を Vec3 に、それ以外は文字列のまま返す。 */
+        /** "x y z" Vec3 otherwise string return */
         private static Object parseVecLike(String s) {
             String[] n = s == null ? new String[0] : s.trim().split("\\s+");
             if (n.length >= 3) {
@@ -1965,7 +1958,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
                     return new jp.ngt.ngtlib.math.Vec3(
                         Double.parseDouble(n[0]), Double.parseDouble(n[1]), Double.parseDouble(n[2]));
                 } catch (NumberFormatException ignored) {
-                    // 数値でなければ文字列のまま
+                    // numeric string
                 }
             }
             return s;
@@ -1977,7 +1970,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             }
             values.put("powered", blockEntity.isPowered() ? 1 : 0);
             values.put("isPowered", blockEntity.isPowered());
-            // 本家 TileEntityMachineBase.isGettingPower。
+            // Legacy behavior.
             values.put("isGettingPower", blockEntity.isPowered());
             values.put("barMoveCount", blockEntity.getBarMoveCount());
             values.put("lightCount", blockEntity.getLightCount());
@@ -1989,7 +1982,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
     }
 
     private boolean shouldHandleCrossingLogic() {
-        // 定義から不変。definitionId が同じ間はキャッシュを返す (毎servertick の…
+        // from definitionId same cache return ( servertick …
         if (definitionId.equals(crossingLogicKey)) {
             return crossingLogicVal;
         }

@@ -7,7 +7,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 
 import java.util.EnumSet;
 
-/** 本家 jp.ngt.rtm.entity.ai.EntityAIDriveWithMacro の移… */
+/** jp.ngt.rtm.entity.ai.EntityAIDriveWithMacro */
 public class DriveWithMacroGoal extends Goal {
 
     private final EntityMotorman motorman;
@@ -24,7 +24,7 @@ public class DriveWithMacroGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        // 別 mod が運転を握っている間は本家 AI を止める (打ち消し合って動かなくなる)
+        // mod driving original AI ( )
         if (this.motorman.isExternallyDriven()) {
             return false;
         }

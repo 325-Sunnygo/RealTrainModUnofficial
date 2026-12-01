@@ -2,7 +2,7 @@ package net.minecraftforge.client.model;
 
 import net.minecraft.resources.ResourceLocation;
 
-/** 1.7.10 Forge の net.minecraftforge.client.model.Ad… */
+/** 1.7.10 Forge net.minecraftforge.client.model.Ad… */
 public final class AdvancedModelLoader {
 
     private AdvancedModelLoader() {
@@ -13,7 +13,7 @@ public final class AdvancedModelLoader {
     }
 
     public static void registerModelHandler(Object modelHandler) {
-        // 本家は拡張子ごとの IModelCustomLoader を登録する。1.21 では不要。
+        // Legacy behavior.
     }
 
     private static final IModelCustom NOOP = new IModelCustom() {

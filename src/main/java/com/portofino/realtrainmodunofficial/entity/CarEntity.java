@@ -26,9 +26,9 @@ import org.jetbrains.annotations.NotNull;
 
 import static com.portofino.realtrainmodunofficial.util.UnitConverter.*;
 
-// / 自動車Entityクラス
+// / Entityclass
 public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSelector {
-    /** 本家 EntityVehicleBase.getBrightnessForRender 相当。 */
+    /** EntityVehicleBase.getBrightnessForRender */
     @Override
     public net.minecraft.world.phys.Vec3 getLightProbePosition(float partialTicks) {
         return new net.minecraft.world.phys.Vec3(
@@ -38,7 +38,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
     private static final EntityDataAccessor<String> DATA_VEHICLE_ID =
         SynchedEntityData.defineId(CarEntity.class, EntityDataSerializers.STRING);
 
-    /** 本家 EntityVehicleBase と同じ、車両 1 台につき 1 個の ScriptExe… */
+    /** EntityVehicleBase same vehicle 1 1 ScriptExe */
     public final jp.ngt.rtm.modelpack.ScriptExecuter scriptExecuter = new jp.ngt.rtm.modelpack.ScriptExecuter();
     private jp.ngt.rtm.sound.SoundUpdaterVehicle soundUpdater;
 
@@ -50,33 +50,33 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
     }
     private boolean attemptedServerScriptLoad;
     private final java.util.Map<String, String> scriptData = new java.util.HashMap<>();
-    /** サーバーが flag!=0 で書いた値。毎tick まとめてクライアントへ流す。 */
+    /** server flag!=0 value every tick client */
     private boolean scriptDataDirty;
-    /** 乗客同期を送った相手 (プレイヤー本人には通常届かないため自前で送る)。 */
+    /** sync (player front ) */
     private int lastPassengerSyncVehicleId = -1;
 
-    // === RTM 1.7.10/1.12 互換フィールド (SRB3 等のスクリプトが直接読み書きす…
-    /** RTM の yaw 名 (entity.field_70177_z) */
+    // === RTM 1.7.10/1.12 compatibility (SRB3 script directly …
+    /** RTM yaw (entity.field_70177_z) */
     public float field_70177_z;
-    /** RTM の pitch 名 (entity.field_70125_A) */
+    /** RTM pitch (entity.field_70125_A) */
     public float field_70125_A;
-    /** RTM の tick counter 名 (entity.field_70173_aa) */
+    /** RTM tick counter (entity.field_70173_aa) */
     public int field_70173_aa;
-    /** RTM の world 参照 (entity.field_70170_p)。 */
+    /** RTM world reference (entity.field_70170_p) */
     public jp.ngt.mccompat.WorldCompat field_70170_p;
-    /** RTM の motionX/Y/Z 名 (SRB3 の doFollowing が 0 を書いて漂… */
+    /** RTM motionX/Y/Z (SRB3 doFollowing 0 … */
     public double field_70159_w;
     public double field_70181_x;
     public double field_70179_y;
-    /** 1.7.10 riddenByEntity (この車に乗っているプレイヤーのラッパー) */
+    /** 1.7.10 riddenByEntity ( player ) */
     public jp.ngt.mccompat.PlayerCompat field_70153_n;
-    /** 1.7.10 ridingEntity (この車が乗っている対象=ホストプレイヤーのラッパー) */
+    /** 1.7.10 ridingEntity ( = player ) */
     public jp.ngt.mccompat.PlayerCompat field_70154_o;
     /** 1.7.10 posX/posY/posZ */
     public double field_70165_t;
     public double field_70163_u;
     public double field_70161_v;
-    /** 1.7.10 lastTickPosX/Y/Z (描画補間用。 */
+    /** 1.7.10 lastTickPosX/Y/Z (rendering for */
     public double field_70142_S;
     public double field_70137_T;
     public double field_70136_U;
@@ -85,39 +85,39 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
     public double field_70167_r;
     public double field_70166_s;
 
-    // / 車輪のX座標オフセット
+    // / wheel Xcoordinates set
     public static final float WHEEL_X_COORD = cm2m(72.47766876220703f);
 
-    // / 乗車定員
+    // /
     private static final int RIDING_CAPACITY = 5;
 
-    // モデル情報 / 前輪のZ座標
+    // modelinfo / front Zcoordinates
     public static final float WHEEL_F_COORD = cm2m(158.62274169921875f);
-    // / 後輪のZ座標
+    // / rear Zcoordinates
     public static final float WHEEL_R_COORD = cm2m(-164.98480224609375f);
-    // / 車輪のY座標
+    // / wheel Ycoordinates
     public static final float WHEEL_Y_COORD = cm2m(37.28034973144531f);
-    // / 車輪の半径
+    // / wheel radius
     public static final float WHEEL_RADIUS = WHEEL_Y_COORD;
 
-    // 性能: 本家 VehicleConfig の既定値をそのまま使う (KaizPatchX Vehi…
+    // : original VehicleConfig value (KaizPatchX Vehi…
     protected static final float FRICTION = 0.9F;
-    // / 加速度
+    // / speed
     protected static final float ACCELERATION = 0.0125F;
-    // / 最大速度
+    // / speed
     protected static final float MAX_SPEED = 0.8F;
-    // / 最大Y軸回転
+    // / Y rotation
     protected static final float MAX_YAW = 15.0F;
-    // / 係数
+    // / count
     protected static final float YAW_COEFFICIENT = 4.5F;
 
-    // / 速度 前進方向が正、後進方向が負 (本家 EntityVehicle.speed)
+    // / speed forwarddirection rear direction (original EntityVehicle.speed)
     public float speed = 0.0f;
-    // / 車輪の回転角度 クライアントのみ
+    // / wheel rotationangle client only
     public float wheelRotation = 0.0f;
-    // / 前tickでの車輪の回転角度 クライアントのみ
+    // / fronttick wheel rotationangle client only
     public float prevWheelRotation = 0.0f;
-    // / ロール (本家 rotationRoll)
+    // / (original rotationRoll)
     public float rotationRoll = 0.0f;
     public float prevRotationRoll = 0.0f;
 
@@ -125,11 +125,11 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
     public CarEntity(EntityType<? extends CarEntity> entityType, Level level) {
         super(entityType, level);
         this.field_70170_p=new jp.ngt.mccompat.WorldCompat(level);
-        // 本家 EntityVehicleBase:85 の ignoreFrustumCheck = tr…
+        // Legacy behavior.
         this.noCulling = true;
     }
 
-    /** 本家 EntityCar: this.stepHeight = 2.0F (1ブロックの段差を乗り… */
+    /** EntityCar: this.stepHeight = 2.0F (1block */
     @Override
     public float maxUpStep() {
         return 2.0F;
@@ -164,7 +164,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         builder.define(DATA_SPEED, 0.0F);
     }
 
-    /** 本家 EntityVehicleBase.speed の同期値。 */
+    /** EntityVehicleBase.speed syncvalue */
     private static final EntityDataAccessor<Float> DATA_SPEED =
         SynchedEntityData.defineId(CarEntity.class, EntityDataSerializers.FLOAT);
 
@@ -200,7 +200,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         }
     }
 
-    /** サーバ→クライアント同期で受け取った scriptData を適用する(クライアント側)。 */
+    /** →clientsync scriptData apply (client ) */
     public void applyScriptDataSync(java.util.Map<String, String> data) {
         if (data == null) return;
         scriptData.putAll(data);
@@ -213,11 +213,11 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
     private void ensureServerScriptLoaded() {
         if (attemptedServerScriptLoad) return;
         attemptedServerScriptLoad = true;
-        // 本家と同じく、ModelSet 構築時に読み込んだ serverSE を使う。
+        // Legacy behavior.
         this.getModelSet();
     }
 
-    /** 本家 API: スクリプトから entity.getResourceState() で呼ばれる。 */
+    /** API: script from entity.getResourceState() */
     private final jp.ngt.rtm.modelpack.state.ResourceState resourceState =
         new jp.ngt.rtm.modelpack.state.ResourceState(this::getScriptResourceName, this::getModelSet, new ScriptDataMap(this));
 
@@ -232,7 +232,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         return this.resourceState;
     }
 
-    /** 本家 ResourceState.getResourceName が返すモデル名 (例 "Crus… */
+    /** ResourceState.getResourceName returnmodel ( "Crus */
     private String getScriptResourceName() {
         VehicleDefinition def = VehicleRegistry.getById(this.getVehicleId());
         if (def == null) {
@@ -242,11 +242,11 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         return name == null ? "" : name;
     }
 
-    /** 送信失敗を 1 キーにつき 1 回だけ知らせる。 */
+    /** sendfailure 1 key 1 */
     private static final java.util.Set<String> WARNED_SEND_FAILURE =
         java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** 本家 DataMap を CarEntity の scriptData へブリッジする。 */
+    /** DataMap CarEntity scriptData */
     public static final class ScriptDataMap extends jp.ngt.rtm.modelpack.state.DataMap {
         private final CarEntity car;
 
@@ -376,7 +376,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
             apply(key, Double.toString(value), flag);
         }
 
-        /** ローカルへ書き込みつつ、クライアント側で syncFlag!=0 の値はサーバへ送る。 */
+        /** write client syncFlag!=0 value */
         private void apply(String key, String value, int flag) {
             if (car == null) {
                 return;
@@ -387,7 +387,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
                     net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                         new com.portofino.realtrainmodunofficial.network.CarScriptDataPayload(car.getId(), key, value));
                 } catch (Throwable e) {
-                    // ★握りつぶさない。ここが失敗すると「クライアントでは組めているのに サーバーでは何も起きない」にな…
+                    // ★ failure client server …
                     if (WARNED_SEND_FAILURE.add(key)) {
                         com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
                             "[RTMU] スクリプトデータをサーバーへ送れませんでした key={} 長さ={}: {}",
@@ -398,24 +398,24 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         }
     }
 
-    // ===== RTM 1.12.2 MCP 名の互換メソッド (SRB3 等のサーバスクリプトが直接…
+    // ===== RTM 1.12.2 MCP compatibilitymethod (SRB3 script directly…
     /** func_184188_bt = getPassengers */
     public java.util.List<Entity> func_184188_bt() {
         return this.getPassengers();
     }
-    /** func_184187_bx = getVehicle (乗っている対象) */
+    /** func_184187_bx = getVehicle ( ) */
     public Entity func_184187_bx() {
         return this.getVehicle();
     }
-    /** func_184210_p = stopRiding (降車/乗り物から降りる) */
+    /** func_184210_p = stopRiding ( / from ) */
     public void func_184210_p() {
         this.stopRiding();
     }
-    /** func_145782_y = getId (エンティティID) */
+    /** func_145782_y = getId (entityID) */
     public int func_145782_y() {
         return this.getId();
     }
-    /** func_70106_y = discard (エンティティ除去) */
+    /** func_70106_y = discard (entity ) */
     public void func_70106_y() {
         this.discard();
     }
@@ -423,7 +423,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
     public void func_70107_b(double x, double y, double z) {
         this.setPos(x, y, z);
     }
-    /** func_70078_a = mountEntity (1.7.10)。 */
+    /** func_70078_a = mountEntity (1.7.10) */
     public void func_70078_a(Object target) {
         if (target == null) {
             this.stopRiding();
@@ -433,7 +433,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         if (e == null) {
             return;
         }
-        // ★必ず自分と同じレベルの実体へ乗る。 スクリプトが持つラッパー (PlayerCompat) は、…
+        // ★ same script (PlayerCompat) …
         if (e.level() != this.level()) {
             Entity sameSide = this.level().getEntity(e.getId());
             if (sameSide == null) {
@@ -445,16 +445,16 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
             }
             e = sameSide;
         }
-        // 本家 1.7.10 では「車がプレイヤーに乗る」= プレイヤーは車の乗客ではあり得ない。
+        // Legacy behavior.
         this.ejectPassengers();
         boolean ok = this.startRiding(e, true);
-        // ★乗り物がプレイヤー本人の場合、そのプレイヤーには乗客同期が届かない。
+        // ★ player case player sync
         if (ok && e instanceof net.minecraft.server.level.ServerPlayer sp) {
             sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetPassengersPacket(sp));
         }
     }
 
-    // / 右クリックされた時の処理 / / @param player 右クリックしたプレイヤー / @…
+    // / right processing / / @param player right player / @…
     @Override
     public @NotNull InteractionResult interact(@NotNull Player player, @NotNull InteractionHand hand) {
         if (this.canAddPassenger(player)) {
@@ -470,7 +470,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
     }
 
 
-    // / 操縦しているLivingEntity / / @return あればそのLivingEntit…
+    // / LivingEntity / / @return LivingEntit…
     @Override
     public LivingEntity getControllingPassenger() {
         final var passengers = this.getPassengers();
@@ -478,11 +478,11 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         return controllingEntity instanceof LivingEntity controllingLivingEntity ? controllingLivingEntity : null;
     }
 
-    // / 渡された乗客Entityの着席位置 / / @param passenger 乗客Entity…
+    // / Entity position / / @param passenger Entity…
     @Override
     @NotNull
     protected Vec3 getPassengerAttachmentPoint(@NotNull Entity passenger, @NotNull EntityDimensions dimensions, float partialTick) {
-        // 友達がいないのでデバッグできません(泣)
+        // debug ( )
         final var index = this.getPassengers().indexOf(passenger);
 
         final var baseOffset = calcBaseOffset(index, dimensions);
@@ -505,19 +505,19 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         };
     }
 
-    // / 謎
+    // /
     @Override
     public boolean canCollideWith(@NotNull Entity entity) {
         return true;
     }
 
-    // / 体当たりをして押せるかどうかだと思われる / / @return 常に偽 自動車だし押せなくて…
+    // / / / @return …
     @Override
     public boolean isPushable() {
         return false;
     }
 
-    /** 本家 EntityVehicle.applyEntityCollision: 高速で走っている車は… */
+    /** EntityVehicle.applyEntityCollision: fast */
     @Override
     public void push(@NotNull Entity entity) {
         super.push(entity);
@@ -536,19 +536,19 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         }
     }
 
-    // / クリック判定を発生させるかどうかだと思われる / / @return もちろん発生させる じゃ…
+    // / check / / @return …
     @Override
     public boolean isPickable() {
         return true;
     }
 
-    // / バール・素手でプレイヤーが攻撃したら車を撤去してアイテムを回収する
+    // / player item
     @Override
     public boolean hurt(@NotNull DamageSource source, float amount) {
         if (level().isClientSide) return false;
         if (!(source.getEntity() instanceof Player player)) return false;
         ItemStack held = player.getMainHandItem();
-        // バールまたは素手のみ撤去可能
+        // only possible
         if (!held.isEmpty() && !(held.getItem() instanceof CrowbarItem)) return false;
         if (!this.getPassengers().isEmpty()) {
             this.ejectPassengers();
@@ -558,28 +558,28 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         return true;
     }
 
-    // / 用途不明
+    // / for
     @Override
     @NotNull
     public Packet<ClientGamePacketListener> getAddEntityPacket(@NotNull ServerEntity entity) {
         return new ClientboundAddEntityPacket(this, entity);
     }
 
-    // / 毎Tick呼び出される
+    // / Tick
     @Override
     public void tick() {
-        // ★サーバーは位置同期だけで this.speed を更新しない (移動は運転クライアント主導)。
+        // ★server positionsync this.speed update (movement drivingclient )
         super.tick();
 
         if (this.level().isClientSide()) {
             this.getSoundUpdater().update();
         }
 
-        // RTM 互換フィールドを最新値に同期 (SRB3 等のレガシースクリプトが直接読む)
+        // RTM compatibility value sync (SRB3 script directly )
         this.field_70177_z = getYRot();
         this.field_70125_A = getXRot();
         this.field_70173_aa = this.tickCount;
-        // 前tickの位置は「今の値で上書きする前」に退避する (描画補間・進行方向算出用)。
+        // fronttick position value up front (rendering proceeddirection for)
         this.field_70142_S = this.xOld;
         this.field_70137_T = this.yOld;
         this.field_70136_U = this.zOld;
@@ -608,7 +608,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
             }
         }
 
-        // ★乗り物がプレイヤー本人のとき、そのプレイヤーには乗客同期が届かない (ServerEntity:…
+        // ★ player player sync (ServerEntity:…
         if (!this.level().isClientSide()
                 && this.getVehicle() instanceof net.minecraft.server.level.ServerPlayer host) {
             if (this.lastPassengerSyncVehicleId != host.getId() || this.tickCount % 20 == 0) {
@@ -620,18 +620,18 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
             this.lastPassengerSyncVehicleId = -1;
         }
 
-        // ★別レベルの乗り物に乗ってしまっている車を自己修復する。
+        // ★
         if (this.getVehicle() != null && this.getVehicle().level() != this.level()) {
             RealTrainModUnofficial.LOGGER.warn("[RTMU] 別レベルの乗り物に騎乗していたため降車させました: self={} vehicle={}",
                 this.level().getClass().getSimpleName(), this.getVehicle().level().getClass().getSimpleName());
             this.stopRiding();
         }
 
-        // サーバ側で vehicle 紐付けスクリプト（SRB3 等）を毎tick実行する。
+        // vehicle script SRB3 every tickexecute
         if (!this.level().isClientSide()) {
             ensureServerScriptLoaded();
             if (this.getModelSet().serverSE != null) {
-                // スクリプトが読む1.7.10シムを実値で埋めてから走らせる。
+                // script 1.7.10 value from
                 net.minecraft.world.phys.Vec3 before = this.getDeltaMovement();
                 this.field_70159_w = before.x;
                 this.field_70181_x = before.y;
@@ -639,13 +639,13 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
 
                 this.scriptExecuter.execScript(this);
 
-                // サーバスクリプトが entity.field_70177_z=0 等で向きを制御する(SRB3はy…
+                // script entity.field_70177_z=0 (SRB3 y…
                 this.setYRot(this.field_70177_z);
                 this.setXRot(this.field_70125_A);
                 this.yRotO = this.field_70177_z;
                 this.xRotO = this.field_70125_A;
 
-                // スクリプトが書いた motion (field_70159_w/x/y) を実際の移動へ反映する。
+                // script motion (field_70159_w/x/y) movement reflect
                 double mx = this.field_70159_w;
                 double my = this.field_70181_x;
                 double mz = this.field_70179_y;
@@ -654,7 +654,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
                     this.setDeltaMovement(mx, my, mz);
                 }
             }
-            // ホストプレイヤー追従は本家どおり「車がプレイヤーに騎乗する」で行う (mc1710 の RTMAp…
+            // player original player (mc1710 RTMAp…
             if (scriptDataDirty && !scriptData.isEmpty()) {
                 scriptDataDirty = false;
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
@@ -667,7 +667,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
 
         this.prevRotationRoll = this.rotationRoll;
 
-        // ★本家 EntityVehicleBase と同じくサーバー権威で物理を回す。
+        // ★original EntityVehicleBase same server
         if (!level.isClientSide) {
             if (this.shouldUpdateMotion() && this.getControllingPassenger() instanceof LivingEntity living) {
                 this.updateMotion(living, living.xxa, living.zza);
@@ -676,25 +676,25 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
             this.updateFallState();     // 本家: 非接地なら落下
             this.updateRotation();      // 本家: 坂でピッチ/ロール
             this.move(MoverType.SELF, this.getDeltaMovement());
-            // 移動後の現在位置 (サーバースクリプトは次tickの頭でこれを読む)
+            // movementrear currentposition (serverscript tick )
             this.field_70165_t = getX();
             this.field_70163_u = getY();
             this.field_70161_v = getZ();
-            // 物理で求めた速度を同期 (クライアントのスクリプト getSpeed 用)
+            // speed sync (client script getSpeed for)
             this.publishSpeed();
         } else {
             updateWheelRotationInClient();
         }
     }
 
-    // ===== 本家 EntityVehicle (KaizPatchX) の運転物理 =====
+    // ===== original EntityVehicle (KaizPatchX) driving =====
 
-    /** 本家 shouldUpdateMotion: 車は接地時のみ操作できる。 */
+    /** shouldUpdateMotion: only */
     protected boolean shouldUpdateMotion() {
         return this.onGround();
     }
 
-    /** 本家 updateMotion: 加速・旋回・滑り。 */
+    /** updateMotion: */
     protected void updateMotion(LivingEntity entity, float moveStrafe, float moveForward) {
         this.speed += moveForward * ACCELERATION;
         float f0 = -moveStrafe * YAW_COEFFICIENT;
@@ -715,7 +715,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         }
     }
 
-    /** 本家 getMotionVec: 速度が上がるほどヨーの追従が遅れる = 滑り。 */
+    /** getMotionVec: speed up = */
     protected Vec3 getMotionVec() {
         float f0 = 1.0F - (this.speed / MAX_SPEED);
         float f1 = this.yRotO + (Mth.wrapDegrees(this.getYRot() - this.yRotO) * f0);
@@ -724,14 +724,14 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         return new Vec3(-Mth.sin(rad) * this.speed, 0.0D, Mth.cos(rad) * this.speed);
     }
 
-    /** 本家 applyPhysicalEffect: 非接地時の空気抵抗。 */
+    /** applyPhysicalEffect: */
     protected void applyPhysicalEffect() {
         if (!this.shouldUpdateMotion()) {
             this.speed *= 0.9999D;
         }
     }
 
-    /** 本家 updateFallState: 接地していなければ落ちる。 */
+    /** updateFallState: */
     protected void updateFallState() {
         if (this.onGround()) {
             this.setDeltaMovement(this.getDeltaMovement().x, 0.0D, this.getDeltaMovement().z);
@@ -740,7 +740,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         }
     }
 
-    /** 本家 updateRotation: 前後左右のブロック高さからピッチとロールを出す。 */
+    /** updateRotation: frontrearleftright blockheight from */
     protected void updateRotation() {
         float prevPitch = this.getXRot();
         float prevRoll = this.rotationRoll;
@@ -766,7 +766,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         this.rotationRoll = roll;
     }
 
-    /** 本家 getBlockHeight: その方角のブロック上面の高さ。 */
+    /** getBlockHeight: blockup height */
     protected double getBlockHeight(float yaw) {
         float rad = (float) Math.toRadians(yaw);
         double r = this.getBbWidth() * 0.5D;
@@ -785,28 +785,28 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         return this.getY();
     }
 
-    /** 本家 EntityVehicle.getSpeed (スクリプト互換)。 */
+    /** EntityVehicle.getSpeed (scriptcompatibility) */
     public float getSpeed() {
         return this.entityData.get(DATA_SPEED);
     }
 
-    /** ★サーバー権威にするため false を返す。 */
+    /** ★server false return */
     @Override
     public boolean isControlledByLocalInstance() {
         return false;
     }
 
-    /** サーバー側: 物理で求めた速度を同期値へ書き出す。 */
+    /** server : speed syncvalue */
     private void publishSpeed() {
         this.entityData.set(DATA_SPEED, this.speed);
     }
 
-    // / 車輪の回転角度を更新する クライアントのみ (実移動量から求める)。
+    // / wheel rotationangle update client only ( movement from )
     private void updateWheelRotationInClient() {
         this.prevWheelRotation = this.wheelRotation;
         Vec3 m = this.getDeltaMovement();
         double horizontal = Math.sqrt(m.x * m.x + m.z * m.z);
-        // 進行方向 (車体前方) との内積で前進/後退の符号を決める
+        // proceeddirection ( front ) inner forward/reverse
         Vec3 forward = Vec3.directionFromRotation(0.0F, this.getYRot());
         double signed = (m.x * forward.x + m.z * forward.z) < 0 ? -horizontal : horizontal;
         if (WHEEL_RADIUS > 1.0E-5F) {

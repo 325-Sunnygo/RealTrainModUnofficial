@@ -5,7 +5,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.UseOnContext;
 
-/** コークス。本家 jp.ngt.rtm.item.ItemCoke の移植。 */
+/** jp.ngt.rtm.item.ItemCoke */
 public class ItemCoke extends Item {
     public ItemCoke() {
         super(new Properties());

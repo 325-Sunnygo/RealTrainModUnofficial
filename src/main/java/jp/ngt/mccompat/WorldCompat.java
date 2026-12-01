@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 
-/** パックスクリプト互換: entity.field_70170_p (1.7.10 の World)… */
+/** scriptcompatibility: entity.field_70170_p (1.7.10 World)… */
 @SuppressWarnings("unused")
 public class WorldCompat {
     public final Level level;
@@ -93,7 +93,7 @@ public class WorldCompat {
         return this.level.getGameTime();
     }
 
-    /** func_82737_E = getTotalWorldTime。 */
+    /** func_82737_E = getTotalWorldTime */
     public long func_82737_E() {
         return this.level.getGameTime();
     }
@@ -108,12 +108,12 @@ public class WorldCompat {
     }
 
 
-    /** getEntityByID。プレイヤーは PlayerCompat ラッパーで返す (SRB3 等… */
+    /** getEntityByID player PlayerCompat return (SRB3 … */
     public Object func_73045_a(int id) {
         return wrapEntity(this.level.getEntity(id));
     }
 
-    /** 文字列 ID も受ける (dataMap.getString の値をそのまま渡すスクリプト用) */
+    /** string ID (dataMap.getString value passscript for) */
     public Object func_73045_a(Object id) {
         if (id == null) {
             return null;
@@ -137,16 +137,16 @@ public class WorldCompat {
         return e;
     }
 
-    // ===== 1.7.10 ワールド探索/チャンク SRG (NGTO Builder2 の Sno…
+    // ===== 1.7.10 world /chunk SRG (NGTO Builder2 Sno…
 
-    /** func_72901_a = rayTraceBlocks(start, end, flag)。 */
+    /** func_72901_a = rayTraceBlocks(start, end, flag) */
     public MovingObjectPosition func_72901_a(Object start, Object end, boolean flag) {
         net.minecraft.world.phys.Vec3 s = toMcVec(start);
         net.minecraft.world.phys.Vec3 e = toMcVec(end);
         if (s == null || e == null) {
             return null;
         }
-        // ★Entity 版 ctor は CollisionContext.of(entity) を通り、…
+        // ★Entity ctor CollisionContext.of(entity) …
         net.minecraft.world.level.ClipContext ctx = new net.minecraft.world.level.ClipContext(
                 s, e, net.minecraft.world.level.ClipContext.Block.OUTLINE,
                 net.minecraft.world.level.ClipContext.Fluid.NONE,
@@ -167,13 +167,13 @@ public class WorldCompat {
         return null;
     }
 
-    /** func_72964_e = getChunkFromChunkCoords。 */
+    /** func_72964_e = getChunkFromChunkCoords */
     public ChunkCompat func_72964_e(int chunkX, int chunkZ) {
         net.minecraft.world.level.chunk.LevelChunk chunk = this.level.getChunk(chunkX, chunkZ);
         return chunk != null ? new ChunkCompat(chunk) : null;
     }
 
-    /** 1.7.10 field_73010_i = playerEntities。 */
+    /** 1.7.10 field_73010_i = playerEntities */
     public final java.util.List<PlayerCompat> field_73010_i = new java.util.AbstractList<PlayerCompat>() {
         @Override
         public PlayerCompat get(int i) {
@@ -186,7 +186,7 @@ public class WorldCompat {
         }
     };
 
-    // ===== 1.7.10 ブロック操作 SRG (SRB3/NGTO Builder のサーバース…
+    // ===== 1.7.10 block SRG (SRB3/NGTO Builder server …
 
     /** func_147465_d = setBlock(x,y,z, Block, meta, flag) */
     public boolean func_147465_d(double x, double y, double z, Object block, int meta, int flag) {
@@ -202,7 +202,7 @@ public class WorldCompat {
         return placed;
     }
 
-    /** 1.7.10 のブロックメタのうち、1.21 でブロック状態に落とせないものをタイルエンティティへ… */
+    /** 1.7.10 block 1.21 blockstate tile entity … */
     private void applyLegacyMeta(BlockPos pos, int meta) {
         if (meta < 0 || meta > 5) {
             return;
@@ -213,7 +213,7 @@ public class WorldCompat {
         }
     }
 
-    /** 1.7.10 の「1 ブロック + メタで 16 色」を 1.21 の色別ブロックに読み替える。 */
+    /** 1.7.10 1 block + 16 color 1.21 color block */
     private static net.minecraft.world.level.block.state.BlockState withMeta(
             net.minecraft.world.level.block.Block block, int meta) {
         if(block instanceof jp.ngt.rtm.rail.BlockLargeRailCore && block.defaultBlockState().hasProperty(jp.ngt.rtm.rail.BlockLargeRailCore.SECTIONED))return block.defaultBlockState().setValue(jp.ngt.rtm.rail.BlockLargeRailCore.SECTIONED,meta==1);
@@ -231,7 +231,7 @@ public class WorldCompat {
         return wrapBlockEntity(this.level.getBlockEntity(new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z))));
     }
 
-    /** コマンドブロックだけラッパーに包む。 検知器のスクリプトは block instanceof Ti… */
+    /** block script block instanceof Ti… */
     private static Object wrapBlockEntity(net.minecraft.world.level.block.entity.BlockEntity be) {
         if (be instanceof net.minecraft.world.level.block.entity.CommandBlockEntity cb) {
             return new jp.ngt.mccompat.tileentity.TileEntityCommandBlock(cb);
@@ -239,21 +239,21 @@ public class WorldCompat {
         return be;
     }
 
-    /** func_175625_s = getTileEntity(BlockPos) (1.12)。 */
+    /** func_175625_s = getTileEntity(BlockPos) (1.12) */
     public net.minecraft.world.level.block.entity.BlockEntity func_175625_s(BlockPos pos) {
         return pos != null ? this.level.getBlockEntity(pos) : null;
     }
 
-    /** func_147439_a = getBlock(x,y,z)。 */
+    /** func_147439_a = getBlock(x,y,z) */
     public net.minecraft.world.level.block.Block func_147439_a(double x, double y, double z) {
         BlockPos pos = new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z));
         return jp.ngt.mccompat.init.Blocks.canonical(this.level.getBlockState(pos).getBlock());
     }
 
-    /** func_72805_g = getBlockMetadata。 */
+    /** func_72805_g = getBlockMetadata */
     public int func_72805_g(double x, double y, double z) {
         BlockPos pos = new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z));
-        // RTM 設置物のメタは取付面 (1.7.10 の実メタと同じ)。
+        // RTM (1.7.10 same)
         if (this.level.getBlockEntity(pos)
                 instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity be
                 && be.getMountFace() >= 0) {
@@ -269,12 +269,12 @@ public class WorldCompat {
         this.level.sendBlockUpdated(pos, st, st, 3);
     }
 
-    /** func_180495_p = getBlockState。 */
+    /** func_180495_p = getBlockState */
     public BlockStateCompat func_180495_p(BlockPos pos) {
         return pos != null ? new BlockStateCompat(this.level.getBlockState(pos)) : null;
     }
 
-    /** 座標 3 個で呼ぶスクリプト向け。 */
+    /** coordinates 3 callscript */
     public BlockStateCompat func_180495_p(double x, double y, double z) {
         return new BlockStateCompat(this.level.getBlockState(
                 new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z))));
@@ -287,12 +287,12 @@ public class WorldCompat {
         return null;
     }
 
-    /** isRemote 相当のアクセサ */
+    /** isRemote */
     public boolean isRemote() {
         return this.level.isClientSide;
     }
 
-    /** 本家 World.func_175688_a (spawnParticle, 1.8+): Enu… */
+    /** World.func_175688_a (spawnParticle, 1.8+): Enu */
     public void func_175688_a(Object particleType, double x, double y, double z,
                              double vx, double vy, double vz, int... params) {
         net.minecraft.core.particles.ParticleOptions options = null;
@@ -306,7 +306,7 @@ public class WorldCompat {
         }
     }
 
-    /** 本家 World.func_72869_a (spawnParticle, 1.7.10): 粒子… */
+    /** World.func_72869_a (spawnParticle, 1.7.10): */
     public void func_72869_a(String name, double x, double y, double z,
                             double vx, double vy, double vz) {
         if (this.level != null && this.level.isClientSide) {
@@ -315,6 +315,6 @@ public class WorldCompat {
         }
     }
 
-    /** rand 相当 */
+    /** rand */
     public final java.util.Random rand = new java.util.Random();
 }

@@ -1,13 +1,13 @@
 package jp.ngt.mccompat;
 
-/** パックスクリプト互換: 1.12 SRG の Minecraft.func_71410_x.fun… */
+/** scriptcompatibility: 1.12 SRG Minecraft.func_71410_x.fun… */
 public final class Minecraft {
     private static final Minecraft INSTANCE = new Minecraft();
     private static final TextureManagerCompat TEXTURE_MANAGER = new TextureManagerCompat();
     private static final LanguageManagerCompat LANGUAGE_MANAGER = new LanguageManagerCompat();
     private static final SoundHandlerCompat SOUND_HANDLER = new SoundHandlerCompat();
 
-    /** currentScreen (SRG)。refresh で更新。null なら GUI 非表示。 */
+    /** currentScreen (SRG) refresh update null GUI hidden */
     public int field_71443_c=854,field_71440_d=480;
     public final GameSettingsCompat field_71474_y=new GameSettingsCompat();
     public final FontRendererCompat field_71466_p=new FontRendererCompat();
@@ -23,14 +23,14 @@ public final class Minecraft {
         }
     }
     public Object field_71462_r;
-    /** thePlayer (SRG)。refresh で更新 (PlayerCompat ラッパー)。 */
+    /** thePlayer (SRG) refresh update (PlayerCompat ) */
     public PlayerCompat field_71439_g;
-    /** theWorld (SRG)。refresh で更新。 */
+    /** theWorld (SRG) refresh update */
     public WorldCompat field_71441_e;
-    /** entityRenderer (SRG)。 */
+    /** entityRenderer (SRG) */
     public final EntityRendererCompat field_71460_t = new EntityRendererCompat();
 
-    /** ingameGUI (SRG field_71456_v)。 */
+    /** ingameGUI (SRG field_71456_v) */
     public final GuiIngameCompat field_71456_v = new GuiIngameCompat();
 
     public static final class GuiIngameCompat {
@@ -43,7 +43,7 @@ public final class Minecraft {
     }
 
     public static final class GuiNewChatCompat {
-        /** getChatOpen: チャット入力欄が開いているか。 */
+        /** getChatOpen: input */
         public boolean func_146241_e() {
             try {
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
@@ -60,7 +60,7 @@ public final class Minecraft {
         public void func_78483_a(double partialTicks) {
         }
 
-        /** 1.7.10 enableLightmap → 環境光へ復帰 (brightness 負値 = 再… */
+        /** 1.7.10 enableLightmap → (brightness value = … */
         public void func_78463_b(double partialTicks) {
             jp.ngt.ngtlib.renderer.GLRecorder r = jp.ngt.ngtlib.renderer.GLRecorder.active();
             if (r != null) {
@@ -90,14 +90,14 @@ public final class Minecraft {
         return INSTANCE;
     }
 
-    /** クライアントの毎フレーム/毎tick 呼び出しで現在値を反映する (CarRenderer / ク… */
+    /** client every frame/every tick call currentvalue reflect (CarRenderer / … */
     public static void refresh() {
         try {
             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
             INSTANCE.field_71462_r = mc.screen;
             INSTANCE.field_71443_c=mc.getWindow().getWidth();INSTANCE.field_71440_d=mc.getWindow().getHeight();
             INSTANCE.field_71474_y.field_74335_Z=mc.options.guiScale().get();
-            // field_71439_g (thePlayer) は絶対に null にしない。
+            // field_71439_g (thePlayer) null
             if (mc.player != null) {
                 INSTANCE.field_71439_g = PlayerCompat.of(mc.player);
                 INSTANCE.field_71439_g.refresh();
@@ -134,7 +134,7 @@ public final class Minecraft {
         }
     }
 
-    /** getSoundHandler (E233 サウンドスクリプト用)。 */
+    /** getSoundHandler (E233 script for) */
     public SoundHandlerCompat func_147118_V() {
         return SOUND_HANDLER;
     }

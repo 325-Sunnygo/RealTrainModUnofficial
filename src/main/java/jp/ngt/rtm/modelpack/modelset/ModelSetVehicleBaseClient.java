@@ -7,7 +7,7 @@ import jp.ngt.rtm.render.ModelObject;
 import net.minecraft.resources.ResourceLocation;
 import javax.script.ScriptEngine;
 
-/** 本家 jp.ngt.rtm.modelpack.modelset.ModelSetVehicleB… */
+/** jp.ngt.rtm.modelpack.modelset.ModelSetVehicleB */
 public abstract class ModelSetVehicleBaseClient<T extends VehicleBaseConfig> extends ModelSetVehicleBase<T> {
     public final ModelObject vehicleModel;
     public final ResourceLocation buttonTexture;
@@ -22,7 +22,7 @@ public abstract class ModelSetVehicleBaseClient<T extends VehicleBaseConfig> ext
     public final ResourceLocation sound_ATSChime;
     public final ResourceLocation sound_ATSBell;
 
-    /** 走行音スクリプト (soundScriptPath) のエンジン。 */
+    /** script (soundScriptPath) */
     public ScriptEngine se;
 
     protected ModelSetVehicleBaseClient() {

@@ -5,15 +5,15 @@ import jp.ngt.ngtlib.math.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 本家 PartsRenderer.renderLightEffectS の幾何計算 (共通)。 */
+/** PartsRenderer.renderLightEffectS calculate (common) */
 public final class LightEffectGeometry {
 
     public static final int GL_TRIANGLES = 4;
     public static final int GL_TRIANGLE_FAN = 6;
 
-    /** 本家 DIV_NUM。 */
+    /** DIV_NUM */
     public static final int DIV_NUM = 32;
-    /** 本家 BRIGHTNESS_RATE。 */
+    /** BRIGHTNESS_RATE */
     public static final double BRIGHTNESS_RATE = 1.0D / 256.0D;
 
     public static final class Piece {
@@ -112,7 +112,7 @@ public final class LightEffectGeometry {
         return out;
     }
 
-    /** 頂点配列 (stride 9) へ 1 頂点書く。色は 0..1。 */
+    /** vertexarray (stride 9) 1 vertex color 0..1 */
     private static void putVertex(float[] arr, int index, double x, double y, double z, int rgb, int alpha) {
         int o = index * 9;
         arr[o] = (float) x;

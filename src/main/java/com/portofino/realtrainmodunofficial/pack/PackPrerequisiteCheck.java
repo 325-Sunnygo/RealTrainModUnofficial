@@ -13,32 +13,32 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.function.Supplier;
 
-/** 前提パックの不足チェック。 分割配布のパックは、車両やレールの定義だけを持ち、実体のスクリプトは前… */
+/** front vehicle rail script front… */
 public final class PackPrerequisiteCheck {
 
-    /** 警告画面に並べる最大件数 (同じ前提パック不足で何百件も出るため)。 */
+    /** warning count (samefront ) */
     private static final int MAX_LISTED = 40;
 
-    /** 解決できなかった参照。タイトル画面の警告で読む。 */
+    /** reference warning */
     private static final List<String> MISSING = new ArrayList<>();
 
     private PackPrerequisiteCheck() {
     }
 
-    /** 不足があるか (タイトル画面で警告を出すかの判定)。 */
+    /** ( warning check) */
     public static synchronized boolean hasMissing() {
         return !MISSING.isEmpty();
     }
 
-    /** 不足の一覧 (表示用に上限で切ってある)。 */
+    /** list (display for up ) */
     public static synchronized List<String> getMissing() {
         return Collections.unmodifiableList(new ArrayList<>(MISSING));
     }
 
-    /** 全パックのロード後に呼ぶ。解決できない前提を集めておく (ここでは止めない)。 */
+    /** rear call front ( ) */
     public static void verify() {
         List<String> missing = new ArrayList<>();
-        // ★同じ (パック, スクリプト) を二度調べない。
+        // ★same ( , script)
         Map<String, Boolean> resolved = new HashMap<>();
 
         for (VehicleDefinition def : VehicleRegistry.getAll()) {
@@ -77,19 +77,19 @@ public final class PackPrerequisiteCheck {
         if (missing.isEmpty()) {
             return;
         }
-        // サーバーやランチャーからも追えるようログにも残す。
+        // server from log
         com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
             "[RTMU] {}", buildMessage(missing));
     }
 
-    /** スクリプトが解決できるか。 まず全パック横断の索引で引く (索引は 1 回作れば以降は O(1))。 */
+    /** script ( 1 O(1)) */
     private static boolean resolvable(String scriptPath, Supplier<String> fullRead) {
         try {
             if (jp.ngt.ngtlib.io.NGTFileLoader.findAsset(scriptPath) != null) {
                 return true;
             }
         } catch (Exception ignored) {
-            // 索引が使えないときは下の本来の経路で判定する
+            // down check
         }
         try {
             return fullRead.get() != null;

@@ -32,7 +32,7 @@ import java.util.TreeMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** ExternalBuildingBlocks が発見した 1.7.10 建材ブロックぶんの blo… */
+/** ExternalBuildingBlocks 1.7.10 block blo… */
 public final class ExternalBuildingPackBridge {
     private static final String PACK_ID = "realtrainmodunofficial:external_building_bridge";
     private static final Component PACK_TITLE = Component.literal("RTM External Building Blocks");
@@ -79,7 +79,7 @@ public final class ExternalBuildingPackBridge {
         }
         Files.createDirectories(PACK_ROOT);
         String ns = ExternalBuildingBlocks.NAMESPACE;
-        // 同じ jar は 1 回だけ開く。
+        // same jar 1
         Map<Path, List<Entry>> byJar = new LinkedHashMap<>();
         for (Entry e : entries) {
             byJar.computeIfAbsent(e.sourceJar(), k -> new ArrayList<>()).add(e);
@@ -117,14 +117,14 @@ public final class ExternalBuildingPackBridge {
         String id = e.blockId();
         Path assets = PACK_ROOT.resolve("assets").resolve(ns);
 
-        // テクスチャ (1.7.10 の blocks/ を 1.21 の block/ へ移す)
+        // texture (1.7.10 blocks/ 1.21 block/ )
         Path tex = assets.resolve("textures").resolve("block").resolve(id + ".png");
         Files.createDirectories(tex.getParent());
         try (InputStream in = zip.getInputStream(texEntry)) {
             Files.write(tex, in.readAllBytes(),
                 StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
         }
-        // アニメーション .mcmeta があればそのままコピー (縦フレームのアニメ建材が動く)。
+        // .mcmeta ( frame )
         if (e.mcmetaEntry() != null) {
             ZipEntry mm = zip.getEntry(e.mcmetaEntry());
             if (mm != null) {
@@ -138,7 +138,7 @@ public final class ExternalBuildingPackBridge {
         // blockstate
         writeString(assets.resolve("blockstates").resolve(id + ".json"),
             "{\"variants\":{\"\":{\"model\":\"" + ns + ":block/" + id + "\"}}}");
-        // block model (cube_all)。
+        // block model (cube_all)
         String renderType = e.transparent() ? "minecraft:cutout" : "minecraft:solid";
         writeString(assets.resolve("models").resolve("block").resolve(id + ".json"),
             "{\"parent\":\"minecraft:block/cube_all\",\"render_type\":\"" + renderType

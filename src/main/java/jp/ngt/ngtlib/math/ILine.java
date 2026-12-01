@@ -4,7 +4,7 @@ public interface ILine {
     
     double[] getPoint(int par1, int par2);
 
-    /** 曲線長で正規化した位置(0.0～1.0)から座標を取得する。 */
+    /** position(0.0 1.0) fromcoordinates get */
     default double[] getPoint(double ratio) {
         double value = Math.max(0.0D, Math.min(1.0D, ratio));
         int split = 1000000;
@@ -17,7 +17,7 @@ public interface ILine {
     
     double getSlope(int par1, int par2);
 
-    /** 曲線長で正規化した位置(0.0～1.0)から傾きを取得する。 */
+    /** position(0.0 1.0) from get */
     default double getSlope(double ratio) {
         double value = Math.max(0.0D, Math.min(1.0D, ratio));
         int split = 1000000;

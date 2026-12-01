@@ -64,21 +64,20 @@ import org.w3c.dom.Node;
 /** Metasequoia (.mqo) loader aligned with legacy mod… */
 public final class MqoModelLoader {
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(MqoModelLoader.class);
-    /** メッシュ捕獲モード。焼き込み中はVBO経路を使わず頂点をVertexConsumerへ流す。 */
+    /** mesh mode VBO vertex VertexConsumer */
     public static boolean captureMode;
 
     private static final float RTM_DEFAULT_SMOOTHING_ANGLE = 60.0F;
 
-    /** 描画フレーム番号。pass1の対策をpass0とペアの時だけ適用する判定に使う。 */
+    /** renderingframenumber pass1 pass0 apply check */
     private static long renderFrame;
 
-    /** 毎フレーム 1 回進める (DeferredTranslucentRenderer の AFTER… */
+    /** every frame 1 (DeferredTranslucentRenderer AFTER… */
     public static void advanceRenderFrame() {
         renderFrame++;
     }
     private static final String TEXTURE_META_SEPARATOR = "|ptmeta=";
-    /** MQO マテリアルの col(r g b a)。4番目がアルファ(不透明度)。 */
-    /** Original configured weight limit and recent-use p… */
+    /** MQO material col(r g b a) 4 (opaque ) */
     private static final com.portofino.realtrainmodunofficial.util.ConfiguredModelCache<MqoModel> MODEL_CACHE =
         new com.portofino.realtrainmodunofficial.util.ConfiguredModelCache<>(MqoModel::estimateMemoryBytes,MqoModel::closeGpuResources);
     private static final Set<String> FAILED_MODEL_KEYS = ConcurrentHashMap.newKeySet();
@@ -122,7 +121,7 @@ public final class MqoModelLoader {
         MqoModel model = packPath == null ? null
             : loadInternal(packPath, def.getModelFile(), def.getTextureOverrides(), false);
         if (model != null) {
-            // ★OpList 経路 (系統B) へはスクリプトを積まない。
+            // ★OpList ( B) script
 
             cacheModel(key, model);
         } else {
@@ -144,7 +143,7 @@ public final class MqoModelLoader {
         }
         String scriptPath = resolveVehicleRenderScriptPath(packPath, def);
         String soundScriptPath = def.getSoundScriptPath() != null ? def.getSoundScriptPath() : "";
-        // legacy script は init で trainName/modelName ごとの差分を…
+        // legacy script init trainName/modelName …
         String key = "v|" + def.getId() + "|" + def.getPackName() + "|" + def.getModelFile() + "|" + def.getTextureOverrides().hashCode() + "|" + scriptPath.hashCode() + "|" + soundScriptPath.hashCode() + "|accuracy="+def.getModelAccuracy()+"|smooth="+def.isSmoothing();
         if (FAILED_MODEL_KEYS.contains(key)) {
             return null;
@@ -164,7 +163,7 @@ public final class MqoModelLoader {
         return model;
     }
 
-    /** レガシースクリプトをロードしない版。二重処理を避ける。 */
+    /** script processing avoid */
     public static MqoModel loadModelForVehicleNoScript(VehicleDefinition def) {
         if (def == null) {
             return null;
@@ -324,12 +323,12 @@ public final class MqoModelLoader {
         return model;
     }
 
-    /** 本家の Java 実装モデル (ModelBogie.class 等) を、MQO と同じバッチ表… */
-    /** 本家の .ngto (ボクセル) モデルをバッチ表現へ組み立てる。 */
+    /** Java implementationmodel (ModelBogie.class ) MQO same */
+    /** .ngto ( ) model */
     private static MqoModel buildNgtoModel(ResourceSearchResult resource, String modelFile, float voxelScale) {
         try {
             byte[] bytes = readBytes(resource);
-            // ★fixRTM 式ディスクキャッシュ (ボクセル)。
+            // ★fixRTM cache ( )
             String diskId = DiskCache.idForBytes(bytes, "ngto|" + modelFile + "|" + voxelScale);
             MqoModel diskHit = DiskCache.load(diskId, null);
             if (diskHit != null) {
@@ -343,7 +342,7 @@ public final class MqoModelLoader {
             ResourceLocation atlas = net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS;
             List<Batch> batches = new ArrayList<>();
             for (NgtoModelGeometry.Part part : parts) {
-                // .ngtz はパーツ名でスクリプトから部分描画される。グループ名に使う。
+                // .ngtz script from rendering group
                 addNgtoBatch(batches, part.opaque(), atlas, part.name(), false);
                 addNgtoBatch(batches, part.translucent(), atlas, part.name(), true);
             }
@@ -406,7 +405,7 @@ public final class MqoModelLoader {
                 return packPath == null ? "" : packPath.toString();
             }
         };
-        // ★fixRTM 式ディスクキャッシュ (Java組み立てモデル)。
+        // ★fixRTM cache (Java model)
         String diskId = DiskCache.id("class|" + modelFile, textureOverrides, false);
         MqoModel diskHit = DiskCache.load(diskId, path -> {
             TextureBinding b = TextureBinding.parse(path);
@@ -437,10 +436,10 @@ public final class MqoModelLoader {
         if (texturePath == null || texturePath.isBlank()) {
             texturePath = ClassModelGeometry.defaultTexture(modelFile);
         }
-        // ★材質オプションはパスに "|ptmeta=..." として埋め込まれている (VehiclePa…
+        // ★ option path "|ptmeta=..." (VehiclePa…
         TextureBinding classBinding = TextureBinding.parse(texturePath);
         ResourceLocation texture = resolveClassModelTexture(packPath, classBinding.path());
-        // Light 材質なら本家どおり ***_light0/1/2 を引く (従来は空配列で発光パスが効…
+        // Light original ***_light0/1/2 ( array emissivepath …
         ResourceLocation[] classEmissive = resolveLegacyLightTextures(classBinding, classOpener);
         float minU = Float.POSITIVE_INFINITY;
         float maxU = Float.NEGATIVE_INFINITY;
@@ -456,7 +455,7 @@ public final class MqoModelLoader {
             data, data.length / ClassModelGeometry.STRIDE, 0, false, minU, maxU, minV, maxV);
         batch.lightOptionDeclared = classBinding != null && classBinding.hasLightTextures();
         batch.noSubTextures = classBinding != null && classBinding.noSubTextures();
-        // ディスクキャッシュでテクスチャを再登録できるよう元パスを覚える。
+        // cache texture register path
         batch.textureSourcePath = classBinding.path();
         MqoModel classResult = new MqoModel(List.of(batch), List.of(texture));
         DiskCache.store(diskId, classResult);
@@ -470,7 +469,7 @@ public final class MqoModelLoader {
         return b != null && !b.isBlank() ? b : null;
     }
 
-    /** minecraft:textures/entity/minecart.png のような名前空間付き… */
+    /** minecraft:textures/entity/minecart.png name … */
     private static ResourceLocation resolveClassModelTexture(Path packPath, String texturePath) {
         if (texturePath == null || texturePath.isBlank()) {
             return fallbackTexture();
@@ -485,7 +484,7 @@ public final class MqoModelLoader {
         if (resolved != null && !resolved.equals(fallbackTexture())) {
             return resolved;
         }
-        // パックに無いならバニラのリソースとして引く。
+        // Comment translated.
         ResourceLocation vanilla = ResourceLocation.tryParse("minecraft:" + texturePath);
         if (vanilla != null && Minecraft.getInstance() != null
                 && Minecraft.getInstance().getResourceManager().getResource(vanilla).isPresent()) {
@@ -505,12 +504,12 @@ public final class MqoModelLoader {
         return resolvePackTexture(packPath, texturePath);
     }
 
-    /** パス直指定版。パック名を持たない経路 (#loadInternal) から使う。 */
+    /** path (#loadInternal) from */
     private static ResourceLocation resolvePackTexture(Path packPath, String texturePath) {
         if (packPath == null || texturePath == null || texturePath.isBlank()) {
             return fallbackTexture();
         }
-        // RTMU 追加: アニメーション GIF を方向幕/種別幕などに直接使えるようにする。
+        // RTMU add: GIF direction / etc. directly
         if (texturePath.toLowerCase(Locale.ROOT).endsWith(".gif")) {
             final String gifRel = texturePath;
             ResourceLocation gif = GifTextures.resolve(packPath + "|gif|" + gifRel,
@@ -518,7 +517,7 @@ public final class MqoModelLoader {
             if (gif != null) {
                 return gif;
             }
-            // デコード失敗時のみ下の静止経路へフォールバック
+            // decodefailure onlydown
         }
         TextureBinding binding = TextureBinding.parse(texturePath);
         String cacheKey = packPath + "|" + binding.cacheKey();
@@ -564,7 +563,7 @@ public final class MqoModelLoader {
         return model;
     }
 
-    /** スクリプトへ渡すモデルへ、本家 ModelObject.model 相当のグラフを載せる。 */
+    /** script passmodel ModelObject.model */
     private static void attachScriptModelGraph(MqoModel model, String modelFile,jp.ngt.ngtlib.renderer.model.VecAccuracy accuracy) {
         if (model == null || modelFile == null || modelFile.isBlank()) {
             return;
@@ -594,13 +593,13 @@ public final class MqoModelLoader {
         return loadInternal(packPath, modelFile, textureOverrides, smoothing, 1.0F);
     }
 
-    /** glScalef(scale) をパーツの形状の内側だけに掛ける。 */
+    /** glScalef(scale) inner */
     private static MqoModel loadInternal(Path packPath, String modelFile, Map<String, String> textureOverrides,
                                          boolean smoothing, float voxelScale) {
         return loadInternal(packPath,modelFile,textureOverrides,smoothing,voxelScale,jp.ngt.ngtlib.renderer.model.VecAccuracy.MEDIUM);
     }
     private static MqoModel loadInternal(Path packPath,String modelFile,Map<String,String> textureOverrides,boolean smoothing,float voxelScale,jp.ngt.ngtlib.renderer.model.VecAccuracy accuracy) {
-        // 本家 Java 実装モデル (ModelBogie.class / ModelTrain_kiha…
+        // Legacy behavior.
         if (ClassModelGeometry.isSupported(modelFile)) {
             return buildClassModel(packPath, modelFile, textureOverrides);
         }
@@ -631,7 +630,7 @@ public final class MqoModelLoader {
                     }
                 };
                 if (lowerModelFile.endsWith(".ngto") || lowerModelFile.endsWith(".ngtz")) {
-                    // 本家の .ngto/.ngtz はボクセル。ブロックの焼き済みモデルから面を組む。
+                    // Legacy behavior.
                     return buildNgtoModel(modelResource, modelFile, voxelScale);
                 }
                 if (lowerModelFile.endsWith(".obj")) {
@@ -666,7 +665,7 @@ public final class MqoModelLoader {
                     }
                 };
                 if (lowerModelFile.endsWith(".ngto") || lowerModelFile.endsWith(".ngtz")) {
-                    // 本家の .ngto/.ngtz はボクセル。ブロックの焼き済みモデルから面を組む。
+                    // Legacy behavior.
                     return buildNgtoModel(modelResource, modelFile, voxelScale);
                 }
                 if (lowerModelFile.endsWith(".obj")) {
@@ -683,7 +682,7 @@ public final class MqoModelLoader {
         }
     }
 
-    /** 別パック解決のログを 1 組合せ 1 回だけ出すための記録。 */
+    /** log 1 1 */
     private static final java.util.Set<String> CROSS_PACK_LOGGED =
         java.util.concurrent.ConcurrentHashMap.newKeySet();
 
@@ -715,7 +714,7 @@ public final class MqoModelLoader {
         if (fallback == null || packPath.equals(fallback.packPath())) {
             return null;
         }
-        // 別パックから引いた時だけ 1 回記録する。
+        // from 1
         if (CROSS_PACK_LOGGED.add(packPath + "|" + relative)) {
             LOGGER.info("[RTMU] テクスチャ/資産を別パックから解決: {} → {} ({})",
                 relative,
@@ -770,7 +769,7 @@ public final class MqoModelLoader {
                 return candidate;
             }
         }
-        // ★zip 版 (findEntry) と同じくファイル名だけの一致は取らない。
+        // ★zip (findEntry) same file
         String suffix = ("/" + norm).toLowerCase(Locale.ROOT);
         try (var stream = Files.walk(root)) {
             for (Path file : (Iterable<Path>) stream::iterator) {
@@ -800,7 +799,7 @@ public final class MqoModelLoader {
                 return direct;
             }
         }
-        // ★ファイル名だけの一致は取らない。 assets/<domain>/<path> の完全一致でしか…
+        // ★file assets/<domain>/<path> …
         String suffixLower = ("/" + norm).toLowerCase(Locale.ROOT);
         ZipEntry suffixMatch = null;
         java.util.Enumeration<? extends ZipEntry> en = zf.entries();
@@ -865,7 +864,7 @@ public final class MqoModelLoader {
             candidates.add(preferredPackPath.toAbsolutePath().normalize());
         }
         candidates.addAll(getSharedPackCandidates());
-        // ★本家と同じく完全パスだけで解決する。 本家 ModelPackManager.getResour…
+        // ★original same path original ModelPackManager.getResour…
         for (Path candidate : candidates) {
             logModelLoadDetail("resource-scan", "relative={} candidatePack={}", normalized, candidate);
             ResourceSearchResult found = findResourceInPack(candidate, normalized);
@@ -1057,7 +1056,7 @@ public final class MqoModelLoader {
     }
 
     private static MqoModel bake(String mqoText, TextureOpener opener, Map<String, String> textureOverrides, boolean smoothing) throws Exception {
-        // ★fixRTM 式ディスクキャッシュ: 同じ MQO ソースなら前回のパース結果 (描画バッチ)…
+        // ★fixRTM cache: same MQO previous result (rendering )…
         String diskId = DiskCache.id(mqoText, textureOverrides, smoothing);
         MqoModel diskHit = DiskCache.load(diskId,
             path -> registerTextureFromZip(TextureBinding.parse(path), opener));
@@ -1072,7 +1071,7 @@ public final class MqoModelLoader {
         // key = groupName + "|" + matKey so each object×mat…
         Map<String, BatchBuilder> byGroup = new LinkedHashMap<>();
 
-        // ★MQO 書式の解釈は jp.ngt.ngtlib.renderer.model.MqoReade…
+        // ★MQO jp.ngt.ngtlib.renderer.model.MqoReade…
         final int[] mirrorType = {-1};
         final float[] facetAngle = {RTM_DEFAULT_SMOOTHING_ANGLE};
         final String[] groupName = {"default"};
@@ -1083,7 +1082,7 @@ public final class MqoModelLoader {
             public void material(int index, String name, String texPath, float r, float g, float b, float a) {
                 materialOrder.add(name);
                 materialTexPaths.add(texPath);
-                // Original RTM material records contain IDs/texture…
+                // Legacy behavior.
                 materialAlphas.add(1.0F);
                 materialColors.add(new float[]{1.0F, 1.0F, 1.0F});
             }
@@ -1102,7 +1101,7 @@ public final class MqoModelLoader {
 
             @Override
             public void mirrorAxis(int axis) {
-                // mirror_axis はビットマスク(1=X,2=Y,4=Z)。ビット判定で取りこぼしを防ぐ
+                // mirror_axis (1=X,2=Y,4=Z) check prevent
                 mirrorType[0] = axis == 1 ? 0 : axis == 2 ? 1 : 2;
             }
 
@@ -1143,7 +1142,7 @@ public final class MqoModelLoader {
         StringBuilder mapping = new StringBuilder();
         for (int i = 0; i < materialOrder.size(); i++) {
             materialTextures.add(resolveTexture((byte) i, materialOrder, materialTexPaths, textureOverrides, opener).location);
-            // どの材質にどのテクスチャが載ったかを 1 モデル 1 回だけ残す。
+            // texture 1 model 1
             mapping.append(i == 0 ? "" : ", ")
                    .append(materialOrder.get(i)).append("->").append(resolveTexturePath(
                        (byte) i, materialOrder, materialTexPaths, textureOverrides));
@@ -1155,7 +1154,7 @@ public final class MqoModelLoader {
     }
 
     private static MqoModel bakeObj(String objText, TextureOpener opener, Map<String, String> textureOverrides, boolean smoothing) throws Exception {
-        // ★fixRTM 式ディスクキャッシュ (.obj)。
+        // ★fixRTM cache (.obj)
         String diskId = DiskCache.id(objText, textureOverrides, smoothing);
         MqoModel diskHit = DiskCache.load(diskId,
             path -> registerTextureFromZip(TextureBinding.parse(path), opener));
@@ -1351,7 +1350,7 @@ public final class MqoModelLoader {
         bb.put(vertex.position(), normal, vertex.u(), vertex.v());
     }
 
-    /** 面積 0 (3 点が一直線/同一点) か。大きさでは判定しない。 */
+    /** 0 (3 / ) check */
     private static boolean isUsableNormal(Vector3f n) {
         float max = Math.max(Math.abs(n.x), Math.max(Math.abs(n.y), Math.abs(n.z)));
         return max > 0.0F && Float.isFinite(max);
@@ -1389,7 +1388,7 @@ public final class MqoModelLoader {
         return sum;
     }
 
-    /** OBJ の材質名 → テクスチャ元パス (resolveObjTexture と同じ優先順)。 */
+    /** OBJ → texture path (resolveObjTexture same ) */
     private static String resolveObjTexturePath(String materialName, Map<String, String> materialTextures,
                                                 Map<String, String> textureOverrides) {
         return jp.ngt.ngtlib.renderer.model.LegacyTextureLayout.resolve(materialName, textureOverrides);
@@ -1442,7 +1441,7 @@ public final class MqoModelLoader {
     }
 
 
-    /** 面 1 枚をバッチへ足す。書式の解釈は jp.ngt.ngtlib.renderer.model.… */
+    /** 1 jp.ngt.ngtlib.renderer.model.… */
     private static void addFace(
         int vertexCount,
         int materialId,
@@ -1480,7 +1479,7 @@ public final class MqoModelLoader {
             }
             if (cnt > 0) avgY /= cnt;
         }
-        // マテリアル col の a<1 = ガラス等の半透明。
+        // material col a<1 = translucent
         boolean translucent = matAlpha < 0.99F
             || shouldTreatFaceAsTranslucent(textureInfo, groupName, uvs, vertexCount, avgY);
         String batchKey = groupName + "|" + matKey + "|" + translucent;
@@ -1492,7 +1491,7 @@ public final class MqoModelLoader {
         final float colB = matColor != null ? matColor[2] : 1.0F;
         BatchBuilder bb = byGroup.computeIfAbsent(batchKey, k -> {
             BatchBuilder b = new BatchBuilder(batchOrder, groupName, textureInfo.location, textureInfo.emissiveTextures, matKey, translucent, facetAngle);
-            // ディスクキャッシュでテクスチャを再登録できるよう元パスを覚える。
+            // cache texture register path
             b.textureSourcePath = resolveTexturePath(matId, materialOrder, materialTexPaths, textureOverrides);
             b.baseAlpha = baseAlpha;
             b.baseColorR = colR;
@@ -1537,7 +1536,7 @@ public final class MqoModelLoader {
         Vector3f e1 = new Vector3f((float) (p1.x - p0.x), (float) (p1.y - p0.y), (float) (p1.z - p0.z));
         Vector3f e2 = new Vector3f((float) (p2.x - p0.x), (float) (p2.y - p0.y), (float) (p2.z - p0.z));
         Vector3f n = e1.cross(e2);
-        // ★大きさで捨てない。文字のような細かい三角形は |n|^2 が 1e-10 台になるので、 閾値を…
+        // ★ |n|^2 1e-10 value …
         if(bb.currentFaceNormal!=null)n.set(bb.currentFaceNormal);else FaceNormals.normalize(n);
         bb.sourceQuads.set(bb.positions.size()/32);
         bb.put(p0, n, u0, v0);
@@ -1611,11 +1610,11 @@ public final class MqoModelLoader {
         Vector3f e1 = new Vector3f((float) (p1.x - p0.x), (float) (p1.y - p0.y), (float) (p1.z - p0.z));
         Vector3f e2 = new Vector3f((float) (p2.x - p0.x), (float) (p2.y - p0.y), (float) (p2.z - p0.z));
         Vector3f n = e1.cross(e2);
-        // ★大きさで捨てない。文字のような細かい三角形は |n|^2 が 1e-10 台になるので、 閾値を…
+        // ★ |n|^2 1e-10 value …
         if (bb.currentFaceNormal != null) n.set(bb.currentFaceNormal);
         else FaceNormals.normalize(n);
         if (bb.currentLogicalFace != null) bb.logicalFaces.put(bb.positions.size() / 32, bb.currentLogicalFace);
-        // QUADSモードは4頂点/面が必要 → 3頂点の三角形は縮退クワッドとして扱う (v0,v1,v2…
+        // QUADSmode 4vertex/ required → 3vertex (v0,v1,v2…
         bb.put(p0, n, u0, v0);
         bb.put(p1, n, u1, v1);
         bb.put(p2, n, u2, v2);
@@ -1675,7 +1674,7 @@ public final class MqoModelLoader {
         return mm.find() ? mm.group(1) : null;
     }
 
-    /** #resolveTexture と同じ順序でパスだけ決める (ログ用・読み込みはしない)。 */
+    /** #resolveTexture sameorder path (log for load ) */
     private static String resolveTexturePath(byte matId, List<String> materialOrder, List<String> materialTexPaths,
                                              Map<String, String> overrides) {
         int index = matId & 255;
@@ -1701,7 +1700,7 @@ public final class MqoModelLoader {
         });
     }
 
-    // ★loadScriptForModel は撤去。
+    // ★loadScriptForModel
 
     private static ScriptEngine loadStandaloneScript(Path packPath, String scriptPath, String modelName) {
         if (packPath == null) {
@@ -1824,13 +1823,13 @@ public final class MqoModelLoader {
     private static final Pattern INCLUDE_DIRECTIVE =
             Pattern.compile("(?m)^\\s*//\\s*include\\s*<([^>]+)>\\s*$");
 
-    /** include を単一パスで再帰展開する。循環は空文字で打ち切る。 */
+    /** include singlepath decompress */
     private static String preprocessScriptIncludes(String content, String scriptIdentifier, IncludeResolver resolver, Set<String> visiting) {
         if (content == null || content.isBlank()) {
             return content;
         }
         if (!visiting.add(scriptIdentifier)) {
-            // 循環: 内容は循環元で展開済み。空で打ち切る (再スキャンしないので無限ループしない)。
+            // : inner decompress ( )
             return "";
         }
         try {
@@ -1876,7 +1875,7 @@ public final class MqoModelLoader {
             if (found != null) {
                 return new IncludeSource(normalize(found.toString()), PackTextDecoder.readText(found));
             }
-            // assets/<namespace>/ ルートからの解決(RTM の //include は as…
+            // assets/<namespace>/ from (RTM //include as…
             try {
                 String rel = normalize(root.relativize(scriptFile).toString());
                 String assetsRoot = assetsNamespaceRoot(rel);
@@ -1907,7 +1906,7 @@ public final class MqoModelLoader {
             relative = findEntry(zipFile, normalizedInclude);
         }
         if (relative == null) {
-            // 親相対/生パスで見つからなければassetsルートから解決
+            // / path from assets from
             String assetsRoot = assetsNamespaceRoot(current);
             if (!assetsRoot.isEmpty()) {
                 relative = findEntry(zipFile, assetsRoot + normalizedInclude);
@@ -1959,7 +1958,7 @@ public final class MqoModelLoader {
         return fallback;
     }
 
-    /** 画像に中間アルファ(0/255 以外)のピクセルがあれば true (本当の半透明)。 */
+    /** (0/255 outer) true ( translucent) */
     private static boolean hasPartialAlpha(com.mojang.blaze3d.platform.NativeImage img) {
         try {
             if (img.format() != com.mojang.blaze3d.platform.NativeImage.Format.RGBA) {
@@ -1976,14 +1975,14 @@ public final class MqoModelLoader {
                     if (a >= 8 && a <= 247) partial++;
                 }
             }
-            // 部分アルファの割合が高い=ガラス等の半透明テクスチャ。
+            // rate = translucenttexture
             return sampled > 0 && (partial * 100) >= (sampled * 3);
         } catch (Throwable ignored) {
         }
         return false;
     }
 
-    /** 半透明ピクセルが1つでもあるか(全画素判定)。 */
+    /** translucent 1 ( check) */
     private static boolean hasAnyTranslucentPixel(com.mojang.blaze3d.platform.NativeImage img) {
         try {
             if (img.format() != com.mojang.blaze3d.platform.NativeImage.Format.RGBA) {
@@ -2003,12 +2002,12 @@ public final class MqoModelLoader {
         return false;
     }
 
-    /** pass1 マスクの解像度 (縦横)。粗くてよい: 判定は面の UV 範囲を「含むか」だけ。 */
+    /** pass1 ( ) : check UV range include */
     private static final int PASS1_MASK_RES = 128;
 
-    // 小バッチのバッファ経路化は実測悪化のため不採用
+    // buffer for for
 
-    /** pass1で色が出るテクセルの粗いマスクを作る。過大評価側に倒す。 */
+    /** pass1 color evaluate */
     private static java.util.BitSet buildPass1Mask(com.mojang.blaze3d.platform.NativeImage img) {
         try {
             if (img.format() != com.mojang.blaze3d.platform.NativeImage.Format.RGBA) {
@@ -2021,7 +2020,7 @@ public final class MqoModelLoader {
             }
             java.util.BitSet mask = new java.util.BitSet(PASS1_MASK_RES * PASS1_MASK_RES);
             for (int y = 0; y < h; y++) {
-                // テクセルが覆うマス範囲を全部塗る(小テクスチャで面が間引かれるのを防ぐ)
+                // range ( texture prevent)
                 int my0 = y * PASS1_MASK_RES / h;
                 int my1 = Math.min(PASS1_MASK_RES - 1, ((y + 1) * PASS1_MASK_RES - 1) / h);
                 for (int x = 0; x < w; x++) {
@@ -2044,7 +2043,7 @@ public final class MqoModelLoader {
         }
     }
 
-    /** ガラス帯(中間アルファのまとまり)を持つか。カットアウトと区別する。 */
+    /** ( ) */
     private static boolean hasGlassBand(com.mojang.blaze3d.platform.NativeImage img) {
         try {
             if (img.format() != com.mojang.blaze3d.platform.NativeImage.Format.RGBA) {
@@ -2067,7 +2066,7 @@ public final class MqoModelLoader {
         return false;
     }
 
-    /** 床下蓋用の2x2白テクスチャ(setShaderColor でグレーに着色して使う)。 */
+    /** down for 2x2 texture(setShaderColor color ) */
     private static volatile ResourceLocation whiteTextureLoc;
 
     private static ResourceLocation getCapWhiteTexture() {
@@ -2085,7 +2084,7 @@ public final class MqoModelLoader {
         return loc;
     }
 
-    /** TextureManager への登録。描画スレッド以外から呼ばれたら描画スレッドへ回す。 */
+    /** TextureManager register rendering outer from rendering */
     private static String textureResourceId(String key) {
         try {
             return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
@@ -2110,18 +2109,18 @@ public final class MqoModelLoader {
             if (in != null) {
                 byte[] data = in.readAllBytes();
                 com.mojang.blaze3d.platform.NativeImage img = com.mojang.blaze3d.platform.NativeImage.read(new ByteArrayInputStream(data));
-                // ★NativeImage を読む処理は、DynamicTexture へ渡す (= 描画スレッドが…
+                // ★NativeImage processing DynamicTexture pass (= rendering …
                 boolean partialAlpha = hasPartialAlpha(img);
                 boolean glassBand = hasGlassBand(img);
                 boolean splitAlpha = alphaBlendOption;
-                // 発光解決はサブライトテクスチャがあるときのみ(無条件だと二重描画)
+                // emissive texture only( rendering)
                 ResourceLocation[] legacyLights = resolveLegacyLightTextures(binding, opener, img);
-                // 割合判定 (3%/1.5%) は運転席窓のような小さなガラス領域を見逃すため、正確な全画素判定で上…
+                // ratecheck (3%/1.5%) driving check up…
                 boolean anyTranslucent = hasAnyTranslucentPixel(img);
-                // pass1 で実際に色が出るテクセルの位置。面ごとの提出要否をこれで判定する。
+                // pass1 color position check
                 java.util.BitSet pass1Mask = buildPass1Mask(img);
 
-                // ここから登録 (描画スレッドへ回る)。以降この img は読まない。
+                // fromregister (rendering ) img
                 String key = textureResourceId(opener.getPackKey() + "|" + binding.path());
                 ResourceLocation baseLoc = ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID,
                     "dynamic/mqo/" + key);
@@ -2136,7 +2135,7 @@ public final class MqoModelLoader {
                 return info;
             }
         } catch (Exception e) {
-            // ★黙って握り潰さない。 「均一な白い面」になる /の鼻先など)。
+            // ★ / etc.)
             LOGGER.warn("[RTMU] テクスチャを読めませんでした (missing texture): {} ({})",
                 binding.path(), e.toString());
             return new TextureInfo(net.minecraft.client.renderer.texture.MissingTextureAtlasSprite.getLocation(), new ResourceLocation[0], false);
@@ -2154,7 +2153,7 @@ public final class MqoModelLoader {
         if (binding == null || !binding.hasLightTextures()) {
             return new ResourceLocation[0];
         }
-        // ★本家 TextureSet は subTextures[pass.id - 2] と位置で引く。
+        // ★original TextureSet subTextures[pass.id - 2] position
         List<String> explicitPaths = binding.lightTexturePaths();
         int count = explicitPaths.isEmpty() ? 3 : explicitPaths.size();
         ResourceLocation[] slots = new ResourceLocation[count];
@@ -2197,16 +2196,16 @@ public final class MqoModelLoader {
         }
     }
 
-    /** 「ベーステクスチャの不透明部分を覆える」と判明した発光テクスチャ。 */
+    /** texture opaque emissivetexture */
     private static final java.util.Set<ResourceLocation> EMISSIVE_COVERS_BASE =
         java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** #EMISSIVE_COVERS_BASE の問い合わせ。 */
+    /** #EMISSIVE_COVERS_BASE */
     static boolean isFullyOpaqueEmissive(ResourceLocation loc) {
         return loc != null && EMISSIVE_COVERS_BASE.contains(loc);
     }
 
-    /** ベースが α==255 の全画素で発光テクスチャも α==255 か。 */
+    /** α==255 emissivetexture α==255 */
     private static boolean emissiveCoversBase(com.mojang.blaze3d.platform.NativeImage base,
                                               com.mojang.blaze3d.platform.NativeImage light) {
         if (base == null || light == null) {
@@ -2232,10 +2231,10 @@ public final class MqoModelLoader {
         return true;
     }
 
-    /** 「この車両の発光パス (RenderPass.LIGHT) が今フレーム実際に描くグループ名」。 */
+    /** vehicle emissivepath (RenderPass.LIGHT) frame group */
     private static java.util.Set<String> lightCoveredGroups;
 
-    /** ワールド描画スレッド専用。必ず finally で null に戻すこと。 */
+    /** worldrendering dedicated finally null return */
     public static void setLightCoveredGroups(java.util.Set<String> groups) {
         lightCoveredGroups = groups;
     }
@@ -2302,29 +2301,29 @@ public final class MqoModelLoader {
         return ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) && path.charAt(1) == ':';
     }
 
-    /** 車体の頂点変換をCPU 側に固定するか。 これは「死んだ定数」ではない。 */
+    /** vertexconvert CPU constant */
     private static final boolean PIN_CPU_TRANSFORM = true;
 
-    /** 描画中の車両の doCulling。スクリプト経路 (VehicleScriptRenderers… */
+    /** rendering vehicle doCulling script (VehicleScriptRenderers… */
     public static boolean shouldCullModelFaces(Object rawEntity) {
-        // replay経路はentityがnullのため、描画中の車両からdoCullingを引く
+        // replay entity null for rendering vehicle fromdoCulling
         Object entity = rawEntity != null ? rawEntity
             : com.portofino.realtrainmodunofficial.client.DeferredTranslucentRenderer.currentVehicle();
         if (entity instanceof TrainEntity train) {
             VehicleDefinition def = VehicleRegistry.getById(train.getVehicleId());
             return def != null && def.isDoCulling();
         }
-        // 本家 RenderVehicleBase: doCulling はモデル設定に従う (既定 fal…
+        // Legacy behavior.
         if (entity instanceof jp.ngt.rtm.entity.train.EntityTrainBase train) {
             VehicleDefinition def = VehicleRegistry.getById(train.getModelName());
             return def != null && def.isDoCulling();
         }
-        // 設置オブジェクト (架線/踏切/ポール/信号) も本家は同じ ModelObject.render…
+        // object (catenary/crossing/ /signal) original same ModelObject.render…
         if (entity instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity io) {
             com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition def = io.getDefinition();
             return def != null && def.isDoCulling();
         }
-        // 既定はfalse(両面)。本家のdoCulling既定に合わせる
+        // false( ) original doCulling
         return false;
     }
 
@@ -2672,10 +2671,10 @@ public final class MqoModelLoader {
         model.render(poseStack, buffer, packedLight, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, null, groupTransform, entity);
     }
 
-    /** #loadModelFromModResources のキャッシュ。 */
+    /** #loadModelFromModResources cache */
     private static final Map<String, MqoModel> MOD_RESOURCE_MODELS = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** mod 自身の jar からモデルを読む (パックではない)。 */
+    /** mod jar frommodel ( ) */
     public static MqoModel loadModelFromModResources(String modelPath, String texturePath) {
         String key = modelPath + "|" + texturePath;
         MqoModel cached = MOD_RESOURCE_MODELS.get(key);
@@ -2696,7 +2695,7 @@ public final class MqoModelLoader {
             TextureOpener opener = new TextureOpener() {
                 @Override
                 public InputStream open(String rel) {
-                    // 材質が何を指していても、指定した 1 枚を返す
+                    // 1 return
                     return com.portofino.realtrainmodunofficial.util.BundledResourceStreams.open(MqoModelLoader.class,base + texturePath);
                 }
                 @Override
@@ -2730,21 +2729,20 @@ public final class MqoModelLoader {
         final ResourceLocation location;
         final ResourceLocation[] emissiveTextures;
         final boolean isTranslucent;
-        /** テクスチャに中間アルファ(0/255以外)があるか。true=本当の半透明(ガラス等)。 */
+        /** texture (0/255 outer) true= translucent( ) */
         final boolean hasPartialAlpha;
-        /** ガラス帯を持つか。trueなら必ずブレンド描画する。 */
+        /** true rendering */
         final boolean hasGlassBand;
-        /** RTM pass0(不透明描画)用テクスチャ。車体だけ残し窓は穴。非AlphaBlendは元と同じ。 */
+        /** RTM pass0(opaquerendering) fortexture AlphaBlend same */
         final ResourceLocation opaqueLocation;
-        /** RTM pass1(半透明)用テクスチャ。窓ガラスだけ残し車体は透過。 */
+        /** RTM pass1(translucent) fortexture */
         final ResourceLocation windowLocation;
-        /** 半透明ピクセルが1つでもあるか(正確判定で上書きされる)。 */
+        /** translucent 1 ( check up ) */
         boolean hasAnyTranslucentPixel;
-        /** pass1で色が出るテクセルの粗いマスク。null=全面描画。 */
+        /** pass1 color null= rendering */
         java.util.BitSet pass1Mask;
-        /** テクスチャ指定に Light オプションが書かれていたか。 */
+        /** texture Light option */
         boolean lightOptionDeclared;
-        /** TextureBinding#noSubTextures (本家 subTextures == n… */
         boolean noSubTextures;
 
         TextureInfo(ResourceLocation location, ResourceLocation[] emissiveTextures, boolean isTranslucent) {
@@ -2804,7 +2802,7 @@ public final class MqoModelLoader {
             return new TextureBinding(path, Set.copyOf(options), List.copyOf(lights));
         }
 
-        /** 発光テクスチャのパスか (オプション語か、の裏返し)。 */
+        /** emissivetexture path (option ) */
         private static boolean looksLikeTexturePath(String token) {
             if (token.indexOf('/') >= 0 || token.indexOf('\\') >= 0) {
                 return true;
@@ -2818,7 +2816,7 @@ public final class MqoModelLoader {
             return options.contains("light") || !lightTexturePaths.isEmpty();
         }
 
-        /** 本家 TextureSet.subTextures == null 相当。 */
+        /** TextureSet.subTextures == null */
         boolean noSubTextures() {
             return !hasLightTextures();
         }
@@ -2834,29 +2832,29 @@ public final class MqoModelLoader {
         }
     }
 
-    /** グループ名を受け取り、そのグループをレンダリングするかどうかを返す述語。 */
+    /** group group rendering return */
     @FunctionalInterface
     public interface GroupPredicate {
         boolean shouldRender(String groupName);
     }
 
-    /** グループ名を受け取り、そのグループに対して追加の変換を行う関数。 */
+    /** group group add convert function */
     @FunctionalInterface
     public interface GroupTransform {
         void apply(PoseStack poseStack, String groupName);
         default int drawOrder(String groupName) { return 0; }
-        /** 変換しないグループでpush/popを省くための早期判定。 */
+        /** convert group push/pop check */
         default boolean mayModify(String groupName) {
             return true;
         }
     }
 
-    /** スムージングをオブジェクト単位で適用する(マテリアル境界の継ぎ目防止)。 */
+    /** object apply (material ) */
     private static void applyObjectWideSmoothing(Collection<BatchBuilder> builders, boolean smoothing) {
         if (builders == null || builders.isEmpty()) {
             return;
         }
-        // smoothing=false でも必ず回す: depthBias 用の「位置共有バイアス法線」は…
+        // smoothing=false : depthBias for position normal …
         Map<String, List<BatchBuilder>> byObject = new LinkedHashMap<>();
         for (BatchBuilder bb : builders) {
             if (bb != null && !bb.positions.isEmpty()) {
@@ -2868,16 +2866,16 @@ public final class MqoModelLoader {
         }
     }
 
-    /** 1 面 (連続4頂点チャンク)。normal は構築時に入れた面法線のスナップショット。 */
+    /** 1 ( 4vertexchunk) normal normal */
     private record SmoothFace(BatchBuilder builder, int firstVertex, Vector3f normal, Object logicalFace) {}
 
-    /** 本家の頂点法線計算の忠実移植。面単位で隣接を数え、facet角以下の面法線を加算して正規化。 */
+    /** vertexnormalcalculate count facet or less normal */
     private static void applySmoothNormalsAcrossBatches(Collection<BatchBuilder> builders, boolean smoothing) {
         if (builders == null || builders.isEmpty()) {
             return;
         }
         List<SmoothFace> faces = new ArrayList<>();
-        // 陰影用: 本家と同じ「座標が完全に一致する頂点だけを同一視」。
+        // shadow for: original same coordinates vertex
         Map<PosKey, List<SmoothFace>> byExactPosition = new HashMap<>();
         Map<PosKey, List<SmoothFace>> byGridPosition = new HashMap<>();
         for (BatchBuilder builder : builders) {
@@ -2910,14 +2908,14 @@ public final class MqoModelLoader {
             ? faces.parallelStream()
             : faces.stream();
         stream.forEach(face -> {
-            // 本家: angleCos = cos(smoothingAngle)。
+            // Legacy behavior.
             float cosThreshold = (float) Math.cos(Math.toRadians(face.builder.smoothingAngle));
             for (int k = 0; k < 4; k++) {
                 int vi = face.firstVertex + k;
                 int o = vi * 8;
-                // 本家: vec = 自面の法線から開始し、他の面は面法線角が facet 以下なら加算
+                // Legacy behavior.
                 Vector3f shade = new Vector3f(face.normal);
-                // depthBias の押し出し方向: 同位置の全面の平均 (facet 閾値なし)。
+                // depthBias direction: position (facet value )
                 Vector3f bias = new Vector3f(face.normal);
                 List<SmoothFace> exact = byExactPosition.get(exactPositionKey(face.builder.positions, o));
                 if (exact != null && smoothing) {
@@ -2942,7 +2940,7 @@ public final class MqoModelLoader {
                 } else {
                     bias.set(face.normal);
                 }
-                // 読みはスナップショット (SmoothFace.normal) のみなので、書き込みは競合しない
+                // (SmoothFace.normal) only write
                 face.builder.biasNormals[vi * 3] = bias.x;
                 face.builder.biasNormals[vi * 3 + 1] = bias.y;
                 face.builder.biasNormals[vi * 3 + 2] = bias.z;
@@ -2960,18 +2958,18 @@ public final class MqoModelLoader {
         });
     }
 
-    /** 頂点の同一判定キー。生ビットなので「完全一致」も「1mm グリッド」も同じ器で扱える。 */
+    /** vertex checkkey 1mm same */
     private record PosKey(int x, int y, int z) {}
 
     private static void register(Map<PosKey, List<SmoothFace>> map, PosKey key, SmoothFace face) {
         List<SmoothFace> list = map.computeIfAbsent(key, ignored -> new ArrayList<>());
-        // 本家 !list.contains(face): 同じ面は同じ位置に 1 回だけ (縮退 p2==…
+        // Legacy behavior.
         if (list.isEmpty() || list.get(list.size() - 1) != face) {
             list.add(face);
         }
     }
 
-    /** 陰影用の頂点キー。本家と同じく座標の完全一致で同一視する。 */
+    /** shadow for vertexkey same coordinates */
     private static PosKey exactPositionKey(List<Float> positions, int offset) {
         return new PosKey(
             Float.floatToIntBits(zeroNormalized(positions.get(offset))),
@@ -2979,7 +2977,7 @@ public final class MqoModelLoader {
             Float.floatToIntBits(zeroNormalized(positions.get(offset + 2))));
     }
 
-    /** depthBias の押し出し方向用の頂点キー。こちらは従来どおり 1mm グリッド。 */
+    /** depthBias direction for vertexkey 1mm */
     private static PosKey gridPositionKey(List<Float> positions, int offset) {
         return new PosKey(
             Math.round(positions.get(offset) * 1000.0F),
@@ -3003,23 +3001,23 @@ public final class MqoModelLoader {
         final boolean translucent;
         final int materialId;
         final float smoothingAngle;
-        /** マテリアル col の不透明度 (1.0=不透明)。半透明ガラス等は <1。描画時に色のαへ乗算。 */
+        /** material col opaque (1.0=opaque) translucent <1 rendering color α */
         float baseAlpha = 1.0F;
-        /** マテリアル col の RGB (色タイント)。白以外は描画時に頂点色へ乗算。 */
+        /** material col RGB (color ) outer rendering vertexcolor */
         float baseColorR = 1.0F;
         float baseColorG = 1.0F;
         float baseColorB = 1.0F;
-        /** テクスチャが明確なガラス帯を持つ=本当の半透明。強制カットアウトを免除する。 */
+        /** texture = translucent */
         boolean glassTranslucent = false;
-        /** テクスチャに中間アルファのピクセル (ガラス帯/網等) があるか。 */
+        /** texture ( / ) */
         boolean texHasTranslucentPixels = false;
-        /** pass1 で色が出るテクセルの粗いマスク (MqoModelLoader#buildPass1M… */
+        /** pass1 color (MqoModelLoader#buildPass1M… */
         java.util.BitSet pass1Mask = null;
-        /** depthBias押し出し用の頂点法線(同位置全面の平均)。 */
+        /** depthBias for vertexnormal( position ) */
         float[] biasNormals = null;
-        /** RTM pass0(不透明描画)用のアルファテスト相当テクスチャ。 */
+        /** RTM pass0(opaquerendering) for test texture */
         ResourceLocation opaqueTexture = null;
-        /** RTM pass1(半透明)用の窓ガラスのみテクスチャ。 */
+        /** RTM pass1(translucent) for onlytexture */
         ResourceLocation windowTexture = null;
         final List<Float> positions = new ArrayList<>();
         final Set<String> faceSignatures = new HashSet<>();
@@ -3028,11 +3026,11 @@ public final class MqoModelLoader {
         float minV = Float.POSITIVE_INFINITY;
         float maxV = Float.NEGATIVE_INFINITY;
 
-        /** TextureInfo#lightOptionDeclared の引き継ぎ。 */
+        /** TextureInfo#lightOptionDeclared */
         boolean lightOptionDeclared;
-        /** TextureInfo#noSubTextures の引き継ぎ。 */
+        /** TextureInfo#noSubTextures */
         boolean noSubTextures;
-        /** ディスクキャッシュ用: テクスチャの元パス (動的アトラスは起動ごとに作り直されるため再登録に要る… */
+        /** cache for: texture path ( register … */
         String textureSourcePath;
 
         BatchBuilder(int order, String groupName, ResourceLocation texture, ResourceLocation[] emissiveTextures, int materialId, boolean translucent, float smoothingAngle) {
@@ -3076,7 +3074,7 @@ public final class MqoModelLoader {
             return faceSignatures.add(builder.toString());
         }
 
-        // スムージングは applyObjectWideSmoothing (オブジェクト単位・本家準拠)…
+        // applyObjectWideSmoothing (object original )…
         Batch bake() {
             float[] data = new float[positions.size()];
             for (int i = 0; i < positions.size(); i++) data[i] = positions.get(i);
@@ -3104,9 +3102,9 @@ public final class MqoModelLoader {
 
     }
 
-    // ===================== fixRTM 式: パース済みモデルのディスクキャッシ…
-    /** 本家 fixRTM の CachedPolygonModel 相当。 */
-    /** ディスクキャッシュのロード時にテクスチャを復元するための関数 (モデル種別ごとに違う)。 */
+    // ===================== fixRTM : model …
+    /** fixRTM CachedPolygonModel */
+    /** cache texture function (model ) */
     @FunctionalInterface
     private interface TextureResolver {
         TextureInfo resolve(String sourcePath) throws Exception;
@@ -3155,7 +3153,7 @@ public final class MqoModelLoader {
             }
         }
 
-        /** バイナリ (.ngto/.ngtz) 用。 */
+        /** (.ngto/.ngtz) for */
         static String idForBytes(byte[] bytes, String extra) {
             if (bytes == null) {
                 return null;
@@ -3223,7 +3221,7 @@ public final class MqoModelLoader {
                 return;
             }
             Path file = dir.resolve(id + ".bin");
-            // 背景ロードと同時書き込みで衝突しないよう、一時ファイル名をスレッドごとに分ける。
+            // write collision file
             Path tmp = dir.resolve(id + "." + Thread.currentThread().getId() + ".tmp");
             try (java.io.DataOutputStream out = new java.io.DataOutputStream(
                     new java.util.zip.GZIPOutputStream(Files.newOutputStream(tmp)))) {
@@ -3248,7 +3246,7 @@ public final class MqoModelLoader {
             out.writeInt(b.order);
             out.writeUTF(b.groupName == null ? "" : b.groupName);
             out.writeUTF(b.textureSourcePath == null ? "" : b.textureSourcePath);
-            // 元パスが無いモデル (NGTO のブロックアトラス等) は ResourceLocation をそ…
+            // path model (NGTO block ) ResourceLocation …
             out.writeUTF(b.texture == null ? "" : b.texture.toString());
             byte[] topology=b.sourceQuads.toByteArray();out.writeInt(topology.length);out.write(topology);
             out.writeInt(b.materialId);
@@ -3336,7 +3334,7 @@ public final class MqoModelLoader {
                 }
                 mask = java.util.BitSet.valueOf(arr);
             }
-            // 元パスがあるモデル (MQO/OBJ/Java組み立て) は、起動ごとに作り直される動的アトラスへ…
+            // path model (MQO/OBJ/Java ) …
             ResourceLocation loc;
             ResourceLocation[] emissive;
             ResourceLocation opaqueLoc;
@@ -3377,12 +3375,12 @@ public final class MqoModelLoader {
     }
 
     public static final class MqoModel {
-        /** レガシースクリプトを走らせるパス数。pass2/3/4が発光テクスチャ0/1/2に対応。 */
+        /** script pathcount pass2/3/4 emissivetexture0/1/2 support */
         private static final int LEGACY_SCRIPT_PASS_COUNT = 5;
 
-        /** 発光パスを描くか。先頭=前照灯、最後尾=尾灯、mode2=両灯。 */
+        /** emissivepath =front last = mode2= */
         private static boolean shouldRenderEmissivePass(Object entity, int pass) {
-            // 本家 RenderVehicleBase.renderBodyLight と同じ条件 (本家系列車…
+            // Legacy behavior.
             if (entity instanceof jp.ngt.rtm.entity.train.EntityTrainBase rtmTrain) {
                 int mode = rtmTrain.getTrainStateData(
                         jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Light.id);
@@ -3401,19 +3399,19 @@ public final class MqoModelLoader {
                 };
             }
             if (!(entity instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity train)) {
-                // 列車以外 (車/設置物) は従来どおり
+                // train outer ( / )
                 return true;
             }
             int mode = train.getLightMode();
             switch (pass) {
                 case 2:
-                    // 室内灯
+                    // inner
                     return train.isInteriorLightOn();
                 case 3:
-                    // 前照灯
+                    // front
                     return mode == 2 || (mode == 1 && train.isLeadingCar());
                 case 4:
-                    // 尾灯
+                    // Comment translated.
                     return mode == 2 || (mode == 1 && !train.isLeadingCar() && train.isTrailingCar());
                 default:
                     return true;
@@ -3426,13 +3424,13 @@ public final class MqoModelLoader {
         private final Map<String, List<float[]>> groupQuadCornerCache = new ConcurrentHashMap<>();
         private final Map<String, net.minecraft.world.phys.Vec3> groupCenterCache = new ConcurrentHashMap<>();
 
-        // 床下の蓋(下向き面)用。車体シェルの底Y・XZ範囲を遅延計算してキャッシュ。
+        // down (down ) for Y XZrange delaycalculate cache
         private boolean voxelModel;
         private volatile float[] bodyCapRect; // {minX, minZ, maxX, maxZ, bottomY}
-        /** 本家 PolygonModel.sizeBox 相当 {minX,minY,minZ,maxX,m… */
+        /** PolygonModel.sizeBox {minX,minY,minZ,maxX,m */
         private volatile float[] sizeBox;
 
-        /** 本家 PolygonModel.getSize()。 */
+        /** PolygonModel.getSize() */
         public float[] getSizeBox() {
             float[] cached = this.sizeBox;
             if (cached != null) {
@@ -3463,7 +3461,7 @@ public final class MqoModelLoader {
         private volatile boolean bodyCapComputed;
 
         public MqoModel(List<Batch> batches, List<ResourceLocation> materialTextures) {
-            // ★提出順を本家に合わせる: 本家 ModelObject.renderWithTexture は…
+            // ★ original : original ModelObject.renderWithTexture …
             batches = new ArrayList<>(batches);
             batches.sort(java.util.Comparator.<Batch>comparingInt(b -> b.materialId)
                 .thenComparingInt(b -> b.order));
@@ -3472,7 +3470,7 @@ public final class MqoModelLoader {
             this.scriptModel = new ScriptModel(materialTextures);
         }
 
-        /** マテリアル matId のライト変体テクスチャ (本家 subTextures[pass-2] 相当)。 */
+        /** material matId texture ( subTextures[pass-2] ) */
         public ResourceLocation lightTextureFor(int matId, int pass) {
             for (Batch batch : this.batches) {
                 if (batch.materialId == matId) {
@@ -3482,10 +3480,10 @@ public final class MqoModelLoader {
             return null;
         }
 
-        /** ライト変体テクスチャ解決用 (VehicleScriptRenderers のマテリアル別オーバーレイ)。 */
+        /** texture for (VehicleScriptRenderers material ) */
         public java.util.List<Batch> batchesView() { return this.batches; }
 
-        /** 元の (正規化前の) グループ名一覧。レールスクリプトの shouldRenderObject 判… */
+        /** ( front ) group list railscript shouldRenderObject … */
         public java.util.Set<String> getOriginalGroupNames() {
             java.util.Set<String> names = new LinkedHashSet<>();
             for (Batch batch : this.batches) {
@@ -3496,7 +3494,7 @@ public final class MqoModelLoader {
             return names;
         }
 
-        /** 台車・車輪・パンタ等(車体シェルでない)グループ名か。床下蓋のAABB計算から除外する。 */
+        /** bogie wheel ( )group down AABBcalculate fromexclude */
         private static boolean isUnderTruckGroup(String lowerGroupName) {
             if (lowerGroupName == null || lowerGroupName.isBlank()) return true;
             return lowerGroupName.contains("bogie") || lowerGroupName.contains("truck")
@@ -3509,7 +3507,7 @@ public final class MqoModelLoader {
                 || lowerGroupName.contains("brake");
         }
 
-        /** 車体シェルの {minX,minZ,maxX,maxZ,bottomY} を遅延計算。 */
+        /** {minX,minZ,maxX,maxZ,bottomY} delaycalculate */
         private float[] getBodyCapRect() {
             if (bodyCapComputed) return bodyCapRect;
             synchronized (this) {
@@ -3538,13 +3536,13 @@ public final class MqoModelLoader {
                 }
             }
             if (!any || maxX <= minX || maxZ <= minZ) return null;
-            // 横幅をわずかに内側へ詰める(外板と完全一致だと縁がはみ出して見えるのを防ぐ)。
+            // width inner (outer prevent)
             float insetX = (maxX - minX) * 0.02F;
             float insetZ = (maxZ - minZ) * 0.02F;
             return new float[]{minX + insetX, minZ + insetZ, maxX - insetX, maxZ - insetZ, minY};
         }
 
-        /** 車体底面にグレー板を描き、底の抜けを塞ぐ。 */
+        /** */
         private void renderBodyBottomCap(PoseStack poseStack, float lightFactor) {
             float[] r = getBodyCapRect();
             if (r == null) return;
@@ -3552,7 +3550,7 @@ public final class MqoModelLoader {
             Matrix4f mat = poseStack.last().pose();
             RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
             RenderSystem.setShaderTexture(0, getCapWhiteTexture());
-            // 床下機器に馴染む暗めグレー。lightFactor で昼夜の明るさに追従。
+            // down lightFactor brightness
             float g = 0.16F * lightFactor;
             RenderSystem.setShaderColor(g, g, g, 1.0F);
             RenderSystem.enableCull();
@@ -3560,7 +3558,7 @@ public final class MqoModelLoader {
             RenderSystem.depthMask(true);
             BufferBuilder b = Tesselator.getInstance().begin(
                 VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            // 両巻きで2枚(自前の蓋なので両面OK)。どちらの視点からでも見える。
+            // 2 ( front OK) from
             capVertex(b, mat, minX, y, minZ); capVertex(b, mat, maxX, y, minZ);
             capVertex(b, mat, maxX, y, maxZ); capVertex(b, mat, minX, y, maxZ);
             capVertex(b, mat, minX, y, maxZ); capVertex(b, mat, maxX, y, maxZ);
@@ -3575,7 +3573,7 @@ public final class MqoModelLoader {
             b.addVertex(tx, ty, tz).setUv(0.5F, 0.5F).setColor(255, 255, 255, 255);
         }
 
-        /** 床下の蓋をMultiBufferSource経由で描く(シェーダ有効時)。 */
+        /** down MultiBufferSource ( enabled ) */
         private void renderBodyBottomCapBuffered(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay) {
             float[] r = getBodyCapRect();
             if (r == null) return;
@@ -3638,7 +3636,7 @@ public final class MqoModelLoader {
         private int legacyScriptFailureCount;
         private final boolean[] observedLegacyPassActivity = new boolean[LEGACY_SCRIPT_PASS_COUNT];
         private int legacyPassObservationMask;
-        // pass を最後に観測してから経過した呼び出し数。
+        // pass last from callcount
         private final int[] passSinceRecheck = new int[LEGACY_SCRIPT_PASS_COUNT];
         private static final int PASS_RECHECK_INTERVAL = 40;  // 約1秒で再観測
 
@@ -3670,7 +3668,7 @@ public final class MqoModelLoader {
             return scriptModel;
         }
 
-        /** AABB {minX,minY,minZ,maxX,maxY,maxZ} を全頂点から計算。 */
+        /** AABB {minX,minY,minZ,maxX,maxY,maxZ} vertex fromcalculate */
         public float[] computeBounds() {
             float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, minZ = Float.MAX_VALUE;
             float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
@@ -3742,7 +3740,7 @@ public final class MqoModelLoader {
             });
         }
 
-        /** 指定グループの各クワッド面の4隅座標を返す。 */
+        /** group 4 coordinates return */
         public java.util.List<float[]> getGroupQuadCorners(java.util.Set<String> groupNames) {
             java.util.List<float[]> out = new java.util.ArrayList<>();
             if (groupNames == null || groupNames.isEmpty()) return out;
@@ -3777,7 +3775,7 @@ public final class MqoModelLoader {
             return immutable;
         }
 
-        /** 車体MQO自身が車輪を持つか。汎用台車の二重描画を防ぐ判定。 */
+        /** MQO wheel forbogie rendering preventcheck */
         public boolean hasOwnWheelGroups() {
             for (Batch batch : batches) {
                 String g = batch.groupNameLower;
@@ -3789,8 +3787,8 @@ public final class MqoModelLoader {
             return false;
         }
 
-        /** 本体モデルが自前の台車パーツを持つか。 .ngtz の車両は台車を bogieM_F のようなパー… */
-        /** ボクセルモデル (.ngto/.ngtz) か。 */
+        /** model front bogie .ngtz vehicle bogie bogieM_F … */
+        /** model (.ngto/.ngtz) */
         public boolean isVoxelModel() {
             return this.voxelModel;
         }
@@ -3807,7 +3805,7 @@ public final class MqoModelLoader {
             return false;
         }
 
-        /** モデル内の全グループ名 (正規化済み: trim + toLowerCase) を返す。 */
+        /** modelinner group ( : trim + toLowerCase) return */
         public java.util.Set<String> getAllNormalizedGroupNames() {
             java.util.Set<String> result = new java.util.LinkedHashSet<>();
             for (Batch batch : batches) {
@@ -3874,7 +3872,7 @@ public final class MqoModelLoader {
                 scriptRenderer, null);
         }
 
-        /** RTM 標準スクリプトはドアの開閉をこれで表現する (開いた側の扉パーツを除外リストに入れて消す)。 */
+        /** RTM script ( exclude ) */
         public void renderNamedGroups(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay,
                                       boolean translucent, Set<String> normalizedGroupNames,
                                       TrainScriptSystem.ScriptModelRenderer scriptRenderer,
@@ -3905,7 +3903,7 @@ public final class MqoModelLoader {
                     com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.SEC_GROUPS, secStart);
                 return;
             }
-            // ★発光パスが不透明な _light0 で描き直すグループは pass0 で描かない。
+            // ★emissivepath opaque _light0 group pass0
             java.util.Set<String> covered = lightCoveredGroups;
             if (covered != null && !translucent) {
                 List<Batch> filtered = null;
@@ -3929,7 +3927,7 @@ public final class MqoModelLoader {
                 }
             }
             Object entity = scriptRenderer != null ? scriptRenderer.getCurrentEntity() : null;
-            // door_*は除外を無視して常に描く(スライドで開閉を表現)
+            // door_* exclude ignore ( )
             GroupPredicate exclusionFilter = (excludedGroups == null || excludedGroups.isEmpty())
                 ? null
                 : groupName -> {
@@ -3945,18 +3943,17 @@ public final class MqoModelLoader {
                 com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.SEC_GROUPS, secStart);
         }
 
-        // Set→ソート済みBatchリストのキャッシュ。毎フレームの確保とsortを省く
+        // Set→sort Batch cache every frame sort
         private final java.util.IdentityHashMap<Set<String>, List<Batch>> renderListCache = new java.util.IdentityHashMap<>();
 
 
-        /** 本家LIGHTパス相当。legacyPass 2=室内灯/3=前照灯/4=尾灯。 */
+        /** originalLIGHTpath legacyPass 2= inner /3=front /4= */
         public void renderNamedGroupsEmissive(PoseStack poseStack, MultiBufferSource buffer,
                                               int packedLight, int overlay,
                                               Set<String> normalizedGroupNames, int legacyPass) {
             renderNamedGroupsEmissive(poseStack, buffer, packedLight, overlay, normalizedGroupNames, legacyPass, null);
         }
 
-        /** ★本家 BasicVehiclePartsRenderer.render(entity, pass… */
         public void renderNamedGroupsEmissive(PoseStack poseStack, MultiBufferSource buffer,
                                               int packedLight, int overlay,
                                               Set<String> normalizedGroupNames, int legacyPass,
@@ -3965,7 +3962,7 @@ public final class MqoModelLoader {
                 return;
             }
             long secStart = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.sec();
-            // 本家 jp.ngt.rtm.render.ModelObject#render の発光ブロック:…
+            // Legacy behavior.
             boolean isLightON = legacyPass > 2;
             int light = isLightON ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : packedLight;
             float alpha = isLightON ? 0.8F : 1.0F;
@@ -3979,7 +3976,7 @@ public final class MqoModelLoader {
                 if (groupBatches == null || groupBatches.isEmpty()) {
                     continue;
                 }
-                // 可動部は変換を掛けた行列で描く (グループごとに push/pop)
+                // convert (group push/pop)
                 String rawGroupName = groupBatches.get(0).groupName;
                 boolean willTransform = groupTransform != null && groupTransform.mayModify(rawGroupName);
                 if (willTransform) {
@@ -3992,19 +3989,19 @@ public final class MqoModelLoader {
                 Matrix3f norm = pose.normal();
                 for (Batch batch : groupBatches) {
                     if (batch.materialId != materialId) continue;
-                    // ★本家 ModelObject.renderWithTexture (1.12.2 jp/ngt/…
+                    // ★original ModelObject.renderWithTexture (1.12.2 jp/ngt/…
                     if (!batch.lightOptionDeclared) {
                         continue;
                     }
                     ResourceLocation tex;
                     if (batch.noSubTextures) {
-                        // 本家 subTextures == null の枝 = OneTex 指定。
+                        // Legacy behavior.
                         tex = batch.texture;
                     } else {
-                        // 本家 subTextures != null の枝。位置で引く (pass.id - 2)。
+                        // Legacy behavior.
                         tex = batch.emissiveTextureForPass(legacyPass);
                         if (tex == null) {
-                            // Light と書いてあるのに ***_light*.png を同梱していないパック (JRCT_K…
+                            // Light ***_light*.png (JRCT_K…
                             continue;
                         }
                     }
@@ -4043,7 +4040,7 @@ public final class MqoModelLoader {
                 com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.SEC_GROUPS, secStart);
         }
 
-        /** 夜間グローの強度(0..1)。周囲光が暗いほど強い。 */
+        /** (0..1) */
         private static float glowDarkness(int packedLight) {
             float skyMul = 1.0F;
             net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
@@ -4057,10 +4054,10 @@ public final class MqoModelLoader {
             return d * d;
         }
 
-        /** グローシェル拡大量の上限。大きな面のにじみ過ぎを防ぐ。 */
+        /** up prevent */
         private static final float GLOW_MAX_EXPAND = 0.35F;
 
-        /** 発光クアッドを拡大したシェルを加算合成する(疑似ブルーム)。 */
+        /** emissive ( ) */
         private static void emitGlowShell(VertexConsumer vc, Matrix4f mat, Matrix3f norm, Batch batch,
                                           float scale, float lift, float alpha, int overlay, float[] normalOut) {
             for (int q = 0; q + 3 < batch.vertexCount; q += 4) {
@@ -4081,7 +4078,7 @@ public final class MqoModelLoader {
                     float dy = batch.data[o + 1] - cy;
                     float dz = batch.data[o + 2] - cz;
                     float dist = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-                    // 拡大は倍率と絶対上限の小さい方 (巨大な発光帯が筋状に伸びるのを防ぐ)
+                    // up small ( emissive prevent)
                     float grow = Math.min(dist * (scale - 1.0F), GLOW_MAX_EXPAND);
                     float factor = dist > 1.0E-4F ? (dist + grow) / dist : 1.0F;
                     float nx = batch.data[o + 3], ny = batch.data[o + 4], nz = batch.data[o + 5];
@@ -4104,8 +4101,8 @@ public final class MqoModelLoader {
         }
 
 
-        /** このモデルに発光 (Light) マテリアルのバッチが 1 つでもあるか。 */
-        /** どれかの材質が Light オプションを宣言しているか (本家 modelObj.light)。 */
+        /** model emissive (Light) material 1 */
+        /** Light option ( modelObj.light) */
         public boolean hasLightOption() {
             for (Batch b : batches) {
                 if (b.lightOptionDeclared) {
@@ -4124,7 +4121,7 @@ public final class MqoModelLoader {
             return false;
         }
 
-        /** 全グループの発光パス。 Light マテリアルの面を ***_light0/1/2.png へ差し… */
+        /** group emissivepath Light material ***_light0/1/2.png … */
         public void renderAllGroupsEmissive(PoseStack poseStack, MultiBufferSource buffer,
                                             int packedLight, int overlay, int legacyPass,
                                             GroupPredicate groupFilter) {
@@ -4147,7 +4144,7 @@ public final class MqoModelLoader {
             renderNamedGroupsEmissive(poseStack, buffer, packedLight, overlay, names, legacyPass, groupTransform);
         }
 
-        /** このモデルのGPU VBOを全て解放する(キャッシュ追い出し時)。 */
+        /** model GPU VBO all (cache ) */
         public void closeGpuResources() {
             if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
                 for (Batch b : batches) {
@@ -4164,12 +4161,12 @@ public final class MqoModelLoader {
 
         private Boolean cachedHasLightGroups;
 
-        /** 旧式ライト(名前にlightを含む)グループか。 */
+        /** (name light include)group */
         static boolean isLightGroupName(String lowerGroupName) {
             return lowerGroupName != null && lowerGroupName.contains("light");
         }
 
-        /** 旧式ライトグループを持つか。trueならLIGHTパスを回す。 */
+        /** group true LIGHTpath */
         public boolean hasScriptLightGroups() {
             Boolean c = cachedHasLightGroups;
             if (c == null) {
@@ -4186,7 +4183,7 @@ public final class MqoModelLoader {
             return c;
         }
 
-        /** 旧式ライトを不透明ジオメトリとして描く(ガラス経路には触れない)。 */
+        /** opaque ( ) */
 
 
 
@@ -4198,29 +4195,29 @@ public final class MqoModelLoader {
                 if (scriptRenderer != null) {
                     scriptRenderer.setRenderContext(poseStack, buffer, packedLight, overlay, pass, entity);
                 }
-                // ★記録 (GLRecorder) を通さない経路でも、スクリプトの glRotatef/glTra…
+                // ★ (GLRecorder) script glRotatef/glTra…
                 jp.ngt.ngtlib.renderer.GL11Facade.setFallbackPose(poseStack);
-                // RTM スクリプトは model.renderPart("...") で部品を描画する。
+                // RTM script model.renderPart("...") rendering
                 if (scriptModel != null && scriptRenderer != null) {
                     scriptModel.setActiveRenderer(scriptRenderer);
                 }
                 if (scriptRenderer != null) {
-                    // 静的な renderLightEffectS を車経路の即時描画へ回す。
+                    // renderLightEffectS rendering
                     TrainScriptSystem.ScriptModelRenderer.setActiveLightTarget(scriptRenderer);
-                    // ActionParts の ID 解決用に一覧を記録する。
+                    // ActionParts ID for list
                     com.portofino.realtrainmodunofficial.client.ActionPartsPicker
                         .record(entity, null, scriptRenderer);
                 }
-                // ★ここでは色ピッキングしない。ここは「記録」だけで、ピッキング頂点は replay 時にしか流れな…
+                // ★ color vertex replay …
                 boolean pickCapture = false;
                 if (pickCapture) {
                     com.portofino.realtrainmodunofficial.client.render.ActionPartsPickBuffer.begin(scriptRenderer);
                 }
                 try {
-                // ★スクリプトの実行回数は RTMU では制御しない (スクリプト任せ)。
+                // ★script execute count RTMU (script )
                 if (scriptEngine instanceof ScriptEngine engine) {
                     int renderedBatchesBefore = scriptRenderer != null ? scriptRenderer.getRenderedBatchCount() : 0;
-                    // RTMレガシースクリプトは entity.getBogie(n) / entity.field_7…
+                    // RTM script entity.getBogie(n) / entity.field_7…
                     Object scriptEntity = scriptRenderer != null ? scriptRenderer.scriptEntityFor(entity) : entity;
                     engine.put("poseStack", null);
                     engine.put("pass", pass);
@@ -4259,7 +4256,7 @@ public final class MqoModelLoader {
                 }
             } catch (Exception e) {
                 if (scriptRenderer != null) scriptRenderer.endRecording(false);
-                // ★フォールバック廃止: スクリプトを無効化しない。 次のパスで再試行する。
+                // ★ : script disabled path
                 legacyScriptFailureCount++;
                 if (legacyScriptFailureCount >= 3) {
                     LOGGER.warn(
@@ -4273,7 +4270,7 @@ public final class MqoModelLoader {
             } finally {
                 jp.ngt.ngtlib.renderer.GL11Facade.clearFallbackPose();
                 if (scriptRenderer != null) {
-                    // スクリプトが pushMatrix/popMatrix のバランスを崩したまま終了した場合に ma…
+                    // script pushMatrix/popMatrix end ma…
                     scriptRenderer.restoreMatrixDepth(0);
                     scriptRenderer.clearRenderContext();
                 }
@@ -4313,14 +4310,14 @@ public final class MqoModelLoader {
         private void renderSelectedBatches(List<Batch> selectedBatches, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay,
                                            boolean translucent, GroupPredicate groupFilter, GroupTransform groupTransform,
                                            TrainScriptSystem.ScriptModelRenderer scriptRenderer, Object entity) {
-            // ★以前ここには「フラットな直接 GL 経路 (fullbright)」があり、影 mod のときだ…
+            // ★ front directly GL (fullbright) shadow mod …
             if(scriptEngine==null) {
                 selectedBatches=new ArrayList<>(selectedBatches);
                 selectedBatches.sort(java.util.Comparator.<Batch>comparingInt(b->b.materialId)
                         .thenComparingInt(b->groupTransform==null?b.order:groupTransform.drawOrder(b.groupName)).thenComparingInt(b->b.order));
             }
             long secLoop = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.sec();
-            // ループ全体で保持する直近値。再設定を skip するため。
+            // keep value set skip
             int gr = scriptRenderer != null ? scriptRenderer.getColorRed255()   : 255;
             int gg = scriptRenderer != null ? scriptRenderer.getColorGreen255() : 255;
             int gb = scriptRenderer != null ? scriptRenderer.getColorBlue255()  : 255;
@@ -4334,7 +4331,7 @@ public final class MqoModelLoader {
                 }
                 int scriptPassNow = scriptRenderer != null ? scriptRenderer.getCurrentPass() : 0;
                 if (translucent && !batch.translucent && scriptPassNow < 2) continue;
-                // 本家 renderBodyNormal (pass0) は glAlphaFunc(GL_EQUA…
+                // Legacy behavior.
                 boolean colAlphaGlass = batch.translucent && batch.baseAlpha < 0.999F;
                 if (!translucent && scriptPassNow < 2 && colAlphaGlass) {
                     continue;
@@ -4359,14 +4356,14 @@ public final class MqoModelLoader {
                         continue;
                     }
                     String lowerGroupName = batch.groupNameLower;
-                    // KaizPatchX 1.7.10 RenderVehicleBase.doRender のアルフ…
+                    // KaizPatchX 1.7.10 RenderVehicleBase.doRender …
                     ResourceLocation texture = scriptTexture
                         ? scriptRenderer.getBoundTexture()
                         : (emissiveTexture != null ? emissiveTexture
                             : batch.texture);
 
                     float depthBias = 0.0F;
-                    // 調査用: /rtm hidegroup で隠した部品は描かない
+                    // for: /rtm hidegroup
                     if (com.portofino.realtrainmodunofficial.client.DebugHiddenGroups.isHidden(batch.groupName)) {
                         continue;
                     }
@@ -4376,11 +4373,11 @@ public final class MqoModelLoader {
                     int scriptGreen = scriptRenderer != null ? scriptRenderer.getColorGreen255() : 255;
                     int scriptBlue  = scriptRenderer != null ? scriptRenderer.getColorBlue255()  : 255;
                     int scriptAlpha = scriptRenderer != null ? scriptRenderer.applyAlpha255(255) : 255;
-                    // マテリアル col の不透明度を乗算 (ガラス等 a<1 で半透明に透ける)。
+                    // material col opaque ( a<1 translucent )
                     if (batch.baseAlpha < 0.999F) {
                         scriptAlpha = Math.round(scriptAlpha * batch.baseAlpha);
                     }
-                    // マテリアル col の RGB (色タイント) を乗算。
+                    // material col RGB (color )
                     if (batch.baseColorR < 0.999F || batch.baseColorG < 0.999F || batch.baseColorB < 0.999F) {
                         scriptRed   = Math.round(scriptRed   * batch.baseColorR);
                         scriptGreen = Math.round(scriptGreen * batch.baseColorG);
@@ -4389,12 +4386,12 @@ public final class MqoModelLoader {
 
                     // Lightmap-aware path: block entities (rails, insta…
                     boolean cullThisBatch = useCull;
-                    // 車両 pass1 は Forge の depthMask(false) を継承する。
+                    // vehicle pass1 Forge depthMask(false) inheritance
                     RenderType renderType;
-                    // Original ModelObject loads GL_TRIANGLES for norma…
+                    // Legacy behavior.
                     boolean useTriangles = LegacyIrisGeometry.useTriangles(com.portofino.realtrainmodunofficial.client.ShaderCompat.active(), batch.hasVaryingNormals());
                     if (needsBlend) {
-                        // ★半透明は深度を書かない (シェーダーの有無に関わらず)。
+                        // ★translucent ( )
                         renderType = com.portofino.realtrainmodunofficial.client.render.RtmuRenderTypes
                                 .legacyAlphaBlend(texture, cullThisBatch);
                     } else if (useTriangles) {
@@ -4413,10 +4410,10 @@ public final class MqoModelLoader {
                         renderType=com.portofino.realtrainmodunofficial.client.render.LegacyRenderTypes.select(
                                 renderType,texture,needsBlend,cullThisBatch,true,useTriangles?VertexFormat.Mode.TRIANGLES:VertexFormat.Mode.QUADS);
                     }
-                    // 静的VBO高速経路。落ちたゲートを記録する(F8のVBO行)
+                    // VBOfast (F8 VBO )
                     int vboReason;
                     if (PIN_CPU_TRANSFORM) {
-                        // 経路固定 (PIN_CPU_TRANSFORM 参照)。VBO は使わない。
+                        // (PIN_CPU_TRANSFORM reference) VBO
                         vboReason = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.VBO_BIAS;
                     } else if (captureMode) {
                         vboReason = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.VBO_CAPTURE;
@@ -4427,7 +4424,7 @@ public final class MqoModelLoader {
                     } else if (depthBias != 0.0F) {
                         vboReason = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.VBO_BIAS;
                     } else if (batch.emissiveTextures.length > 0) {
-                        // ★発光する材質は VBO 経路に載せない。
+                        // ★emissive VBO
                         vboReason = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.VBO_BIAS;
                     } else if (overlay != net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY) {
                         vboReason = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.VBO_OVERLAY;
@@ -4445,7 +4442,7 @@ public final class MqoModelLoader {
                         if (vboDrawn) {
                             com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countVbo(
                                 com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.VBO_OK);
-                            // VBO 経路もドローコール数は同じだけ掛かる。重複描画が無いか一緒に数える。
+                            // VBO count same rendering count
                             com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countSlowBatch(
                                 batch.groupName, batch.vertexCount,
                                 com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.VBO_OK);
@@ -4459,14 +4456,14 @@ public final class MqoModelLoader {
                     }
                     com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countVbo(vboReason);
                     MultiBufferSource targetBuffer = buffer;
-                    // ★pass1 は面を間引かない。 以前は「窓テクセルを踏む面だけ提出する」独自最適化を入れていたが…
+                    // ★pass1 front optimize …
                     float[] vData = batch.data;
                     float[] vBias = batch.biasNormals;
                     int vCount = batch.vertexCount;
                     if (vCount <= 0) {
                         continue;
                     }
-                    // どのグループが CPU 経路に落ちているかをログに出す。 ※間引き後の実提出数を渡すこと。
+                    // group CPU log ※ rear count pass
                     com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countSlowBatch(
                         batch.groupName, vCount, vboReason);
                     com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countSlowBatchIdentity(
@@ -4475,7 +4472,7 @@ public final class MqoModelLoader {
                     VertexConsumer consumer = com.portofino.realtrainmodunofficial.client.render.LegacyShaderAttributes.wrap(targetBuffer.getBuffer(renderType));
                     com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.secEnd(
                         com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.SEC_GETBUF, secBuf);
-                    // 計測: CPU が毎フレーム流している頂点数 (F8 オーバーレイに出す)
+                    // : CPU every frame vertexcount (F8 )
                     com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.addVertices(vCount);
                     long secSub = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.sec();
                     PoseStack.Pose pose = poseStack.last();
@@ -4490,7 +4487,7 @@ public final class MqoModelLoader {
                         float nx = vData[o + 3], ny = vData[o + 4], nz = vData[o + 5];
                         float u = vData[o + 6], v = vData[o + 7];
                         if (depthBias != 0.0F) {
-                            // 押し出しは biasNormals (同位置の全面平均)。面割れ防止。
+                            // biasNormals ( position )
                             float bnx = nx, bny = ny, bnz = nz;
                             if (vBias != null) {
                                 int bo = i * 3;
@@ -4507,7 +4504,7 @@ public final class MqoModelLoader {
                         float tny = norm.m01()*nx + norm.m11()*ny + norm.m21()*nz;
                         float tnz = norm.m02()*nx + norm.m12()*ny + norm.m22()*nz;
                         normalizeNormal(tnx, tny, tnz, normalOut);
-                        // 頂点ごとのVector3f確保を避ける(GC削減) 本家 enableCustomLighting…
+                        // vertex Vector3f avoid(GC ) original enableCustomLighting…
                         int vr = scriptRed;
                         int vg = scriptGreen;
                         int vb = scriptBlue;
@@ -4539,7 +4536,7 @@ public final class MqoModelLoader {
                 }
             }
 
-            // (床下の蓋は撤去: ユーザー報告「床に敷いた影のように見えて邪魔」のため。)
+            // ( down : shadow for )
 
             com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.secEnd(
                 com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.SEC_LOOP, secLoop);
@@ -4551,9 +4548,9 @@ public final class MqoModelLoader {
 
         public void renderPreferScript(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay,
                                        GroupPredicate groupFilter, GroupTransform groupTransform, Object entity) {
-            // scriptとbakedを1段で完結させる(2段だと二重描画)
+            // script baked 1 (2 rendering)
             boolean hasScript = scriptEngine != null;
-            // 全不透明の後に半透明。deferTranslucentはスクリプト描画専用
+            // opaque rear translucent deferTranslucent scriptrenderingdedicated
             boolean deferTrans = scriptRenderer != null;
             try {
                 if (scriptRenderer != null) {
@@ -4563,11 +4560,11 @@ public final class MqoModelLoader {
                     scriptRenderer.setDeferTranslucent(true);
                 }
                 if (hasScript) {
-                    // scriptのrenderを全pass(0/1/2/3)で呼ぶ。重複は再描画チェックで防ぐ
+                    // script render pass(0/1/2/3) call rendering prevent
                     for (int pass = 0; pass < LEGACY_SCRIPT_PASS_COUNT; pass++) {
-                        // ★パスの取捨も RTMU では判断しない (スクリプト任せ)。
+                        // ★path RTMU (script )
                         if (pass >= 2 && !shouldRenderEmissivePass(entity, pass)) continue;
-                        // ★pass1 は AlphaBlend を持つときだけ (本家 ModelObject.rende…
+                        // ★pass1 AlphaBlend (original ModelObject.rende…
                         if (pass == 1 && !hasTranslucentBatches()
                                 && !(scriptRenderer != null && scriptRenderer.hasAlphaPassContent())) {
                             continue;
@@ -4580,7 +4577,7 @@ public final class MqoModelLoader {
                         }
                     }
                 }
-                // baked render filter 組み立て (scriptedOpaqueGroups を…
+                // baked render filter (scriptedOpaqueGroups …
                 GroupPredicate opaqueFilter = groupFilter;
                 GroupPredicate translucentFilter = groupFilter;
                 if (hasScript && scriptRenderer != null && bakedFilterLogCount < 3) {
@@ -4594,18 +4591,18 @@ public final class MqoModelLoader {
                         (groupFilter == null || groupFilter.shouldRender(groupName))
                             && scriptRenderer.shouldRenderBakedGroup(groupName, true);
                 }
-                // baked前にcurrentPassを0へ戻す(emissive判定の誤適用防止)
+                // bakedfront currentPass 0 return(emissivecheck apply )
                 if (scriptRenderer != null) {
                     scriptRenderer.clearRenderContext();
                 }
-                // pass0は全マテリアルを描く(hasOpaqueBatchesだけでゲートしない)
+                // pass0 material (hasOpaqueBatches )
                 if (hasOpaqueBatches() || hasTranslucentBatches()) {
                     renderInternal(poseStack, buffer, packedLight, overlay, false, opaqueFilter, groupTransform, scriptRenderer, entity);
                 }
                 if (hasTranslucentBatches() || (scriptRenderer != null && scriptRenderer.hasAlphaPassContent())) {
                     renderInternal(poseStack, buffer, packedLight, overlay, true, translucentFilter, groupTransform, scriptRenderer, entity);
                 }
-                // スクリプトを持たない車両の発光パス (室内灯/前照灯/尾灯)。
+                // script vehicle emissivepath ( inner /front / )
                 if (!hasScript && hasEmissiveBatches()) {
                     for (int pass = 2; pass < LEGACY_SCRIPT_PASS_COUNT; pass++) {
                         if (!shouldRenderEmissivePass(entity, pass)) {
@@ -4614,7 +4611,7 @@ public final class MqoModelLoader {
                         renderAllGroupsEmissive(poseStack, buffer, packedLight, overlay, pass, opaqueFilter, groupTransform);
                     }
                 }
-                // 全不透明(script + baked)描画後に、溜めておいた半透明を最後に一括描画する。
+                // opaque(script + baked)renderingrear translucent last rendering
                 if (deferTrans) {
                     scriptRenderer.flushDeferredTranslucent(poseStack, buffer);
                     scriptRenderer.setDeferTranslucent(false);
@@ -4651,9 +4648,9 @@ public final class MqoModelLoader {
                 }
                 if (hasScript) {
                     for (int pass = 0; pass < LEGACY_SCRIPT_PASS_COUNT; pass++) {
-                        // 発光パスは RTMU の推測でスキップしない (何を描くかはスクリプトが決める) 室内灯/前照灯/…
+                        // emissivepath RTMU skip ( script ) inner /front /…
                         if (pass >= 2 && !shouldRenderEmissivePass(entity, pass)) continue;
-                        // スクリプトが poseStack を破壊する事例 (rotate/translate を push…
+                        // script poseStack (rotate/translate push…
                         poseStack.pushPose();
                         try {
                             scriptRendered |= executeScript(poseStack, buffer, packedLight, overlay, pass, entity);
@@ -4669,7 +4666,7 @@ public final class MqoModelLoader {
             }
             GroupPredicate opaqueFilter = groupFilter;
             GroupPredicate translucentFilter = groupFilter;
-            // baked render の filter 適用状態を一度だけ可視化する。
+            // baked render filter applystate visible
             if (hasScript && scriptRenderer != null && bakedFilterLogCount < 3) {
                 bakedFilterLogCount++;
             }
@@ -4681,14 +4678,14 @@ public final class MqoModelLoader {
                     (groupFilter == null || groupFilter.shouldRender(groupName))
                         && scriptRenderer.shouldRenderBakedGroup(groupName, true);
             }
-            // 本家 pass0 は AlphaBlend 材質の不透明ピクセル (α==255) も描く。
+            // Legacy behavior.
             if (hasOpaqueBatches() || hasTranslucentBatches()) {
                 renderInternal(poseStack, buffer, packedLight, overlay, false, opaqueFilter, groupTransform, scriptRenderer, entity);
             }
             if (hasTranslucentBatches() || (scriptRenderer != null && scriptRenderer.hasAlphaPassContent())) {
                 renderInternal(poseStack, buffer, packedLight, overlay, true, translucentFilter, groupTransform, scriptRenderer, entity);
             }
-            // スクリプトを持たない車両の発光パス (室内灯/前照灯/尾灯)。
+            // script vehicle emissivepath ( inner /front / )
             if (!hasScript && hasEmissiveBatches()) {
                 for (int pass = 2; pass < LEGACY_SCRIPT_PASS_COUNT; pass++) {
                     if (!shouldRenderEmissivePass(entity, pass)) {
@@ -4724,7 +4721,7 @@ public final class MqoModelLoader {
                     float nx = batch.data[o + 3];
                     float ny = batch.data[o + 4];
                     float nz = batch.data[o + 5];
-                    // 押し出しは biasNormals (同位置の全面平均)。面割れ防止。
+                    // biasNormals ( position )
                     float bnx = nx, bny = ny, bnz = nz;
                     if (batch.biasNormals != null) {
                         int bo = i * 3;
@@ -4737,7 +4734,7 @@ public final class MqoModelLoader {
                         vy += bny * scale;
                         vz += bnz * scale;
                     }
-                    // 発光オーバーレイ: 実法線だと diffuse シェーディングで側面/下面が 最大 40% 減光し…
+                    // emissive : normal diffuse /down 40% …
                     VertexWriter.addVertex(consumer, mat, vx, vy, vz)
                         .setColor(red, green, blue, alpha)
                         .setUv(batch.data[o + 6], batch.data[o + 7])
@@ -4751,7 +4748,7 @@ public final class MqoModelLoader {
         static java.lang.reflect.Field shaderLightDirsField;
         static boolean shaderLightDirsFailed;
 
-        /** 静的VBOによるバッチ描画。true=VBOで描画した。 */
+        /** VBO due to rendering true=VBO rendering */
         private static boolean drawBatchWithEntityVbo(Batch batch, RenderType renderType,
                                                       PoseStack poseStack, int packedLight) {
             com.mojang.blaze3d.vertex.VertexBuffer vbo = batch.getOrBuildEntityVbo(packedLight);
@@ -4809,7 +4806,7 @@ public final class MqoModelLoader {
             }
         }
 
-        /** 統合済みメッシュを描画する。true=描画した。 */
+        /** mesh rendering true=rendering */
         public static boolean drawMergedVbo(com.mojang.blaze3d.vertex.VertexBuffer vbo, RenderType renderType,
                                             PoseStack poseStack) {
             if (vbo == null || vbo.isInvalid()) {
@@ -4867,7 +4864,7 @@ public final class MqoModelLoader {
         }
 
         private static void softenNormalForVanilla(float nx, float ny, float nz, float[] out) {
-            // 上向き法線で全面フルブライト相当にする
+            // up normal
             out[0] = 0.0F;
             out[1] = 1.0F;
             out[2] = 0.0F;
@@ -4932,7 +4929,7 @@ public final class MqoModelLoader {
             if (batch == null || lowerGroupName == null || !batch.translucent) {
                 return false;
             }
-            // ボディ全体を AlphaBlend 指定している蒸機やロッド物はここに入れない。
+            // AlphaBlend
             return lowerGroupName.equals("alpha")
                 || lowerGroupName.startsWith("alpha_")
                 || lowerGroupName.contains("glass")
@@ -4958,7 +4955,7 @@ public final class MqoModelLoader {
         }
 
         private static float getDepthBias(Batch batch, String lowerGroupName, boolean scriptTexture) {
-            // ★本家は頂点を一切動かさない。 本家 RenderVehicleBase / ModelObjec…
+            // ★original vertex original RenderVehicleBase / ModelObjec…
             return 0.0F;
         }
 
@@ -4970,7 +4967,7 @@ public final class MqoModelLoader {
             if (lowerGroupName.contains("mask") && !isLegacyDisplayGroup(lowerGroupName)) {
                 return true;
             }
-            // 透過キーワードの無いグループはカットアウト扱いにする(深度を保つ)
+            // key group ( )
             if (isLegacyDisplayGroup(lowerGroupName) || isScriptDisplayGroup(lowerGroupName)) {
                 return false;
             }
@@ -5120,25 +5117,25 @@ public final class MqoModelLoader {
         public int batchMaterialId() { return this.materialId; }
         public ResourceLocation batchEmissiveForPass(int pass) { return this.emissiveTextureForPass(pass); }
         final int materialId;
-        /** マテリアル col の不透明度 (1.0=不透明)。半透明ガラス等は <1。描画時に色αへ乗算。 */
+        /** material col opaque (1.0=opaque) translucent <1 rendering colorα */
         float baseAlpha = 1.0F;
-        /** マテリアル col の RGB (色タイント)。白 (1,1,1) 以外は描画時に頂点色へ乗算。 */
+        /** material col RGB (color ) (1,1,1) outer rendering vertexcolor */
         float baseColorR = 1.0F;
         float baseColorG = 1.0F;
         float baseColorB = 1.0F;
-        /** テクスチャが明確なガラス帯を持つ=本当の半透明。強制カットアウトを免除する。 */
+        /** texture = translucent */
         boolean glassTranslucent = false;
-        /** テクスチャに中間アルファのピクセル (ガラス帯/網等) があるか。 */
+        /** texture ( / ) */
         boolean texHasTranslucentPixels = false;
-        /** pass1 で色が出るテクセルの粗いマスク (MqoModelLoader#buildPass1M… */
+        /** pass1 color (MqoModelLoader#buildPass1M… */
         java.util.BitSet pass1Mask = null;
-        /** depthBias押し出し用の頂点法線。nullなら頂点法線で押す。 */
+        /** depthBias for vertexnormal null vertexnormal */
         float[] biasNormals = null;
-        /** RTM pass0(不透明描画)用のアルファテスト相当テクスチャ。 */
+        /** RTM pass0(opaquerendering) for test texture */
         ResourceLocation opaqueTexture = null;
-        /** RTM pass1(半透明)用の窓ガラスのみテクスチャ。 */
+        /** RTM pass1(translucent) for onlytexture */
         ResourceLocation windowTexture = null;
-        /** このバッチをpass0で最後に描いたフレーム番号。 */
+        /** pass0 last framenumber */
         long lastOpaqueDrawFrame = -1L;
         final float[] data;
         final int vertexCount;
@@ -5155,7 +5152,7 @@ public final class MqoModelLoader {
             }
             return submittedTriangles;
         }
-        // scriptTexture=false 時の事前計算結果。
+        // scriptTexture=false frontcalculateresult
         boolean cachedForceCutoutNoScriptTex;
         float cachedDepthBiasNoScriptTex;
         boolean cachedComputed;
@@ -5163,19 +5160,19 @@ public final class MqoModelLoader {
         final float maxU;
         final float minV;
         final float maxV;
-        /** ディスクキャッシュ用: テクスチャの元パス (ロード時に再登録する)。 */
+        /** cache for: texture path ( register ) */
         String textureSourcePath;
 
-        // GPU VBO キャッシュ。フルブライト経路の同じ batch を毎フレーム再 ビルドしていた C…
+        // GPU VBO cache same batch every frame build C…
 
-        /** TextureInfo#lightOptionDeclared の引き継ぎ。 */
+        /** TextureInfo#lightOptionDeclared */
         boolean lightOptionDeclared;
-        /** TextureInfo#noSubTextures の引き継ぎ。 */
+        /** TextureInfo#noSubTextures */
         boolean noSubTextures;
 
-        /** 正規化グループ名 (発光パスが描いたグループとの突合用)。遅延計算。 */
+        /** group (emissivepath group for) delaycalculate */
         private String normalizedKeyCached;
-        /** _light0 が完全不透明か。遅延計算。 */
+        /** _light0 opaque delaycalculate */
         private Boolean light0OpaqueCached;
 
         String normalizedKey() {
@@ -5187,7 +5184,7 @@ public final class MqoModelLoader {
             return k;
         }
 
-        /** このバッチの _light0 が完全不透明か。 */
+        /** _light0 opaque */
         boolean isLight0FullyOpaque() {
             Boolean c = light0OpaqueCached;
             if (c == null) {
@@ -5223,13 +5220,13 @@ public final class MqoModelLoader {
             return emissiveTextures[index];
         }
 
-        /** フルブライト経路用VBO。bias値ごとにキャッシュ。 */
-        // エンティティ経路の静的VBO。ライト値は頂点に焼く
+        /** forVBO biasvalue cache */
+        // entity VBO value vertex
         private com.mojang.blaze3d.vertex.VertexBuffer entityVbo;
         private int entityVboLight = Integer.MIN_VALUE;
         private boolean entityVboFailed;
 
-        /** pass1 で実際に描かれる面だけを抜いた頂点列 (遅延生成)。 */
+        /** pass1 vertex (delaygenerate) */
         private float[] pass1Data;
         private float[] pass1BiasNormals;
         private int pass1VertexCount = -1;
@@ -5239,7 +5236,7 @@ public final class MqoModelLoader {
             return pass1Data;
         }
 
-        /** #pass1Data と添字が対応する biasNormals (深度押し出し用)。 */
+        /** #pass1Data support biasNormals ( for) */
         float[] pass1BiasNormals() {
             ensurePass1();
             return pass1BiasNormals;
@@ -5250,7 +5247,7 @@ public final class MqoModelLoader {
             return pass1VertexCount;
         }
 
-        /** pass1で提出する面を窓テクセルを踏むものに絞る。マスク無し/UV範囲外は全面。 */
+        /** pass1 /UVrangeouter */
         private void ensurePass1() {
             if (pass1VertexCount >= 0) {
                 return;
@@ -5295,7 +5292,7 @@ public final class MqoModelLoader {
         }
 
         private boolean pass1MaskHits(float u0, float u1, float v0, float v1) {
-            // タイリング等で UV が [0,1] を外れる面はマスクを引けない → 安全側で描く
+            // UV [0,1] outer → safe
             if (!(u0 >= -0.001F && u1 <= 1.001F && v0 >= -0.001F && v1 <= 1.001F)) {
                 return true;
             }
@@ -5358,7 +5355,7 @@ public final class MqoModelLoader {
         }
 
 
-        /** このバッチのGPU VBOを解放する(描画スレッドで呼ぶこと)。 */
+        /** GPU VBO (rendering call ) */
         void closeVbosNow() {
             if (entityVbo != null) {
                 if (!entityVbo.isInvalid()) entityVbo.close();
@@ -5371,9 +5368,9 @@ public final class MqoModelLoader {
 
     public static final class ScriptModel {
         public final ScriptMaterialTexture[] textures;
-        /** 本家 jp.ngt.rtm.render.ModelObject.model 相当のモデルグラフ。 */
+        /** jp.ngt.rtm.render.ModelObject.model model */
         public jp.ngt.ngtlib.renderer.model.PolygonModel model;
-        // レンダー中のrendererを保持(スクリプトからの部品描画委譲用)
+        // renderer keep(script from rendering for)
         private transient com.portofino.realtrainmodunofficial.script.TrainScriptSystem.ScriptModelRenderer activeRenderer;
 
         ScriptModel(List<ResourceLocation> materialTextures) {
@@ -5387,7 +5384,7 @@ public final class MqoModelLoader {
             this.activeRenderer = renderer;
         }
 
-        // ---- 旧 RTM レンダースクリプト用 API ----
+        // ---- RTM script for API ----
         public void renderPart(String group) {
             if (activeRenderer != null && group != null) activeRenderer.renderParts(group);
         }
@@ -5395,7 +5392,7 @@ public final class MqoModelLoader {
             if (activeRenderer != null && groups != null) activeRenderer.renderParts(groups);
         }
         public void renderAll() {
-            // renderAll 相当: 空文字列で renderParts を呼ぶと全部品扱いの仕様。
+            // renderAll : string renderParts call specification
             if (activeRenderer != null) activeRenderer.renderParts("*");
         }
         public void renderOnly(Object groups) {

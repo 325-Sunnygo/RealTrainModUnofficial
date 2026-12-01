@@ -4,7 +4,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.UseOnContext;
 
-/** 本家 jp.ngt.rtm.item.ItemCamera の移植。 */
+/** jp.ngt.rtm.item.ItemCamera */
 public class CameraItem extends Item {
 
     public CameraItem() {

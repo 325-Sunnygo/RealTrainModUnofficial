@@ -26,17 +26,17 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.ArrayList;
 import java.util.List;
 
-/** ミニチュアアイテム (neo mcte)。本家 MCTE ItemMiniature 相当。 操作: */
+/** item (neo mcte) MCTE ItemMiniature */
 public class MiniatureItem extends Item {
 
-    /** 取り込み範囲の上限 (負荷対策)。 */
+    /** range up ( ) */
     private static final int MAX_VOLUME = 33 * 33 * 33;
 
     public MiniatureItem() {
         super(new Properties().stacksTo(1));
     }
 
-    /** インベントリや手元で中身を描く (neo mcte)。 NeoForge 21.1 の作法。 */
+    /** (neo mcte) NeoForge 21.1 */
     @Override
     public void initializeClient(java.util.function.Consumer<
             net.neoforged.neoforge.client.extensions.common.IClientItemExtensions> consumer) {
@@ -53,7 +53,7 @@ public class MiniatureItem extends Item {
         });
     }
 
-    /** 何もない所を右クリック: 設定画面を開く (本家 MCTE と同じ)。 */
+    /** right : set ( MCTE same) */
     @Override
     public net.minecraft.world.InteractionResultHolder<ItemStack> use(
             Level level, Player player, net.minecraft.world.InteractionHand hand) {
@@ -90,7 +90,7 @@ public class MiniatureItem extends Item {
         return capture(context, level, player, stack, tag);
     }
 
-    // ---- 設置 ----
+    // ---- ----
 
     private InteractionResult place(UseOnContext context, Level level, Player player,
                                     ItemStack stack, CompoundTag tag) {
@@ -117,7 +117,7 @@ public class MiniatureItem extends Item {
             level.setBlock(target, RealTrainModUnofficialBlocks.MINIATURE.get().defaultBlockState(), 3);
             if (level.getBlockEntity(target) instanceof MiniatureBlockEntity be) {
                 be.setMiniatureTag(tag);
-                // 本家 TileEntityMiniature.setRotation 相当。
+                // Legacy behavior.
                 be.setPlacement(snapYaw(player.getYRot()), (byte) face.get3DDataValue());
             }
         }
@@ -128,7 +128,7 @@ public class MiniatureItem extends Item {
         return InteractionResult.CONSUME;
     }
 
-    /** Mode=ORIGINAL: 中身を実ブロックとして原寸で展開する。 */
+    /** Mode=: block decompress */
     private static int expandOriginal(Level level, BlockPos origin, NGTObject ngto) {
         int placed = 0;
         for (BlockSet set : ngto.blockList) {
@@ -142,7 +142,7 @@ public class MiniatureItem extends Item {
                     level.getBlockEntity(p).loadWithComponents(set.nbt, level.registryAccess());
                     level.getBlockEntity(p).setChanged();
                 } catch (Exception ignored) {
-                    // 中身の BE が現行バージョンで読めなくても、ブロック自体は置けているので続ける
+                    // BE block
                 }
             }
             placed++;
@@ -150,7 +150,7 @@ public class MiniatureItem extends Item {
         return placed;
     }
 
-    /** 15 度刻み。本家 MCTE.rotationInterval 相当の丸め。 */
+    /** 15 MCTE.rotationInterval */
     private static float snapYaw(float yaw) {
         float f = yaw % 360.0F;
         if (f < 0.0F) {
@@ -159,7 +159,7 @@ public class MiniatureItem extends Item {
         return Math.round(f / 15.0F) * 15.0F;
     }
 
-    // ---- 取り込み ----
+    // ---- ----
 
     private InteractionResult capture(UseOnContext context, Level level, Player player,
                                       ItemStack stack, CompoundTag tag) {
@@ -210,9 +210,9 @@ public class MiniatureItem extends Item {
             }
         }
         NGTObject obj = NGTObject.createNGTO(blocks, w, h, d, 0, 0, 0);
-        // ★BlocksData として入れる (本家の契約)。スタック単位で完結する。
+        // ★BlocksData (original ) stack
         ItemMiniature.setNGTObject(obj, tag);
-        // 取り込んだ直後は 1 ブロックに収まる縮尺を既定にする
+        // rear 1 block
         ItemMiniature.setScale(1.0F / Math.max(1, Math.max(w, Math.max(h, d))), tag);
         ItemMiniature.setMode(tag, ItemMiniature.MiniatureMode.MINIATURE);
         tag.remove("SelStart");

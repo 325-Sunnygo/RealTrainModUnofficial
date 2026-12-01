@@ -8,7 +8,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 
-/** 船。本家 jp.ngt.rtm.entity.vehicle.EntityShip の移植。 */
+/** jp.ngt.rtm.entity.vehicle.EntityShip */
 public class EntityShip extends EntityVehicle {
     public EntityShip(EntityType<? extends EntityShip> type, Level level) {
         super(type, level);
@@ -26,13 +26,13 @@ public class EntityShip extends EntityVehicle {
     @Override
     protected void updateMotion(LivingEntity entity, float moveStrafe, float moveForward) {
         super.updateMotion(entity, moveStrafe, moveForward);
-        // 本家: 旋回でロールする
+        // Legacy behavior.
         if (this.speed > 0.0D && this.isInWater()) {
             this.rotationRoll = -moveStrafe * (float) (this.speed / MAX_SPEED) * -5.0F;
         }
     }
 
-    /** 本家 updateFallState: 水面下なら浮く、水面なら静止。 */
+    /** updateFallState: down */
     @Override
     protected void updateFallState() {
         if (!this.isInWater() && !this.onGround()) {
@@ -68,7 +68,7 @@ public class EntityShip extends EntityVehicle {
         return false;
     }
 
-    /** 水上では傾きの平均化をしない (本家 updateRotation は共通だが、水上は揺れすぎる)。 */
+    /** up ( updateRotation common up ) */
     @Override
     protected void updateRotation() {
         if (this.isInWater()) {

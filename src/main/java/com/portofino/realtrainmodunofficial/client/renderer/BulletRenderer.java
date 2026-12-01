@@ -12,7 +12,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
-/** 弾の描画。本家 jp.ngt.rtm.entity.RenderBullet の pass 0 の… */
 public class BulletRenderer extends EntityRenderer<EntityBullet> {
 
     private static final String MODEL_CANNON = "models/entity/cannonball.obj";
@@ -39,7 +38,7 @@ public class BulletRenderer extends EntityRenderer<EntityBullet> {
             || type == BulletType.rifle_12_7mm) && entity.getCanBreakBlock();
 
         if (brightBullet) {
-            // 本家: テクスチャを切って発光させ、縦に伸ばした形を黄色 (1.0,1.0,0.25) で描く
+            // Legacy behavior.
             if (type == BulletType.rifle_12_7mm) {
                 poseStack.scale(0.1F, 1.5F, 0.1F);
             } else {

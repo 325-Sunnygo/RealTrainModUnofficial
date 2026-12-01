@@ -15,7 +15,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-/** SignalControllerMod (作者: masa300, https://github.… */
+/** SignalControllerMod ( : masa300, https://github.… */
 public class ItemPosSettingTool extends Item {
     private final int mode;
 

@@ -9,7 +9,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** 本家 GuiChangeOffset の 1.21.1 移植。バールで設置物を右クリックすると開く。 */
+/** GuiChangeOffset 1.21.1 right */
 public class ChangeOffsetScreen extends Screen {
     private final InstalledObjectBlockEntity blockEntity;
     private EditBox fieldOffsetX;
@@ -91,7 +91,7 @@ public class ChangeOffsetScreen extends Screen {
         return false;
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

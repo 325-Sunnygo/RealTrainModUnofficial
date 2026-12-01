@@ -4,7 +4,7 @@ import jp.ngt.ngtlib.sound.MovingSoundBase;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 
-/** 本家 jp.ngt.rtm.sound.MovingSoundCustom<T> の移植。 */
+/** jp.ngt.rtm.sound.MovingSoundCustom<T> */
 public abstract class MovingSoundCustom<T> extends MovingSoundBase {
 
     protected final T entity;
@@ -15,7 +15,7 @@ public abstract class MovingSoundCustom<T> extends MovingSoundBase {
         super(sound, SoundSource.BLOCKS);
         this.entity = entity;
         this.looping = repeat;
-        // 本家: volume = range / 16
+        // Legacy behavior.
         this.volume = range / 16.0F;
     }
 
@@ -32,7 +32,7 @@ public abstract class MovingSoundCustom<T> extends MovingSoundBase {
         this.updatePosition();
     }
 
-    /** 位置更新 (TileEntity/Entity 版が上書き)。 */
+    /** positionupdate (TileEntity/Entity up ) */
     protected void updatePosition() {
     }
 

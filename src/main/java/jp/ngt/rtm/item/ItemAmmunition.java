@@ -6,14 +6,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
-/** 弾薬。本家 jp.ngt.rtm.item.ItemAmmunition の移植。 */
+/** jp.ngt.rtm.item.ItemAmmunition */
 public class ItemAmmunition extends Item {
 
     public ItemAmmunition() {
         super(new Properties());
     }
 
-    /** 本家 getSubItems: 5.56mm は飛ばし、弾種ごとに 弾薬/弾/薬莢 の 3 つを出… */
+    /** getSubItems: 5.56mm / / 3 */
     public static void forEachSubItem(java.util.function.Consumer<ItemStack> consumer, Item item) {
         for (BulletType type : BulletType.values()) {
             if (type == BulletType.rifle_5_56mm) {
@@ -37,7 +37,7 @@ public class ItemAmmunition extends Item {
         return value == null ? 0 : value;
     }
 
-    /** 本家 getItemStackDisplayName: 「弾種名」+「(弾薬)/(弾)/(薬莢)」。 */
+    /** getItemStackDisplayName: + ( )/( )/( ) */
     @Override
     public Component getName(ItemStack stack) {
         int variant = getVariant(stack);
@@ -47,7 +47,7 @@ public class ItemAmmunition extends Item {
             .append(Component.translatable("item." + RealTrainModUnofficial.MODID + "." + suffix));
     }
 
-    /** 本家 ItemAmmunition.BulletIconType。 */
+    /** ItemAmmunition.BulletIconType */
     public enum BulletIconType {
         CANNON,
         HANDGUN,
@@ -55,7 +55,7 @@ public class ItemAmmunition extends Item {
         ROCKET
     }
 
-    /** 本家 ItemAmmunition.BulletType。値は一切変えていない。 */
+    /** ItemAmmunition.BulletType value */
     public enum BulletType {
         cannon_40cm(0, 40.0F, false, BulletIconType.CANNON),
         handgun_9mm(1, 8.0F, true, BulletIconType.HANDGUN),

@@ -15,24 +15,24 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-/** 本家 ElectricalWiringManager/WireManager 相当 (簡略忠実版)。 */
+/** ElectricalWiringManager/WireManager ( ) */
 public final class WireManager {
     private static final Map<Level, Map<BlockPos, Set<BlockPos>>> NETWORKS = new WeakHashMap<>();
 
-    /** 本家 WireManager.INSTANCE。架線のジオメトリ (パンタが当たる高さ) を持つ。 */
+    /** WireManager.INSTANCE catenary ( height) */
     public static final WireManager INSTANCE = new WireManager();
 
     private WireManager() {
     }
 
-    // ---- 架線ジオメトリ (本家 WireManager 相当) ---- 信号伝播 (上の st…
+    // ---- catenary (original WireManager ) ---- signal (up st…
 
-    /** 直線の分割数 (本家 SPLIT)。 */
+    /** count ( SPLIT) */
     private static final int SPLIT = 512;
-    /** 高さ方向の許容差 (本家 Y_TANGE)。 */
+    /** heightdirection ( Y_TANGE) */
     private static final double Y_TANGE = 2.0D;
 
-    /** 架線 1 本分。XZ 平面の直線と、両端の Y。 */
+    /** catenary 1 XZ Y */
     public static final class WireEntry {
         public final jp.ngt.ngtlib.math.ILine lineXZ;
         public final double minX, maxX, minY, maxY, minZ, maxZ;
@@ -49,7 +49,7 @@ public final class WireManager {
             this.maxZ = Math.max(d1[0], d2[0]);
         }
 
-        /** この架線の真下にいるか。車体の向き (yaw) で XZ の許容幅を変える (斜めに走っていても架… */
+        /** catenary down (yaw) XZ width ( … */
         public boolean inRange(float yaw, double x, double y, double z) {
             float cos = Math.abs((float) Math.cos(Math.toRadians(yaw)));
             float sin = Math.abs((float) Math.sin(Math.toRadians(yaw)));
@@ -70,24 +70,24 @@ public final class WireManager {
         }
     }
 
-    /** レベル → チャンク座標 (x<<32|z) → その チャンクに掛かる架線。 */
+    /** → chunkcoordinates (x<<32|z) → chunk catenary */
     private final Map<Level, Map<Long, java.util.List<WireEntry>>> loadedWires = new WeakHashMap<>();
 
     private static long chunkKey(int cx, int cz) {
         return ((long) cx << 32) | (cz & 0xFFFFFFFFL);
     }
 
-    /** 本家 clear: 全架線を忘れる。 */
+    /** clear: catenary */
     public synchronized void clear() {
         this.loadedWires.clear();
     }
 
-    /** 本家 addWire: 両端座標から架線を登録する。 */
+    /** addWire: coordinates fromcatenary register */
     public void addWire(Level level, BlockPos start, BlockPos end) {
         this.editWire(level, start, end, true);
     }
 
-    /** 本家 removeWire。 */
+    /** removeWire */
     public void removeWire(Level level, BlockPos start, BlockPos end) {
         this.editWire(level, start, end, false);
     }
@@ -102,7 +102,7 @@ public final class WireManager {
         double x2 = end.getX() + 0.5D;
         double y2 = end.getY() + 0.5D;
         double z2 = end.getZ() + 0.5D;
-        // 線は「低い方が始点」。getWireY が始点→終点の割合で高さを補間するため
+        // getWireY → rate height
         boolean startIsLower = y1 <= y2;
         double sx = startIsLower ? x1 : x2;
         double sz = startIsLower ? z1 : z2;
@@ -133,7 +133,7 @@ public final class WireManager {
         }
     }
 
-    /** 本家 getWireY: (x,y,z) の上にある架線の Y。無ければ y をそのまま返す。 */
+    /** getWireY: (x,y,z) up catenary Y y return */
     public synchronized double getWireY(Level level, float yaw, double x, double y, double z) {
         Map<Long, java.util.List<WireEntry>> byChunk = this.loadedWires.get(level);
         if (byChunk == null) {
@@ -160,7 +160,7 @@ public final class WireManager {
         return found ? best : y;
     }
 
-    /** 本家と同じ 4 引数版 (レベル不明時は登録済み全レベルから探す)。 */
+    /** same 4 argument ( register from ) */
     public synchronized double getWireY(float yaw, double x, double y, double z) {
         for (Level level : this.loadedWires.keySet()) {
             double wy = this.getWireY(level, yaw, x, y, z);
@@ -195,7 +195,7 @@ public final class WireManager {
         }
     }
 
-    /** 信号伝播 (本家 propagateSignal)。origin から接続グラフ全体へ。 */
+    /** signal ( propagateSignal) origin fromconnection */
     public static void propagate(Level level, BlockPos origin, int signalLevel) {
         if (level == null || level.isClientSide) {
             return;
@@ -231,14 +231,14 @@ public final class WireManager {
         }
     }
 
-    /** ノードへ信号を適用し、通過後のレベルを返す (変換器のみ変換)。 */
+    /** signal apply passrear return (convert onlyconvert) */
     private static int applyAndTransform(Level level, BlockPos pos, int lvl, boolean isOrigin) {
         BlockEntity be = level.getBlockEntity(pos);
         if (be instanceof TileEntitySignalConverter converter) {
             if (!isOrigin) {
                 converter.setElectricity(pos.getX(), pos.getY(), pos.getZ(), lvl);
             }
-            // ★本家 TileEntitySC_Increment/Decrement と同じ式。
+            // ★original TileEntitySC_Increment/Decrement same
             return switch (converter.getConverterType()) {
                 case Increment -> lvl > 0 ? lvl + 1 : 0;
                 case Decrement -> lvl > 1 ? lvl - 1 : lvl;
@@ -246,14 +246,14 @@ public final class WireManager {
             };
         }
         if (be instanceof InstalledObjectBlockEntity io && !isOrigin) {
-            // ★本家 TileEntityConnector.onGetElectricity は入力コネクタだ…
+            // ★original TileEntityConnector.onGetElectricity input …
             if (io.getCategory() == InstalledObjectCategory.CONNECTOR_INPUT) {
                 io.setElectricity(lvl);
-                // 本家 sendElectricity(DIRECT): 取り付け先ブロックへ書き込む
+                // Legacy behavior.
                 io.deliverToAttached(lvl);
             }
         }
-        // ★本家 ElectricalWiringManager はエンティティ (EntityElectr…
+        // ★original ElectricalWiringManager entity (EntityElectr…
         if (!isOrigin) {
             jp.ngt.rtm.entity.EntityElectricalWiring wiring =
                 jp.ngt.rtm.entity.EntityElectricalWiring.find(level, pos);

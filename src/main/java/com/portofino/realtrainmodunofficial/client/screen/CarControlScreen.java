@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
-/** 自動車 (ModelVehicle) のカスタムボタン (customButtons) 操作画面。 */
+/** (ModelVehicle) (customButtons) */
 public class CarControlScreen extends Screen {
     private final CarEntity car;
 
@@ -42,7 +42,7 @@ public class CarControlScreen extends Screen {
                     v = (v + 10) % 110; // 0..100 を 10 刻みで巡回
                     set(index, v);
                 } else if (!opts.isEmpty()) {
-                    // 本家 GUI と同じく選択肢を順に切り替える (STOP→DRIVING 等)
+                    // Legacy behavior.
                     set(index, (current(index) + 1) % opts.size());
                 } else {
                     set(index, current(index) == 0 ? 1 : 0);
@@ -55,7 +55,7 @@ public class CarControlScreen extends Screen {
             .bounds(this.width / 2 - 100, Math.min(this.height - 28, y + 8), 200, 20).build());
     }
 
-    /** 本家 GUI と同じく「現在の値に対応する選択肢名」を出す (例: "DRIVING")。 */
+    /** GUI same current value support ( : "DRIVING") */
     private Component buttonLabel(int index, List<String> opts, String fallback) {
         int v = current(index);
         if (!opts.isEmpty()) {
@@ -70,7 +70,7 @@ public class CarControlScreen extends Screen {
         return this.car.getResourceState().getDataMap().getInt("Button" + index);
     }
 
-    /** 値の書き込み (syncFlag=1 → サーバーへ同期)。 */
+    /** value write (syncFlag=1 → server sync) */
     private void set(int index, int value) {
         this.car.getResourceState().getDataMap().setInt("Button" + index, value, 1);
     }

@@ -41,7 +41,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSelector {
-    /** 本家 EntityVehicleBase:43 相当。 */
+    /** EntityVehicleBase:43 */
     public final jp.ngt.rtm.modelpack.ScriptExecuter scriptExecuter = new jp.ngt.rtm.modelpack.ScriptExecuter();
 
 
@@ -69,7 +69,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> REVERSER =
         SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.INT);
-    /** 転換クロスシートの向き。0=前向き/1=後ろ向き/-1=未設定。 */
+    /** 0=front /1=rear /-1= set */
     private static final EntityDataAccessor<Integer> SEAT_DIRECTION =
         SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DESTINATION_INDEX =
@@ -90,7 +90,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.OPTIONAL_UUID);
     private static final EntityDataAccessor<Boolean> INTERIOR_LIGHT_ON =
         SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
-    // 前後(端)台車のワールド位置を「エンティティ位置からのオフセット」でサーバー→クライアント同期する。
+    // frontrear( )bogie worldposition entityposition from set server→clientsync
     private static final EntityDataAccessor<Float> FRONT_BOGIE_DX =
         SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> FRONT_BOGIE_DY =
@@ -103,10 +103,10 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> REAR_BOGIE_DZ =
         SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
-    /** 端台車のワールド位置同期が有効か(サーバーがレール上に乗っている間のみ true)。 */
+    /** bogie worldpositionsync enabled (server railup only true) */
     private static final EntityDataAccessor<Boolean> BOGIE_SYNC_VALID =
         SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
-    // 端台車のレール接線ヨー(度)もサーバーから同期する。
+    // bogie rail ( ) server fromsync
     private static final EntityDataAccessor<Float> FRONT_BOGIE_YAW =
         SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> REAR_BOGIE_YAW =
@@ -115,14 +115,14 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     private static final float ACCEL = 0.012f;
     private static final float BRAKE = 0.013f; // 減速度
     private static final float MAX_SPEED = 2.0f;
-    // 慣性の法則: 力行/制動を解いたあとも勢いが長く続くよう、転がり抵抗と 空気抵抗を実車に近い小さい…
+    // : / small…
     private static final float FRICTION = 0.9997f;
     private static final float DRAG_BASE = 0.00012f;
     private static final float DRAG_SPEED_FACTOR = 0.00018f;
-    // 本家RTM(EnumNotch)準拠: 力行 P1-P5(5段)、ブレーキ B1-B7 + 非常E…
+    // Legacy behavior.
     private static final int MAX_POWER_NOTCH = 5;
     private static final int MAX_BRAKE_NOTCH = 8;
-    // 本家EnumNotch: 力行ノッチごとの最高速 (P_n = 0.36*n)。
+    // originalEnumNotch: fast (P_n = 0.36*n)
     private static final float RTM_POWER_SPEED_PER_NOTCH = 0.36F;
     private static final float MOVEMENT_SMOOTHING = 0.22f;
     private static final double RAIL_SEARCH_RADIUS = 12.0D;
@@ -131,7 +131,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     private static final double BOGIE_INTERACT_HALF_HEIGHT = 1.1D;
     private static final double BOGIE_INTERACT_HALF_LENGTH = 1.18D;
     private static final double RTM_VEHICLE_Y_OFFSET = 1.1875D;
-    /** BogieRenderer 描画台車(MQO台車モデル車両)の高さ微調整。 */
+    /** BogieRenderer renderingbogie(MQObogiemodelvehicle) height */
     private static final double BOGIE_RENDER_LIFT = 0.18D;
     private static final double DEFAULT_HALF_WIDTH = 1.35D;
     private static final double DEFAULT_HALF_HEIGHT = 2.2D;
@@ -140,14 +140,14 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     private static final double BOGIE_SPAN_TOLERANCE = 1.75D;
     private static final double RAIL_CONNECTION_MAX_DISTANCE_SQ = 0.25D;
     private static final float RAIL_CONNECTION_MAX_YAW_DIFF = 20.0F;
-    // 1tickの本体中心移動の許容上限(=移動距離 + この余裕)。
+    // 1tick movement up (=movementdistance + )
     private static final double RAIL_TELEPORT_TOLERANCE = 3.0D;
-    // 0.74 → +0.1 = 0.84。
+    // 0.74 → +0.1 = 0.84
     private static final double EXTRA_TRAIN_BODY_LIFT = 0.84D;
     private static final double EXTRA_BOGIE_LIFT = 0.02D;
-    // モデル原点より低い床下パーツがレールと干渉しない高さ。
+    // model down rail height
     private static final double RAIL_HEIGHT_OFFSET = 1.09D;
-    // RTM 本家はレール基準で車体中心を 1.1875 上げて描画する。
+    // RTM original rail 1.1875 up rendering
     private static final double TRAIN_BODY_HEIGHT_OFFSET = (RTM_VEHICLE_Y_OFFSET - RAIL_HEIGHT_OFFSET) + EXTRA_TRAIN_BODY_LIFT;
     private static final double BOGIE_HITBOX_HEIGHT_OFFSET = 0.25D + EXTRA_BOGIE_LIFT;
     public static final double BOGIE_VISUAL_LIFT = 0.39D;
@@ -158,7 +158,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     private final Map<String, String> scriptData = new HashMap<>();
     private boolean scriptDataDirty = false;
 
-    /** 本家 EntityVehicleBase の ResourceState。 */
+    /** EntityVehicleBase ResourceState */
     private final jp.ngt.rtm.modelpack.state.ResourceState resourceState =
             new jp.ngt.rtm.modelpack.state.ResourceState(this::getVehicleId, this::modelSetForScript,
                     new TrainScriptDataMap(this));
@@ -194,9 +194,9 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     private final int[] bogiePrevSampleIndex = new int[]{-1, -1};
     private final float[] bogieYawMemory = new float[2];
     private final float[] bogiePitchMemory = new float[2];
-    // クライアント描画で台車をレール追従させる際の RailMap キャッシュ(全探索を避ける)。
+    // clientrendering bogie rail RailMap cache( avoid)
     private final RailMap[] clientBogieRailMap = new RailMap[2];
-    // 台車レール追従の水平オフセット(本体ローカル)を平滑化して保持。
+    // bogierail horizontal set( ) keep
     private UUID activeDriverUuid;
     private int activeDriverTicks;
     private final jp.ngt.rtm.entity.ClientMotionBuffer motionBuffer = new jp.ngt.rtm.entity.ClientMotionBuffer();
@@ -206,17 +206,17 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     private double clientLerpZ;
     private double clientLerpYRot;
     private double clientLerpXRot;
-    // クライアント: 同期された端台車オフセット(エンティティ相対)の前tick/現tick値。
+    // client: sync bogie set(entity ) fronttick/ tickvalue
     private Vec3 clientRearBogieOffPrev = Vec3.ZERO;
     private Vec3 clientRearBogieOffCurr = Vec3.ZERO;
     private Vec3 clientFrontBogieOffPrev = Vec3.ZERO;
     private Vec3 clientFrontBogieOffCurr = Vec3.ZERO;
     private boolean clientBogieOffInit;
-    // クライアント: 端台車(0=後/1=前)のレール接線ヨーの前tick/現tick値。
+    // client: bogie(0=rear/1=front) rail fronttick/ tickvalue
     private final float[] clientBogieYawPrev = {Float.NaN, Float.NaN};
     private final float[] clientBogieYawCurr = {Float.NaN, Float.NaN};
     private final int[] clientBogieYawRejectCount = {0, 0};
-    // 位置(同期オフセット)のレール継ぎ目グリッチ除去用。0=後/1=前。
+    // position(sync set) rail for 0=rear/1=front
     private final int[] clientBogieOffRejectCount = {0, 0};
     private int interactionHitboxRefreshCooldown;
     private float rotationRoll;
@@ -224,20 +224,20 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
 
     public float doorMoveL;
     public float doorMoveR;
-    /** 本家 EntityTrainBase.MAX_AIR_COUNT / MIN_AIR_COUNT。 */
+    /** EntityTrainBase.MAX_AIR_COUNT / MIN_AIR_COUNT */
     public static final short MAX_AIR_COUNT = 2880;
     public static final short MIN_AIR_COUNT = 2480;
     public int brakeAirCount = MAX_AIR_COUNT;
     public boolean complessorActive;
-    /** TrainState.State_Signal (-1..127)。 */
+    /** TrainState.State_Signal (-1..127) */
     private int signalState = 0;
-    /** TrainState.State_DoorCut (0/1)。 */
+    /** TrainState.State_DoorCut (0/1) */
     private int doorCutState = 0;
-    /** TrainState.State_ChunkLoader (0..8)。 */
+    /** TrainState.State_ChunkLoader (0..8) */
     private int chunkLoaderState = 0;
-    /** TrainState.State_Type (種別幕 index)。 */
+    /** TrainState.State_Type ( index) */
     private int typeIndex = 0;
-    // クライアント側ドア開閉音 (sound_DoorOpen/sound_DoorClose) の状態…
+    // client (sound_DoorOpen/sound_DoorClose) state…
     private boolean prevDoorLeftForSound;
     private boolean prevDoorRightForSound;
     private boolean doorSoundStateInitialized;
@@ -251,7 +251,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     public TrainEntity(EntityType<?> type, Level level) {
         super(type, level);
         this.setNoGravity(true);
-        // noCulling は false。 広い AABB でフラスタム判定するので、画面外の車両は描画…
+        // noCulling false AABB check outer vehicle rendering…
         this.noCulling = false;
     }
 
@@ -261,13 +261,13 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         e.setVehicleId(vehicleId);
         e.setTrainDistance(trainDistance);
         e.setLightMode(0);
-        // スポーン位置をレール基準で少し上げる（埋まり防止）
+        // position rail up
         e.moveTo(x, y + RAIL_HEIGHT_OFFSET, z, yRot, 0f);
-        // 前tick位置(xo/yo/zo)を現在位置に揃える。
+        // fronttickposition(xo/yo/zo) currentposition
         e.setOldPosAndRot();
         e.refreshDimensions();
 
-        // スクリプトはMqoModelLoaderでロードされるため、ここではロードしない
+        // script MqoModelLoader
         return e;
     }
 
@@ -303,7 +303,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         setDeltaMovement(Vec3.ZERO);
         setSpeed(0.0F);
         setNotch(0);
-        // レール整列後の本体位置を前tick位置にも反映し、初回フレームの補間ズレ (台車が一瞬ズレて見える…
+        // rail rear position fronttickposition reflect frame (bogie …
         setOldPosAndRot();
     }
 
@@ -321,7 +321,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         builder.define(PANTOGRAPH_UP, true);
         builder.define(REVERSE, false);
         builder.define(REVERSER, 1);
-        // -1 = まだ誰も座っていない (進行方向に従う)
+        // -1 = not yet (proceeddirection )
         builder.define(SEAT_DIRECTION, -1);
         builder.define(DESTINATION_INDEX, 0);
         builder.define(SOUND_INDEX, 0);
@@ -346,7 +346,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     public String getVehicleId() { return entityData.get(VEHICLE_ID); }
     public void setVehicleId(String id) { entityData.set(VEHICLE_ID, id != null ? id : ""); }
 
-    // ---- IModelSelector (車経路。
+    // ---- IModelSelector (
 
     @Override
     public String getModelName() {
@@ -364,7 +364,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     }
     public float getSpeed() { return entityData.get(SPEED); }
     public void setSpeed(float speed) { entityData.set(SPEED, speed); }
-    /** 動輪/ロッドの累積回転角(度, 0-360)。毎tickの移動距離で加算。 */
+    /** / rotation ( , 0-360) every tick movementdistance */
     private float wheelRotationDegrees = 0.0F;
     public float getWheelRotationDegrees() { return wheelRotationDegrees; }
     public float getTrainDistance() { return entityData.get(TRAIN_DISTANCE); }
@@ -377,14 +377,14 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             return false;
         }
         entityData.set(NOTCH, clamped);
-        // 本家 EntityTrainBase.setNotch: ブレーキ -> 力行に移る瞬間、編成全車…
+        // Legacy behavior.
         if (!this.level().isClientSide() && previous < 0 && clamped - previous > 0) {
             this.playBrakeReleaseSound(clamped >= 0);
         }
         return true;
     }
 
-    /** 本家 playBrakeReleaseSound: sound_BrakeRelease / so… */
+    /** playBrakeReleaseSound: sound_BrakeRelease / so */
     protected void playBrakeReleaseSound(boolean strong) {
         jp.ngt.rtm.modelpack.cfg.TrainConfig cfg = this.trainConfig();
         String sound = cfg == null ? null : (strong ? cfg.sound_BrakeRelease : cfg.sound_BrakeRelease2);
@@ -400,7 +400,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
                 && base.getConfig() instanceof jp.ngt.rtm.modelpack.cfg.TrainConfig cfg ? cfg : null;
     }
 
-    /** 本家 addNotch: マスコン操作音 (sound_Notch、無ければ rtm:train.… */
+    /** addNotch: (sound_Notch rtm:train. */
     public void playNotchSound() {
         jp.ngt.rtm.modelpack.cfg.TrainConfig cfg = this.trainConfig();
         String sound = cfg == null || cfg.sound_Notch == null || cfg.sound_Notch.isBlank()
@@ -409,7 +409,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
                 this, sound, 1.0F, 1.0F);
     }
 
-    /** 本家 sound_Reversal: レバーサ操作音。 */
+    /** sound_Reversal: */
     public void playReversalSound() {
         jp.ngt.rtm.modelpack.cfg.TrainConfig cfg = this.trainConfig();
         String sound = cfg == null || cfg.sound_Reversal == null || cfg.sound_Reversal.isBlank()
@@ -495,15 +495,15 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         entityData.set(REVERSE, clamped < 0);
     }
     /**
-     * 本家 getTrainDirection の移植。
-     * 編成の進行方向: 0=前, 1=後。
-     * 本家と同じく「運転士が運転台に乗った向き (cabDir)」が編成全体の向きになる。
-     * 単行/編成とも、力行方向 (reverser) ではなく乗った向きで決まる。
+     * original getTrainDirection
+     * formation proceeddirection: 0=front, 1=rear
+     * original same driving driving (cabDir) formation
+     * /formation direction (reverser)
      */
     private int resolveTrainDirection() {
         List<TrainEntity> formation = getFormationTrainsForDisplay();
         TrainEntity driverCar = null;
-        // 実際に運転している (運転席に乗員が居る) 車両を探す
+        // driving (driving ) vehicle
         for (TrainEntity car : formation) {
             for (Entity passenger : car.getPassengers()) {
                 if (passenger instanceof net.minecraft.world.entity.player.Player
@@ -516,15 +516,15 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
                 break;
             }
         }
-        // 誰も運転していない: 現在の reverser で前後のみ決定 (従来動作)
+        // driving : current reverser frontrear only ( )
         if (driverCar == null) {
             return getReverser() >= 0 ? 0 : 1;
         }
-        // 本家: cabDir (乗った向き) がそのまま trainDir。 reverser -1 (後進運転) は向きを反す
+        // Legacy behavior.
         boolean facingFront = driverCar.getDriverCabDirection() >= 0;
         boolean reversing = driverCar.getReverser() < 0;
         boolean forward = facingFront != reversing; // XOR: 後向きに乗って前進=編成は後向き
-        // 編成内での運転車の位置は本家 Formation.direction ^ entry.dir 相当
+        // formationinner driving position original Formation.direction ^ entry.dir
         if (formation.size() > 1) {
             int index = formation.indexOf(driverCar);
             boolean driverAtFront = index == (getReverser() >= 0 ? 0 : formation.size() - 1);
@@ -534,7 +534,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return forward ? 0 : 1;
     }
 
-    /** 運転台に乗った向き (本家 DW_CabDir)。0=前向き, 1=後向き (-1 は未着席)。 */
+    /** driving ( DW_CabDir) 0=front , 1=rear (-1 ) */
     public int getDriverCabDirection() {
         for (Entity passenger : getPassengers()) {
             if (passenger instanceof net.minecraft.world.entity.player.Player
@@ -546,17 +546,17 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return -1;
     }
 
-    /** 転換クロスシートの向き。乗り込んだ向きで自動転換。未乗車は進行方向に従う。 */
+    /** proceeddirection */
     public float getSeatDirection() {
         int dir = entityData.get(SEAT_DIRECTION);
         if (dir < 0) {
-            // 未設定: 進行方向に合わせる (従来の挙動)
+            // set: proceeddirection ( )
             return getReverser() >= 0 ? 0.0F : 1.0F;
         }
         return dir;
     }
 
-    /** 乗り込んだ向きで編成全体の座席を転換する。 */
+    /** formation */
     public void updateSeatDirectionFor(Player player) {
         if (player == null || level().isClientSide) {
             return;
@@ -667,7 +667,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     private void ensureServerScriptLoaded() {
         if (attemptedServerScriptLoad) return;
         attemptedServerScriptLoad = true;
-        // 本家と同じく、サーバースクリプトは ModelSet が構築時に読み込んだ serverSE をそ…
+        // Legacy behavior.
         Object set = this.getModelSet();
         if (set instanceof jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> base) {
             this.serverScriptEngine = base.serverSE;
@@ -703,7 +703,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return new AABB(x - half, y - half, z - half, x + half, y + half, z + half);
     }
 
-    /** 雨の遮蔽判定用の車体全体 AABB。getBoundingBox() は 0.1 ブロックの 当た… */
+    /** for detection AABB getBoundingBox() 0.1 block … */
     public double getRainHalfLength() {
         return getTrainHalfLength();
     }
@@ -795,21 +795,21 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         field_70177_z = getYRot();
         field_70170_p.field_72995_K = level().isClientSide();
         prevRotationRoll = rotationRoll;
-        // ★車体傾斜は全て削除。 ロールは常に 0 (車体は常に水平)。
+        // ★ alldelete 0 ( horizontal)
         rotationRoll = 0.0F;
 
-        // 動輪/ロッド回転角は毎tickの移動距離で累積する
+        // / rotation every tick movementdistance
         {
             float distThisTick = Math.abs(getSpeed());
             final float wheelCircumference = (float) (2.0 * Math.PI * 0.43);
             wheelRotationDegrees = (wheelRotationDegrees + (distThisTick / wheelCircumference) * 360.0F) % 360.0F;
         }
 
-        // スクリプトのtick関数を呼び出す
+        // script tickfunction
         updateTrainAnimationState();
         if (level().isClientSide()) {
             this.updateAirCompressor();
-            // 本家 SoundUpdaterVehicle.update: スクリプトがあれば onUpdate…
+            // Legacy behavior.
             this.getSoundUpdater().update();
         }
 
@@ -817,7 +817,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             if (this.motionBuffer.sample()) {
                 setPos(this.motionBuffer.outX, this.motionBuffer.outY, this.motionBuffer.outZ);
                 setRot(this.motionBuffer.outYaw, this.motionBuffer.outPitch);
-                // ★ロールは遅延させない (横揺れ削除)。 台車のカント値 (BODY_ROLL) を直接使う。
+                // ★ delay ( delete) bogie value (BODY_ROLL) directly
                 this.rotationRoll = entityData.get(BODY_ROLL);
                 clientLerpSteps = 0;
             } else if (clientLerpSteps > 0) {
@@ -831,7 +831,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             return;
         }
 
-        // 本家 EntityVehicleBase.onVehicleUpdate と同じ: execute…
+        // Legacy behavior.
         ensureServerScriptLoaded();
         this.scriptExecuter.execScript(this);
 
@@ -872,14 +872,14 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
                 setDeltaMovement(Vec3.ZERO);
                 this.hurtMarked = true;
                 this.hasImpulse = true;
-                // 後続車もここで早期returnするため、台車位置の同期を必ず行う。
+                // rear return bogieposition sync
                 syncBogieRenderOffsets();
                 return;
             }
 
             float speed = getSpeed();
             int notch = getNotch();
-            // ATSA(別mod)は NeoForge の EntityTickEvent 経由で notch…
+            // ATSA( mod) NeoForge EntityTickEvent notch…
 
             FormationDriver formationDriver = getFormationDriver();
             Entity controller = formationDriver != null ? formationDriver.controller() : null;
@@ -902,7 +902,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
 
             setSpeed(speed);
 
-            // 先に支え(レール)の有無を判定する。レールが壊れて支えが無い時に travelAlongRail…
+            // (rail) check rail travelAlongRail…
             boolean unsupported = isUnsupportedInAir();
             boolean onRail = !unsupported && travelAlongRail(speed, controller, cabTrain);
             if (!onRail || unsupported) {
@@ -933,7 +933,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             }
             tryCompletePendingCoupling();
 
-            // 端台車のワールド位置をクライアントへ同期(カーブで台車をレール上に正確に描くため)。
+            // bogie worldposition client sync( bogie railup )
             syncBogieRenderOffsets();
 
             hasImpulse = Math.abs(speed) > 0.001F;
@@ -947,11 +947,11 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         clientLerpZ = z;
         clientLerpYRot = yRot;
         clientLerpXRot = xRot;
-        // AppleExtended の遅延バッファ方式。到着順に貯めて、設定した遅延で等速再生する。
+        // AppleExtended delaybuffer set delay play
         jp.ngt.rtm.entity.ClientMotionBuffer.setDelayMillis(
                 com.portofino.realtrainmodunofficial.client.VehicleVisualSettings.smoothFollowDelayMs);
         this.motionBuffer.push(x, y, z, yRot, xRot, this.rotationRoll);
-        // ★本家 EntityVehicleBase.setPositionAndRotation2 は p…
+        // ★original EntityVehicleBase.setPositionAndRotation2 p…
         clientLerpSteps = Math.max(1, steps);
         setDeltaMovement(Vec3.ZERO);
     }
@@ -1008,14 +1008,14 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             if (absSpeed >= maxSpeed) {
                 return speed;
             }
-            // 現実の力行加速度 (ノッチごとの実車値、km/h/s → blocks/tick² 换算)。
+            // speed ( value km/h/s → blocks/tick² )
             float accel = getConfiguredAcceleration(def, notch);
             float next = speed + Math.signum(speed) * Math.max(0.0F, accel);
             return Math.abs(next) > maxSpeed ? Math.copySign(maxSpeed, next) : next;
         }
 
         if (notch < 0) {
-            // 現実のブレーキ減速度 (km/h/s): B1=1.8 ... B7=4.5、EB=5.2。
+            // speed (km/h/s): B1=1.8 ... B7=4.5 EB=5.2
             int b = -notch; // 1..8
             float decel = (b >= MAX_BRAKE_NOTCH)
                     ? 5.2F * KMH_PER_S_TO_BLOCK_PER_TICK2
@@ -1034,7 +1034,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
                 return configured;
             }
         }
-        // 本家RTM(EnumNotch): 力行ノッチごとに最高速を制限する(P_n = 0.36*n)。
+        // Legacy behavior.
         if (notch > 0) {
             return RTM_POWER_SPEED_PER_NOTCH * Math.min(notch, MAX_POWER_NOTCH);
         }
@@ -1042,9 +1042,9 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     }
 
     /**
-     * 現実の加減速: ノッチごとの実車加速度 (km/h/s) をブロック/tick へ換算して使う。
-     * 実車の力行加速度は速度によらずほぼ一定 (P5 で 2.5 km/h/s 程度)。
-     * 1 block = 1 m, 1 tick = 1/20 s → km/h/s = 1000/3600/20 blocks/tick² = 1/72。
+     * : speed (km/h/s) block/tick
+     * speed speed (P5 2.5 km/h/s )
+     * 1 block = 1 m, 1 tick = 1/20 s → km/h/s = 1000/3600/20 blocks/tick² = 1/72
      */
     private static final float KMH_PER_S_TO_BLOCK_PER_TICK2 = 1.0F / 72.0F;
 
@@ -1062,7 +1062,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
                 return def.getAcceleration() * KMH_PER_S_TO_BLOCK_PER_TICK2;
             }
         }
-        // E257系相当: P5 = 2.5 km/h/s
+        // E257 : P5 = 2.5 km/h/s
         return 2.5F * KMH_PER_S_TO_BLOCK_PER_TICK2;
     }
 
@@ -1094,12 +1094,12 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         if (level().isClientSide()) {
             updateDoorSound();
         }
-        // 本家RTM準拠: pantograph movement(=pantograph_F/40) は「…
+        // Legacy behavior.
         pantograph_F = approach(pantograph_F, isPantographUp() ? 0.0F : 40.0F, 1.0F);
         pantograph_B = approach(pantograph_B, isPantographUp() ? 0.0F : 40.0F, 1.0F);
-        // 本家 EntityTrainBase.updateAnimation と同じ:
-        //   trainDirection == 0 (前) なら seatRotation を -45 へ、1 (後) なら +45 へ毎tick 1 ずつ動かす。
-        // trainDirection は本家と同じく「乗務員の乗った向き (cabDir)」から決まる編成の向き。
+        // Legacy behavior.
+        // trainDirection == 0 (front) seatRotation -45 1 (rear) +45 every tick 1
+        // trainDirection original same (cabDir) from formation
         int trainDirection = resolveTrainDirection();
         if (trainDirection == 0 && seatRotation > -45.0F) {
             seatRotation -= 1.0F;
@@ -1109,7 +1109,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         seatRotation = Mth.clamp(seatRotation, -45.0F, 45.0F);
     }
 
-    /** 本家 EntityTrainBase.updateAnimation のブレーキ空気圧/コンプレッ… */
+    /** EntityTrainBase.updateAnimation / */
     private void updateAirCompressor() {
         if (this.complessorActive) {
             ++this.brakeAirCount;
@@ -1124,13 +1124,13 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         } else if (this.brakeAirCount < MIN_AIR_COUNT) {
             this.complessorActive = true;
         }
-        // ブレーキ使用で空気が減る (本家 updateSpeed の --brakeAirCount)
+        // use (original updateSpeed --brakeAirCount)
         if (this.getNotch() < 0 && this.brakeAirCount > 0) {
             --this.brakeAirCount;
         }
     }
 
-    /** ドア開閉変化を検出してsound_DoorOpen/Closeを鳴らす。初回tickは記録のみ。 */
+    /** sound_DoorOpen/Close tick only */
     private void updateDoorSound() {
         boolean left = isDoorLeftOpen();
         boolean right = isDoorRightOpen();
@@ -1143,7 +1143,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         if (left == prevDoorLeftForSound && right == prevDoorRightForSound) {
             return;
         }
-        // 開いた側があれば開音、閉じた側があれば閉音 (左右同時操作は各 1 回に集約)。
+        // (leftright 1 )
         boolean opened = (left && !prevDoorLeftForSound) || (right && !prevDoorRightForSound);
         boolean closed = (!left && prevDoorLeftForSound) || (!right && prevDoorRightForSound);
         prevDoorLeftForSound = left;
@@ -1161,7 +1161,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     }
 
     private void playDoorSound(boolean open, String soundId) {
-        // ModelSetVehicleBase の正規化済み ResourceLocation を優先する。
+        // ModelSetVehicleBase ResourceLocation
         if (this.getModelSet() instanceof jp.ngt.rtm.modelpack.modelset.ModelSetVehicleBase<?> set) {
             net.minecraft.resources.ResourceLocation resource = open ? set.sound_doorOpen : set.sound_doorClose;
             if (resource != null) {
@@ -1223,7 +1223,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             double yawRad = Math.toRadians(-getYRot());
             forward = new Vec3(-Math.sin(yawRad), 0.0D, Math.cos(yawRad));
         }
-        // 連結間隔は当たり判定用の膨張長ではなく実車体端(連結面)で配置する(短車両の間隔過大対策)。
+        // couplinginterval for detection (coupling ) ( vehicle interval )
         double thisHalf = getCouplingHalfLength();
         double followerHalf = follower.getCouplingHalfLength();
         int followerDirection = -currentSide * otherSide;
@@ -1295,7 +1295,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         int bodyDirection = activeRailBodyDirection == 0 ? 1 : activeRailBodyDirection;
         double gap = getCoupledGap(this, follower);
 
-        // アンカー基準の走査で継ぎ目を正しく越える。offsetの符号で方向を反転
+        // offset direction
         RailAnchor leaderCenter = new RailAnchor(
             activeRailMap, activeRailSplit,
             Mth.clamp(activeRailPosition, 0.0D, activeRailSplit),
@@ -1344,7 +1344,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return true;
     }
 
-    /** 連結間隔に使う「中心→車体端」距離。 */
+    /** couplinginterval → distance */
     private double getCouplingHalfLength() {
         return Math.max(1.0D, getTrainDistance());
     }
@@ -1352,7 +1352,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     private static double getCoupledGap(TrainEntity front, TrainEntity rear) {
         double frontHalf = front == null ? 4.5D : front.getCouplingHalfLength();
         double rearHalf = rear == null ? frontHalf : rear.getCouplingHalfLength();
-        // 車体端どうし + 余裕。固定の最小値(旧:4.0)で底上げしないので短い車両は詰まる。
+        // + min value( :4.0) up vehicle
         return Math.max(2.0D, frontHalf + rearHalf + COUPLED_CLEARANCE);
     }
 
@@ -1500,10 +1500,10 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     private record RailConnection(RailMap map, int split, double index, int travelDirection, double score) {}
     private record RailSample(double x, double y, double z) {}
 
-    /** 列車真下に支えのレールがあるか。無ければ落下対象。 */
+    /** train down rail down */
     private boolean isUnsupportedInAir() {
         if (level() == null) return false;
-        // 支え判定はレール系ブロックのみ。車体中心に加え前後台車位置も見る
+        // check rail block only frontrearbogieposition
         if (hasRailSupportNear(blockPosition())) {
             return false;
         }
@@ -1575,7 +1575,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         }
 
         if (distance > 0.0D) {
-            // ワープ検出用に、前進前のアンカー・方向・本体位置を保存しておく。
+            // for forwardfront direction position save
             RailAnchor preFrontAnchor = frontRailAnchor;
             RailAnchor preRearAnchor = rearRailAnchor;
             int preBodyDirection = activeRailBodyDirection;
@@ -1594,17 +1594,17 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
                     front = sampleBogieRail(frontRailAnchor.map(), frontRailAnchor.split(), frontRailAnchor.index());
                     rear = sampleBogieRail(rearRailAnchor.map(), rearRailAnchor.split(), rearRailAnchor.index());
                 }
-                // ワープ・ガード: 物理的にあり得ない1tickジャンプは棄却して直前状態を維持
+                // : 1tick frontstate maintain
                 RailSample candidateCenter = resolveBodyCenterSample(front, rear);
                 double jumpDx = candidateCenter.x() - preX;
                 double jumpDz = candidateCenter.z() - preZ;
                 double jumpSq = jumpDx * jumpDx + jumpDz * jumpDz;
                 double allowed = distance + RAIL_TELEPORT_TOLERANCE;
                 if (jumpSq > allowed * allowed && (preX != 0.0D || preZ != 0.0D)) {
-                    // 復帰試行: スパン逆算が膨らみレール等で遠点を拾った場合でも永久停止しないよう、 前台車は素直に前…
+                    // : rail stop frontbogie front…
                     boolean recovered = false;
                     {
-                        // 前台車は advanceBogiePairAlongPath が選んだ進行先(分岐切替時は分岐先)…
+                        // frontbogie advanceBogiePairAlongPath proceed ( )…
                         double[] bz = getBogieRailOffsets();
                         double span = Math.abs(bz[1] - bz[0]);
                         RailAnchor recRear = refineAnchorByStraightDistance(preRearAnchor, front, span);
@@ -1623,7 +1623,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
                         }
                     }
                     if (!recovered) {
-                    // ワープを棄却: 元のアンカー/方向に戻し、本体は動かさない(速度は維持)。
+                    // : /direction (speed maintain)
                     frontRailAnchor = preFrontAnchor;
                     rearRailAnchor = preRearAnchor;
                     activeRailBodyDirection = preBodyDirection;
@@ -1685,8 +1685,8 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return true;
     }
 
-    /** refSampleから弦距離targetDistに最も近いレール点を探す。 */
-    /** 後続台車は前回位置近傍を優先して弦距離で決め、無理ならアーク逆算で補正。 */
+    /** refSample from distancetargetDist rail */
+    /** rear bogie previousposition distance */
     private RailAnchor deriveTrailingAnchor(RailAnchor prevTrailing, RailSample leadingSample, double span, RailAnchor leading) {
         RailAnchor cont = refineAnchorByStraightDistance(prevTrailing, leadingSample, span);
         if (chordWithinTolerance(cont, leadingSample, span)) {
@@ -1702,7 +1702,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return cont;
     }
 
-    /** baseAnchor の位置が leadingSample から span 弦距離(±1m)になっ… */
+    /** baseAnchor position leadingSample from span distance(±1m) … */
     private boolean chordWithinTolerance(RailAnchor a, RailSample leadingSample, double span) {
         if (!isRailAnchorUsable(a) || leadingSample == null) {
             return false;
@@ -1723,7 +1723,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         }
         RailMap map = baseAnchor.map();
         int split = baseAnchor.split();
-        // 探索窓は弦-弧差(数十cm〜数m)を吸収できる小さめに固定する。
+        // - (count cm countm)
         int searchInc = Math.max(8, (int) (3.0D * (double) BOGIE_SPLITS_PER_METER));
         int center = Mth.clamp((int) Math.round(baseAnchor.index()), 0, split);
         int min = Math.max(0, center - searchInc);
@@ -1758,7 +1758,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             return false;
         }
         int bodyDirection = activeRailBodyDirection == 0 ? 1 : activeRailBodyDirection;
-        // アンカーごとの進行方向を使う(継ぎ目跨ぎでレール向きが逆でも正しく処理)
+        // proceeddirection ( rail processing)
         int frontPathDirection = frontRailAnchor.travelDirection() != 0
             ? frontRailAnchor.travelDirection()
             : bodyDirection;
@@ -1771,7 +1771,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
                 return false;
             }
             RailSample movedFrontSample = sampleBogieRail(movedFront.map(), movedFront.split(), movedFront.index());
-            // 本家RTM式: 後台車は「前回位置の近傍」で前台車から台車間隔の弦距離になる点を探す(連続性優先・…
+            // Legacy behavior.
             RailAnchor bestRear = deriveTrailingAnchor(rearRailAnchor, movedFrontSample, Math.abs(span), movedFront);
             if (!isRailAnchorUsable(bestRear)) {
                 return false;
@@ -1788,7 +1788,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             return false;
         }
         RailSample movedRearSample = sampleBogieRail(movedRear.map(), movedRear.split(), movedRear.index());
-        // 本家RTM式: 前台車は「前回位置の近傍」で後台車から台車間隔の弦距離になる点を探す(連続性優先)。
+        // Legacy behavior.
         RailAnchor bestFront = deriveTrailingAnchor(frontRailAnchor, movedRearSample, Math.abs(span), movedRear);
         if (!isRailAnchorUsable(bestFront)) {
             return false;
@@ -1834,7 +1834,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             RailSample requestedCenter = sampleRail(map, split, centerIndex);
             return findBestAnchorPairForCenter(map, split, centerIndex, requestedCenter, dir);
         }
-        // 後台車を前台車からの直線距離=台車間隔に補正(本家RTM準拠・弦-弧ズレ解消)。
+        // rearbogie frontbogie from distance=bogieinterval (original RTM - )
         RailSample frontSample = sampleBogieRail(frontAnchor.map(), frontAnchor.split(), frontAnchor.index());
         rearAnchor = refineAnchorByStraightDistance(rearAnchor, frontSample, Math.abs(bogieZ[1] - bogieZ[0]));
         RailSample rearSample = sampleBogieRail(rearAnchor.map(), rearAnchor.split(), rearAnchor.index());
@@ -1905,17 +1905,17 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         float yaw = horizontal > 1.0E-4D
             ? (float) Math.toDegrees(Math.atan2(dx, dz))
             : fallbackYaw;
-        // ★本家 EntityVehicleBase.updatePosAndRotationClient…
+        // ★original EntityVehicleBase.updatePosAndRotationClient…
         float pitch = horizontal > 1.0E-4D
             ? (float) Math.toDegrees(Math.atan2(dy, horizontal))
             : fallbackPitch;
-        // ★異常な傾斜を防ぐ (サンプルが飛んだ時のガード)。 勾配は 45° まで。
+        // ★ prevent ( ) 45° to
         pitch = Mth.clamp(pitch, -45.0F, 45.0F);
         yaw = keepNearestYaw(yaw, getYRot());
         RailSample centerSample = resolveBodyCenterSample(front, rear);
         Vec3 center = new Vec3(centerSample.x, centerSample.y + TRAIN_BODY_HEIGHT_OFFSET, centerSample.z);
         if (move) {
-            // 本家は更新を受けて vehiclePosRotationInc tick かけて補間する。
+            // Legacy behavior.
             this.lerpTo(center.x, center.y, center.z, yaw, pitch, 3);
         } else {
             setPos(center.x, center.y, center.z);
@@ -2022,7 +2022,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
                 continue;
             }
             RailSample front = sampleBogieRail(frontAnchor.map(), frontAnchor.split(), frontAnchor.index());
-            // 後台車を前台車からの直線距離=台車間隔に補正(本家RTM準拠・弦-弧ズレ解消)。
+            // rearbogie frontbogie from distance=bogieinterval (original RTM - )
             rearAnchor = refineAnchorByStraightDistance(rearAnchor, front, Math.abs(bogieZ[1] - bogieZ[0]));
             RailSample rear = sampleBogieRail(rearAnchor.map(), rearAnchor.split(), rearAnchor.index());
             double centerX = (front.x + rear.x) * 0.5D;
@@ -2328,7 +2328,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
 
         BlockPos center = BlockPos.containing(boundary.x, boundary.y, boundary.z);
         int radius = 24;
-        // 1st passはアクティブ分岐のみ、無ければ全分岐へフォールバック
+        // 1st pass only
         RailConnection best = null;
         for (int pass = 0; pass < 2 && best == null; pass++) {
             railLookupIncludeAllSegments = pass == 1;
@@ -2377,7 +2377,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             candidateYaw = Mth.wrapDegrees(candidateYaw + 180.0F);
         }
         float yawDiff = Math.abs(Mth.wrapDegrees(outgoingYaw - candidateYaw));
-        // 端点共有でも逆走(yaw差>90°)の接続は拒否する
+        // (yaw >90°) connection
         boolean reversal = yawDiff > 90.0F;
         if ((!sameEndpoint && yawDiff > RAIL_CONNECTION_MAX_YAW_DIFF) || reversal) {
             return null;
@@ -2396,16 +2396,15 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return current;
     }
 
-    /** true の間はスイッチの全分岐をレール探索候補にする(アクティブ分岐で見つからない時のフォールバ… */
+    /** true rail ( from … */
     private boolean railLookupIncludeAllSegments = false;
 
-    /** スイッチの候補 RailMap。本家コアは全マップを返す (getActiveRailMaps は… */
     private RailMap[] switchCandidateMaps(jp.ngt.rtm.rail.TileEntityLargeRailCore core, RailMap currentMap) {
         return core == null ? new RailMap[0] : core.getAllRailMaps();
     }
 
     private RailMap[] getConnectionCandidateMapsAt(BlockPos pos, RailMap currentMap) {
-        // 本家 rail (jp.ngt): ベース/コアどちらでもコア経由で全 RailMap を返す
+        // Legacy behavior.
         BlockEntity blockEntity = level().getBlockEntity(pos);
         if (blockEntity instanceof jp.ngt.rtm.rail.TileEntityLargeRailBase railBase) {
             jp.ngt.rtm.rail.TileEntityLargeRailCore core = railBase.getRailCore();
@@ -2660,7 +2659,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         if (isRailAnchorUsable(anchor)) {
             return relativeBogieYaw(getAnchorRailYaw(anchor, baseYaw), baseYaw);
         }
-        // クライアント: tick記録した端台車ヨーを partialTicks で補間(滑らか＋遅延なし=…
+        // client: tick bogie partialTicks ( delay =…
         if (level().isClientSide()) {
             int side = resolveExtremeSideForBogieIndex(bogieIndex);
             if (side >= 0 && side < 2 && !Float.isNaN(clientBogieYawCurr[side])) {
@@ -2669,7 +2668,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
                 return relativeBogieYaw(interp, baseYaw);
             }
         }
-        // フォールバック: 台車位置のレール接線を直接計算(ラグ無し)。スクリプト車両と同じ経路。
+        // : bogieposition rail directlycalculate( ) scriptvehicle same
         float railYaw = computeClientBogieRailYaw(bogieIndex);
         if (!Float.isNaN(railYaw)) {
             return relativeBogieYaw(railYaw, baseYaw);
@@ -2719,21 +2718,21 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         if (def == null) {
             return bogie.position();
         }
-        // クライアントはサーバー同期の台車ワールド位置を partialTicks 補間で使う(本家RTMの…
+        // client serversync bogieworldposition partialTicks (original RTM …
         boolean clientSynced = level().isClientSide() && entityData.get(BOGIE_SYNC_VALID);
         Vec3 railWorldY = clientSynced ? clientSyncedBogieWorld(bogieIndex, partialTicks) : getBogieWorldPosition(bogieIndex);
         if (railWorldY == null) {
             railWorldY = getBogieWorldPosition(bogieIndex);
         }
-        // 台車高さは車体と同一基準+bogiePos.y。X/Zはレール位置へ追従
+        // bogieheight +bogiePos.y X/Z railposition
         RailAnchor anchor = getAnchorForRenderedBogie(bogieIndex);
         if (clientSynced || isRailAnchorUsable(anchor)) {
             double bodyRefY = railWorldY.y + (RAIL_HEIGHT_OFFSET - BOGIE_HITBOX_HEIGHT_OFFSET) + bogie.position().y + BOGIE_RENDER_LIFT;
-            // 本体ポーズ(yaw/pitch/bank/modelOffset/scale)を厳密に逆変換して、…
+            // (yaw/pitch/bank/modelOffset/scale) convert …
             Vec3 railLocal = worldToBogieLocalForRender(new Vec3(railWorldY.x, bodyRefY, railWorldY.z), partialTicks);
             return new Vec3(railLocal.x, railLocal.y, railLocal.z);
         }
-        // レール非追従時(浮いている等)は本家 updatePosAndRotationClient と同様…
+        // rail ( ) original updatePosAndRotationClient …
         return bogie.position();
     }
 
@@ -2794,11 +2793,11 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         int side = resolveExtremeSideForBogieIndex(bogieIndex);
         RailAnchor anchor = side == 0 ? rearRailAnchor : frontRailAnchor;
         if (isRailAnchorUsable(anchor)) {
-            // サーバー: レールアンカーの接線。
+            // server: rail
             float reference = bogieYawMemory[side] == 0.0F ? getYRot() : bogieYawMemory[side];
             return sampleAnchorTangentYaw(anchor, reference);
         }
-        // クライアント: アンカー/bogieYawMemory が無いので、台車位置のレール接線を直接求め…
+        // client: /bogieYawMemory bogieposition rail directly …
         float railYaw = computeClientBogieRailYaw(bogieIndex);
         if (!Float.isNaN(railYaw)) {
             return railYaw;
@@ -2806,18 +2805,18 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return bogieYawMemory[side] == 0.0F ? getYRot() : bogieYawMemory[side];
     }
 
-    /** 台車のレール接線ワールドヨーを求める。無ければNaN。 */
+    /** bogie rail world NaN */
     private float computeClientBogieRailYaw(int bogieIndex) {
-        // 注意: 同期された台車エンティティの向き(clientBogieEntityYaw)はラグがあり、…
+        // note: sync bogieentity (clientBogieEntityYaw) …
         int side = resolveExtremeSideForBogieIndex(bogieIndex);
         VehicleDefinition def = VehicleRegistry.getById(getVehicleId());
         if (def == null) {
             return Float.NaN;
         }
-        // 同期された実台車ワールド位置でレール接線を求める(剛体マウントだと弦上=レールずれ位置で 接線を取…
+        // sync bogieworldposition rail ( up=rail position …
         Vec3 mount = getBogieWorldPosition(bogieIndex);
         RailMap map = clientBogieRailMap[side];
-        // キャッシュ済みレールが取付位置から遠ければ(別レールへ移った)再探索。
+        // cache rail position from ( rail )
         if (map == null || farFromRail(map, mount)) {
             RailFollowContext ctx = findRailContextNearAny(mount, null);
             if (ctx == null || ctx.map() == null) {
@@ -2830,7 +2829,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         if (split <= 0) {
             return Float.NaN;
         }
-        // サーバー(sampleAnchorTangentYaw)と同じ規約: 最近点の前後を少しずらしてサ…
+        // server(sampleAnchorTangentYaw) same : frontrear …
         int nearest = Mth.clamp(map.getNearlestPoint(split, mount.x, mount.z), 0, split);
         double delta = Math.max(1.0D, split * 0.0060D);
         double beforeIndex = Mth.clamp(nearest - delta, 0.0D, split);
@@ -2842,17 +2841,17 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         float tangentYaw = (dx * dx + dz * dz < 1.0E-6D)
             ? sampleRailYaw(map, split, nearest)
             : (float) Math.toDegrees(Math.atan2(dx, dz));
-        // 本家RTM EntityBogie.fixBogieYaw と同じ: 車体向きと 90°以上離れて…
+        // Legacy behavior.
         return fixBogieYaw(getYRot(), tangentYaw);
     }
 
-    /** 本家RTM EntityBogie.fixBogieYaw 準拠: yaw2 を referenc… */
+    /** RTM EntityBogie.fixBogieYaw : yaw2 referenc */
     private static float fixBogieYaw(float reference, float yaw2) {
         float diff = Math.abs(Mth.wrapDegrees(reference - yaw2));
         return Mth.wrapDegrees(diff > 90.0F ? yaw2 + 180.0F : yaw2);
     }
 
-    /** map 上で worldPos の最近点が 4 ブロック超離れているか(=別レールへ移った)。 */
+    /** map up worldPos 4 block (= rail ) */
     private boolean farFromRail(RailMap map, Vec3 worldPos) {
         int split = getMovementSplitForMap(map);
         if (split <= 0) {
@@ -2866,9 +2865,9 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     }
 
     public Vec3 getBogieWorldPosition(int bogieIndex) {
-        // クライアントは movement を走らせずレールも持たないため、サーバーが同期した端台車の ワー…
+        // client movement rail server sync bogie …
         if (level().isClientSide() && entityData.get(BOGIE_SYNC_VALID)) {
-            // partialTicks 無しの呼び出し(ヨー計算等)は現tick値(pt=1)を使う。
+            // partialTicks call( calculate ) tickvalue(pt=1)
             Vec3 synced = clientSyncedBogieWorld(bogieIndex, 1.0F);
             if (synced != null) {
                 return synced;
@@ -2884,7 +2883,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return localToWorld(local);
     }
 
-    /** クライアント: 毎tick、同期された端台車オフセットを prev/curr へ取り込む(描画補間… */
+    /** client: every tick sync bogie set prev/curr (rendering … */
     private void updateClientBogieOffsetInterpolation() {
         Vec3 rear = new Vec3(entityData.get(REAR_BOGIE_DX), entityData.get(REAR_BOGIE_DY), entityData.get(REAR_BOGIE_DZ));
         Vec3 front = new Vec3(entityData.get(FRONT_BOGIE_DX), entityData.get(FRONT_BOGIE_DY), entityData.get(FRONT_BOGIE_DZ));
@@ -2898,7 +2897,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         clientFrontBogieOffPrev = clientFrontBogieOffCurr;
         clientRearBogieOffCurr = filterOffsetJump(0, clientRearBogieOffCurr, rear);
         clientFrontBogieOffCurr = filterOffsetJump(1, clientFrontBogieOffCurr, front);
-        // 端台車のレール接線ヨーを tick 単位で記録(描画時に partialTicks 補間=滑らか＋…
+        // bogie rail tick (rendering partialTicks = …
         VehicleDefinition def = VehicleRegistry.getById(getVehicleId());
         if (def != null && !def.getBogies().isEmpty()) {
             if (entityData.get(BOGIE_SYNC_VALID)) {
@@ -2912,7 +2911,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         }
     }
 
-    /** 継ぎ目での同期台車位置の大ジャンプ(>6ブロック/tick)だけ弾く。連続したら採用。 */
+    /** syncbogieposition (>6block/tick) for */
     private Vec3 filterOffsetJump(int side, Vec3 cur, Vec3 target) {
         if (cur == null || target == null) {
             return target;
@@ -2925,7 +2924,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return target;
     }
 
-    /** side(0=後/1=前)のレール接線ヨーを prev/curr へ記録(NaNは前回値維持、初回… */
+    /** side(0=rear/1=front) rail prev/curr (NaN previousvaluemaintain … */
     private void updateTickBogieYaw(int side, float target) {
         if (Float.isNaN(target)) {
             return;
@@ -2935,7 +2934,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             clientBogieYawRejectCount[side] = 0;
             return;
         }
-        // 明らかな誤値(約180°反転等)だけ弾く。しきい値100°。連続したら採用
+        // value( 180° ) value100° for
         if (Math.abs(Mth.wrapDegrees(target - clientBogieYawCurr[side])) > 100.0F
             && clientBogieYawRejectCount[side] < 2) {
             clientBogieYawRejectCount[side]++;
@@ -2946,7 +2945,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         clientBogieYawCurr[side] = target;
     }
 
-    /** 同期された端台車位置から指定台車のワールド位置を返す(partialTicks補間)。 */
+    /** sync bogieposition from bogie worldposition return(partialTicks ) */
     private Vec3 clientSyncedBogieWorld(int bogieIndex, float partialTicks) {
         VehicleDefinition def = VehicleRegistry.getById(getVehicleId());
         if (def == null || def.getBogies().isEmpty()) {
@@ -2967,7 +2966,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         if (bogieIndex == ext[1]) {
             return frontWorld;
         }
-        // 中間台車: z位置の比率で前後台車間を補間。
+        // bogie: zposition ratio frontrearbogie
         double rearZ = def.getBogies().get(Mth.clamp(ext[0], 0, def.getBogies().size() - 1)).position().z;
         double frontZ = def.getBogies().get(Mth.clamp(ext[1], 0, def.getBogies().size() - 1)).position().z;
         double z = def.getBogies().get(Mth.clamp(bogieIndex, 0, def.getBogies().size() - 1)).position().z;
@@ -2979,7 +2978,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             Mth.lerp(t, rearWorld.z, frontWorld.z));
     }
 
-    /** サーバー専用: 端台車のワールド位置をエンティティ相対オフセットでクライアントへ同期する。 */
+    /** serverdedicated: bogie worldposition entity set client sync */
     private void syncBogieRenderOffsets() {
         if (level().isClientSide()) {
             return;
@@ -3001,7 +3000,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         entityData.set(REAR_BOGIE_DX, (float) (rearWorld.x - getX()));
         entityData.set(REAR_BOGIE_DY, (float) (rearWorld.y - getY()));
         entityData.set(REAR_BOGIE_DZ, (float) (rearWorld.z - getZ()));
-        // 台車のレール接線ヨーもサーバーのアンカーから求めて同期(クライアントの探索計算より安定=誤方向なし…
+        // bogie rail server from sync(client calculate = direction …
         entityData.set(FRONT_BOGIE_YAW, getBogieWorldYaw(ext[1]));
         entityData.set(REAR_BOGIE_YAW, getBogieWorldYaw(ext[0]));
         entityData.set(BOGIE_SYNC_VALID, true);
@@ -3026,7 +3025,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         double py = modelOffset.y + local.y * scale;
         double pz = modelOffset.z + local.z * scale;
 
-        // スポーン直後の未初期化な前tick位置は補間せず現在値を使う
+        // rear initialization fronttickposition currentvalue
         double dxo = this.getX() - this.xo;
         double dyo = this.getY() - this.yo;
         double dzo = this.getZ() - this.zo;
@@ -3177,7 +3176,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             double[] p = activeRailMap.getRailPos(activeRailSplit, index);
             double py = activeRailMap.getRailHeight(activeRailSplit, index) + RAIL_HEIGHT_OFFSET;
             double distSq = distanceToSqr(p[1], py, p[0]);
-            // 交差部では別レールとの距離がかなり近くなるので、少し離れても 現在のレールを優先して掴み続ける。
+            // rail distance current rail
             if (distSq < 400.0D) {
                 return new RailFollowContext(activeRailMap, activeRailSplit, index, distSq);
             }
@@ -3218,7 +3217,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         int radius = 20;
         float referenceYaw = getYRot();
 
-        // 1st pass: アクティブ分岐のみ。見つからなければ 2nd pass で全分岐へフォールバッ…
+        // 1st pass: only from 2nd pass …
         for (int pass = 0; pass < 2 && best == null; pass++) {
             railLookupIncludeAllSegments = pass == 1;
             for (int dx = -radius; dx <= radius; dx++) {
@@ -3265,7 +3264,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         int radius = (int) RAIL_SEARCH_RADIUS;
         float referenceYaw = getYRot();
 
-        // 1st pass: アクティブ分岐のみ。見つからなければ 2nd pass で全分岐へフォールバッ…
+        // 1st pass: only from 2nd pass …
         for (int pass = 0; pass < 2 && best == null; pass++) {
             railLookupIncludeAllSegments = pass == 1;
             for (int dx = -radius; dx <= radius; dx++) {
@@ -3368,7 +3367,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             candidateYaw = Mth.wrapDegrees(candidateYaw + 180.0F);
         }
         float yawDiff = Math.abs(Mth.wrapDegrees(outgoingYaw - candidateYaw));
-        // 端点共有でも逆走(yaw差>90°)接続は拒否(分岐器トランクでの兄弟分岐へのU字乗り移り防止)。
+        // (yaw >90°)connection ( U )
         boolean reversal = yawDiff > 90.0F;
         if ((!sameEndpoint && yawDiff > RAIL_CONNECTION_MAX_YAW_DIFF) || reversal) {
             return null;
@@ -3388,7 +3387,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     }
 
     private RailMap[] getRailMapsAt(BlockPos pos) {
-        // 本家 rail (jp.ngt) のみ
+        // Legacy behavior.
         if (level().getBlockEntity(pos) instanceof jp.ngt.rtm.rail.TileEntityLargeRailBase railBase) {
             jp.ngt.rtm.rail.TileEntityLargeRailCore core = railBase.getRailCore();
             if (core != null && core.isLoaded()) {
@@ -3538,7 +3537,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
                 continue;
             }
             if (source == target || source.isConnectedTo(target)) {
-                // 既に連結済み（別経路で接触連結された等）なら、残った連結モードを破棄する。
+                // alreadycoupling coupling couplingmode discard
                 COUPLING_MODE.remove(entry.getKey());
                 continue;
             }
@@ -3678,7 +3677,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             formationHead.markDriverControl(formationDriver.controller());
             formationHead.ensureDriverReadyForFormation(formationDriver.controller());
         }
-        // 連結時に本体をテレポートさせない。編成結合とブレーキのみ
+        // coupling formation only
         sourceTail.stopFormationMotionForResync(8L);
         targetHead.stopFormationMotionForResync(8L);
         // Rebuild Formation for the newly combined UUID cha…
@@ -3687,7 +3686,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         if (newHead != null) {
             newHead.setNotchForFormation(0);
         }
-        // 連結直後は新規連結車だけを静かに寄せる。大ジャンプは棄却
+        // coupling rear newcoupling
         if (sourceTail.coupledFollowerUuid != null && targetHead != null) {
             double pX = targetHead.getX();
             double pY = targetHead.getY();
@@ -3862,11 +3861,11 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         int thisCouplingIndex = getPreferredCouplingBogieIndex(thisBogieIndex);
         int otherCouplingIndex = otherTrain.getPreferredCouplingBogieIndex(otherBogieIndex);
         if (!canResolveBogieContactWith(otherTrain, thisCouplingIndex, otherCouplingIndex)) return false;
-        // RTMスタイル: アクティベーション不要、接触したら自動連結
+        // RTM : unnecessary coupling
         int thisSide = getCouplerSideForBogieIndex(thisCouplingIndex);
         int otherSide = otherTrain.getCouplerSideForBogieIndex(otherCouplingIndex);
         if (isConnectionPresentOnSide(thisSide) || otherTrain.isConnectionPresentOnSide(otherSide)) return false;
-        // カーブなどで編成先頭車の前端に別の車両が誤接触するのを防ぐ。
+        // etc. formation front vehicle prevent
         if (isHeadFrontSideOfMulticarFormation(thisSide) || otherTrain.isHeadFrontSideOfMulticarFormation(otherSide)) return false;
         boolean coupled = coupleFormationsRtMLike(this, thisSide, otherTrain, otherSide)
                 || otherTrain.coupleFormationsRtMLike(otherTrain, otherSide, this, thisSide);
@@ -3879,24 +3878,24 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
 
     private boolean isHeadFrontSideOfMulticarFormation(int side) {
         if (coupledFollowerUuid == null || coupledLeaderUuid != null) return false;
-        // この車両は多両編成の先頭車。sideが後方連結側でなければ「前端」と判定する。
+        // vehicle formation side rear coupling front check
         return normalizeCouplerSide(side) != normalizeCouplerSide(coupledFollowerThisSide);
     }
 
     public void handleBogieContactWithoutCoupling(int thisBogieIndex, TrainEntity otherTrain, int otherBogieIndex) {
         if (otherTrain == null || otherTrain == this || level().isClientSide()) return;
-        // 連結モード中(プレイヤーがこの2編成を選択して連結しようとしている)は、接触ブレーキを 抑止して接…
+        // couplingmode (player 2formation coupling ) …
         if (isCouplingModeActiveBetween(this, otherTrain)) {
             return;
         }
-        // 連結できない（既連結など）場合にめり込み防止のためブレーキ
+        // coupling coupling etc. for
         if (!isWithinUncoupledContactStopWindow() && !otherTrain.isWithinUncoupledContactStopWindow()) {
             applyImmediateContactBrake(12L);
             otherTrain.applyImmediateContactBrake(12L);
         }
     }
 
-    /** 2編成間で連結モード(プレイヤー選択)がアクティブか。接触ブレーキ抑止の判定に使う。 */
+    /** 2formation couplingmode(player ) check */
     private static boolean isCouplingModeActiveBetween(TrainEntity a, TrainEntity b) {
         if (COUPLING_MODE.isEmpty() || a == null || b == null) {
             return false;
@@ -3944,7 +3943,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         int otherCouplingIndex = other.getPreferredCouplingBogieIndex(otherBogieIndex);
         int thisSide = getCouplerSideForBogieIndex(thisCouplingIndex);
         int otherSide = other.getCouplerSideForBogieIndex(otherCouplingIndex);
-        // 連結器端点間が3m以内のときのみ接近と判定（ブレーキ用途）
+        // coupling 3m inner only check for
         return getCouplerDistanceSqr(other, thisSide, otherSide) <= 3.0D * 3.0D;
     }
 
@@ -4426,7 +4425,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return isDriverSeatIndex(assignedSeat);
     }
 
-    /** 運転席に着席している乗員のみ true。客席では UI/運転操作を出さない。 */
+    /** driving only true UI/driving */
     public boolean isLikelyDriverPassenger(Entity passenger) {
         if (passenger == null) {
             return false;
@@ -4541,7 +4540,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         COUPLING_MODE.clear();
     }
 
-    /** 連結成立時に両編成の連結モードを解除する。 */
+    /** coupling formation couplingmode unregister */
     private static void clearCouplingModeInvolving(TrainEntity a, TrainEntity b) {
         if (COUPLING_MODE.isEmpty()) {
             return;
@@ -4610,12 +4609,12 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return seatAssignments.size() < seatCount;
     }
 
-    // ---- 既存スクリプト向けAPI ----
+    // ---- existingscript API ----
     public float getTrainStateData(int stateType) {
         return getVehicleState(stateType);
     }
 
-    /** 本家 EntityTrainBase.getTrainState: id + 値から TrainS… */
+    /** EntityTrainBase.getTrainState: id + value from TrainS */
     public jp.ngt.rtm.entity.train.util.TrainState getTrainState(int id) {
         return jp.ngt.rtm.entity.train.util.TrainState.getState(id, (byte) getVehicleState(id));
     }
@@ -4625,7 +4624,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
     }
 
     public float getVehicleState(int stateType) {
-        // KaizPatchX TrainState.TrainStateType の id と意味をそのま…
+        // KaizPatchX TrainState.TrainStateType id …
         return switch (stateType) {
             case 0 -> (getReverser() >= 0) == isLeadingCar() ? 0.0F : 1.0F;
             case 1 -> getNotch();
@@ -4644,7 +4643,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         };
     }
 
-    /** State_Direction: 0=前, 1=中, 2=後。 */
+    /** State_Direction: 0=front, 1= , 2=rear */
     private float formationPositionCode() {
         List<TrainEntity> trains = getFormationTrainsForDisplay();
         int index = trains.indexOf(this);
@@ -4681,24 +4680,24 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return isInteriorLightOn() ? 1.0F : 0.0F;
     }
 
-    /** 前照灯/尾灯の出し分け。0=進行方向の先頭/1=それ以外。 */
+    /** front / 0=proceeddirection /1=otherwise */
     public float getTrainDirection() {
         return isLeadingCar() ? 0.0F : 1.0F;
     }
 
-    /** 進行方向側に連結相手がいない=編成の先頭か。 */
+    /** proceeddirection coupling =formation */
     public boolean isLeadingCar() {
         updateFormationPositionCache();
         return leadingCarCache;
     }
 
-    /** 進行方向と逆側に連結相手がいない=編成の最後尾か。 */
+    /** proceeddirection coupling =formation last */
     public boolean isTrailingCar() {
         updateFormationPositionCache();
         return trailingCarCache;
     }
 
-    /** 描画は毎フレーム走るので、編成の走査は 1 tick に 1 回で足りる。 */
+    /** rendering every frame formation 1 tick 1 */
     private int formationPositionCacheTick = -1;
     private boolean leadingCarCache = true;
     private boolean trailingCarCache = true;
@@ -4710,12 +4709,12 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         formationPositionCacheTick = tickCount;
         List<TrainEntity> formation = getFormationTrainsForDisplay();
         if (formation.size() <= 1) {
-            // 単行は先頭かつ最後尾
+            // last
             leadingCarCache = true;
             trailingCarCache = true;
             return;
         }
-        // 連結リストの先頭 (index 0) が前進時の先頭。後進時は末尾が先頭になる。
+        // coupling (index 0) forward rear
         boolean forward = getReverser() >= 0;
         TrainEntity leading = forward ? formation.get(0) : formation.get(formation.size() - 1);
         TrainEntity trailing = forward ? formation.get(formation.size() - 1) : formation.get(0);
@@ -4723,7 +4722,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         trailingCarCache = this == trailing;
     }
 
-    // 旧 RTM の Render スクリプトは entity.getRotation で車体 yaw…
+    // RTM Render script entity.getRotation yaw…
     public float getRotation() {
         return getYRot();
     }
@@ -4732,7 +4731,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return getTrainDirection();
     }
 
-    /** 進行方向そのもの(0=前進/1=後進)。レバーサー基準。 */
+    /** proceeddirection (0=forward/1=rear ) */
     public float getMoveDir() {
         return getReverser() >= 0 ? 0.0F : 1.0F;
     }
@@ -4776,7 +4775,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         }
     }
 
-    /** seatRotationの生値(-45〜45)。 */
+    /** seatRotation value(-45 45) */
     public float getSeatRotationRaw() {
         return seatRotation;
     }
@@ -4807,7 +4806,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return func_70070_b();
     }
 
-    // ---- 追加互換API（等で使用） ----
+    // ---- addcompatibilityAPI use ----
     public Entity func_184207_aI() {
         Entity driver = getDriverPassenger();
         if (driver != null) {
@@ -4820,20 +4819,20 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return this.signalState;
     }
 
-    /** 本家 EntityTrainBase.setSignal: -1 (確認済み) 以外なら sign… */
+    /** EntityTrainBase.setSignal: -1 (check ) outer sign */
     public void setSignal(int signal) {
         if (signal > 0 && this.signalState != -1) {
             this.setSignal2(signal);
         }
     }
 
-    /** 本家 EntityTrainBase.setSignal2: State_Signal へ直接書く。 */
+    /** EntityTrainBase.setSignal2: State_Signal directly */
     public void setSignal2(int signal) {
         this.signalState = signal;
     }
 
     public boolean isControlCar() {
-        // 本家 EntityTrainBase.isControlCar: 進行方向の先頭/最後尾 (運転台…
+        // Legacy behavior.
         return formationPositionCode() != 1.0F;
     }
 
@@ -4850,7 +4849,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return set instanceof jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> base ? base.serverSE : null;
     }
 
-    /** 本家 IModelSelector.getModelSet。 */
+    /** IModelSelector.getModelSet */
     public Object getModelSet() {
         return jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getTrainModelSet(this.getVehicleId());
     }
@@ -4873,7 +4872,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return new BogieCompat(this, scriptBogieIndexToDefinitionIndex(index));
     }
 
-    /** 台車モデルが.classの車両か。台車はレール追従描画し車体側のbogie描画を抑制。 */
+    /** bogiemodel .class vehicle bogie rail rendering bogierendering suppress */
     public boolean usesReplacementBogies() {
         VehicleDefinition def = VehicleRegistry.getById(getVehicleId());
         if (def == null) {
@@ -4897,7 +4896,6 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return scriptIndex == 0 ? extremes[1] : extremes[0];
     }
 
-    /** scriptData (string map) を本家 DataMap API で読み書きするブリ… */
     public static final class TrainScriptDataMap extends jp.ngt.rtm.modelpack.state.DataMap {
         private final TrainEntity train;
 
@@ -5113,7 +5111,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             return new FormationEntryCompat(index, entryTrain, dir);
         }
 
-        /** 編成エントリを返す。引数はObject受け(JSラッパー対応)。 */
+        /** formation return argument Object (JS support) */
         public FormationEntryCompat getEntry(Object entity) {
             TrainEntity resolved = train;
             if (entity instanceof TrainEntity t) {
@@ -5127,7 +5125,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
                 } catch (Exception ignored) {
                 }
             }
-            // 号車位置は表示チェーン順を唯一のソースにする(isMiddleCarと整合)
+            // position display (isMiddleCar )
             List<TrainEntity> trains = train.getFormationTrainsForDisplay();
             int index = trains.indexOf(resolved);
             int dir = 0;
@@ -5154,7 +5152,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             return train.formation != null ? train.formation.getDirection() : 0;
         }
 
-        /** 本家 Formation.isFrontCar: 進行方向の先頭車か。 */
+        /** Formation.isFrontCar: proceeddirection */
         public boolean isFrontCar(Object entity) {
             TrainEntity resolved = train;
             if (entity instanceof TrainEntity t) {
@@ -5175,7 +5173,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         }
 
         private int scriptFormationSize() {
-            // 連結中の実両数(表示チェーン順)をそのまま返す。getEntry.entryId と同じソース。
+            // coupling count(display ) return getEntry.entryId same
             return train.getFormationTrainsForDisplay().size();
         }
 
@@ -5247,7 +5245,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             return field_72995_K;
         }
 
-        /** 1.7.10互換: World.loadedEntityList。現在の全エンティティを返す。 */
+        /** 1.7.10compatibility: World.loadedEntityList current entity return */
         public java.util.List<net.minecraft.world.entity.Entity> field_72996_f() {
             java.util.ArrayList<net.minecraft.world.entity.Entity> out = new java.util.ArrayList<>();
             if (train == null) return out;
@@ -5264,7 +5262,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             return out;
         }
 
-        /** field 風アクセス対応のためのキャッシュ getter (JS の `world.field_… */
+        /** field support for cache getter (JS `world.field_… */
         public java.util.List<net.minecraft.world.entity.Entity> getField_72996_f() {
             return field_72996_f();
         }
@@ -5499,7 +5497,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             return def.hasSeatOffset() ? 0 : -1;
         }
 
-        // プレイヤーの位置から最も近い座席を返す
+        // player position from return
         Vec3 target = passenger.position();
         int bestIndex = -1;
         double bestDistance = Double.MAX_VALUE;
@@ -5743,7 +5741,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             setReverser(getDefaultReverserForSeat(def, seatIndex));
         }
         if (player.startRiding(seatEntity, true)) {
-            // 転換クロスシート: 座った向きに合わせて編成全体の座席を転換する
+            // : formation
             updateSeatDirectionFor(player);
             return InteractionResult.SUCCESS;
         }
@@ -5865,13 +5863,13 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
 
         Vec3 offset = def != null ? def.getModelOffset() : Vec3.ZERO;
         float scale = def != null ? def.getModelScale() : 1.0F;
-        // モデルのZ+を前方としてYRotで回転させる。
+        // model Z+ front YRot rotation
         double yawRad = Math.toRadians(-this.getYRot());
 
         double localX = local.x;
         double localY = local.y;
         double localZ = local.z;
-        // Z+を前方として回転
+        // Z+ front rotation
         double rotatedX = Math.cos(yawRad) * localX - Math.sin(yawRad) * localZ;
         double rotatedZ = Math.sin(yawRad) * localX + Math.cos(yawRad) * localZ;
         double offsetX = Math.cos(yawRad) * offset.x - Math.sin(yawRad) * offset.z;
@@ -5904,7 +5902,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         return new Vec3(localX / scale, dy / scale, localZ / scale);
     }
 
-    /** 台車描画用のworld→body-local変換。本体ポーズ全段を厳密に逆変換する。 */
+    /** bogierendering for world→body-localconvert convert */
     private Vec3 worldToBogieLocalForRender(Vec3 world, float partialTicks) {
         VehicleDefinition def = VehicleRegistry.getById(getVehicleId());
         if (def == null) {
@@ -5919,13 +5917,13 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         double renderX = staleOldPos ? this.getX() : Mth.lerp(partialTicks, this.xo, this.getX());
         double renderY = staleOldPos ? this.getY() : Mth.lerp(partialTicks, this.yo, this.getY());
         double renderZ = staleOldPos ? this.getZ() : Mth.lerp(partialTicks, this.zo, this.getZ());
-        // TrainEntityRenderer と同じ式で yaw / pitch / bank を求める。
+        // TrainEntityRenderer same yaw / pitch / bank
         float renderYaw = staleOldPos ? getYRot() : Mth.rotLerp(partialTicks, this.yRotO, getYRot());
         float renderPitch = Mth.clamp(staleOldPos ? getXRot() : Mth.lerp(partialTicks, this.xRotO, getXRot()), -45.0F, 45.0F);
         float yawDelta = Mth.wrapDegrees(getYRot() - this.yRotO);
         float horizSpeed = (float) getDeltaMovement().horizontalDistance();
         float bankAngle = 0.0F;// ★バンクは削除。
-        // レンダラの回転(YP yaw → XP -pitch → ZP bank)を組み、その逆(共役)で…
+        // rotation(YP yaw → XP -pitch → ZP bank) ( ) …
         org.joml.Quaternionf q = new org.joml.Quaternionf()
             .rotateY((float) Math.toRadians(renderYaw))
             .rotateX((float) Math.toRadians(-renderPitch))
@@ -5933,7 +5931,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         org.joml.Vector3f d = new org.joml.Vector3f(
             (float) (world.x - renderX), (float) (world.y - renderY), (float) (world.z - renderZ));
         q.conjugate().transform(d);
-        // modelOffset は回転後の本体フレームで translate されるので、回転を戻した後に…
+        // modelOffset rotationrear frame translate rotation rear …
         d.sub((float) offset.x, (float) offset.y, (float) offset.z);
         return new Vec3(d.x / scale, d.y / scale, d.z / scale);
     }
@@ -6190,7 +6188,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         if (tag.contains("DoorCutState")) this.doorCutState = tag.getInt("DoorCutState");
         if (tag.contains("ChunkLoaderState")) this.chunkLoaderState = tag.getInt("ChunkLoaderState");
         if (tag.contains("TypeIndex")) this.typeIndex = tag.getInt("TypeIndex");
-        // ★BodyRoll は読み込まない (車体傾斜は全て削除済み)。
+        // ★BodyRoll ( alldelete )
         if (tag.contains("CustomButtonBits")) setCustomButtonBits(tag.getInt("CustomButtonBits"));
         if (tag.contains("RailProgress")) setRailProgress(tag.getFloat("RailProgress"));
         if (tag.contains("CoupledFollower")) {
@@ -6299,7 +6297,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
 
         Vec3 seatPos = getPassengerRidingPosition(passenger);
         moveFunction.accept(passenger, seatPos.x, seatPos.y, seatPos.z);
-        // 視点固定しすぎない（左右確認できるようにする）
+        // leftrightcheck
         if (passenger instanceof LivingEntity living) {
             living.setYBodyRot(this.getYRot());
         }
@@ -6482,7 +6480,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
         this.formation = f;
     }
 
-    /** UUIDチェーンからFormationを構築する。 */
+    /** UUID fromFormation */
     private void rebuildFormationFromUuidChain() {
         if (level().isClientSide()) return;
         List<TrainEntity> chain = getFormationTrainsInOrder();
@@ -6515,7 +6513,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
 
     public void moveAsFormationFollower(TrainEntity leader, int leaderSide, int followerSide, float speed) {
         if (leader == null || level().isClientSide()) return;
-        // テレポート・ガード: フォロワーがレール追従に失敗した時のフォールバック moveTo は、 中間…
+        // : rail failure moveTo …
         double preX = getX();
         double preY = getY();
         double preZ = getZ();
@@ -6527,7 +6525,7 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
             double jumpZ = getZ() - preZ;
             double maxJump = Math.max(8.0D, leader.getDefaultDistanceToConnectedTrain(this) + 2.0D);
             if (jumpX * jumpX + jumpZ * jumpZ > maxJump * maxJump) {
-                // ありえない大移動 → テレポート扱いで棄却し元の位置を維持。
+                // movement → position maintain
                 moveTo(preX, preY, preZ, getYRot(), getXRot());
             }
             clearRailGuidance();
@@ -6594,8 +6592,8 @@ public class TrainEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSe
 
 
 
-    // ==== ★GraalJS 互換オーバーロード (tools/generate_graaljs_overloads.py が生成) ====
-    /** ★GraalJS 互換オーバーロード (生成) */
+    // ==== ★GraalJS compatibility (tools/generate_graaljs_overloads.py generate) ====
+    /** ★GraalJS compatibility (generate) */
     public Vec3 getBogieEntityWorldPositionPrev(double bogieIndex) {
     return this.getBogieEntityWorldPositionPrev((int) bogieIndex);
     }

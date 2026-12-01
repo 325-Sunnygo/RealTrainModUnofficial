@@ -3,18 +3,18 @@ package jp.ngt.ngtlib.renderer;
 import java.util.ArrayList;
 import java.util.List;
 
-/** スクリプトの GL11 呼び出しを記録し、PoseStack へ再生するためのオペコードバッファ。 */
+/** script GL11 call PoseStack play buffer */
 public final class GLRecorder {
 
     public enum Op {
         PUSH, POP, TRANSLATE, ROTATE, SCALE, MULT_MATRIX, LOAD_MATRIX, PROJECTION, COLOR_MASK, DRAW_TEXT, COLOR, BRIGHTNESS, RENDER_PARTS, RENDER_GROUPS,
-        /** テクスチャ差し替え (payload: ResourceLocation, null=デフォルトに… */
+        /** texture (payload: ResourceLocation, null=default … */
         BIND_TEXTURE,
-        /** NGTTessellator の即時描画 (payload: TessDraw) */
+        /** NGTTessellator rendering (payload: TessDraw) */
         DRAW_TESS,
-        /** ModelLoader で読んだ PolygonModel のグループ描画 (payload: O… */
+        /** ModelLoader PolygonModel grouprendering (payload: O… */
         DRAW_MODEL_GROUP,
-        /** バニラ BlockState のゴースト描画 (payload: BlockState、a/b/c… */
+        /** BlockState rendering (payload: BlockState a/b/c… */
         RENDER_BLOCK, RENDER_ITEM, RENDER_GUI_ITEM, LOAD_NAME
     }
 
@@ -37,14 +37,13 @@ public final class GLRecorder {
         addCmd(Op.RENDER_ITEM,0,0,0,0,null,new ItemDraw(stack.copy(),seed));
     }
 
-    /** NGTTessellator.draw の記録データ。 */
+    /** NGTTessellator.draw */
     public static final class TessDraw {
         public final int mode;
         public final float[] verts;
-        /** 加算合成 (GL_SRC_ALPHA, GL_ONE) で描くか。 */
+        /** (GL_SRC_ALPHA, GL_ONE) */
         public final boolean additive;
         public final float[] normals;
-        /** 前面カリング (本家 ActionParts の輪郭線 glCullFace(GL_FRONT))… */
         public final boolean cullFront;
         public final boolean useCurrentColor;
 
@@ -73,13 +72,13 @@ public final class GLRecorder {
         }
     }
 
-    /** 1 コマンド。 ★フィールドは使い回しのため final ではない。 */
+    /** 1 ★ for final */
     public static final class Cmd {
         public Op op;
         public float a, b, c, d;
         public String name;
         public Object payload;
-        /** RENDER_PARTS / RENDER_GROUPS を出した jp.ngt.rtm.rend… */
+        /** RENDER_PARTS / RENDER_GROUPS jp.ngt.rtm.rend… */
         public Object partsRef;
         public LegacyRenderState.Snapshot state;
 
@@ -123,39 +122,39 @@ public final class GLRecorder {
         ACTIVE.remove();
     }
 
-    /** 記録と同時に集計しておく値。 以前は contentKey / hasGeometry / has… */
+    /** value front contentKey / hasGeometry / has… */
     private int contentHash = 1;
     private boolean geometry;
     private boolean tess;
-    /** 記録中に「視点依存の光エフェクト (renderLightEffect に normal を渡した… */
+    /** (renderLightEffect normal … */
     private boolean viewDependent;
 
-    /** 生きているコマンド数 (cmds.size ではない。使い回しのため配列は縮めない)。 */
+    /** count (cmds.size forarray ) */
     private int size;
 
-    /** 次に積む RENDER_PARTS/RENDER_GROUPS へ添える Parts インスタンス… */
+    /** RENDER_PARTS/RENDER_GROUPS Parts instance… */
     private Object pendingPartsRef;
 
-    /** 直後に積む RENDER_PARTS/RENDER_GROUPS へ Parts インスタンスを添… */
+    /** rear RENDER_PARTS/RENDER_GROUPS Parts instance … */
     public void partsRef(Object parts) {
         this.pendingPartsRef = parts;
     }
 
-    /** 別の記録から取り込むとき用。 */
+    /** from for */
     private void add(Cmd cmd) {
         addCmd(cmd.op, cmd.a, cmd.b, cmd.c, cmd.d, cmd.name, cmd.payload, cmd.state);
-        // 取り込みでも色ピッキング用のインスタンス参照を保つ
+        // color for instancereference
         if (cmd.partsRef != null && this.size > 0) {
             this.cmds.get(this.size - 1).partsRef = cmd.partsRef;
         }
     }
 
-    /** payload 無し版。 */
+    /** payload */
     private void addCmd(Op op, float a, float b, float c, float d, String name) {
         addCmd(op, a, b, c, d, name, null);
     }
 
-    /** コマンドを積む唯一の入口。集計もここでまとめる。 */
+    /** */
     private void addCmd(Op op, float a, float b, float c, float d, String name, Object payload) {
         boolean geometry = op == Op.RENDER_PARTS || op == Op.RENDER_GROUPS || op == Op.DRAW_MODEL_GROUP
                 || op == Op.DRAW_TEXT || op == Op.DRAW_TESS || op == Op.RENDER_BLOCK || op == Op.RENDER_ITEM || op == Op.RENDER_GUI_ITEM;
@@ -173,7 +172,7 @@ public final class GLRecorder {
             this.cmds.add(cmd);
         }
         this.size++;
-        // Parts インスタンス参照は 1 コマンド限り (取りこぼすと以降のコマンドに付いて回る)。
+        // Parts instancereference 1 ( )
         cmd.partsRef = this.pendingPartsRef;
         this.pendingPartsRef = null;
         cmd.state = state;
@@ -190,7 +189,7 @@ public final class GLRecorder {
     }
 
     public void clear() {
-        // ★配列は空にしない。Cmd を使い回すために書き込み位置だけ戻す。
+        // ★array Cmd writeposition return
         this.state.clear();
         this.matrices.clear();
         this.size = 0;
@@ -202,7 +201,7 @@ public final class GLRecorder {
         this.pendingPartsRef = null;
     }
 
-    /** 生きている範囲のビュー。記録が作り直されると中身が変わるので持ち越さないこと。 */
+    /** range */
     public List<Cmd> getCommands() {
         return this.size == this.cmds.size() ? this.cmds : this.cmds.subList(0, this.size);
     }
@@ -211,12 +210,12 @@ public final class GLRecorder {
         return this.size == 0;
     }
 
-    /** 実際にジオメトリを 1 つでも描いたか。 行列操作 (PUSH/TRANSLATE/…) だけの記… */
+    /** 1 (PUSH/TRANSLATE/…) … */
     public boolean hasGeometry() {
         return this.geometry;
     }
 
-    /** NGTTessellator の即時描画 (DRAW_TESS) を 1 つでも含むか。 */
+    /** NGTTessellator rendering (DRAW_TESS) 1 include */
     public boolean hasTess() {
         return this.tess;
     }
@@ -229,7 +228,7 @@ public final class GLRecorder {
         this.addCmd(Op.POP, 0, 0, 0, 0, null);
     }
 
-    /** NaN/Inf を弾く。スクリプトが未実装フィールドを読むと undefined→NaN が入り、… */
+    /** NaN/Inf script implementation undefined→NaN … */
     private static float finite(float v) {
         return Float.isFinite(v) ? v : 0.0F;
     }
@@ -243,7 +242,7 @@ public final class GLRecorder {
         x = finite(x);
         y = finite(y);
         z = finite(z);
-        // 再生毎の Quaternion 生成を避けるため記録時に確定させる (payload)
+        // play Quaternion generate avoid (payload)
         org.joml.Quaternionf quat = null;
         org.joml.Vector3f axis = new org.joml.Vector3f(x, y, z);
         if (axis.lengthSquared() > 1.0e-6F) {
@@ -253,7 +252,7 @@ public final class GLRecorder {
         this.addCmd(Op.ROTATE, deg, x, y, z, null, quat);
     }
 
-    /** glMultMatrix 相当。列優先 16 要素をそのまま payload で運び、再生側で掛け… */
+    /** glMultMatrix 16 payload play … */
     public void multMatrix(float[] matrix) {
         if (matrix == null || matrix.length < 16) {
             return;
@@ -267,7 +266,7 @@ public final class GLRecorder {
     }
 
     public void scale(float x, float y, float z) {
-        // NaN/Inf に加えて 0 倍も潰す (0 スケールは面が消える)
+        // NaN/Inf 0 (0 )
         float sx = Float.isFinite(x) ? x : 1.0F;
         float sy = Float.isFinite(y) ? y : 1.0F;
         float sz = Float.isFinite(z) ? z : 1.0F;
@@ -279,7 +278,7 @@ public final class GLRecorder {
         this.addCmd(Op.COLOR, r, g, b, a, null);
     }
 
-    /** 記録に含まれる明るさの指紋。 明るさは頂点に焼き込まれるので、ワールドの光が変われば記録ごと作り直… */
+    /** brightness brightness vertex world … */
     private long lightSignature;
 
     public long getLightSignature() {
@@ -292,23 +291,23 @@ public final class GLRecorder {
     }
 
     public void renderParts(String objName) {
-        // 再生毎の Set 生成を避け、renderNamedGroups の IdentityHashMa…
+        // play Set generate renderNamedGroups IdentityHashMa…
         java.util.Set<String> names = java.util.Set.of(
                 objName.trim().toLowerCase(java.util.Locale.ROOT));
         this.addCmd(Op.RENDER_PARTS, 0, 0, 0, 0, objName, names);
     }
 
-    /** 正規化済みグループ名 Set を一括描画 (デフォルトレール配置用)。 */
+    /** group Set rendering (defaultrail for) */
     public void renderGroups(java.util.Set<String> normalizedNames) {
         this.addCmd(Op.RENDER_GROUPS, 0, 0, 0, 0, null, normalizedNames);
     }
 
-    /** テクスチャ差し替え (null でデフォルトへ復帰)。 */
+    /** texture (null default ) */
     public void bindTexture(net.minecraft.resources.ResourceLocation texture) {
         this.addCmd(Op.BIND_TEXTURE, 0, 0, 0, 0, null, texture);
     }
 
-    /** bindTexture の元パス付き版。再生側が「素テクスチャへの復帰」を判定できる。 */
+    /** bindTexture path play texture check */
     public record TexBind(net.minecraft.resources.ResourceLocation location, String rawPath) {}
 
     public void bindTexture(net.minecraft.resources.ResourceLocation texture, String rawPath) {
@@ -319,12 +318,12 @@ public final class GLRecorder {
         this.addCmd(Op.DRAW_TESS, 0, 0, 0, 0, null, draw);
     }
 
-    /** バニラブロックのゴースト描画を記録 (プレビュー用)。 */
+    /** block rendering ( for) */
     public void renderBlock(Object blockState, float x, float y, float z) {
         this.addCmd(Op.RENDER_BLOCK, x, y, z, 0, null, blockState);
     }
 
-    /** 別レコーダーの記録を末尾に追記する (GLHelper のディスプレイリスト callList 用… */
+    /** (GLHelper callList for… */
     public void appendFrom(GLRecorder other) {
         if (other != null && other != this) {
             for (Cmd cmd : other.getCommands()) {
@@ -337,17 +336,17 @@ public final class GLRecorder {
         this.drawModelGroup(model, groupName, false);
     }
 
-    /** 再生側 (VehicleScriptRenderers) が頂点法線を使うか面法線かの判断に使う。 */
+    /** play (VehicleScriptRenderers) vertexnormal normal */
     public void drawModelGroup(Object model, String groupName, boolean smoothing) {
         this.addCmd(Op.DRAW_MODEL_GROUP, smoothing ? 1.0F : 0.0F, 0, 0, 0, groupName, model);
     }
 
-    /** 記録の内容から作る焼き直し判定キー。 にあたるもの。 */
+    /** inner from checkkey */
     public int contentKey() {
         return this.contentHash;
     }
 
-    /** 視点依存の光エフェクト (normal 付き renderLightEffect) を記録したか。 */
+    /** (normal renderLightEffect) */
     public void markViewDependent() {
         this.viewDependent = true;
     }
@@ -356,7 +355,7 @@ public final class GLRecorder {
         return this.viewDependent;
     }
 
-    /** 値を撹拌する (雪崩関数)。 焼き込みキーを組み立てるときは、足し合わせる前に必ずこれを通すこと。 */
+    /** value ( function) key front */
     public static int mixKey(int value) {
         int e = value;
         e *= 0x9E3779B1;
@@ -366,7 +365,7 @@ public final class GLRecorder {
         return e;
     }
 
-    /** Set の内容キー。順序非依存 (総和) は保ったまま、要素ごとに撹拌して線形性を壊す。 */
+    /** Set inner key order ( ) */
     public static int setKey(java.util.Set<?> set) {
         if (set == null) {
             return 0;
@@ -378,7 +377,7 @@ public final class GLRecorder {
         return 31 * h + set.size();
     }
 
-    /** 1 コマンドぶんの内容ハッシュ。 */
+    /** 1 inner */
     private static int cmdKey(Cmd cmd) {
         int key = 31 * cmd.op.ordinal() + java.util.Objects.hashCode(cmd.state);
         key = 31 * key + Float.floatToIntBits(cmd.a);
@@ -394,10 +393,10 @@ public final class GLRecorder {
         if (payload == null) {
             return 0;
         }
-        // 中身で比べるもの
+        // Comment translated.
         if (payload instanceof Number number) return number.hashCode();
         if (payload instanceof java.util.Set<?> set) {
-            // ★Set.hashCode をそのまま使ってはいけない。
+            // ★Set.hashCode
             return setKey(set);
         }
         if (payload instanceof float[] fa) {
@@ -421,7 +420,7 @@ public final class GLRecorder {
                 || payload instanceof net.minecraft.world.level.block.state.BlockState) {
             return payload.hashCode();
         }
-        // モデルグラフ (DRAW_MODEL_GROUP の payload) は読み込み後は不変で、 同…
+        // model (DRAW_MODEL_GROUP payload) loadrear …
         return System.identityHashCode(payload);
     }
 }

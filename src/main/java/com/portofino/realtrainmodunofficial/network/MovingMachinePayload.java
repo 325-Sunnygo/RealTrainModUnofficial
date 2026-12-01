@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** 移動装置の設定をサーバーへ送る。 */
+/** movement set server */
 public record MovingMachinePayload(BlockPos pos, int width, int height, int depth,
                                    int offsetX, int offsetY, int offsetZ,
                                    float speed, boolean guide, int vehicleType) implements CustomPacketPayload {

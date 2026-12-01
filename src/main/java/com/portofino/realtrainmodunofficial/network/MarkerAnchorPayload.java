@@ -13,7 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** 本家 PacketMarkerRPClient 相当: レンチのアンカー移動 (レール形状編集)… */
+/** PacketMarkerRPClient : movement (rail ) */
 public record MarkerAnchorPayload(BlockPos markerPos, CompoundTag railPositionTag) implements CustomPacketPayload {
 
     public static final Type<MarkerAnchorPayload> TYPE = new Type<>(
@@ -36,7 +36,7 @@ public record MarkerAnchorPayload(BlockPos markerPos, CompoundTag railPositionTa
             if (!(context.player() instanceof ServerPlayer player)) {
                 return;
             }
-            // 編集対象マーカーが近距離にあることを確認 (不正パケット対策)
+            // distance check ( packet )
             if (player.distanceToSqr(payload.markerPos().getX(), payload.markerPos().getY(), payload.markerPos().getZ()) > 256.0D * 256.0D) {
                 return;
             }
@@ -51,7 +51,7 @@ public record MarkerAnchorPayload(BlockPos markerPos, CompoundTag railPositionTa
             if(payload.railPositionTag().contains("MarkerState"))marker.setMarkerState(payload.railPositionTag().getInt("MarkerState")&63);
             marker.setMarkerRP(rp);
             marker.setChanged();
-            // 本家 PacketMarkerRPClient: RP 適用後は updateRailMap のみ。
+            // Legacy behavior.
             TileEntityMarker core = marker.getCoreMarker();
             if (core == null) {
                 core = marker;

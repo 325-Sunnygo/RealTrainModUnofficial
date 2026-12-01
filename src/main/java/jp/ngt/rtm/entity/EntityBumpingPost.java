@@ -4,7 +4,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-/** 本家 jp.ngt.rtm.entity.EntityBumpingPost の 1.21 移植。 */
+/** jp.ngt.rtm.entity.EntityBumpingPost 1.21 */
 public class EntityBumpingPost extends EntityInstalledObject {
 
     public EntityBumpingPost(EntityType<?> type, Level level) {

@@ -25,21 +25,21 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** mods フォルダに入れた 1.7.10 の建材 mod からブロックテクスチャ (assets/… */
+/** mods 1.7.10 mod fromblocktexture (assets/… */
 public final class ExternalBuildingBlocks {
-    /** 生成ブロック/リソースの名前空間 (RTMU 自身)。 */
+    /** generateblock/ name (RTMU ) */
     public static final String NAMESPACE = RealTrainModUnofficial.MODID;
-    /** 登録数の安全上限 (巨大 mod で起動が固まらないように)。 */
+    /** registercount safeup ( mod ) */
     private static final int MAX_BLOCKS = 4096;
 
-    /** 1 ブロック分の発見情報。 */
+    /** 1 block info */
     public record Entry(String blockId, Path sourceJar, String textureEntry,
                         String mcmetaEntry, String displayName, boolean transparent) {
     }
 
-    /** 発見した建材ブロック (スキャン順)。パック生成側とタブが参照する。 */
+    /** block ( ) generate reference */
     public static final List<Entry> ENTRIES = new ArrayList<>();
-    /** クリエイティブタブに並べる BlockItem (ENTRIES と同順)。 */
+    /** BlockItem (ENTRIES ) */
     public static final List<DeferredItem<BlockItem>> TAB_ITEMS = new ArrayList<>();
 
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(NAMESPACE);
@@ -50,7 +50,7 @@ public final class ExternalBuildingBlocks {
     private ExternalBuildingBlocks() {
     }
 
-    /** ここで登録したものは、コンストラクタ後に発火する RegisterEvent (凍結前) で確定す… */
+    /** register constructorrear RegisterEvent ( front) … */
     public static void init(IEventBus modBus) {
         if (initialized) {
             return;
@@ -65,7 +65,7 @@ public final class ExternalBuildingBlocks {
             DeferredBlock<Block> block = BLOCKS.register(e.blockId(), () -> {
                 BlockBehaviour.Properties props = BlockBehaviour.Properties.of()
                     .strength(1.5F).sound(SoundType.STONE);
-                // アルファ持ちテクスチャ (ガラス等) は隣面カリングの見え方バグを避けるため非遮蔽に。
+                // texture ( ) avoid
                 if (e.transparent()) {
                     props = props.noOcclusion();
                 }
@@ -96,7 +96,7 @@ public final class ExternalBuildingBlocks {
         } catch (Exception e) {
             return;
         }
-        // 決定的な順序 (レジストリ/リソースパックで ID が安定するように)。
+        // order ( / ID )
         jars.sort(Comparator.comparing(p -> p.getFileName().toString().toLowerCase(Locale.ROOT)));
         Set<String> seen = new HashSet<>();
         for (Path jar : jars) {
@@ -125,7 +125,7 @@ public final class ExternalBuildingBlocks {
                 if (!lower.endsWith(".png")) {
                     continue;
                 }
-                // assets/<ns>/textures/blocks/<...>.png (1.7.10 は複数…
+                // assets/<ns>/textures/blocks/<...>.png (1.7.10 multiple…
                 String[] parts = name.split("/");
                 if (parts.length < 5
                         || !parts[0].equalsIgnoreCase("assets")
@@ -145,7 +145,7 @@ public final class ExternalBuildingBlocks {
                 if (mm != null) {
                     mcmeta = mm.getName();
                 }
-                // PNG ヘッダ (IHDR) を読んで 正方形か / アルファ有無 を判定 (フルデコードしない)。
+                // PNG (IHDR) / check ( decode )
                 int[] header = readPngHeader(zip, entry);
                 if (header == null) {
                     continue;
@@ -154,7 +154,7 @@ public final class ExternalBuildingBlocks {
                 int width = header[1];
                 int height = header[2];
                 boolean square = width == height && width > 0;
-                // 非正方形テクスチャは .mcmeta (アニメ宣言) が無いとアトラス貼り付けで壊れるのでスキップ。
+                // texture .mcmeta ( ) skip
                 if (!square && mcmeta == null) {
                     continue;
                 }
@@ -166,7 +166,7 @@ public final class ExternalBuildingBlocks {
         }
     }
 
-    /** PNG の IHDR チャンクから {colorType, width, height} を返す。 */
+    /** PNG IHDR chunk from {colorType, width, height} return */
     private static int[] readPngHeader(ZipFile zip, ZipEntry entry) {
         try (InputStream in = zip.getInputStream(entry)) {
             byte[] h = in.readNBytes(26);
@@ -182,7 +182,7 @@ public final class ExternalBuildingBlocks {
         }
     }
 
-    /** ResourceLocation パスに使える [a-z0-9_] へ正規化する。 */
+    /** ResourceLocation path [a-z0-9_] */
     static String sanitize(String s) {
         if (s == null) {
             return "";
@@ -200,7 +200,7 @@ public final class ExternalBuildingBlocks {
         return sb.toString().replaceAll("_+", "_").replaceAll("^_|_$", "");
     }
 
-    /** テクスチャ名から表示名 (単語頭大文字) を作る。 */
+    /** texture fromdisplay ( ) */
     static String niceName(String base) {
         String s = base.replace('/', ' ').replace('_', ' ').trim();
         if (s.isEmpty()) {

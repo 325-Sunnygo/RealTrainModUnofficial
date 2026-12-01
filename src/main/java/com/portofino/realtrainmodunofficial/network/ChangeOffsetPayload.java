@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** 本家 GuiChangeOffset (バール右クリックの微調整 GUI) のサーバー反映。 */
+/** GuiChangeOffset ( right GUI) serverreflect */
 public record ChangeOffsetPayload(BlockPos pos, float offX, float offY, float offZ,
                                   float roll, float pitch, float yaw, float scale)
         implements CustomPacketPayload {

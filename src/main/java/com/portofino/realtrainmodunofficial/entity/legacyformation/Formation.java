@@ -29,7 +29,7 @@ public final class Formation {
         return stream().map(e -> e.train).filter(Objects::nonNull);
     }
 
-    /** 引数は TrainEntity でも、レガシー JS が渡す LegacyScriptExecut… */
+    /** argument TrainEntity JS pass LegacyScriptExecut… */
     public FormationEntry getEntry(Object obj) {
         TrainEntity train = asTrainEntity(obj);
         return train == null ? null : stream().filter(e -> train.equals(e.train)).findFirst().orElse(null);

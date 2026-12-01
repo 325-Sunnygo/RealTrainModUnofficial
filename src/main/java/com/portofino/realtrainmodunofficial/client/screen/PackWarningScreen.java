@@ -10,7 +10,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.List;
 
-/** 前提パックが足りないことを知らせる画面。 読み込み自体は通してあるので遊べるが、スクリプトが解決で… */
+/** front load script … */
 @OnlyIn(Dist.CLIENT)
 public class PackWarningScreen extends Screen {
     private final Screen parent;
@@ -87,7 +87,7 @@ public class PackWarningScreen extends Screen {
         }
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

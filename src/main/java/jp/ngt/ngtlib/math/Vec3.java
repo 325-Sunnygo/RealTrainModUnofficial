@@ -2,7 +2,6 @@ package jp.ngt.ngtlib.math;
 
 import net.minecraft.util.Mth;
 
-/** 完全独立のVecクラス S/C問わず使えるように Scriptからの仕様も想定 (本家 NGTLi… */
 public class Vec3 {
     public static final Vec3 ZERO = new Vec3(0.0D, 0.0D, 0.0D);
 
@@ -10,7 +9,7 @@ public class Vec3 {
     private double y;
     private double z;
 
-    // === 1.7.10 net.minecraft.util.Vec3 の SRG フィールド (ス…
+    // === 1.7.10 net.minecraft.util.Vec3 SRG ( …
     /** xCoord */
     public double field_72450_a;
     /** yCoord */
@@ -47,7 +46,7 @@ public class Vec3 {
         return Math.sqrt(this.getX() * this.getX() + this.getY() * this.getY() + this.getZ() * this.getZ());
     }
 
-    /** 本家 Vec3.toNGTVec: 可変版 NGTVec へ変換する。 */
+    /** Vec3.toNGTVec: NGTVec convert */
     public NGTVec toNGTVec() {
         return new NGTVec(this.getX(), this.getY(), this.getZ());
     }
@@ -57,7 +56,7 @@ public class Vec3 {
         return new Vec3(x, y, z);
     }
 
-    /** 同上 (SRG でない名前)。 */
+    /** up (SRG name) */
     public static Vec3 createVectorHelper(double x, double y, double z) {
         return new Vec3(x, y, z);
     }
@@ -123,7 +122,7 @@ public class Vec3 {
         return new Vec3(this.getX() * num, this.getY() * num, this.getZ() * num);
     }
 
-    /** 外積 */
+    /** outer */
     public Vec3 crossProduct(Vec3 par1) {
         return new Vec3(
                 this.y * par1.z - this.z * par1.y,
@@ -132,7 +131,7 @@ public class Vec3 {
         );
     }
 
-    /** 内積 */
+    /** inner */
     public double dotProduct(Vec3 vec) {
         return this.x * vec.x + this.y * vec.y + this.z * vec.z;
     }
@@ -169,11 +168,11 @@ public class Vec3 {
         return Math.min(d0, 1.0D);
     }
 
-    // NOTE: 本家には toNGTVec があるが、NGTVec (MC Vec3 依存) は必要に…
+    // NOTE: original toNGTVec NGTVec (MC Vec3 ) required …
 
-    // 以下は本家に無い別名。旧 RTMU の JS スタブが提供していた名前で、 それ向けに書かれたスク…
+    // or less original RTMU JS name …
 
-    /** #multi(double) の別名。 */
+    /** #multi(double) */
     public Vec3 scale(double s) {
         return this.multi(s);
     }
@@ -182,17 +181,17 @@ public class Vec3 {
         return this.multi(s);
     }
 
-    /** #sub(Vec3) の別名。 */
+    /** #sub(Vec3) */
     public Vec3 subtract(Vec3 other) {
         return this.sub(other);
     }
 
-    /** #dotProduct(Vec3) の別名。 */
+    /** #dotProduct(Vec3) */
     public double dot(Vec3 other) {
         return this.dotProduct(other);
     }
 
-    /** 長さの 2 乗 (本家 lengthSq は始点指定版しか無いのでここで計算する)。 */
+    /** length 2 ( lengthSq calculate ) */
     public double lengthSquared() {
         return this.getX() * this.getX() + this.getY() * this.getY() + this.getZ() * this.getZ();
     }

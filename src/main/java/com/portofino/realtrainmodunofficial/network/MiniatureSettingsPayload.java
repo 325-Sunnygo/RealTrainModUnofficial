@@ -14,7 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** ミニチュアの設定変更 (neo mcte)。クライアントの設定画面 → サーバ。 */
+/** setchange (neo mcte) client set → */
 public record MiniatureSettingsPayload(
     boolean offHand,
     float scale,
@@ -30,7 +30,7 @@ public record MiniatureSettingsPayload(
         ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "miniature_settings")
     );
 
-    // composite は 6 要素までなので手書き。
+    // composite 6 to
     public static final StreamCodec<ByteBuf, MiniatureSettingsPayload> STREAM_CODEC =
         StreamCodec.of((buf, p) -> {
             buf.writeBoolean(p.offHand());
@@ -69,7 +69,7 @@ public record MiniatureSettingsPayload(
             CustomData data = stack.get(DataComponents.CUSTOM_DATA);
             CompoundTag tag = data != null ? data.copyTag() : new CompoundTag();
 
-            // 値域を必ずサーバ側で締める (クライアントの値をそのまま信じない)
+            // value (client value )
             float scale = clamp(payload.scale(), 0.001F, 16.0F);
             ItemMiniature.setScale(scale, tag);
             ItemMiniature.setOffset(tag,
@@ -81,7 +81,7 @@ public record MiniatureSettingsPayload(
 
             stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
 
-            // 本家 GuiItemMiniature は名前も編集できる
+            // Legacy behavior.
             String name = payload.name() == null ? "" : payload.name().trim();
             if (name.isEmpty()) {
                 stack.remove(DataComponents.CUSTOM_NAME);

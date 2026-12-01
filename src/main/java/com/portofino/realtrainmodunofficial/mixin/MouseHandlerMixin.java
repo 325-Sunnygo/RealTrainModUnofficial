@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-/** フリーカメラ (FreeCameraController) 中はマウスの視点移動をプレイヤーではな… */
+/** (FreeCameraController) movement player … */
 @Mixin(MouseHandler.class)
 public abstract class MouseHandlerMixin {
 

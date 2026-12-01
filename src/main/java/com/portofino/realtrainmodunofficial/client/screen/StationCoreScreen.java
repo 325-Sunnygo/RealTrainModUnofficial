@@ -11,7 +11,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** 駅名の編集。本家 jp.ngt.rtm.gui.GuiStation の移植。 */
+/** station jp.ngt.rtm.gui.GuiStation */
 public class StationCoreScreen extends Screen {
     private final BlockPos pos;
     private final String initialName;
@@ -55,7 +55,7 @@ public class StationCoreScreen extends Screen {
         return false;
     }
 
-    /** BE から今の名前を読んで開く。 */
+    /** BE from name */
     public static void open(BlockPos pos) {
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.level == null) {
@@ -66,7 +66,7 @@ public class StationCoreScreen extends Screen {
         mc.setScreen(new StationCoreScreen(pos, name));
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

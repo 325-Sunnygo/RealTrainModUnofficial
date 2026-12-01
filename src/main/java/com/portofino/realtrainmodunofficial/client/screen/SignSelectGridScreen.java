@@ -16,7 +16,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** 本家 RTM (KaizPatchX GuiSelectTexture) 式の、標識/看板などの選… */
+/** RTM (KaizPatchX GuiSelectTexture) / etc. */
 @OnlyIn(Dist.CLIENT)
 public class SignSelectGridScreen extends Screen {
     public record Item(String id, String displayName, String packName, String buttonTexture) {}
@@ -39,7 +39,7 @@ public class SignSelectGridScreen extends Screen {
     private int scrollRow = 0;      // 一番上に見えている行
     private String selectedId;
     private boolean draggingScrollbar = false;
-    /** 選択画面を開いている間は F1 相当で HUD を隠す。閉じたら戻す退避値。 */
+    /** F1 HUD return value */
     private boolean prevHideGui;
 
     public SignSelectGridScreen(Component title, List<Item> items, Consumer<String> onSelected, String initialId) {
@@ -62,10 +62,10 @@ public class SignSelectGridScreen extends Screen {
 
     @Override
     protected void init() {
-        // 選択画面を開いている間は HUD (ホットバー/手/照準など) を全て隠す (F1相当)。
+        // HUD ( / / etc.) all (F1 )
         this.prevHideGui = minecraft != null && minecraft.options.hideGui;
         if (minecraft != null) minecraft.options.hideGui = true;
-        // JourneyMap は hideGui を無視するので、ミニマップを一時的にオフにする。
+        // JourneyMap hideGui ignore map temporary
         com.portofino.realtrainmodunofficial.client.JourneyMapCompat.setSuppressed(true);
 
         this.cellW = TILE_W + PAD_X;
@@ -75,7 +75,7 @@ public class SignSelectGridScreen extends Screen {
         int bottom = height - 28;                 // 下のキャンセル帯を空ける
         this.viewRows = Math.max(1, (bottom - TOP) / cellH);
         this.scrollRow = Mth.clamp(scrollRow, 0, maxScrollRow());
-        // 選択中(初期)が見えるところまでスクロール。
+        // ( ) to
         int selIdx = indexOf(selectedId);
         if (selIdx >= 0) {
             int row = selIdx / columns;
@@ -97,12 +97,12 @@ public class SignSelectGridScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float pt) {
-        // モデル選択画面と同様、ぼかしも全面暗転もしない (暗転はタイルにも被って暗く見える指摘があったため…
+        // model if ( …
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float pt) {
-        // モデル選択画面と同じく、全画面「半透明の黒」を先頭で 1 回だけ敷く。
+        // model same translucent 1
         g.fill(0, 0, width, height, 0xB0000000);
         g.drawString(font, getTitle(), 12, 8, 0xFFFFFF, true);
 
@@ -135,7 +135,7 @@ public class SignSelectGridScreen extends Screen {
         } else if (hovered) {
             g.fill(left, top, left + TILE_W, top + TILE_H, 0x33FFFFFF);
         }
-        // 本家 GuiSelectTexture 式: 画像全体をアスペクト比保持でタイルに収めて中央に描く…
+        // Legacy behavior.
         PackButtonTextureCache.ButtonTextureInfo info =
             PackButtonTextureCache.get(it.packName(), it.buttonTexture());
         if (info != null && info.width() > 0 && info.height() > 0) {
@@ -194,7 +194,7 @@ public class SignSelectGridScreen extends Screen {
             }
             int idx = tileIndexAt(mx, my);
             if (idx >= 0) {
-                // 本家どおり: クリックで確定して閉じる。
+                // Legacy behavior.
                 onSelected.accept(items.get(idx).id());
                 onClose();
                 return true;
@@ -240,7 +240,7 @@ public class SignSelectGridScreen extends Screen {
     @Override
     public boolean isPauseScreen() { return false; }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }

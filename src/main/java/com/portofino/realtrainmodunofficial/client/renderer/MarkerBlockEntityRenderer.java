@@ -20,7 +20,7 @@ import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
-/** 本家 RenderMarkerBlock(Base) の忠実移植 (1.21 BER 版)。 */
+/** RenderMarkerBlock(Base) (1.21 BER ) */
 public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntityMarker> {
     private final Font font;
 
@@ -50,9 +50,9 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         if(marker.displayDistance&&(!RTMConfig.use1122Marker||marker.getState(MarkerState.DISTANCE)))renderDistanceMark(marker,markerBlock,state,poseStack,buffer);
     }
 
-    // ---- 本家 RenderMarkerBlock1122: アンカー編集 (線を右クリックで掴ん…
+    // ---- original RenderMarkerBlock1122: ( right …
 
-    /** 編集対象の要素 (ordinal = marker.editMode)。本家 1122 と同順。 */
+    /** (ordinal = marker.editMode) 1122 */
     public enum MarkerElement {
         NONE(0x000000),
         HORIZONTIAL(0x00FF20),
@@ -69,17 +69,17 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         }
     }
 
-    /** 現在編集中のマーカー (クライアント) */
+    /** current (client) */
     public static TileEntityMarker editingMarker;
-    /** 直近フレームでカーソルが乗っている線 */
+    /** frame */
     public static TileEntityMarker hoveredMarker;
     public static MarkerElement hoveredElement = MarkerElement.NONE;
     private static long hoveredNanos;
-    /** ホバー中の線上最近点までの視点距離 (ブロック優先判定用) */
+    /** up to distance (block for detection) */
     private static double hoveredEyeDist = Double.MAX_VALUE;
 
-    /** 右クリック時に TrainControlKeyHandler から呼ばれる。 */
-    /** レンチの「アンカー移動」モードを持っているか */
+    /** right TrainControlKeyHandler from */
+    /** movement mode */
     public static boolean isAnchorWrenchHeld() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
@@ -113,7 +113,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         if (MarkerPanel.click())return true;
         if (!RTMConfig.use1122Marker&&!isAnchorWrenchHeld())return false;
         if (editingMarker != null) {
-            // 確定 → RailPosition をサーバーへ (本家 PacketMarkerRPClient)
+            // → RailPosition server (original PacketMarkerRPClient)
             TileEntityMarker marker = editingMarker;
             marker.editMode = 0;
             editingMarker = null;
@@ -133,7 +133,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
                 && marker.getMarkerRP()!=null && marker.getRailMaps()!=null) {
             beginLegacyEdit(marker,mc);return true;
         }
-        // マーカーブロック自体を狙っている場合はブロック操作 (レンチのマーカー操作等) を優先。
+        // block thenblock ( )
         if (mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult bhr
                 && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
                 && mc.level != null) {
@@ -147,7 +147,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         }
         if (hoveredMarker != null && hoveredElement != MarkerElement.NONE
                 && System.nanoTime() - hoveredNanos < 200_000_000L && !hoveredMarker.isRemoved()) {
-            // 掴む
+            // Comment translated.
             TileEntityMarker marker = hoveredMarker;
             if(!RTMConfig.use1122Marker && legacyMode==0)return false;
             marker.editMode = RTMConfig.use1122Marker?hoveredElement.ordinal():legacyMode;
@@ -161,7 +161,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         return false;
     }
 
-    /** 本家 renderAnchorLine (isPickMode): カーソルが乗っている線をレイ-… */
+    /** renderAnchorLine (isPickMode): - */
     private void updateHover(TileEntityMarker marker) {
         if (editingMarker != null) {
             return;
@@ -200,7 +200,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         }
     }
 
-    /** 各アンカー線のワールド座標線分 (本家 renderAnchorLine の変換と一致させる) */
+    /** worldcoordinates ( renderAnchorLine convert ) */
     private java.util.List<net.minecraft.world.phys.Vec3[]> anchorSegments(TileEntityMarker marker, RailPosition rp, MarkerElement elm) {
         java.util.List<net.minecraft.world.phys.Vec3[]> out = new java.util.ArrayList<>(2);
         net.minecraft.world.phys.Vec3 base = new net.minecraft.world.phys.Vec3(rp.posX, rp.posY, rp.posZ);
@@ -252,7 +252,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         return out;
     }
 
-    /** カント(中央) 線: レール中央位置 {位置, ±方向ベクトル} (コアマーカー + 単一 Rai… */
+    /** (center) : railcenterposition {position, ±direction } ( + single Rai… */
     private net.minecraft.world.phys.Vec3[] cantCenterSegmentBase(TileEntityMarker marker, RailPosition rp) {
         if (marker.getRailMaps() == null || marker.getRailMaps().length != 1) {
             return null;
@@ -274,7 +274,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
                 new net.minecraft.world.phys.Vec3(lx * Mth.cos(yawMid), ly, -lx * Mth.sin(yawMid))};
     }
 
-    /** レイと線分の最短距離 {距離, 線分側最近点までの視点距離} */
+    /** distance {distance, to distance} */
     private static double[] raySegmentDistance(net.minecraft.world.phys.Vec3 origin, net.minecraft.world.phys.Vec3 dir,
                                                net.minecraft.world.phys.Vec3 a, net.minecraft.world.phys.Vec3 b) {
         net.minecraft.world.phys.Vec3 u = dir.normalize();
@@ -311,7 +311,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         return origin.add(u.scale(t)).distanceTo(p);
     }
 
-    /** 本家 1122 changeAnchor: 掴んでいる線を毎フレーム視線に追従させる */
+    /** 1122 changeAnchor: every frame */
     private void changeAnchor(TileEntityMarker marker) {
         if (editingMarker != marker || marker.editMode == 0) {
             return;
@@ -388,7 +388,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
             return;
         }
 
-        // 水平/勾配: 視線先のブロックへ (本家: MOP 128m)
+        // horizontal/ : block (original: MOP 128m)
         net.minecraft.world.phys.HitResult target = mc.player.pick(128.0D, 0.0F, true);
         if (!(target instanceof net.minecraft.world.phys.BlockHitResult)) {
             return;
@@ -404,7 +404,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
                 fitOpposite = true;
             }
         }
-        // ANCHOR21: 制御長を 2/3 に
+        // ANCHOR21: 2/3
         if (marker.getState(MarkerState.ANCHOR21)) {
             double d0 = 2.0D / 3.0D;
             targetVec = new net.minecraft.world.phys.Vec3(
@@ -441,7 +441,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         }
     }
 
-    /** 本家 getOppositeRail: プレビューの反対側マーカーの RP */
+    /** getOppositeRail: RP */
     private static RailPosition getOppositeRailStatic(TileEntityMarker marker) {
         if (marker.getRailMaps() == null) {
             return null;
@@ -457,7 +457,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         return null;
     }
 
-    /** 本家 getNeighborRail: マーカー隣接位置の既設レールの最寄り RP (接続スナップ… */
+    /** getNeighborRail: position rail RP (connection */
     private RailPosition getNeighborRail(TileEntityMarker marker) {
         RailPosition markerRP = marker.getMarkerRP();
         if (markerRP == null || marker.getLevel() == null) {
@@ -493,7 +493,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         return d * d;
     }
 
-    /** アンカー線の表示長: 未編集 (自動制御長) は 5 ブロック固定 (制御長そのままだとプレビュー… */
+    /** display : ( ) 5 block ( not yet … */
     private static float displayLen(RailPosition rp) {
         if (rp.anchorManual && rp.anchorLengthHorizontal > 0.0F) {
             return rp.anchorLengthHorizontal;
@@ -501,7 +501,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         return rp.anchorLengthHorizontal < 0.0F ? -5.0F : 5.0F;
     }
 
-    /** 太いライン描画用 RenderType (バニラ lines の線幅 5px 版) */
+    /** rendering for RenderType ( lines width 5px ) */
     private static final class AnchorRenderTypes extends RenderType {
         private AnchorRenderTypes(String name, com.mojang.blaze3d.vertex.VertexFormat format,
                                   com.mojang.blaze3d.vertex.VertexFormat.Mode mode, int bufferSize,
@@ -524,7 +524,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
                         .createCompositeState(false));
     }
 
-    /** アンカー線の描画 — ユーザー要望で緑 (水平) のみ。 */
+    /** rendering — (horizontal) only */
     private void renderLegacyAnchor(TileEntityMarker marker,PoseStack pose,MultiBufferSource buffer) {
         var rp=marker.getMarkerRP();if(rp==null)return;
         var lines=buffer.getBuffer(AnchorRenderTypes.THICK_LINES);
@@ -572,7 +572,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
 
     private static int colorOf(MarkerElement elm, MarkerElement active) {
         if (elm == active) {
-            // 本家: ColorUtil.multiplicating — 減光でハイライト
+            // Legacy behavior.
             int r = (int) (((elm.color >> 16) & 0xFF) * 0.75F);
             int g = (int) (((elm.color >> 8) & 0xFF) * 0.75F);
             int b = (int) ((elm.color & 0xFF) * 0.75F);
@@ -598,7 +598,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         dx /= len;
         dy /= len;
         dz /= len;
-        // LINES (POSITION_COLOR_NORMAL): 法線 = 線の方向 (lines シ…
+        // LINES (POSITION_COLOR_NORMAL): normal = direction (lines …
         lines.addVertex(m, x0, y0, z0).setColor(r, g, b, 1.0F).setNormal(pose, dx, dy, dz);
         lines.addVertex(m, x1, y1, z1).setColor(r, g, b, 1.0F).setNormal(pose, dx, dy, dz);
     }
@@ -613,13 +613,13 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         poseStack.translate(0.5D, 0.0625D, 0.5D);
         poseStack.mulPose(new Quaternionf().rotationY(dir * Mth.DEG_TO_RAD));
 
-        // 目盛り四角 (本家: GL_QUADS サイズ0.4)。
+        // (original: GL_QUADS size0.4)
         VertexConsumer quads = buffer.getBuffer(RenderType.debugQuads());
         Matrix4f m = poseStack.last().pose();
         float r = ((color >> 16) & 0xFF) / 255.0F;
         float g = ((color >> 8) & 0xFF) / 255.0F;
         float b = (color & 0xFF) / 255.0F;
-        // ★AppleExtended (1.12.2) 方式の十字マーク。
+        // ★AppleExtended (1.12.2)
         for (int i = 1; i < count; i++) {
             float moveZ = i * 10.0F;
             for (int k = -1; k <= 1; k++) {
@@ -631,12 +631,12 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
                     quads.addVertex(m, 0.4F + moveX, 0.01F, 0.4F + moveZ).setColor(r,g,b,1F);
                     continue;
                 }
-                // 横棒 (幅 0.8 / 奥行 0.2)
+                // (width 0.8 / 0.2)
                 quads.addVertex(m, -0.4F + moveX, 0.01F, -0.4F + moveZ).setColor(r, g, b, 1.0F);
                 quads.addVertex(m, -0.4F + moveX, 0.01F, -0.6F + moveZ).setColor(r, g, b, 1.0F);
                 quads.addVertex(m, 0.4F + moveX, 0.01F, -0.6F + moveZ).setColor(r, g, b, 1.0F);
                 quads.addVertex(m, 0.4F + moveX, 0.01F, -0.4F + moveZ).setColor(r, g, b, 1.0F);
-                // 縦棒 (幅 0.2 / 奥行 0.8)
+                // (width 0.2 / 0.8)
                 quads.addVertex(m, -0.1F + moveX, 0.01F, -0.1F + moveZ).setColor(r, g, b, 1.0F);
                 quads.addVertex(m, -0.1F + moveX, 0.01F, -0.9F + moveZ).setColor(r, g, b, 1.0F);
                 quads.addVertex(m, 0.1F + moveX, 0.01F, -0.9F + moveZ).setColor(r, g, b, 1.0F);
@@ -644,7 +644,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
             }
         }
 
-        // 距離テキスト "10m".."100m"
+        // distance "10m".."100m"
         Quaternionf cameraRot = Minecraft.getInstance().gameRenderer.getMainCamera().rotation();
         for (int j = 0; j < count; j++) {
             float moveZ = (j + 1) * 10.0F;
@@ -652,9 +652,9 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
             for (int k = -1; k <= 1; k++) {
                 float moveX = moveZ * k;
                 poseStack.pushPose();
-                // 目盛りを 0.5 手前へ寄せたのでテキストも合わせる
+                // 0.5 front
                 poseStack.translate(moveX, 2.5F, moveZ - (RTMConfig.markerDistanceMoreRealPosition ? 0.5F : 0F));
-                // 親の向き回転を打ち消してからカメラビルボード (バニラのネームタグ方式)
+                // rotation from ( tag )
                 poseStack.mulPose(new Quaternionf().rotationY(-dir * Mth.DEG_TO_RAD));
                 poseStack.mulPose(cameraRot);
                 poseStack.scale(0.25F, -0.25F, 0.25F);
@@ -668,7 +668,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         poseStack.popPose();
     }
 
-    /** 本家 renderLine: RailMap に沿ったライン + 中央に総延長 (m)。 */
+    /** renderLine: RailMap + center (m) */
     private void renderLine(TileEntityMarker marker, RailMap[] maps, PoseStack poseStack, MultiBufferSource buffer) {
         RailPosition rp = marker.getMarkerRP();
         if (rp == null) {
@@ -678,7 +678,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         float baseY = (float) (rp.posY - marker.getBlockPos().getY());
         float baseZ = (float) (rp.posZ - marker.getBlockPos().getZ());
 
-        // 緑のプレビュー曲線はユーザー要望で非表示 (マーカー設置直後から出て邪魔なため)。
+        // hidden ( rear from )
         if (isAnchorWrenchHeld()) {
             VertexConsumer lines = buffer.getBuffer(RenderType.debugLineStrip(2.0D));
             for (RailMap rm : maps) {
@@ -703,7 +703,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
             }
         }
 
-        // 総延長テキスト (本家: 中央、緑 0x00EE00)
+        // (original: center 0x00EE00)
         Quaternionf cameraRot = Minecraft.getInstance().gameRenderer.getMainCamera().rotation();
         for (RailMap rm : maps) {
             if (rm == null) continue;
@@ -717,7 +717,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
             float z0 = (float) (pos[0] - rp.posZ);
             poseStack.translate(x0, y0 + 3.0F, z0);
             poseStack.mulPose(cameraRot);
-            // 本家は 0.05 だが視認性向上のため少し大きめ + "m" 付き (バニラのネームタグ方式)
+            // Legacy behavior.
             poseStack.scale(0.1F, -0.1F, 0.1F);
             Matrix4f tm = poseStack.last().pose();
             String s = String.format("%.2fm", rm.getLength());

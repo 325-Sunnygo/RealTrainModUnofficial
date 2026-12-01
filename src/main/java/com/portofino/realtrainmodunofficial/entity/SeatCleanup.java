@@ -10,10 +10,10 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.List;
 
-/** 座席 (EntityFloor) の後始末。 */
+/** (EntityFloor) rear */
 @EventBusSubscriber(modid = RealTrainModUnofficial.MODID)
 public final class SeatCleanup {
-    /** 掃除の間隔 (tick)。5 秒に 1 回。 */
+    /** interval (tick) 5 seconds 1 */
     private static final int INTERVAL = 100;
 
     private static int counter;

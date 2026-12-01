@@ -6,19 +6,19 @@ import jp.ngt.rtm.render.Parts;
 import javax.script.ScriptEngine;
 import java.util.List;
 
-/** ActionParts を持つ描画スクリプトのレンダラ共通面。 */
+/** ActionParts renderingscript common */
 public interface ActionPartsHost {
 
-    /** registerParts で登録されたパーツ (ActionParts を含む)。 */
+    /** registerParts register (ActionParts include) */
     List<Parts> getTargetsList();
 
-    /** グループ頂点を持つポリゴンモデル (無ければ null)。 */
+    /** groupvertex polygonmodel ( null) */
     PolygonModel getPolygonModel();
 
-    /** スクリプトエンジン (onRightClick/onRightDrag の呼び出しに使う)。 */
+    /** script (onRightClick/onRightDrag call ) */
     ScriptEngine getScript();
 
-    /** 本家 PartsRenderer.hittedParts / hittedEntity を更新する。 */
+    /** PartsRenderer.hittedParts / hittedEntity update */
     default void setHoveredParts(Object entity, Parts part) {
     }
 }

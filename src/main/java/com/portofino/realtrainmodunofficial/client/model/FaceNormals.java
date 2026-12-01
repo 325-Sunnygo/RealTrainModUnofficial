@@ -2,20 +2,20 @@ package com.portofino.realtrainmodunofficial.client.model;
 
 import org.joml.Vector3f;
 
-/** 面法線の正規化。モデルの大きさに依存しないことだけを目的にした小物。 */
+/** normal model */
 public final class FaceNormals {
 
     private FaceNormals() {
     }
 
-    /** 外積ベクトルを正規化する。面積 0 の時だけ (0, 1, 0) を入れる。 */
+    /** outer 0 (0, 1, 0) */
     public static boolean normalize(Vector3f n) {
         float max = Math.max(Math.abs(n.x), Math.max(Math.abs(n.y), Math.abs(n.z)));
         if (!(max > 0.0F) || !Float.isFinite(max)) {
             n.set(0.0F, 1.0F, 0.0F);
             return false;
         }
-        // 先に最大成分で割って桁を 1 付近へ戻す。
+        // 1 return
         float x = n.x / max;
         float y = n.y / max;
         float z = n.z / max;
@@ -28,7 +28,7 @@ public final class FaceNormals {
         return true;
     }
 
-    /** 3 点から面法線を作る (右手系: (p1-p0) × (p2-p0))。 */
+    /** 3 from normal (right : (p1-p0) × (p2-p0)) */
     public static Vector3f of(float x0, float y0, float z0,
                               float x1, float y1, float z1,
                               float x2, float y2, float z2) {

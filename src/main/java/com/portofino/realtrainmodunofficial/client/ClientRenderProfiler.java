@@ -10,13 +10,13 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import org.lwjgl.glfw.GLFW;
 
-/** 軽量なクライアント側描画プロファイラ。 1 秒単位で描画カテゴリごとの合計時間を集計して、必要な時… */
+/** lightweight client rendering 1 seconds renderingcategory totaltime required … */
 @EventBusSubscriber(modid = RealTrainModUnofficial.MODID, value = Dist.CLIENT)
 public final class ClientRenderProfiler {
     private static final String[] CATEGORY_NAMES = {"Rail", "RailOld", "Train", "Object"};
     private static final int CATEGORY_RAIL = 0;
     private static final int CATEGORY_TRAIN = 2;
-    /** 分岐など、統合メッシュに乗らず毎フレーム逐次描画しているレール。 */
+    /** etc. mesh every frame rendering rail */
     private static final int CATEGORY_RAIL_OLD = 1;
     private static final int CATEGORY_OBJECT = 3;
 
@@ -25,7 +25,7 @@ public final class ClientRenderProfiler {
     private static final long[] displayTotalsNs = new long[CATEGORY_NAMES.length];
     private static final int[] displayCounts = new int[CATEGORY_NAMES.length];
 
-    // CPU が 1 秒間に VertexConsumer へ書き込んだ頂点数 / バッチ数。
+    // CPU 1 seconds VertexConsumer vertexcount / count
     private static long verticesThisSecond;
     private static long batchesThisSecond;
     private static long displayVertices;
@@ -33,11 +33,11 @@ public final class ClientRenderProfiler {
     private static int framesThisSecond;
     private static int displayFrames;
 
-    // レールが「統合メッシュ (1本=1VBO)」で描けているか、それとも逐次描画に落ちているか。
+    // rail mesh (1 =1VBO) rendering
     private static int railMergedThisSecond;
     private static int railFallbackThisSecond;
     private static int railBakeThisSecond;
-    // GL ステートを切り替えた回数と VBO を描いた回数。
+    // GL count VBO count
     private static int railStateSetupThisSecond;
     private static int railVboDrawThisSecond;
     private static int displayRailMerged;
@@ -69,7 +69,7 @@ public final class ClientRenderProfiler {
     private static long lastSnapshotNs = System.nanoTime();
     private static boolean overlayEnabled;
 
-    /** 1 バッチ (= 1 回の描画呼び出し) 分の頂点数を計上する。 */
+    /** 1 (= 1 renderingcall) vertexcount up */
     public static void addVertices(int vertexCount) {
         verticesThisSecond += vertexCount;
         batchesThisSecond++;
@@ -79,7 +79,7 @@ public final class ClientRenderProfiler {
         }
     }
 
-    /** 列車描画中フラグ。addVertices を「列車ぶん」と「それ以外」に分けて数えるために使う。 */
+    /** trainrendering flag addVertices train otherwise count */
     private static boolean inTrain;
     private static long trainVerticesThisSecond;
     private static long trainBatchesThisSecond;
@@ -94,7 +94,7 @@ public final class ClientRenderProfiler {
         inTrain = false;
     }
 
-    /** 静的 VBO 経路をどの条件で落ちたかの内訳。 */
+    /** VBO inner */
     public static final String[] VBO_SKIP_NAMES = {
         "OK(VBO使用)", "capture", "blend", "transform", "depthBias",
         "overlay", "color", "uvWindow", "shader", "build失敗", "小バッチ"
@@ -109,12 +109,12 @@ public final class ClientRenderProfiler {
     public static final int VBO_UV = 7;
     public static final int VBO_SHADER = 8;
     public static final int VBO_BUILD = 9;
-    /** 小さすぎて VBO 経路が割に合わないバッチ (バッファ経路へ回してまとめて描く)。 */
+    /** VBO (buffer ) */
     public static final int VBO_SMALL = 10;
 
     private static final int[] vboSkips = new int[VBO_SKIP_NAMES.length];
     private static final int[] displayVboSkips = new int[VBO_SKIP_NAMES.length];
-    /** 表示で「多い順に上位数件」を選ぶときの選択済みフラグ (描画スレッド専用)。 */
+    /** display up count flag (rendering dedicated) */
     private static final boolean[] usedVboIndex = new boolean[VBO_SKIP_NAMES.length];
 
     public static void countVbo(int reason) {
@@ -123,10 +123,10 @@ public final class ClientRenderProfiler {
         }
     }
 
-    /** VBO 経路を落ちたバッチの内訳 (グループ名 → 頂点数)。 */
+    /** VBO inner (group → vertexcount) */
     private static final java.util.Map<String, int[]> slowBatches = new java.util.HashMap<>();
 
-    /** グループごとの「実体バッチ数」。1 秒間に現れた異なるバッチインスタンスを数える。 */
+    /** group count 1 seconds different instance count */
     private static final java.util.Map<String, java.util.Set<Integer>> slowBatchIds = new java.util.HashMap<>();
 
     public static void countSlowBatch(String groupName, int verts, int reason) {
@@ -139,7 +139,7 @@ public final class ClientRenderProfiler {
         v[1]++;
     }
 
-    /** #countSlowBatch と対で呼ぶ。batch の identity で実体数を数える。 */
+    /** #countSlowBatch call batch identity count count */
     public static void countSlowBatchIdentity(String groupName, int reason, int identity) {
         if (!overlayEnabled || groupName == null) {
             return;
@@ -148,7 +148,7 @@ public final class ClientRenderProfiler {
             k -> new java.util.HashSet<>()).add(identity);
     }
 
-    /** スナップショット時に上位を 1 度だけログへ出す (画面が狭いので詳細はログで見る)。 */
+    /** up 1 log ( log ) */
     private static void logSlowBatches(int frames) {
         if (slowBatches.isEmpty() || frames <= 0) {
             return;
@@ -169,7 +169,7 @@ public final class ClientRenderProfiler {
               .append("  ").append(e.getValue()[0] / frames).append(" 頂点/f")
               .append("  描画 ").append(drawsPerFrame).append(" 回/f")
               .append("  実体 ").append(distinct).append(" 個")
-              // 実体数より描画回数が多い = 同じバッチを何度も描いている (重複描画)
+              // count rendering count = same ( rendering)
               .append(distinct > 0 && drawsPerFrame > distinct
                   ? "  → 重複 x" + (drawsPerFrame / distinct) : "");
         }
@@ -178,7 +178,7 @@ public final class ClientRenderProfiler {
         slowBatchIds.clear();
     }
 
-    /** 列車描画 (Train=約5ms/両) の内側の区間計測。 */
+    /** trainrendering (Train= 5ms/ ) inner */
     public static final String[] SECTION_NAMES = {
         "lookup", "riders", "scripted", "baked", "signs",
         "record", "replay", "groups", "loop", "vbo", "getBuf", "submit",
@@ -196,7 +196,7 @@ public final class ClientRenderProfiler {
     public static final int SEC_VBO = 9;
     public static final int SEC_GETBUF = 10;
     public static final int SEC_SUBMIT = 11;
-    /** replay 内の DRAW_TESS (drawTess = 方向幕/モニタ等の tessell… */
+    /** replay inner DRAW_TESS (drawTess = direction / tessell… */
     public static final int SEC_TESS = 12;
     
     public static final int SEC_MODELGRP = 13;
@@ -206,12 +206,12 @@ public final class ClientRenderProfiler {
     private static final long[] displaySectionNs = new long[SECTION_NAMES.length];
     private static final int[] displaySectionCounts = new int[SECTION_NAMES.length];
 
-    /** 区間開始。計測 OFF 中は 0 を返し #secEnd は何もしない (通常プレイ無負荷)。 */
+    /** start OFF 0 #secEnd if ( ) */
     public static long sec() {
         return overlayEnabled ? System.nanoTime() : 0L;
     }
 
-    /** 区間終了。列車描画中 (#inTrain) のぶんだけ数える。 */
+    /** end trainrendering (#inTrain) count */
     public static void secEnd(int section, long startNs) {
         if (startNs == 0L || !inTrain) {
             return;
@@ -232,7 +232,7 @@ public final class ClientRenderProfiler {
     }
 
     public static long begin() {
-        // 計測 OFF 中は無負荷 (通常プレイの hot path から nanoTime を追い出す)。
+        // OFF ( hot path from nanoTime )
         return overlayEnabled ? System.nanoTime() : 0L;
     }
 
@@ -311,7 +311,7 @@ public final class ClientRenderProfiler {
         railVboDrawThisSecond = 0;
         lastSnapshotNs = now;
 
-        // 画面のオーバーレイと同じ内容をログにも残す。
+        // sameinner log
         if (overlayEnabled) {
             logSnapshot();
         }
@@ -336,7 +336,7 @@ public final class ClientRenderProfiler {
         logTrainSections();
     }
 
-    /** Train区間の 1 秒スナップショットをログに出す。単位は全て ms/frame。 */
+    /** Train 1 seconds log all ms/frame */
     private static void logTrainSections() {
         if (displaySectionCounts[SEC_SCRIPTED] == 0 && displaySectionCounts[SEC_BAKED] == 0
             && displaySectionCounts[SEC_LOOP] == 0) {
@@ -348,7 +348,7 @@ public final class ClientRenderProfiler {
             ms[i] = displaySectionNs[i] / 1_000_000.0D / f;
         }
         double trainTotal = displayTotalsNs[CATEGORY_TRAIN] / 1_000_000.0D / f;
-        // 親から子を引いた残差。負になったら入れ子の理解が間違っている合図なのでそのまま出す。
+        // from
         double unattributed = trainTotal
             - (ms[SEC_LOOKUP] + ms[SEC_RIDERS] + ms[SEC_SCRIPTED] + ms[SEC_BAKED] + ms[SEC_SIGNS]);
         double scriptedOther = ms[SEC_SCRIPTED] - ms[SEC_RECORD] - ms[SEC_REPLAY];
@@ -401,7 +401,7 @@ public final class ClientRenderProfiler {
                 + String.format(java.util.Locale.ROOT, "%.2f avg", avgMs)
                 + " (" + displayCounts[i] + ")";
         }
-        // CPU が毎フレーム VertexConsumer に流している頂点数 (= 重さの正体)
+        // CPU every frame VertexConsumer vertexcount (= weight )
         long vertsPerFrame = displayFrames > 0 ? displayVertices / displayFrames : 0L;
         long batchesPerFrame = displayFrames > 0 ? displayBatches / displayFrames : 0L;
         int setupPerFrame = displayFrames > 0 ? displayRailStateSetup / displayFrames : 0;
@@ -418,7 +418,7 @@ public final class ClientRenderProfiler {
 
         lines[CATEGORY_NAMES.length + 3] = "";
         lines[CATEGORY_NAMES.length + 4] = "";
-        // VBO 経路の内訳: 0 でないものだけを多い順に並べる (どのゲートで落ちているかの特定用)
+        // VBO inner : 0 ( for)
         StringBuilder vbo = new StringBuilder("VBO: ");
         int shown = 0;
         for (int pass = 0; pass < VBO_SKIP_NAMES.length && shown < 4; pass++) {
@@ -440,7 +440,7 @@ public final class ClientRenderProfiler {
         java.util.Arrays.fill(usedVboIndex, false);
         lines[CATEGORY_NAMES.length + 5] = vbo.toString();
 
-        // Train区間の要約 (詳細はログの [Profiler] Train区間 行)。単位 ms/f。
+        // Train ( log [Profiler] Train ) ms/f
         double secF = Math.max(1, displayFrames);
         double msScripted = displaySectionNs[SEC_SCRIPTED] / 1_000_000.0D / secF;
         double msRecord = displaySectionNs[SEC_RECORD] / 1_000_000.0D / secF;

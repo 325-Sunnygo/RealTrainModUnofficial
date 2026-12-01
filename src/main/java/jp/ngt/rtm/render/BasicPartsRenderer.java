@@ -4,7 +4,7 @@ import jp.ngt.ngtlib.renderer.model.GroupObject;
 
 import java.util.List;
 
-/** 本家 jp.ngt.rtm.render.BasicPartsRenderer (KaizPatc… */
+/** jp.ngt.rtm.render.BasicPartsRenderer (KaizPatc */
 public class BasicPartsRenderer extends PartsRenderer {
     private Parts main;
 
@@ -32,7 +32,7 @@ public class BasicPartsRenderer extends PartsRenderer {
         }
     }
 
-    /** 本家 BasicPartsRenderer.getWorld: 既定は null。 */
+    /** BasicPartsRenderer.getWorld: null */
     public net.minecraft.world.level.Level getWorld(Object entity) {
         return null;
     }

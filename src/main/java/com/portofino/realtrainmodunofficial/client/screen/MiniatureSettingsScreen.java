@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** ミニチュアの設定画面 (neo mcte)。 */
+/** set (neo mcte) */
 public class MiniatureSettingsScreen extends Screen {
 
     private final InteractionHand hand;
@@ -51,7 +51,7 @@ public class MiniatureSettingsScreen extends Screen {
 
         int hw = this.width / 2;
         int h = 40;
-        // 本家: 左列 hw-120 (幅80)、右列 hw+40 (幅80)
+        // Legacy behavior.
         int leftX = hw - 120;
         int rightX = hw + 40;
 
@@ -77,7 +77,7 @@ public class MiniatureSettingsScreen extends Screen {
             apply();
             onClose();
         }).bounds(hw - 155, this.height - 28, 150, 20).build());
-        // 本家: 中身が無いミニチュアは決定できない
+        // Legacy behavior.
         buttonDone.active = ngto != null;
 
         addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
@@ -94,12 +94,12 @@ public class MiniatureSettingsScreen extends Screen {
         return Component.translatable("gui.realtrainmodunofficial.miniature.mode." + mode.name().toLowerCase(java.util.Locale.ROOT));
     }
 
-    /** 本家「選択」: 保存済み NGTO の読み込み。 */
+    /** : save NGTO load */
     private void onSelect() {
         this.minecraft.setScreen(new MiniatureFileScreen(this, false));
     }
 
-    /** 本家「書き出し」: いまの中身を NGTO ファイルへ保存。 */
+    /** write : NGTO file save */
     private void onExport() {
         if (ngto == null) {
             return;
@@ -119,7 +119,7 @@ public class MiniatureSettingsScreen extends Screen {
             fieldName.getValue()));
     }
 
-    /** 中身 (書き出し画面が使う)。 */
+    /** (write ) */
     NGTObject ngto() {
         return ngto;
     }
@@ -137,14 +137,14 @@ public class MiniatureSettingsScreen extends Screen {
         int h = 40;
         g.drawCenteredString(this.font, this.title, hw, 16, 0xFFFFFF);
 
-        // 右列の入力に対する見出し (本家と同じく左側へ小さく出す)
+        // right input (original same left )
         drawLabel(g, hw - 30, h, "gui.realtrainmodunofficial.miniature.scale");
         drawLabel(g, hw - 30, h + 20, "gui.realtrainmodunofficial.miniature.offset_x");
         drawLabel(g, hw - 30, h + 40, "gui.realtrainmodunofficial.miniature.offset_y");
         drawLabel(g, hw - 30, h + 60, "gui.realtrainmodunofficial.miniature.offset_z");
         drawLabel(g, hw - 30, h + 80, "gui.realtrainmodunofficial.miniature.light");
 
-        // 中身の情報 (本家は NGTObject.addInformation をここに出す)
+        // info (original NGTObject.addInformation )
         if (ngto != null) {
             g.drawString(this.font, Component.literal(
                     String.format("%d x %d x %d  (%d)", ngto.xSize, ngto.ySize, ngto.zSize, ngto.blockList.size())),
@@ -173,7 +173,7 @@ public class MiniatureSettingsScreen extends Screen {
         }
     }
 
-    /** 末尾の余計な 0 を落とす (本家は String.valueOf そのまま。 */
+    /** 0 ( String.valueOf */
     private static String trim(float v) {
         String s = String.format("%.4f", v);
         if (s.contains(".")) {
@@ -190,7 +190,7 @@ public class MiniatureSettingsScreen extends Screen {
         return data != null ? data.copyTag() : new CompoundTag();
     }
 
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
+    /** 1.21 disabled ( 1.7.10 GUI ) */
     @Override
     protected void renderBlurredBackground(float partialTick) {
     }
