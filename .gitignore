@@ -42,8 +42,8 @@ dist
 
 vehicle_packs
 
-# 個人ローカルパスを含む変換ツール(GitHubへ出さない)
-tools/convert_bbmodel_to_rtmu_pack.py
+# 開発用ツールはGitHubへ出さない
+tools/
 __pycache__
 *.pyc
 

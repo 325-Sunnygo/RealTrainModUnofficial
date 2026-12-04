@@ -158,7 +158,7 @@ tasks.named('jar', Jar).configure {
     from('LICENSE') {
         rename { 'LICENSE_LGPL-3.0.txt' }
     }
-    from('COPYING') {
+    from('licenses/GPL-3.0.txt') {
         rename { 'LICENSE_GPL-3.0.txt' }
     }
     from(buildE257DefaultPack.flatMap { it.archiveFile }) {
