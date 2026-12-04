@@ -2,9 +2,6 @@ package com.portofino.realtrainmodunofficial.client;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems;
-import com.portofino.realtrainmodunofficial.client.screen.TrainControlScreen;
-import com.portofino.realtrainmodunofficial.entity.TrainEntity;
-import com.portofino.realtrainmodunofficial.entity.TrainSeatEntity;
 import com.portofino.realtrainmodunofficial.network.MountTrainPayload;
 import com.portofino.realtrainmodunofficial.network.TrainControlPayload;
 import net.minecraft.client.KeyMapping;
@@ -46,9 +43,6 @@ public final class TrainControlKeyHandler {
         if (mc.player == null || mc.screen != null) {
             return;
         }
-        if (FreeCameraController.isActive()) {
-            return;
-        }
         // : key vehicle GUI ( )
         if (mc.player.getVehicle() instanceof com.portofino.realtrainmodunofficial.entity.CarEntity car
                 && TrainControlKeyMappings.matchesInventory(mc, event.getKey(), event.getScanCode())) {
@@ -70,36 +64,7 @@ public final class TrainControlKeyHandler {
                 return;
             }
         }
-        TrainEntity pressTrain = getControlledTrain(mc);
-        if (pressTrain != null && pressTrain.isLikelyDriverPassenger(mc.player)) {
-            if (mc.options.keyDown.matches(event.getKey(), event.getScanCode())) {
-                PacketDistributor.sendToServer(new TrainControlPayload(pressTrain.getId(), "mascon_power", 0));
-                powerHoldTicks = 0;
-                return;
-            }
-            if (mc.options.keyUp.matches(event.getKey(), event.getScanCode())) {
-                PacketDistributor.sendToServer(new TrainControlPayload(pressTrain.getId(), "mascon_brake", 0));
-                brakeHoldTicks = 0;
-                return;
-            }
-        }
         // Space + ←/→ (original same ord)
-        if (mc.options.keyJump.isDown()) {
-            TrainEntity train = getControlledTrain(mc);
-            if (train != null && train.isLikelyDriverPassenger(mc.player)) {
-                if (TrainControlKeyMappings.KEY_CHIME_NEXT.matches(event.getKey(), event.getScanCode())) {
-                    PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "toggle_door_right", 0));
-                    doorRightChordDown = true;
-                    return;
-                }
-                if (TrainControlKeyMappings.KEY_CHIME_PREV.matches(event.getKey(), event.getScanCode())) {
-                    PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "toggle_door_left", 0));
-                    doorLeftChordDown = true;
-                    return;
-                }
-            }
-            return;
-        }
     }
 
     @SubscribeEvent
@@ -133,8 +98,6 @@ public final class TrainControlKeyHandler {
         if (mc.player.getVehicle() instanceof jp.ngt.rtm.entity.train.EntityTrainBase rtmTrain
                 && !rtmTrain.hasSeat(mc.player)) {
             event.setNewScreen(new com.portofino.realtrainmodunofficial.client.screen.RtmTrainControlScreen(rtmTrain));
-        } else if (getControlledTrain(mc) != null) {
-            event.setNewScreen(new TrainControlScreen(getControlledTrain(mc)));
         }
     }
 
@@ -147,23 +110,10 @@ public final class TrainControlKeyHandler {
             return;
         }
 
-        if (TrainControlKeyMappings.TOGGLE_RENDER_PROFILER.consumeClick()) {
-            ClientRenderProfiler.toggleOverlay();
-        }
-
         if (mc.screen != null) {
             doorLeftChordDown = false;
             doorRightChordDown = false;
             resetHoldState();
-            return;
-        }
-
-        if (FreeCameraController.isActive()) {
-            doorLeftChordDown = false;
-            doorRightChordDown = false;
-            resetHoldState();
-            rtmPowerHoldTicks = -1;
-            rtmBrakeHoldTicks = -1;
             return;
         }
 
@@ -173,35 +123,13 @@ public final class TrainControlKeyHandler {
             tickMasconHold(mc, rtmTrain.getId());
             tickRtmTrainKeys(mc, rtmTrain.getId());
             return;
-        } else {
-            rtmPowerHoldTicks = -1;
-            rtmBrakeHoldTicks = -1;
         }
-
-        TrainEntity train = getControlledTrain(mc);
-        if (train == null) {
-            shiftWasDown = false;
-            doorLeftChordDown = false;
-            doorRightChordDown = false;
-            resetHoldState();
-            return;
-        }
-        boolean shiftDown = mc.options.keyShift.isDown();
-        if (shiftDown && !shiftWasDown) {
-            PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "dismount", 0));
-            shiftWasDown = true;
-            return;
-        }
-        shiftWasDown = shiftDown;
-        if (!train.isLikelyDriverPassenger(mc.player)) {
-            doorLeftChordDown = false;
-            doorRightChordDown = false;
-            resetHoldState();
-            return;
-        }
-
-        tickMasconHold(mc, train.getId());
-        tickTrainKeys(train.getId());
+        rtmPowerHoldTicks = -1;
+        rtmBrakeHoldTicks = -1;
+        shiftWasDown = false;
+        doorLeftChordDown = false;
+        doorRightChordDown = false;
+        resetHoldState();
     }
 
     /** RTM: W= direction( ) S= direction( ) */
@@ -248,9 +176,6 @@ public final class TrainControlKeyHandler {
         sendIfPressed(TrainControlKeyMappings.KEY_PANTOGRAPH, trainId, "toggle_pantograph");
         sendIfPressed(TrainControlKeyMappings.KEY_DEST_NEXT, trainId, "next_destination");
         sendIfPressed(TrainControlKeyMappings.KEY_DEST_PREV, trainId, "prev_destination");
-        if (TrainControlKeyMappings.TOGGLE_CAB.consumeClick()) {
-            TrainHudOverlay.toggleCabHidden();
-        }
     }
 
     private static void tickRtmTrainKeys(Minecraft mc, int trainId) {
@@ -269,9 +194,6 @@ public final class TrainControlKeyHandler {
         sendIfPressed(TrainControlKeyMappings.KEY_PANTOGRAPH, trainId, "toggle_pantograph");
         sendIfPressed(TrainControlKeyMappings.KEY_DEST_NEXT, trainId, "next_destination");
         sendIfPressed(TrainControlKeyMappings.KEY_DEST_PREV, trainId, "prev_destination");
-        if (TrainControlKeyMappings.TOGGLE_CAB.consumeClick()) {
-            TrainHudOverlay.toggleCabHidden();
-        }
     }
 
     private static void sendIfPressed(KeyMapping key, int trainId, String action) {
@@ -307,19 +229,6 @@ public final class TrainControlKeyHandler {
             return false;
         }
         return (heldTicks - HOLD_REPEAT_INITIAL_DELAY_TICKS) % HOLD_REPEAT_INTERVAL_TICKS == 0;
-    }
-
-    private static TrainEntity getControlledTrain(Minecraft mc) {
-        if (mc.player == null) {
-            return null;
-        }
-        if (mc.player.getVehicle() instanceof TrainEntity train) {
-            return train;
-        }
-        if (mc.player.getVehicle() instanceof TrainSeatEntity seat) {
-            return seat.getTrain();
-        }
-        return null;
     }
 
     private static void resetHoldState() {

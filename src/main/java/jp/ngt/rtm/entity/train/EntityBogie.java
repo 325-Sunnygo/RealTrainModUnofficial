@@ -535,10 +535,14 @@ public class EntityBogie extends Entity {
         final double rangeSq = range * range;
         final int r = Mth.ceil(range);
         net.minecraft.core.BlockPos center = this.blockPosition();
+        int cx = center.getX(), cy = center.getY(), cz = center.getZ();
+        net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
         for (int dx = -r; dx <= r; ++dx) {
+            int x = cx + dx;
             for (int dy = -1; dy <= 2; ++dy) {
+                int y = cy + dy;
                 for (int dz = -r; dz <= r; ++dz) {
-                    net.minecraft.core.BlockPos pos = center.offset(dx, dy, dz);
+                    pos.set(x, y, cz + dz);
                     if (!(this.level().getBlockEntity(pos)
                             instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity be)
                             || be.getCategory()

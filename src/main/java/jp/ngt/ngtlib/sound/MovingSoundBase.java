@@ -38,6 +38,11 @@ public abstract class MovingSoundBase extends AbstractSoundInstance implements T
         return this.isStopped;
     }
 
+    @Override
+    public boolean canStartSilent() {
+        return true;
+    }
+
     /** MovingSoundCustom.stop(): donePlaying = true */
     public void stop() {
         this.isStopped = true;

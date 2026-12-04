@@ -1,7 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.sound;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
-import com.portofino.realtrainmodunofficial.entity.TrainEntity;
 import net.minecraft.world.entity.Entity;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
@@ -61,7 +60,7 @@ public final class LegacyScriptSoundManager {
 
     /** その Entity が列車か。 */
     public static boolean isTrain(Entity e) {
-        return e instanceof TrainEntity || e instanceof jp.ngt.rtm.entity.train.EntityTrainBase;
+        return e instanceof jp.ngt.rtm.entity.train.EntityTrainBase;
     }
 
     /**
@@ -79,9 +78,6 @@ public final class LegacyScriptSoundManager {
 
     /** 車両定義 ID (パックの ModelTrain_*.json の name)。 */
     private static String vehicleIdOf(Entity e) {
-        if (e instanceof TrainEntity t) {
-            return t.getVehicleId();
-        }
         if (e instanceof jp.ngt.rtm.entity.train.EntityTrainBase t) {
             // 本家側は getModelName が定義 ID にあたる
             return t.getModelName();
@@ -91,9 +87,6 @@ public final class LegacyScriptSoundManager {
 
     /** ノッチ (負=ブレーキ, 正=力行)。 */
     private static int notchOf(Entity e) {
-        if (e instanceof TrainEntity t) {
-            return t.getNotch();
-        }
         if (e instanceof jp.ngt.rtm.entity.train.EntityTrainBase t) {
             return t.getNotch();
         }
@@ -102,9 +95,6 @@ public final class LegacyScriptSoundManager {
 
     /** 速度。 */
     private static float speedOf(Entity e) {
-        if (e instanceof TrainEntity t) {
-            return t.getSpeed();
-        }
         if (e instanceof jp.ngt.rtm.entity.train.EntityTrainBase t) {
             return t.getSpeed();
         }

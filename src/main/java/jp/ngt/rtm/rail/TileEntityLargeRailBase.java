@@ -172,15 +172,19 @@ public class TileEntityLargeRailBase extends BlockEntity implements ILargeRail {
         int x = Mth.floor(px);
         int y = Mth.floor(py);
         int z = Mth.floor(pz);
-        while (y > world.getMinBuildHeight()) {
-            Block block = world.getBlockState(new BlockPos(x, y, z)).getBlock();
+        int minY = world.getMinBuildHeight();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, y, z);
+        while (y > minY) {
+            cursor.setY(y);
+            Block block = world.getBlockState(cursor).getBlock();
             if (block instanceof BlockLargeRailBase) {
                 break;
             }
             --y;
         }
 
-        BlockEntity tile = world.getBlockEntity(new BlockPos(x, y, z));
+        cursor.setY(y);
+        BlockEntity tile = world.getBlockEntity(cursor);
         if (tile instanceof TileEntityLargeRailBase) {
             return (TileEntityLargeRailBase) tile;
         }

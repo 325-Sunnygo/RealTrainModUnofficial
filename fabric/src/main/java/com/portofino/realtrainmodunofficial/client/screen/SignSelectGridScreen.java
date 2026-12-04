@@ -68,8 +68,6 @@ public class SignSelectGridScreen extends Screen {
         // 選択画面を開いている間は HUD (ホットバー/手/照準など) を全て隠す (F1相当)。
         this.prevHideGui = minecraft != null && minecraft.options.hideGui;
         if (minecraft != null) minecraft.options.hideGui = true;
-        // JourneyMap は hideGui を無視するので、ミニマップを一時的にオフにする。
-        com.portofino.realtrainmodunofficial.client.JourneyMapCompat.setSuppressed(true);
 
         this.cellW = TILE_W + PAD_X;
         this.cellH = TILE_H + PAD_Y;
@@ -237,7 +235,6 @@ public class SignSelectGridScreen extends Screen {
     @Override
     public void removed() {
         if (minecraft != null) minecraft.options.hideGui = prevHideGui;
-        com.portofino.realtrainmodunofficial.client.JourneyMapCompat.setSuppressed(false);
         super.removed();
     }
 

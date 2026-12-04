@@ -53,7 +53,24 @@ public final class VehicleScriptRenderers {
     private static final Map<String, Scripted> CACHE = new ConcurrentHashMap<>();
     private static final Scripted INVALID = new Scripted(null, null, null, "<invalid>");
 
-    public static void invalidateAll() {CACHE.clear();FLAT_GROUP_CACHE.clear();}
+    public static void invalidateAll() {
+        CACHE.clear();
+        closeFlatGroupVbos(FLAT_GROUP_CACHE_SMOOTH);
+        closeFlatGroupVbos(FLAT_GROUP_CACHE_FLAT);
+    }
+
+    private static void closeFlatGroupVbos(java.util.Map<PolygonModel, java.util.Map<String, FlatGroupEntry>> cache) {
+        for (var map : cache.values()) {
+            for (var entry : map.values()) {
+                if (entry.vbo != null && !entry.vbo.isInvalid()) {
+                    entry.vbo.close();
+                }
+                entry.vbo = null;
+                entry.vboLight = Integer.MIN_VALUE;
+            }
+        }
+        cache.clear();
+    }
     private VehicleScriptRenderers() {
     }
 
@@ -448,12 +465,14 @@ public final class VehicleScriptRenderers {
          * スクリプト描画の実処理 (本家 RenderVehicleBase.doRender と同じ)。
          * sink が非 null のとき、再生した各パスの記録を追加してキャッシュに残す。
          */
+        private static final Matrix4f SELECTION_MV_SCRATCH = new Matrix4f();
+
         private boolean renderReal(Object entity, float partialTick, PoseStack poseStack,
                                    MultiBufferSource buffer, int packedLight, int packedOverlay,
                                    MqoModelLoader.MqoModel bodyModel, List<CachedPass> sink) {
             var window=net.minecraft.client.Minecraft.getInstance().getWindow();
-            var modelView=new Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).mul(poseStack.last().pose());
-            try(var selection=jp.ngt.ngtlib.renderer.LegacySelection.context(modelView,
+            SELECTION_MV_SCRATCH.set(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).mul(poseStack.last().pose());
+            try(var selection=jp.ngt.ngtlib.renderer.LegacySelection.context(SELECTION_MV_SCRATCH,
                     com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix(),this.renderer.getPolygonModel(),
                     window==null?1:window.getWidth(),window==null?1:window.getHeight())) {
                 return renderRealWithSelection(entity,partialTick,poseStack,buffer,packedLight,packedOverlay,bodyModel,sink);
@@ -466,10 +485,7 @@ public final class VehicleScriptRenderers {
             // ActionParts 対話用: モデルローカル→カメラの行列を記録する (本家 PICK パスの代替)。
             // LocalSpaceBatch 有効時は pose が単位行列で modelView に外側変換が乗っているため、
             // 両経路で一致するよう MV * pose を渡す。
-            com.portofino.realtrainmodunofficial.client.ActionPartsPicker.record(entity,
-                new org.joml.Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix())
-                    .mul(poseStack.last().pose()),
-                this.renderer);
+            com.portofino.realtrainmodunofficial.client.ActionPartsPicker.record(entity, null, this.renderer);
             // 本家 RenderVehicleBase.doRender: 通常描画 (RenderPass.NORMAL) → 発光描画 (renderBodyLight)
             GLRecorder normal = record(entity, RenderPass.NORMAL.id, partialTick);
             // ★ isEmpty ではなく hasGeometry で判定する。スクリプトが何も描かずに落ちると
@@ -556,10 +572,10 @@ public final class VehicleScriptRenderers {
          * 何がどれだけ溜まっているかはカメラの向きで変わるため、視点を動かすと
          * 描画順が入れ替わってちらつく疑いがある。
          */
-        private static final boolean FLUSH_BETWEEN_PASSES = true;
+        private static final boolean FLUSH_BETWEEN_PASSES = false;
 
         private static void flushBatch(MultiBufferSource buffer) {
-            if (!FLUSH_BETWEEN_PASSES) {
+            if (!FLUSH_BETWEEN_PASSES && !com.portofino.realtrainmodunofficial.client.ShaderCompat.active()) {
                 return;
             }
             if (buffer instanceof MultiBufferSource.BufferSource source) {
@@ -754,16 +770,21 @@ public final class VehicleScriptRenderers {
 
         /** 1 スロット = ある (パス, マテリアル) の記録と、それを録った時刻。 */
         private static final class RecordSlot {
+            final int key;
             GLRecorder rec;
             long quantum = Long.MIN_VALUE;
             boolean failed;
+
+            RecordSlot(int key) {
+                this.key = key;
+            }
         }
 
         /**
          * エンティティごとの記録。弱参照なので、車両が消えれば一緒に消える。
          * 描画スレッドからしか触らないので同期は不要。
          */
-        private final java.util.WeakHashMap<Object, java.util.Map<Integer, RecordSlot>> recordCache =
+        private final java.util.WeakHashMap<Object, java.util.List<RecordSlot>> recordCache =
             new java.util.WeakHashMap<>();
 
         /**
@@ -781,6 +802,9 @@ public final class VehicleScriptRenderers {
                 }
                 gameTime = mc.level.getGameTime();
             }
+            if (isFullyStatic(entity)) {
+                return gameTime * RECORD_QUANTA_PER_TICK;
+            }
             float clamped = partialTick < 0.0F ? 0.0F : (partialTick > 1.0F ? 1.0F : partialTick);
             return gameTime * RECORD_QUANTA_PER_TICK + (long) (clamped * RECORD_QUANTA_PER_TICK);
         }
@@ -797,10 +821,24 @@ public final class VehicleScriptRenderers {
             if (entity == null || quantum == Long.MIN_VALUE) {
                 return recordFresh(entity, pass, matId, partialTick, new GLRecorder());
             }
-            java.util.Map<Integer, RecordSlot> perPass =
-                this.recordCache.computeIfAbsent(entity, k -> new java.util.HashMap<>());
+            java.util.List<RecordSlot> slots = this.recordCache.get(entity);
+            if (slots == null) {
+                slots = new java.util.ArrayList<>(4);
+                this.recordCache.put(entity, slots);
+            }
             int key = (pass << 16) | (matId & 0xFFFF);
-            RecordSlot slot = perPass.computeIfAbsent(key, k -> new RecordSlot());
+            RecordSlot slot = null;
+            for (int i = 0, n = slots.size(); i < n; i++) {
+                RecordSlot candidate = slots.get(i);
+                if (candidate.key == key) {
+                    slot = candidate;
+                    break;
+                }
+            }
+            if (slot == null) {
+                slot = new RecordSlot(key);
+                slots.add(slot);
+            }
             if (slot.quantum == quantum) {
                 // 同じ量子の中: 何度呼ばれても結果は同じなので録り直さない
                 return slot.failed ? null : slot.rec;
@@ -817,7 +855,6 @@ public final class VehicleScriptRenderers {
         /** 実際にスクリプトを走らせて target へ録る。 */
         private GLRecorder recordFresh(Object entity, int pass, int matId, float partialTick,
                                        GLRecorder target) {
-            long secStart = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.sec();
             target.clear();
             target.state().baseline(jp.ngt.ngtlib.renderer.GL11Facade.GL_BLEND,pass!=0);
             target.state().alpha(pass==0?514:pass==1?513:516,pass<2?1.0F:0.1F);
@@ -842,8 +879,6 @@ public final class VehicleScriptRenderers {
                 this.renderer.currentMatId = 0;
                 this.renderer.currentPass = 0;
                 GLRecorder.deactivate();
-                com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.secEnd(
-                    com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.SEC_RECORD, secStart);
             }
             // スクリプトが落ちても記録は捨てない。
             // (発光パスの途中で落ちる車両が多く、記録ごと捨てるとライトが消える)。
@@ -975,7 +1010,6 @@ public final class VehicleScriptRenderers {
         // 方向幕/速度計/ATC/モニタ/室内LED は発光する表示器 (JSON の "Light" マテリアル) なので、
         // 既定で FULL_BRIGHT にして昼夜問わず読めるようにする。スクリプトが明示 setBrightness した
         // 場合はそれを優先 (負値リセットは表示器なので FULL_BRIGHT に戻す)。
-        long secStart = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.sec();
         final int fullBright = net.minecraft.client.renderer.LightTexture.FULL_BRIGHT;
         int light = fullBright;
         float colR=1,colG=1,colB=1,colA=1;
@@ -1042,8 +1076,6 @@ public final class VehicleScriptRenderers {
             poseStack.popPose();
             depth--;
         }
-        com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.secEnd(
-            com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.SEC_REPLAY, secStart);
     }
 
     static void replay(GLRecorder rec, PoseStack poseStack, MultiBufferSource buffer,
@@ -1076,8 +1108,7 @@ public final class VehicleScriptRenderers {
                                int packedLight, int packedOverlay, MqoModelLoader.MqoModel model,
                                PolygonModel bodyGraph, int legacyPass, java.util.Set<String> excluded,
                                ResourceLocation defaultTessTex) {
-        long secStart = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.sec();
-        int light = packedLight;
+        int light = legacyPass > RenderPass.LIGHT.id ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : packedLight;
         ResourceLocation overrideTex = null;
         // スクリプトの glColor4f (発光オーバーレイの強度等に使用)
         float colR = 1.0F, colG = 1.0F, colB = 1.0F, colA = 1.0F;
@@ -1130,7 +1161,7 @@ public final class VehicleScriptRenderers {
                     }
                 }
                 // 負値 = 元の環境光へ戻す (スクリプトの車内発光ブロック終端)
-                case BRIGHTNESS -> light = cmd.a < 0 ? packedLight : (int) cmd.a;
+                case BRIGHTNESS -> light = cmd.a < 0 ? (legacyPass > RenderPass.LIGHT.id ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : packedLight) : (int) cmd.a;
                 case COLOR -> {
                     colR = cmd.a;
                     colG = cmd.b;
@@ -1218,8 +1249,6 @@ public final class VehicleScriptRenderers {
             poseStack.popPose();
             depth--;
         }
-        com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.secEnd(
-            com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.SEC_REPLAY, secStart);
     }
 
     private static final int GL_TRIANGLES = 4;
@@ -1274,7 +1303,6 @@ public final class VehicleScriptRenderers {
 
     private static void drawTess(GLRecorder.TessDraw draw, PoseStack poseStack, MultiBufferSource buffer,
                                  int light, int overlay, ResourceLocation texture) {
-        long secStart = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.sec();
         ResourceLocation tex = texture != null ? texture
                 : ResourceLocation.withDefaultNamespace("textures/misc/white.png");
         // 本家はブレンド有効の即時描画 — 半透明テクスチャ (方向幕/LCD) を正しく合成する。
@@ -1351,8 +1379,6 @@ public final class VehicleScriptRenderers {
             }
             org.lwjgl.opengl.GL11.glCullFace(org.lwjgl.opengl.GL11.GL_BACK);
         }
-        com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.secEnd(
-            com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.SEC_TESS, secStart);
     }
 
     private static void emitQuad(VertexConsumer vc, PoseStack poseStack, float[] v,
@@ -1398,22 +1424,66 @@ public final class VehicleScriptRenderers {
      * 旧実装は毎フレーム「グループ線形探索 + face ごとの int[]/Vector3f 確保 + 法線計算 + UV 範囲チェック」を
      * やり直していて、これが列車描画 5ms/両 の主犯だった (F8 実測 mGrp=4.4ms/f。
      */
-    private static final java.util.Map<PolygonModel, java.util.Map<String, float[]>> FLAT_GROUP_CACHE =
+    private static final class FlatGroupEntry {
+        GroupObject group;
+        float[] flat;
+        long verifiedTick = Long.MIN_VALUE;
+        com.mojang.blaze3d.vertex.VertexBuffer vbo;
+        int vboLight = Integer.MIN_VALUE;
+        boolean vboFailed;
+    }
+
+    private static final java.util.Map<PolygonModel, java.util.Map<String, FlatGroupEntry>> FLAT_GROUP_CACHE_SMOOTH =
+        new java.util.WeakHashMap<>();
+    private static final java.util.Map<PolygonModel, java.util.Map<String, FlatGroupEntry>> FLAT_GROUP_CACHE_FLAT =
         new java.util.WeakHashMap<>();
     private static final float[] FLAT_EMPTY = new float[0];
 
-    private static float[] flatGroupVerts(PolygonModel pm, String groupName, boolean smoothing) {
-        java.util.Map<String, float[]> byName = FLAT_GROUP_CACHE.computeIfAbsent(pm, k -> new java.util.HashMap<>());
-        // 平滑あり/なしで法線が変わるのでキーを分ける
-        String key = (smoothing ? "s|" : "f|")
-                + (groupName == null ? "" : groupName.toLowerCase(java.util.Locale.ROOT));
-        GroupObject group=null;
-        for(GroupObject candidate:pm.groupObjects) if(candidate.name.equalsIgnoreCase(groupName)) {group=candidate;break;}
-        float[] flat=byName.get(key);
-        if(!com.portofino.realtrainmodunofficial.client.model.LegacyModelGeometry.matches(group,smoothing,flat)) {
-            flat=buildFlatGroup(group,smoothing);byName.put(key,flat);
+    private static FlatGroupEntry flatGroupEntry(PolygonModel pm, String groupName, boolean smoothing) {
+        var cache = smoothing ? FLAT_GROUP_CACHE_SMOOTH : FLAT_GROUP_CACHE_FLAT;
+        java.util.Map<String, FlatGroupEntry> byName = cache.get(pm);
+        if (byName == null) {
+            byName = new java.util.HashMap<>();
+            cache.put(pm, byName);
         }
-        return flat;
+        String key = groupName == null ? "" : groupName;
+        FlatGroupEntry entry = byName.get(key);
+        long tick = currentClientTick();
+        if (entry != null && entry.verifiedTick == tick) {
+            return entry;
+        }
+        GroupObject group = null;
+        for (GroupObject candidate : pm.groupObjects) {
+            if (candidate.name.equalsIgnoreCase(groupName)) {
+                group = candidate;
+                break;
+            }
+        }
+        if (entry == null) {
+            entry = new FlatGroupEntry();
+            byName.put(key, entry);
+        }
+        if (entry.group != group || !com.portofino.realtrainmodunofficial.client.model.LegacyModelGeometry.matches(group, smoothing, entry.flat)) {
+            entry.group = group;
+            entry.flat = buildFlatGroup(group, smoothing);
+            if (entry.vbo != null && !entry.vbo.isInvalid()) {
+                entry.vbo.close();
+            }
+            entry.vbo = null;
+            entry.vboLight = Integer.MIN_VALUE;
+            entry.vboFailed = false;
+        }
+        entry.verifiedTick = tick;
+        return entry;
+    }
+
+    private static float[] flatGroupVerts(PolygonModel pm, String groupName, boolean smoothing) {
+        return flatGroupEntry(pm, groupName, smoothing).flat;
+    }
+
+    private static long currentClientTick() {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        return level != null ? level.getGameTime() : Long.MIN_VALUE;
     }
 
     /** 旧 drawModelGroup の展開ロジックそのまま (四角形はそのまま/三角形は縮退クアッド/5角以上は扇状分割)。 */
@@ -1432,17 +1502,9 @@ public final class VehicleScriptRenderers {
                                        MultiBufferSource buffer, int light, int overlay, ResourceLocation texture,
                                        float colR, float colG, float colB, float colA, boolean smoothing,
                                        int legacyPass) {
-        long secStart = com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.sec();
-        // 調査用: /rtm hidegroup で隠した部品は描かない
-        if (com.portofino.realtrainmodunofficial.client.DebugHiddenGroups.isHidden(groupName)) {
-            com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.secEnd(
-                com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.SEC_MODELGRP, secStart);
-            return;
-        }
-        float[] flat = flatGroupVerts(pm, groupName, smoothing);
+        FlatGroupEntry entry = flatGroupEntry(pm, groupName, smoothing);
+        float[] flat = entry.flat;
         if (flat.length == 0) {
-            com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.secEnd(
-                com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.SEC_MODELGRP, secStart);
             return;
         }
         ResourceLocation tex = texture != null ? texture
@@ -1460,6 +1522,11 @@ public final class VehicleScriptRenderers {
             groupType = LegacyRenderTypes.vehicle(groupType,tex,blend,cull,true,
                 mode,LegacyColorBuffer.alpha(buffer,(int)(colA*255))/255F);
         }
+        if (overlay == net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY
+                && !com.portofino.realtrainmodunofficial.client.ShaderCompat.isShaderPackInUse()
+                && drawFlatGroupWithVbo(entry, groupType, poseStack, light, colR, colG, colB, colA)) {
+            return;
+        }
         VertexConsumer vc = LegacyShaderAttributes.wrap(buffer.getBuffer(groupType));
         PoseStack.Pose pose = poseStack.last();
         Matrix4f mat = pose.pose();
@@ -1476,6 +1543,80 @@ public final class VehicleScriptRenderers {
         for(int submitted=0;submitted<(mode==com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS?flat.length/8:indices.length);submitted++) {
             int index=mode==com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS?submitted:indices[submitted];
             emitVertex(vc, mat, nm, flat, index * 8, cr, cg, cb, ca, overlay, light);
+        }
+    }
+
+    private static final Matrix4f FLAT_VBO_MV_SCRATCH = new Matrix4f();
+
+    private static boolean drawFlatGroupWithVbo(FlatGroupEntry entry, RenderType renderType,
+                                                PoseStack poseStack, int light,
+                                                float r, float g, float b, float a) {
+        if (entry.vboFailed || entry.flat.length == 0) {
+            return false;
+        }
+        com.mojang.blaze3d.vertex.VertexBuffer vbo = entry.vbo;
+        if (vbo == null || entry.vboLight != light || vbo.isInvalid()) {
+            try {
+                int[] indices = com.portofino.realtrainmodunofficial.client.model.LegacyTriangleSubmission.indices(entry.flat);
+                com.mojang.blaze3d.vertex.BufferBuilder bb = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
+                    com.mojang.blaze3d.vertex.VertexFormat.Mode.TRIANGLES,
+                    com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY);
+                for (int idx : indices) {
+                    int p = idx * 8;
+                    bb.addVertex(entry.flat[p], entry.flat[p + 1], entry.flat[p + 2])
+                        .setColor(255, 255, 255, 255)
+                        .setUv(entry.flat[p + 3], entry.flat[p + 4])
+                        .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)
+                        .setLight(light)
+                        .setNormal(entry.flat[p + 5], entry.flat[p + 6], entry.flat[p + 7]);
+                }
+                com.mojang.blaze3d.vertex.MeshData mesh = bb.build();
+                if (mesh == null) {
+                    return false;
+                }
+                if (vbo == null || vbo.isInvalid()) {
+                    vbo = new com.mojang.blaze3d.vertex.VertexBuffer(
+                        com.mojang.blaze3d.vertex.VertexBuffer.Usage.STATIC);
+                    entry.vbo = vbo;
+                }
+                vbo.bind();
+                vbo.upload(mesh);
+                com.mojang.blaze3d.vertex.VertexBuffer.unbind();
+                entry.vboLight = light;
+            } catch (Throwable t) {
+                entry.vboFailed = true;
+                return false;
+            }
+        }
+        Matrix4f poseMat = poseStack.last().pose();
+        boolean isIdentity = (poseMat.properties() & org.joml.Matrix4fc.PROPERTY_IDENTITY) != 0;
+        boolean tinted = r < 0.999F || g < 0.999F || b < 0.999F || a < 0.999F;
+        try {
+            if (tinted) {
+                com.mojang.blaze3d.systems.RenderSystem.setShaderColor(r, g, b, a);
+            }
+            renderType.setupRenderState();
+            try {
+                net.minecraft.client.renderer.ShaderInstance shader = com.mojang.blaze3d.systems.RenderSystem.getShader();
+                if (shader == null) {
+                    return false;
+                }
+                Matrix4f mv = isIdentity
+                    ? com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()
+                    : FLAT_VBO_MV_SCRATCH.set(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).mul(poseMat);
+                vbo.bind();
+                vbo.drawWithShader(mv, com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix(), shader);
+                com.mojang.blaze3d.vertex.VertexBuffer.unbind();
+                return true;
+            } finally {
+                renderType.clearRenderState();
+            }
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            if (tinted) {
+                com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            }
         }
     }
 

@@ -90,7 +90,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     // スクリプトは pitch = field_70127_C + (field_70125_A - field_70127_C) * partialTick で補間する。
     public float field_70126_B;
     public float field_70127_C;
-    public Entity field_70153_n;
+    public Object field_70153_n;
     // posX / posY / posZ
     public double field_70165_t;
     public double field_70163_u;
@@ -199,7 +199,14 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         this.field_70127_C = this.xRotO;
         this.field_70177_z = this.getYRot();
         this.field_70125_A = this.getXRot();
-        this.field_70153_n = this.getPassengers().isEmpty() ? null : this.getPassengers().get(0);
+        Entity rider = this.getPassengers().isEmpty() ? null : this.getPassengers().get(0);
+        if (rider instanceof net.minecraft.world.entity.player.Player p) {
+            jp.ngt.mccompat.PlayerCompat pc = jp.ngt.mccompat.PlayerCompat.of(p);
+            pc.refresh();
+            this.field_70153_n = pc;
+        } else {
+            this.field_70153_n = rider;
+        }
         // 前 tick の位置は「今の値で上書きする前」に退避する (進行方向の算出に使われる)
         this.field_70169_q = this.xOld;
         this.field_70167_r = this.yOld;

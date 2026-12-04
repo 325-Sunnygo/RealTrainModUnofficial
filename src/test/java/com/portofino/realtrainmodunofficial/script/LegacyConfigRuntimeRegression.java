@@ -49,13 +49,6 @@ public final class LegacyConfigRuntimeRegression {
             ServerModelPackPayload.STREAM_CODEC.encode(buffer,message);var copy=ServerModelPackPayload.STREAM_CODEC.decode(buffer);
             check(copy.name().equals(message.name())&&Arrays.equals(copy.data(),message.data()),"model pack network codec changed bytes");
         } finally {buffer.release();}
-        boolean original=jp.ngt.rtm.RTMConfig.versionCheck;
-        try {
-            jp.ngt.rtm.RTMConfig.versionCheck=false;
-            com.portofino.realtrainmodunofficial.online.RtmuOnlineServices.init();
-            var started=com.portofino.realtrainmodunofficial.online.RtmuOnlineServices.class.getDeclaredField("started");started.setAccessible(true);
-            check(!started.getBoolean(null),"disabled version check still started network worker");
-        } finally {jp.ngt.rtm.RTMConfig.versionCheck=original;}
         var root=Files.createTempDirectory("rtmu-server-pack-transfer");
         try {
             Path mods=Files.createDirectories(root.resolve("mods"));Path zip=mods.resolve("ModelPack_test.zip");

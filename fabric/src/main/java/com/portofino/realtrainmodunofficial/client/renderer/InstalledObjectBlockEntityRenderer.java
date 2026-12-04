@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
-import com.portofino.realtrainmodunofficial.client.ClientRenderProfiler;
 import com.portofino.realtrainmodunofficial.client.model.MqoModelLoader;
 import com.portofino.realtrainmodunofficial.client.signboard.SignboardTextRenderer;
 import com.portofino.realtrainmodunofficial.client.signboard.SolidTexture;
@@ -52,20 +51,17 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
     @Override
     public void render(InstalledObjectBlockEntity blockEntity, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        long profilerStart = ClientRenderProfiler.begin();
         InstalledObjectDefinition definition = InstalledObjectRegistry.getById(blockEntity.getDefinitionId());
         // 本家 RenderElectricalWiring.renderAllWire:
         // root の接続の架線は、碍子の定義が解決できるかに関係なくこのタイルが描く。
         boolean drewConnectionWire = renderConnectionWires(blockEntity, poseStack, buffer, packedLight, packedOverlay);
         if (definition == null) {
-            ClientRenderProfiler.endInstalledObject(profilerStart);
             return;
         }
         //本家の既定旗 (textures/flag/Flag_*.json)。モデルでなく手続き描画 (RenderFlag)。
         if (blockEntity.getCategory() == InstalledObjectCategory.FLAG
                 && definition.getFlagParams() != null) {
             TextureFlagRenderer.render(blockEntity, definition, partialTick, poseStack, buffer, packedLight);
-            ClientRenderProfiler.endInstalledObject(profilerStart);
             return;
         }
         Vec3 cameraPos = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -80,7 +76,6 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         }
         // ワイヤー定義のモデルは架線のジオメトリそのもの (本家 ModelSetWire)。設置物としては描かない。
         if (blockEntity.getCategory() == InstalledObjectCategory.WIRE) {
-            ClientRenderProfiler.endInstalledObject(profilerStart);
             return;
         }
         if (definition.getModelFile() != null && !definition.getModelFile().isBlank()) {
@@ -260,7 +255,6 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                             pushed = false;
                             // 本家 RenderSignal.renderBaseTileEntity: 置き換えた元ブロック (架線柱など) を描く。
                             renderSignalBase(blockEntity, partialTick, poseStack, buffer, packedLight, packedOverlay);
-                            ClientRenderProfiler.endInstalledObject(profilerStart);
                             return;
                         }
                     MqoModelLoader.GroupPredicate filter = groupName ->
@@ -326,19 +320,16 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                     com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
                         "Installed object render failed for {}.", definition.getId(), t);
                 }
-                ClientRenderProfiler.endInstalledObject(profilerStart);
                 return;
             }
         }
         if (blockEntity.getCategory() == InstalledObjectCategory.RAILROAD_SIGN) {
             renderRailroadSign(blockEntity, definition, poseStack, buffer, packedLight, packedOverlay);
-            ClientRenderProfiler.endInstalledObject(profilerStart);
             return;
         }
         if (blockEntity.getCategory() == InstalledObjectCategory.SIGNBOARD) {
             renderSignboard(blockEntity, definition, poseStack, buffer, packedLight, packedOverlay);
         }
-        ClientRenderProfiler.endInstalledObject(profilerStart);
     }
 
 
@@ -1203,10 +1194,45 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         if (emissiveModel == null) {
             return;
         }
-        // RTM signal scripts treat the active lamp groups as a separate emissive pass.
-        // We mirror that here so packs light up even when the legacy script only toggles groups.
+        if (groups.size() == 1) {
+            String single = groups.get(0);
+            int[] color = useLightTexture ? SIGNAL_LIT_COLOR : signalColorForGroup(single);
+            MqoModelLoader.renderModelColorOverlay(
+                emissiveModel, poseStack, buffer, packedOverlay,
+                candidate -> groupMatches(candidate, single),
+                color[0], color[1], color[2], color[3]
+            );
+            return;
+        }
+        int[] firstColor = useLightTexture ? SIGNAL_LIT_COLOR : signalColorForGroup(groups.get(0));
+        boolean uniformColor = useLightTexture;
+        if (!uniformColor) {
+            uniformColor = true;
+            for (int i = 1; i < groups.size(); i++) {
+                int[] c = signalColorForGroup(groups.get(i));
+                if (c[0] != firstColor[0] || c[1] != firstColor[1] || c[2] != firstColor[2] || c[3] != firstColor[3]) {
+                    uniformColor = false;
+                    break;
+                }
+            }
+        }
+        if (uniformColor) {
+            MqoModelLoader.renderModelColorOverlay(
+                emissiveModel, poseStack, buffer, packedOverlay,
+                candidate -> {
+                    for (int i = 0; i < groups.size(); i++) {
+                        if (groupMatches(candidate, groups.get(i))) {
+                            return true;
+                        }
+                    }
+                    return false;
+                },
+                firstColor[0], firstColor[1], firstColor[2], firstColor[3]
+            );
+            return;
+        }
         for (String group : groups) {
-            int[] color = useLightTexture ? SIGNAL_LIT_COLOR : signalColorForGroup(group);
+            int[] color = signalColorForGroup(group);
             MqoModelLoader.renderModelColorOverlay(
                 emissiveModel,
                 poseStack,

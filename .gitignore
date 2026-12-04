@@ -61,3 +61,4 @@ passenger/
 !src/main/resources/**
 !bundled_pack_src/**
 !src/main/resources/assets/realtrainmodunofficial/vehicle_packs/**
+.DS_Store

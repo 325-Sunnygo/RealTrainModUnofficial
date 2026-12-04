@@ -40,6 +40,7 @@ public final class LegacyRenderState {
         return recorder==null ? FALLBACK.get() : recorder.state();
     }
     public static Snapshot playback() { return PLAYBACK.get(); }
+    public static void setPlayback(Snapshot snapshot) { if(snapshot==null) PLAYBACK.remove(); else PLAYBACK.set(snapshot); }
     public interface Scope extends AutoCloseable { @Override void close(); }
     public static Scope use(Snapshot snapshot) {
         Snapshot previous=PLAYBACK.get();

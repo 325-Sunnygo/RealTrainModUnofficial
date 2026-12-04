@@ -1,8 +1,6 @@
 package com.portofino.realtrainmodunofficial.network;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
-import com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems;
-import com.portofino.realtrainmodunofficial.entity.TrainEntity;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -24,15 +22,6 @@ public record MountTrainPayload() implements CustomPacketPayload {
 
     public static void handleOnServer(MountTrainPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (context.player() instanceof ServerPlayer player) {
-                boolean holdingCrowbar = player.getMainHandItem().is(RealTrainModUnofficialItems.CROWBAR_ITEM.get())
-                    || player.getOffhandItem().is(RealTrainModUnofficialItems.CROWBAR_ITEM.get());
-                if (holdingCrowbar) {
-                    TrainEntity.tryEnterCouplingModeFromPlayerView(player);
-                } else {
-                    TrainEntity.tryRideFromPlayerView(player);
-                }
-            }
         });
     }
 }

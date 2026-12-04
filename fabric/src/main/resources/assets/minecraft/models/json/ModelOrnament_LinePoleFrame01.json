@@ -1,13 +1,20 @@
 {
-  "name":"LinePoleFrame01",
-  "model":{
+  "name": "LinePoleFrame01",
+  "model": {
     "modelFile": "Model_LinePoleFrame.mqo",
-    "textures": [["default", "textures/ornament/linepole.png", ""]],
+    "textures": [
+      [
+        "default",
+        "textures/ornament/linepole.png",
+        ""
+      ]
+    ],
     "rendererPath": "scripts/RenderConnectablePole.js"
   },
   "buttonTexture": "textures/ornament/button_LinePoleFrame01.png",
+  "customIconTexture": "rtm:textures/items/itemLinePole_1.png",
   "ornamentType": "Pole",
   "useCustomColor": true,
   "doCulling": true,
-  "smoothing":true
+  "smoothing": true
 }

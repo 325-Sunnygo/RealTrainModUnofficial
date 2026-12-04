@@ -3,7 +3,6 @@ package com.portofino.realtrainmodunofficial.client.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import jp.ngt.rtm.rail.TileEntityLargeRailCore;
-import com.portofino.realtrainmodunofficial.client.ClientRenderProfiler;
 import com.portofino.realtrainmodunofficial.client.model.MqoModelLoader;
 import com.portofino.realtrainmodunofficial.rail.RailDefinition;
 import com.portofino.realtrainmodunofficial.rail.RailRegistry;
@@ -58,7 +57,6 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
 
     @Override
     public void render(TileEntityLargeRailCore be, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        long profilerStart = ClientRenderProfiler.begin();
         try {
             if (!be.isLoaded()) return;
             // packedLight BE blockposition
@@ -98,31 +96,22 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
                 return;
             }
             // fromdown ( rail)
-            long legacyStart = ClientRenderProfiler.begin();
-            try {
-                // ★ key position
-                long variant = staticRenderKey(be, model);
-                RailDefinition bakedDef = def;
-                // packedLight methodinner directly
-                final int bakedLight = packedLight;
-                final long bakedVariant = variant;
-                boolean forceRebuild = be.shouldRerenderRail;
-                boolean drew = com.portofino.realtrainmodunofficial.client.render.RailMeshCache.drawBaked(
-                    be.getBlockPos(), bakedVariant, model, poseStack, bakedLight, packedOverlay, forceRebuild,
-                    (ps, buf) -> renderLegacy(be, bakedDef, model, maps, 1.0F, ps, buf,
-                        bakedLight, packedOverlay));
-                if (drew) {
-                    be.shouldRerenderRail = false;
-                    return;
-                }
-                renderLegacy(be, def, model, maps, partialTick, poseStack, buffer, packedLight, packedOverlay);
-            } finally {
-                ClientRenderProfiler.endRailOld(legacyStart);
+            long variant = staticRenderKey(be, model);
+            RailDefinition bakedDef = def;
+            final int bakedLight = packedLight;
+            final long bakedVariant = variant;
+            boolean forceRebuild = be.shouldRerenderRail;
+            boolean drew = com.portofino.realtrainmodunofficial.client.render.RailMeshCache.drawBaked(
+                be.getBlockPos(), bakedVariant, model, poseStack, bakedLight, packedOverlay, forceRebuild,
+                (ps, buf) -> renderLegacy(be, bakedDef, model, maps, 1.0F, ps, buf,
+                    bakedLight, packedOverlay));
+            if (drew) {
+                be.shouldRerenderRail = false;
+                return;
             }
+            renderLegacy(be, def, model, maps, partialTick, poseStack, buffer, packedLight, packedOverlay);
         } catch (Throwable t) {
             com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn("Skipping rail render at {} after renderer failure", be.getBlockPos(), t);
-        } finally {
-            ClientRenderProfiler.endRail(profilerStart);
         }
     }
 
@@ -149,19 +138,42 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
         }
     }
 
+    private static final class CachedStaticKey {
+        long lastGameTime;
+        int modelHash;
+        int key;
+    }
+    private static final java.util.Map<TileEntityLargeRailCore, CachedStaticKey> STATIC_KEY_CACHE =
+        new java.util.WeakHashMap<>();
+
     /** mesh position */
     /** KaizPatchX createStaticRenderKey */
     private static int staticRenderKey(TileEntityLargeRailCore be,
                                        com.portofino.realtrainmodunofficial.client.model.MqoModelLoader.MqoModel model) {
         try {
+            long gameTime = be.getLevel() != null ? be.getLevel().getGameTime() : 0L;
+            int modelHash = System.identityHashCode(model);
+            CachedStaticKey entry = STATIC_KEY_CACHE.get(be);
+            if (entry != null && !be.shouldRerenderRail && entry.modelHash == modelHash
+                    && (gameTime - entry.lastGameTime) >= 0L && (gameTime - entry.lastGameTime) < 20L) {
+                return entry.key;
+            }
             float[][] fa = jp.ngt.rtm.render.RailPartsRenderer.createRailPos(be);
             if (fa == null) {
                 return 0;
             }
             int[] brightness = jp.ngt.rtm.render.RailPartsRenderer.getRailBrightness(
                 be.getLevel(), be.getBlockPos(), fa);
-            return jp.ngt.rtm.render.RailPartsRenderer.createStaticRenderKey(
-                fa, brightness, System.identityHashCode(model));
+            int computed = jp.ngt.rtm.render.RailPartsRenderer.createStaticRenderKey(
+                fa, brightness, modelHash);
+            if (entry == null) {
+                entry = new CachedStaticKey();
+                STATIC_KEY_CACHE.put(be, entry);
+            }
+            entry.lastGameTime = gameTime;
+            entry.modelHash = modelHash;
+            entry.key = computed;
+            return computed;
         } catch (Throwable t) {
             return 0;
         }
@@ -820,8 +832,8 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
 
     @Override
     public boolean shouldRenderOffScreen(TileEntityLargeRailCore blockEntity) {
-        // true required: false block chunk fromouter …
-        return true;
+        // getRenderBoundingBox() がレール全体の AABB を返すため、フラスタムカリングを有効化できる
+        return false;
     }
 
     @Override

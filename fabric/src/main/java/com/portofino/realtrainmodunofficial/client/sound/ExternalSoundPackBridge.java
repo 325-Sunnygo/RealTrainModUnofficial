@@ -88,11 +88,6 @@ public final class ExternalSoundPackBridge {
             Map<String, JsonObject> mergedSoundDefs = new HashMap<>();
             for (Path candidate : collectCandidatePacks()) {
                 try {
-                    // README 同意ゲート: 未同意/拒否のパックの音は取り込まない (zip のみ対象)。
-                    if (!Files.isDirectory(candidate)
-                            && !com.portofino.realtrainmodunofficial.pack.PackConsent.isAllowed(candidate)) {
-                        continue;
-                    }
                     if (Files.isDirectory(candidate)) {
                         collectFromDirectory(candidate, mergedSoundDefs);
                     } else if (isSupportedArchive(candidate)) {

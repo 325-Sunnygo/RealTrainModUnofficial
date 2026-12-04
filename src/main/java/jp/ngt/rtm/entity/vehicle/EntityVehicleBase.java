@@ -71,7 +71,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     // prevRotationYaw / prevRotationPitch
     public float field_70126_B;
     public float field_70127_C;
-    public Entity field_70153_n;
+    public Object field_70153_n;
     // posX / posY / posZ
     public double field_70165_t;
     public double field_70163_u;
@@ -165,7 +165,14 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         this.field_70177_z = this.getYRot();
         this.field_70125_A = this.getXRot();
         java.util.List<Entity> passengers = this.getPassengers();
-        this.field_70153_n = passengers.isEmpty() ? null : passengers.get(0);
+        Entity rider = passengers.isEmpty() ? null : passengers.get(0);
+        if (rider instanceof net.minecraft.world.entity.player.Player p) {
+            jp.ngt.mccompat.PlayerCompat pc = jp.ngt.mccompat.PlayerCompat.of(p);
+            pc.refresh();
+            this.field_70153_n = pc;
+        } else {
+            this.field_70153_n = rider;
+        }
         // front tick position value up front (proceeddirection )
         this.field_70169_q = this.xOld;
         this.field_70167_r = this.yOld;

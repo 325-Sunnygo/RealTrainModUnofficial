@@ -32,10 +32,31 @@ public final class StraightLine implements ILine {
     @Override
     public double[] getPoint(int par1, int par2) {
         int i0 = par2 < 0 ? 0 : (par2 > par1 ? par1 : par2);
-        double d0 = (double) i0 / (double) par1;
+        double d0 = par1 == 0 ? 0.0D : (double) i0 / (double) par1;
         double x = this.startX + (this.endX - this.startX) * d0;
         double y = this.startY + (this.endY - this.startY) * d0;
         return new double[]{x, y};
+    }
+
+    @Override
+    public void getPoint(int par1, int par2, double[] out) {
+        int i0 = par2 < 0 ? 0 : (par2 > par1 ? par1 : par2);
+        double d0 = par1 == 0 ? 0.0D : (double) i0 / (double) par1;
+        out[0] = this.startX + (this.endX - this.startX) * d0;
+        out[1] = this.startY + (this.endY - this.startY) * d0;
+    }
+
+    @Override
+    public void getPoint(double ratio, double[] out) {
+        double d0 = ratio < 0.0D ? 0.0D : (ratio > 1.0D ? 1.0D : ratio);
+        out[0] = this.startX + (this.endX - this.startX) * d0;
+        out[1] = this.startY + (this.endY - this.startY) * d0;
+    }
+
+    @Override
+    public double getPointY(double ratio) {
+        double d0 = ratio < 0.0D ? 0.0D : (ratio > 1.0D ? 1.0D : ratio);
+        return this.startY + (this.endY - this.startY) * d0;
     }
 
     @Override

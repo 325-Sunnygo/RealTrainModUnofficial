@@ -1,6 +1,5 @@
 package com.portofino.realtrainmodunofficial;
 
-import com.portofino.realtrainmodunofficial.client.PackRequirementWarnings;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -26,12 +25,6 @@ public class RealTrainModUnofficialClient {
     static void onClientSetup(FMLClientSetupEvent event) {
         // クライアントのセットアップ・コード
         com.portofino.realtrainmodunofficial.script.TrainScriptSystem.getInstance().initialize();
-        // Fabric invokes this before Minecraft creates the resource manager.
-        // The reload listener installed by RtmuFabricClientInit performs initialization.
-        PackRequirementWarnings.refresh();
-        // オンライン連携 (GitHub アップデート確認)。バックグラウンドで実行。
-        com.portofino.realtrainmodunofficial.online.RtmuOnlineServices.init();
-        // RTMU 設定 (自動カント/自動高さ) をファイルから読み込む。
     }
 
     /** ワールド入室時に RTMU 設定をサーバーへ同期 (敷設時・乗客上限でサーバーが参照するため)。 */

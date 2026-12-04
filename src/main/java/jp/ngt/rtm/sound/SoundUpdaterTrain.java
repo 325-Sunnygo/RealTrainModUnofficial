@@ -153,7 +153,7 @@ public class SoundUpdaterTrain {
 
     protected MovingSoundVehicle createMovingSound(Entity vehicle, ResourceLocation sound,
                                                     boolean repeat, boolean changePitch) {
-        if (vehicle instanceof EntityTrainBase || isTrainEntity(vehicle)) {
+        if (vehicle instanceof EntityTrainBase) {
             return new MovingSoundTrain(vehicle, sound, repeat, changePitch);
         }
         return new MovingSoundVehicle(vehicle, sound, repeat, changePitch);
@@ -224,17 +224,11 @@ public class SoundUpdaterTrain {
         if (this.train instanceof EntityTrainBase t) {
             return (byte) t.getTrainStateData(id);
         }
-        if (this.train instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity t) {
-            return (byte) t.getTrainStateData(id);
-        }
         return 0;
     }
 
     public boolean isComplessorActive() {
         if (this.train instanceof EntityTrainBase t) {
-            return t.complessorActive;
-        }
-        if (this.train instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity t) {
             return t.complessorActive;
         }
         return false;
@@ -243,9 +237,6 @@ public class SoundUpdaterTrain {
     public int complessorCount() {
         if (this.train instanceof EntityTrainBase t) {
             return t.brakeAirCount - EntityTrainBase.MIN_AIR_COUNT;
-        }
-        if (this.train instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity t) {
-            return t.brakeAirCount - com.portofino.realtrainmodunofficial.entity.TrainEntity.MIN_AIR_COUNT;
         }
         return 0;
     }
@@ -390,17 +381,10 @@ public class SoundUpdaterTrain {
         this.stopAllSounds();
     }
 
-    // ---- common (2 trainentitysupport) ----
-
-    static boolean isTrainEntity(Entity entity) {
-        return entity instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity;
-    }
+    // ---- common ----
 
     static float speedOf(Entity entity) {
         if (entity instanceof EntityTrainBase t) {
-            return t.getSpeed();
-        }
-        if (entity instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity t) {
             return t.getSpeed();
         }
         return 0.0F;
@@ -411,18 +395,11 @@ public class SoundUpdaterTrain {
             var formation = t.getFormation();
             return formation != null ? formation.getNotch() : (t.isControlCar() ? t.getNotch() : 0);
         }
-        if (entity instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity t) {
-            var formation = t.getFormation();
-            return formation != null ? formation.getNotch() : (t.isControlCar() ? t.getNotch() : 0);
-        }
         return 0;
     }
 
     static boolean isControlCar(Entity entity) {
         if (entity instanceof EntityTrainBase t) {
-            return t.isControlCar();
-        }
-        if (entity instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity t) {
             return t.isControlCar();
         }
         return true;
@@ -432,29 +409,16 @@ public class SoundUpdaterTrain {
         if (entity instanceof EntityTrainBase t) {
             return t.getSignal();
         }
-        if (entity instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity t) {
-            return t.getSignal();
-        }
         return 0;
     }
 
     static TrainConfig configOf(Entity entity) {
-        Object set = null;
-        if (entity instanceof EntityTrainBase t) {
-            set = t.getModelSet();
-        } else if (entity instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity t) {
-            set = t.getModelSet();
-        }
+        Object set = entity instanceof EntityTrainBase t ? t.getModelSet() : null;
         return set instanceof ModelSetBase<?> base && base.getConfig() instanceof TrainConfig cfg ? cfg : null;
     }
 
     private ModelSetVehicleBaseClient<?> modelSet() {
-        Object set = null;
-        if (this.train instanceof EntityTrainBase t) {
-            set = t.getModelSet();
-        } else if (this.train instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity t) {
-            set = t.getModelSet();
-        }
+        Object set = this.train instanceof EntityTrainBase t ? t.getModelSet() : null;
         return set instanceof ModelSetVehicleBaseClient<?> client ? client : null;
     }
 

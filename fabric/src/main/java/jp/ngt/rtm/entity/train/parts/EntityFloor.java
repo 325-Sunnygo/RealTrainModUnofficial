@@ -76,7 +76,7 @@ public class EntityFloor extends EntityVehiclePart {
         // 車体側の一覧へ自分を登録しておく (車体が移動後に位置を押し出すため)。
         // 本命は onAddedToLevel での登録。
         this.registerToVehicle();
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide && !this.getPassengers().isEmpty()) {
             // スニークで降車 (バニラ経路が効かない場合の保険)
             for (Entity rider : new java.util.ArrayList<>(this.getPassengers())) {
                 if (rider instanceof Player player && player.isShiftKeyDown()) {

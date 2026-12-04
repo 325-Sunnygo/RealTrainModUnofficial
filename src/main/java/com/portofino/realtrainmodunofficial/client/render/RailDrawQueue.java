@@ -4,7 +4,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
-import com.portofino.realtrainmodunofficial.client.ClientRenderProfiler;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.neoforged.api.distmarker.Dist;
@@ -111,7 +110,6 @@ public final class RailDrawQueue {
                 }
                 // ★ : set RenderType 1
                 renderType.setupRenderState();
-                ClientRenderProfiler.countRailStateSetup();
                 try {
                     ShaderInstance shader = RenderSystem.getShader();
                     if (shader == null) {
@@ -148,7 +146,6 @@ public final class RailDrawQueue {
                         } else {
                             draw.vbo().drawWithShader(draw.modelView(), projection, shader);
                         }
-                        ClientRenderProfiler.countRailVboDraw();
                     }
                     VertexBuffer.unbind();
                 } finally {

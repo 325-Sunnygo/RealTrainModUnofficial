@@ -81,14 +81,7 @@ public final class ActionPartsPicker {
      */
     private static Object riddenVehicle() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return null;
-        }
-        Object v = mc.player.getVehicle();
-        if (v instanceof com.portofino.realtrainmodunofficial.entity.TrainSeatEntity seat) {
-            return seat.getTrain();
-        }
-        return v;
+        return mc.player != null ? mc.player.getVehicle() : null;
     }
 
     /** 描画時に呼ぶ: ActionParts 一覧を記録する (ID 解決に使う)。 */

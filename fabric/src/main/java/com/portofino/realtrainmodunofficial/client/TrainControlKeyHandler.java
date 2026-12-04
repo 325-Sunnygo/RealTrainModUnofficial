@@ -2,10 +2,6 @@ package com.portofino.realtrainmodunofficial.client;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems;
-import com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager;
-import com.portofino.realtrainmodunofficial.client.screen.TrainControlScreen;
-import com.portofino.realtrainmodunofficial.entity.TrainEntity;
-import com.portofino.realtrainmodunofficial.entity.TrainSeatEntity;
 import com.portofino.realtrainmodunofficial.network.MountTrainPayload;
 import com.portofino.realtrainmodunofficial.network.TrainControlPayload;
 import net.minecraft.client.Minecraft;
@@ -46,10 +42,6 @@ public final class TrainControlKeyHandler {
         if (mc.player == null || mc.screen != null) {
             return;
         }
-        // フリーカメラ中は WASD がカメラ移動に使われるため、運転キー (マスコン/ドア/降車) を無効化
-        if (FreeCameraController.isActive()) {
-            return;
-        }
         // Phase 2: 本家忠実列車 (jp.ngt) — マスコン/降車/ドアのみ先行対応
         if (mc.player.getVehicle() instanceof jp.ngt.rtm.entity.train.EntityTrainBase rtmTrain) {
             handleRtmTrainKeys(mc, rtmTrain, event);
@@ -68,61 +60,6 @@ public final class TrainControlKeyHandler {
             if (TrainControlKeyMappings.OPEN_CONTROL.matches(event.getKey(), event.getScanCode())) {
                 mc.setScreen(new com.portofino.realtrainmodunofficial.client.screen.CarControlScreen(car));
             }
-            return;
-        }
-        TrainEntity train = getControlledTrain(mc);
-        if (train == null) {
-            return;
-        }
-        if (TrainControlKeyMappings.matchesSneak(event.getKey(), event.getScanCode())) {
-            PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "dismount", 0));
-            return;
-        }
-        if (!train.isLikelyDriverPassenger(mc.player)) {
-            return;
-        }
-        if (TrainControlKeyMappings.OPEN_CONTROL.matches(event.getKey(), event.getScanCode())) {
-            mc.setScreen(new TrainControlScreen(train));
-            return;
-        }
-        if (TrainControlKeyMappings.TOGGLE_CAB.matches(event.getKey(), event.getScanCode())) {
-            TrainHudOverlay.toggleCabHidden();
-            return;
-        }
-        if (TrainControlKeyMappings.POWER_OFF.matches(event.getKey(), event.getScanCode())) {
-            PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "mascon_power", 0), new CustomPacketPayload[0]);
-            powerHoldTicks = 0;
-            brakeHoldTicks = -1;
-            return;
-        }
-        if (TrainControlKeyMappings.BRAKE_OFF.matches(event.getKey(), event.getScanCode())) {
-            PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "mascon_brake", 0), new CustomPacketPayload[0]);
-            brakeHoldTicks = 0;
-            powerHoldTicks = -1;
-            return;
-        }
-        if (TrainControlKeyMappings.NEUTRAL.matches(event.getKey(), event.getScanCode())) {
-            PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "mascon_neutral", 0), new CustomPacketPayload[0]);
-        }
-
-        // 矢印キー単独でドア開閉 (← = 左ドア, → = 右ドア)
-        if (event.getKey() == GLFW.GLFW_KEY_LEFT) {
-            PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "toggle_door_left", 0));
-            doorLeftChordDown = true;
-            return;
-        }
-        if (event.getKey() == GLFW.GLFW_KEY_RIGHT) {
-            PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "toggle_door_right", 0));
-            doorRightChordDown = true;
-            return;
-        }
-        // ↑↓ でレバーサ (前後切り替え)。↑=前進側, ↓=後進側。
-        if (event.getKey() == GLFW.GLFW_KEY_UP) {
-            PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "reverser_up", 0));
-            return;
-        }
-        if (event.getKey() == GLFW.GLFW_KEY_DOWN) {
-            PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "reverser_down", 0));
         }
     }
 
@@ -235,24 +172,10 @@ public final class TrainControlKeyHandler {
             return;
         }
 
-        if (TrainControlKeyMappings.TOGGLE_RENDER_PROFILER.consumeClick()) {
-            ClientRenderProfiler.toggleOverlay();
-        }
-
         if (mc.screen != null) {
             doorLeftChordDown = false;
             doorRightChordDown = false;
             resetHoldState();
-            return;
-        }
-
-        // フリーカメラ中は運転操作 (ノッチ長押し・ドア・降車) を止める
-        if (FreeCameraController.isActive()) {
-            doorLeftChordDown = false;
-            doorRightChordDown = false;
-            resetHoldState();
-            rtmPowerHoldTicks = -1;
-            rtmBrakeHoldTicks = -1;
             return;
         }
 
@@ -281,81 +204,6 @@ public final class TrainControlKeyHandler {
         } else {
             rtmPowerHoldTicks = -1;
             rtmBrakeHoldTicks = -1;
-        }
-
-        TrainEntity train = getControlledTrain(mc);
-        if (train == null) {
-            shiftWasDown = false;
-            doorLeftChordDown = false;
-            doorRightChordDown = false;
-            resetHoldState();
-            return;
-        }
-        boolean shiftDown = mc.options.keyShift.isDown();
-        if (shiftDown && !shiftWasDown) {
-            PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "dismount", 0));
-            shiftWasDown = true;
-            return;
-        }
-        shiftWasDown = shiftDown;
-        if (!train.isLikelyDriverPassenger(mc.player)) {
-            doorLeftChordDown = false;
-            doorRightChordDown = false;
-            resetHoldState();
-            return;
-        }
-        if (TrainControlKeyMappings.OPEN_CONTROL.consumeClick()) {
-            mc.setScreen(new TrainControlScreen(train));
-        }
-        if (TrainControlKeyMappings.TOGGLE_CAB.consumeClick()) {
-            TrainHudOverlay.toggleCabHidden();
-        }
-        if (TrainControlKeyMappings.PLAY_ANNOUNCEMENT.consumeClick()) {
-            PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "play_selected_announcement", 0));
-        }
-        if (TrainControlKeyMappings.PLAY_HORN.consumeClick()) {
-            PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "play_horn", 0));
-        }
-        if (TrainControlKeyMappings.NEUTRAL.consumeClick()) {
-            PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "mascon_neutral", 0), new CustomPacketPayload[0]);
-        }
-
-        // 矢印キー単独でドア開閉 (← = 左ドア, → = 右ドア)。押しっぱなしで連打しないようラッチ。
-        boolean leftArrowDown = GLFW.glfwGetKey(mc.getWindow().getWindow(), GLFW.GLFW_KEY_LEFT) == GLFW.GLFW_PRESS;
-        boolean rightArrowDown = GLFW.glfwGetKey(mc.getWindow().getWindow(), GLFW.GLFW_KEY_RIGHT) == GLFW.GLFW_PRESS;
-        if (leftArrowDown) {
-            if (!doorLeftChordDown) {
-                PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "toggle_door_left", 0));
-                doorLeftChordDown = true;
-            }
-        } else {
-            doorLeftChordDown = false;
-        }
-        if (rightArrowDown) {
-            if (!doorRightChordDown) {
-                PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "toggle_door_right", 0));
-                doorRightChordDown = true;
-            }
-        } else {
-            doorRightChordDown = false;
-        }
-
-        boolean powerHeld = TrainControlKeyMappings.POWER_OFF.isDown();
-        boolean brakeHeld = TrainControlKeyMappings.BRAKE_OFF.isDown();
-        if (powerHeld && !brakeHeld) {
-            powerHoldTicks = Math.max(0, powerHoldTicks + 1);
-            brakeHoldTicks = -1;
-            if (shouldSendRepeat(powerHoldTicks)) {
-                PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "mascon_power", 0), new CustomPacketPayload[0]);
-            }
-        } else if (brakeHeld && !powerHeld) {
-            brakeHoldTicks = Math.max(0, brakeHoldTicks + 1);
-            powerHoldTicks = -1;
-            if (shouldSendRepeat(brakeHoldTicks)) {
-                PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), "mascon_brake", 0), new CustomPacketPayload[0]);
-            }
-        } else {
-            resetHoldState();
         }
     }
 
@@ -386,19 +234,6 @@ public final class TrainControlKeyHandler {
             return false;
         }
         return (heldTicks - HOLD_REPEAT_INITIAL_DELAY_TICKS) % HOLD_REPEAT_INTERVAL_TICKS == 0;
-    }
-
-    private static TrainEntity getControlledTrain(Minecraft mc) {
-        if (mc.player == null) {
-            return null;
-        }
-        if (mc.player.getVehicle() instanceof TrainEntity train) {
-            return train;
-        }
-        if (mc.player.getVehicle() instanceof TrainSeatEntity seat) {
-            return seat.getTrain();
-        }
-        return null;
     }
 
     private static void resetHoldState() {

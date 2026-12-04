@@ -35,20 +35,40 @@ public enum TrainState {
         this.stateName = par3;
     }
 
+    private static final TrainState[] STATES = values();
+    private static final TrainStateType[] TYPES = TrainStateType.values();
+    private static final TrainStateType[] TYPES_BY_ID = new TrainStateType[16];
+    static {
+        for (TrainStateType t : TYPES) {
+            if (t.id >= 0 && t.id < TYPES_BY_ID.length) {
+                TYPES_BY_ID[t.id] = t;
+            }
+        }
+    }
+
     public static TrainState getState(int par1Id, byte par2Data) {
-        return Arrays.stream(TrainState.values()).filter(state -> state.id == par1Id && state.data == par2Data).findFirst().orElse(Door_Close);
+        for (TrainState state : STATES) {
+            if (state.id == par1Id && state.data == par2Data) {
+                return state;
+            }
+        }
+        return Door_Close;
     }
 
     public static TrainStateType getStateType(int par1Id) {
-        return Arrays.stream(TrainStateType.values()).filter(state -> state.id == par1Id).findFirst().orElse(TrainStateType.State_Door);
+        if (par1Id >= 0 && par1Id < TYPES_BY_ID.length) {
+            TrainStateType found = TYPES_BY_ID[par1Id];
+            if (found != null) {
+                return found;
+            }
+        }
+        return TrainStateType.State_Door;
     }
 
     public enum TrainStateType {
         State_TrainDir(0, "train_dir", 0, 1),
         State_Notch(1, "notch", -8, 5),
         State_Signal(2, "signal", -1, 127),// 6
-        /** RTMU add: vehicle 1 (State_Door) … */
-        State_DoorCut(3, "door_cut", 0, 1),
         State_Door(4, "door", 0, 3),
         State_Light(5, "light", 0, 2),
         State_Pantograph(6, "pantograph", 0, 1),
@@ -57,9 +77,7 @@ public enum TrainState {
         State_Announcement(9, "announcement", 0, 127),
         /** formationinner position(front, ,rear) */
         State_Direction(10, "direction", 0, 2),
-        State_InteriorLight(11, "interior_light", 0, 2),
-        /** RTMU add: direction (State_Destination) … */
-        State_Type(12, "type", 0, 127);
+        State_InteriorLight(11, "interior_light", 0, 2);
 
         public final int id;
         public final String stateName;

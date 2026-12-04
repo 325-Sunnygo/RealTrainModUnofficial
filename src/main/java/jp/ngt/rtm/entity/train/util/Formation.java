@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /** original jp.ngt.rtm.entity.train.util.Formation (KaizPa… */
@@ -21,13 +20,12 @@ public class Formation {
     public FormationEntry[] entries;
 
     final boolean isRemote;
- /** RTMU: (0/1)。SpawnConsist 。 */
-    public byte getDirection() {return this.direction;}
+    /** RTMU: (0/1)。SpawnConsist 。 */
+    public byte getDirection() { return this.direction; }
     private EntityTrainBase controlCar;
     private byte direction;
     private float speed;
 
-    
     public Formation(long par1, int par2) {
         this(par1, par2, false);
     }
@@ -47,36 +45,39 @@ public class Formation {
 
         if (withEntries) {
             ListTag tagList = nbt.getList("Entries", 10);
-            IntStream.range(0, tagList.size()).forEach(i -> {
+            for (int i = 0, size = tagList.size(); i < size; i++) {
                 CompoundTag tag = tagList.getCompound(i);
                 FormationEntry entry = FormationEntry.readFromNBT(tag, world);
                 if (entry != null) {
                     formation.setEntry(entry, i);
                     entry.train.setFormation(formation);
                 }
-            });
+            }
         }
 
         return formation;
     }
 
     public void writeToNBT(CompoundTag nbt, boolean withEntries) {
+        FormationEntry[] ents = this.entries;
         nbt.putLong("FormationId", this.id);
-        nbt.putInt("Size", this.entries.length);
+        nbt.putInt("Size", ents.length);
         nbt.putByte("Direction", this.direction);
 
         if (withEntries) {
             ListTag tagList = new ListTag();
-            this.getFormationEntryStream().forEach(entry -> {
-                CompoundTag tag = new CompoundTag();
-                entry.writeToNBT(tag);
-                tagList.add(tag);
-            });
+            for (int i = 0, len = ents.length; i < len; i++) {
+                FormationEntry entry = ents[i];
+                if (entry != null) {
+                    CompoundTag tag = new CompoundTag();
+                    entry.writeToNBT(tag);
+                    tagList.add(tag);
+                }
+            }
             nbt.put("Entries", tagList);
         }
     }
 
-    
     public int size() {
         return this.entries.length;
     }
@@ -98,10 +99,17 @@ public class Formation {
     }
 
     public FormationEntry getEntry(EntityTrainBase par1) {
-        return this.getFormationEntryStream().filter(entry -> par1.equals(entry.train)).findFirst().orElse(null);
+        FormationEntry[] ents = this.entries;
+        for (int i = 0, len = ents.length; i < len; i++) {
+            FormationEntry entry = ents[i];
+            if (entry != null && entry.train == par1) {
+                return entry;
+            }
+        }
+        return null;
     }
 
- /** */
+    /** */
     public void setTrain(EntityTrainBase par1, int par3, int par5) {
         this.setEntry(new FormationEntry(par1, par3, par5), par3);
         this.sendPacket();
@@ -117,46 +125,45 @@ public class Formation {
         }
     }
 
- /** */
+    /** */
     private void reallocation() {
-        int i = 0;
-        for (FormationEntry entry : this.entries) {
+        FormationEntry[] ents = this.entries;
+        for (int i = 0, len = ents.length; i < len; i++) {
+            FormationEntry entry = ents[i];
             if (entry != null) {
                 entry.updateFormationData(this, i);
             }
-            ++i;
         }
         this.sendPacket();
     }
 
- /** */
+    /** */
     private void reverse() {
         NGTUtil.reverse(this.entries);
- //         this.getFormationEntryStream().forEach(entry -> entry.dir ^= 1);
     }
 
     private void addAll(FormationEntry[] par1) {
-        List<FormationEntry> list = new ArrayList<>();
-        NGTUtil.addArray(list, this.entries);
-        NGTUtil.addArray(list, par1);
-        this.entries = list.toArray(new FormationEntry[0]);
+        FormationEntry[] old = this.entries;
+        FormationEntry[] merged = new FormationEntry[old.length + par1.length];
+        System.arraycopy(old, 0, merged, 0, old.length);
+        System.arraycopy(par1, 0, merged, old.length, par1.length);
+        this.entries = merged;
     }
 
     private void trim(int start, int end) {
-        FormationEntry[] array = new FormationEntry[end - start + 1];
-        if (end + 1 - start >= 0) System.arraycopy(this.entries, start, array, 0, end + 1 - start);
+        int len = end - start + 1;
+        FormationEntry[] array = new FormationEntry[len];
+        System.arraycopy(this.entries, start, array, 0, len);
         this.entries = array;
     }
 
-    
     public void connectTrain(EntityTrainBase par1, EntityTrainBase par2, int par3, int par4, Formation par5) {
         FormationEntry entry = this.getEntry(par1);
         if (entry == null) {
             return;
         }
 
-        boolean flag0 = (par3 == entry.dir);
-        if (flag0) {
+        if (par3 == entry.dir) {
             this.reverse();
         }
 
@@ -165,29 +172,32 @@ public class Formation {
             return;
         }
 
-        flag0 = (par4 == entry.dir);
-        if (!flag0) {
+        if (par4 != entry.dir) {
             par5.reverse();
         }
 
         this.addAll(par5.entries);
         this.reallocation();
 
-        this.setSpeed(0.0f);
-
-        this.getTrainStream().forEach(train -> {
-            train.setEBNotch();
-            train.setSpeed(0.0F);
-            train.setTrainStateData(TrainStateType.State_Direction.id, TrainState.Direction_Center.data);
-        });
+        this.speed = 0.0F;
+        FormationEntry[] ents = this.entries;
+        for (int i = 0, len = ents.length; i < len; i++) {
+            FormationEntry e = ents[i];
+            if (e != null && e.train != null) {
+                EntityTrainBase train = e.train;
+                train.setEBNotch();
+                train.setSpeed_NoSync(0.0F);
+                train.setTrainStateData(TrainStateType.State_Direction.id, TrainState.Direction_Center.data);
+            }
+        }
 
         FormationManager.getInstance(this.isRemote).removeFormation(par5.id);
     }
 
- /** ※Server Only */
+    /** ※Server Only */
     public void onRemovedTrain(EntityTrainBase par1) {
- // 1
-        if (this.entries.length <= 1) {
+        FormationEntry[] ents = this.entries;
+        if (ents.length <= 1) {
             FormationManager.getInstance(this.isRemote).removeFormation(this.id);
             return;
         }
@@ -198,15 +208,17 @@ public class Formation {
         }
 
         if (entry.entryId == 0) {
-            this.trim(1, this.entries.length - 1);
-        } else if (entry.entryId == this.entries.length - 1) {
-            this.trim(0, this.entries.length - 2);
+            this.trim(1, ents.length - 1);
+        } else if (entry.entryId == ents.length - 1) {
+            this.trim(0, ents.length - 2);
         } else {
-            int size = this.entries.length - entry.entryId - 1;
+            int split = entry.entryId + 1;
+            int size = ents.length - split;
             Formation formation = new Formation(FormationManager.getInstance(this.isRemote).getNewFormationId(), size, this.isRemote);
-
-            IntStream.range(entry.entryId + 1, this.entries.length).forEach(i -> formation.setEntry(this.entries[i], i - (entry.entryId + 1)));
-
+            FormationEntry[] newEntries = formation.entries;
+            for (int i = 0; i < size; i++) {
+                newEntries[i] = ents[split + i];
+            }
             this.trim(0, entry.entryId - 1);
             formation.reallocation();
         }
@@ -214,19 +226,22 @@ public class Formation {
         this.reallocation();
     }
 
- /** crowbarright-click */
+    /** crowbarright-click */
     public void onDisconnectedTrain(EntityTrainBase par1, int par2) {
         FormationEntry entry = this.getEntry(par1);
         if (entry == null) {
             return;
         }
 
-        boolean b0 = (par2 == entry.dir);// true:切る向きが前
+        boolean b0 = (par2 == entry.dir);
         int i0 = b0 ? entry.entryId : entry.entryId + 1;
-        int size = this.entries.length - i0;
+        FormationEntry[] ents = this.entries;
+        int size = ents.length - i0;
         Formation formation = new Formation(FormationManager.getInstance(this.isRemote).getNewFormationId(), size, this.isRemote);
-
-        IntStream.range(i0, this.entries.length).forEach(i -> formation.setEntry(this.entries[i], i - i0));
+        FormationEntry[] newEntries = formation.entries;
+        for (int i = 0; i < size; i++) {
+            newEntries[i] = ents[i0 + i];
+        }
         formation.reallocation();
 
         this.trim(0, i0 - 1);
@@ -234,14 +249,26 @@ public class Formation {
     }
 
     private EntityTrainBase getControlCar() {
-        if (this.controlCar == null || !this.controlCar.isControlCar()) {
-            this.controlCar = this.getTrainStream().filter(EntityTrainBase::isControlCar).findFirst().orElse(this.controlCar);
+        EntityTrainBase cc = this.controlCar;
+        if (cc == null || !cc.isControlCar()) {
+            FormationEntry[] ents = this.entries;
+            EntityTrainBase found = null;
+            for (int i = 0, len = ents.length; i < len; i++) {
+                FormationEntry entry = ents[i];
+                if (entry != null && entry.train != null && entry.train.isControlCar()) {
+                    found = entry.train;
+                    break;
+                }
+            }
+            this.controlCar = found != null ? found : cc;
+            cc = this.controlCar;
         }
-        return this.controlCar;
+        return cc;
     }
 
     public int getNotch() {
-        return this.getControlCar() == null ? 0 : this.getControlCar().getNotch();
+        EntityTrainBase cc = this.getControlCar();
+        return cc == null ? 0 : cc.getNotch();
     }
 
     public void setSpeed(float par1) {
@@ -249,8 +276,12 @@ public class Formation {
             return;
         }
 
-        if (this.entries != null) {
-            this.getTrainStream().forEach(train -> train.setSpeed_NoSync(par1));
+        FormationEntry[] ents = this.entries;
+        for (int i = 0, len = ents.length; i < len; i++) {
+            FormationEntry entry = ents[i];
+            if (entry != null && entry.train != null) {
+                entry.train.setSpeed_NoSync(par1);
+            }
         }
         this.speed = par1;
     }
@@ -265,38 +296,44 @@ public class Formation {
             return;
         }
 
-        this.direction = (byte) (par1 ^ entry.dir);// 編成としての向き,XOR
-
-        this.getFormationEntryStream().forEach(entry2 -> {
-            byte b0 = (byte) (this.direction ^ entry2.dir);
-            entry2.train.setTrainDirection_NoSync(b0);
-        });
+        byte dir = (byte) (par1 ^ entry.dir);
+        this.direction = dir;
+        FormationEntry[] ents = this.entries;
+        for (int i = 0, len = ents.length; i < len; i++) {
+            FormationEntry e = ents[i];
+            if (e != null && e.train != null) {
+                e.train.setTrainDirection_NoSync((byte) (dir ^ e.dir));
+            }
+        }
     }
 
     public void setTrainStateData(int id, byte data, EntityTrainBase par2) {
-        if (id == TrainStateType.State_Direction.id)// 向き
-        {
+        FormationEntry[] ents = this.entries;
+        int len = ents.length;
+
+        if (id == TrainStateType.State_Direction.id) {
             if (data == TrainState.Direction_Front.data || data == TrainState.Direction_Back.data) {
                 this.controlCar = par2;
                 par2.setTrainStateData_NoSync(id, (par2.getCabDirection() == par2.getTrainDirection()) ? data : (byte) (data ^ 2));
                 par2.setTrainDirection(par2.getCabDirection());
             }
 
-            this.getTrainStream().forEach(train -> {
-                if (par2.equals(train)) {
-                    train.setTrainStateData_NoSync(id, data);
-                } else if (train.getTrainStateData(TrainStateType.State_Direction.id) != TrainState.Direction_Center.data) {
-                    train.setTrainStateData_NoSync(id, TrainState.Direction_Center.data);
+            for (int i = 0; i < len; i++) {
+                FormationEntry e = ents[i];
+                if (e != null && e.train != null) {
+                    EntityTrainBase train = e.train;
+                    if (train != par2 && train.getTrainStateData(TrainStateType.State_Direction.id) != TrainState.Direction_Center.data) {
+                        train.setTrainStateData_NoSync(id, TrainState.Direction_Center.data);
+                    }
                 }
-            });
-        } else if (id == TrainStateType.State_Door.id)// ドア
-        {
+            }
+        } else if (id == TrainStateType.State_Door.id) {
             int stateR = data & 1;
             int stateL = (data >> 1) & 1;
- // data 「 (par2) 」。
             FormationEntry control = this.getEntry(par2);
             int refDir = (control == null) ? 0 : control.dir;
-            for (FormationEntry e : this.entries) {
+            for (int i = 0; i < len; i++) {
+                FormationEntry e = ents[i];
                 if (e == null || e.train == null) {
                     continue;
                 }
@@ -304,41 +341,52 @@ public class Formation {
                 e.train.setTrainStateData_NoSync(id, (byte) data2);
             }
         } else {
-            this.getTrainStream().forEach(train -> train.setTrainStateData_NoSync(id, data));
+            for (int i = 0; i < len; i++) {
+                FormationEntry entry = ents[i];
+                if (entry != null && entry.train != null) {
+                    entry.train.setTrainStateData_NoSync(id, data);
+                }
+            }
         }
     }
 
     public boolean containBogie(EntityBogie bogie) {
-        return this.getTrainStream().anyMatch(train -> train.getBogie(0) == bogie || train.getBogie(1) == bogie);
+        FormationEntry[] ents = this.entries;
+        for (int i = 0, len = ents.length; i < len; i++) {
+            FormationEntry entry = ents[i];
+            if (entry != null && entry.train != null) {
+                EntityTrainBase train = entry.train;
+                if (train.getBogie(0) == bogie || train.getBogie(1) == bogie) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public void sendPacket() {
- // TODO PacketFormation port ()
+        // TODO PacketFormation port ()
     }
 
     public boolean isFrontCar(EntityTrainBase train) {
-        EntityTrainBase front = null;
-        FormationEntry fe;
-        if (this.direction == 0) {
-            if ((fe = this.entries[0]) != null) {
-                front = fe.train;
-            }
-        } else {
-            if ((fe = this.entries[this.entries.length - 1]) != null) {
-                front = fe.train;
-            }
-        }
-        return train.equals(front);
+        FormationEntry[] ents = this.entries;
+        FormationEntry fe = (this.direction == 0) ? ents[0] : ents[ents.length - 1];
+        return fe != null && fe.train == train;
     }
 
     public void updateTrainMovement() {
+        FormationEntry[] ents = this.entries;
+        int len = ents.length;
+        byte dir = this.direction;
+        float spd = this.speed;
         EntityTrainBase prevTrain = null;
-        for (int i = 0; i < this.entries.length; i++) {
-            int index = (this.direction == 0) ? i : (this.entries.length - i - 1);
-            if (this.entries[index] != null) {
-                EntityTrainBase train = (this.entries[index]).train;
+        for (int i = 0; i < len; i++) {
+            int index = (dir == 0) ? i : (len - i - 1);
+            FormationEntry e = ents[index];
+            if (e != null) {
+                EntityTrainBase train = e.train;
                 if (train.existBogies()) {
-                    train.bogieController.moveTrainWithBogie(train, prevTrain, this.speed, false);
+                    train.bogieController.moveTrainWithBogie(train, prevTrain, spd, false);
                 }
                 prevTrain = train;
             }

@@ -3,7 +3,6 @@ package com.portofino.realtrainmodunofficial.client.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import jp.ngt.rtm.rail.TileEntityLargeRailCore;
-import com.portofino.realtrainmodunofficial.client.ClientRenderProfiler;
 import com.portofino.realtrainmodunofficial.client.model.MqoModelLoader;
 import com.portofino.realtrainmodunofficial.rail.RailDefinition;
 import com.portofino.realtrainmodunofficial.rail.RailRegistry;
@@ -70,7 +69,6 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
 
     @Override
     public void render(TileEntityLargeRailCore be, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        long profilerStart = ClientRenderProfiler.begin();
         try {
             if (!be.isLoaded()) return;
             // ディスパッチャの packedLight はコア BE のブロック位置でサンプリングされる。
@@ -117,37 +115,22 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
                 return;
             }
             // ここから下は旧パイプライン。トング (可動レール) を持つ分岐コアだけがここに来る。
-            // かつてはここで毎フレーム「0.5m 刻みの位置ごとにモデルを描画呼び出し」していて、
-            // 実測 12.4ms/本。視界に 1 本あるだけでレール描画時間のほぼ全部を食っていた。
-            long legacyStart = ClientRenderProfiler.begin();
-            try {
-                // ★ 焼き直しのキーは「トングの位置」で決める。
-                // 以前は開通方向 (activeIndex) をキーにしていたが、トングの位置は
-                // renderSwitchPoint が Point.getMovement から読んでいるため、
-                // 開通方向だけ見ても転てつを検知できず、焼いたメッシュが固まったままだった。
-                // ★焼き込みキーは本家 KaizPatchX の createStaticRenderKey のみ。
-                long variant = staticRenderKey(be, model);
-                RailDefinition bakedDef = def;
-                // packedLight はこのメソッド内で再代入しているのでラムダに直接は渡せない
-                final int bakedLight = packedLight;
-                final long bakedVariant = variant;
-                boolean forceRebuild = be.shouldRerenderRail;
-                boolean drew = com.portofino.realtrainmodunofficial.client.render.RailMeshCache.drawBaked(
-                    be.getBlockPos(), bakedVariant, model, poseStack, bakedLight, packedOverlay, forceRebuild,
-                    (ps, buf) -> renderLegacy(be, bakedDef, model, maps, 1.0F, ps, buf,
-                        bakedLight, packedOverlay));
-                if (drew) {
-                    be.shouldRerenderRail = false;
-                    return;
-                }
-                renderLegacy(be, def, model, maps, partialTick, poseStack, buffer, packedLight, packedOverlay);
-            } finally {
-                ClientRenderProfiler.endRailOld(legacyStart);
+            long variant = staticRenderKey(be, model);
+            RailDefinition bakedDef = def;
+            final int bakedLight = packedLight;
+            final long bakedVariant = variant;
+            boolean forceRebuild = be.shouldRerenderRail;
+            boolean drew = com.portofino.realtrainmodunofficial.client.render.RailMeshCache.drawBaked(
+                be.getBlockPos(), bakedVariant, model, poseStack, bakedLight, packedOverlay, forceRebuild,
+                (ps, buf) -> renderLegacy(be, bakedDef, model, maps, 1.0F, ps, buf,
+                    bakedLight, packedOverlay));
+            if (drew) {
+                be.shouldRerenderRail = false;
+                return;
             }
+            renderLegacy(be, def, model, maps, partialTick, poseStack, buffer, packedLight, packedOverlay);
         } catch (Throwable t) {
             com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn("Skipping rail render at {} after renderer failure", be.getBlockPos(), t);
-        } finally {
-            ClientRenderProfiler.endRail(profilerStart);
         }
     }
 

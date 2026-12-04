@@ -1,10 +1,6 @@
 package com.portofino.realtrainmodunofficial;
 
-import com.portofino.realtrainmodunofficial.block.BallastBlock;
-import com.portofino.realtrainmodunofficial.block.CrossingGateBlock;
 import com.portofino.realtrainmodunofficial.block.InstalledObjectBlock;
-import com.portofino.realtrainmodunofficial.block.LargeRailCoreBlock;
-import com.portofino.realtrainmodunofficial.block.RailCollisionBlock;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -13,9 +9,6 @@ public class RealTrainModUnofficialBlocks {
 
     public static final DeferredBlock<jp.ngt.rtm.block.BlockMirror> MIRROR = BLOCKS.register("mirror",()->new jp.ngt.rtm.block.BlockMirror(jp.ngt.rtm.block.BlockMirror.MirrorType.Mono_Panel));
     public static final DeferredBlock<jp.ngt.rtm.block.BlockMirror> MIRROR_CUBE = BLOCKS.register("mirror_cube",()->new jp.ngt.rtm.block.BlockMirror(jp.ngt.rtm.block.BlockMirror.MirrorType.Hexa_Cube));
-
-    public static final DeferredBlock<CrossingGateBlock> CROSSING_GATE
-        = BLOCKS.register("crossing_gate", () -> new CrossingGateBlock());
 
     /** (neo mcte) */
     public static final net.neoforged.neoforge.registries.DeferredBlock<com.portofino.realtrainmodunofficial.block.MiniatureBlock> MINIATURE
@@ -27,18 +20,6 @@ public class RealTrainModUnofficialBlocks {
     public static final DeferredBlock<jp.ngt.rtm.rail.BlockMarker> MARKER_SWITCH
         = BLOCKS.register("legacy_marker_switch",
             () -> new jp.ngt.rtm.rail.BlockMarker(1, net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()));
-
-    /** block rail block */
-    public static final DeferredBlock<BallastBlock> BALLAST
-        = BLOCKS.register("legacy_ballast", BallastBlock::new);
-
-    /** rail block 1 only MQOmodelrendering */
-    public static final DeferredBlock<LargeRailCoreBlock> LARGE_RAIL_CORE
-        = BLOCKS.register("legacy_large_rail_core", () -> new LargeRailCoreBlock());
-
-    /** rail checkblock hidden */
-    public static final DeferredBlock<RailCollisionBlock> RAIL_COLLISION
-        = BLOCKS.register("legacy_rail_collision", () -> new RailCollisionBlock());
 
     public static final DeferredBlock<InstalledObjectBlock> INSTALLED_OBJECT
         = BLOCKS.register("installed_object", () -> new InstalledObjectBlock());

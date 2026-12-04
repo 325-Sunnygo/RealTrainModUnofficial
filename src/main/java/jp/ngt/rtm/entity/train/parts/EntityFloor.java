@@ -72,7 +72,7 @@ public class EntityFloor extends EntityVehiclePart {
         super.tick();
         // list register ( movementrear position )
         this.registerToVehicle();
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide && !this.getPassengers().isEmpty()) {
             // ( )
             for (Entity rider : new java.util.ArrayList<>(this.getPassengers())) {
                 if (rider instanceof Player player && player.isShiftKeyDown()) {

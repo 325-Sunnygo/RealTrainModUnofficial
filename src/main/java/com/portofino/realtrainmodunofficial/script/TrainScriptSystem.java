@@ -6,7 +6,6 @@ import com.portofino.realtrainmodunofficial.ClientHooks;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
 import com.portofino.realtrainmodunofficial.client.model.MqoModelLoader;
-import com.portofino.realtrainmodunofficial.entity.TrainEntity;
 import com.portofino.realtrainmodunofficial.util.PackTextDecoder;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
@@ -212,8 +211,7 @@ public class TrainScriptSystem {
         }
         SoundScriptExecutor su = train instanceof jp.ngt.rtm.entity.train.EntityTrainBase legacy
                 ? legacy.getSoundUpdater()
-                : train instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity modern
-                    ? modern.getSoundUpdater() : new SoundScriptExecutor(train);
+                : new SoundScriptExecutor(train);
         su.updateAts();
         try {
             scriptEngine.put("executer", su);
@@ -237,685 +235,6 @@ public class TrainScriptSystem {
         } catch (Throwable e) {
             reportScriptFailure(scriptEngine, "onUpdate(su) [sound]", e);
         }
-    }
-
-    /** For RS blocks (RTMU-specific script blocks). This feature does not exist in the RTM. */
-    public boolean executeBlockScript(ServerLevel level, BlockPos pos, String script, boolean powered, TrainEntity train) {
-        if (engine == null || script == null || script.isBlank()) {
-            return false;
-        }
-        try {
-            Bindings bindings = engine.createBindings();
-            bindings.put("level", level);
-            bindings.put("world", level);
-            bindings.put("pos", pos.immutable());
-            bindings.put("x", pos.getX());
-            bindings.put("y", pos.getY());
-            bindings.put("z", pos.getZ());
-            bindings.put("powered", powered);
-            bindings.put("redstone", level.getBestNeighborSignal(pos));
-            bindings.put("train", train);
-            bindings.put("currentTrain", train);
-            bindings.put("logger", RealTrainModUnofficial.LOGGER);
-            engine.eval(script, bindings);
-            return true;
-        } catch (ScriptException e) {
-            RealTrainModUnofficial.LOGGER.error("Script block execution error at {}", pos, e);
-            return false;
-        }
-    }
-
-    public static final class BogieCompat {
-        public float field_70177_z;
-        public float field_70125_A;
-
-        BogieCompat(float yRot, float xRot) {
-            this.field_70177_z = yRot;
-            this.field_70125_A = xRot;
-        }
-    }
-
-    public static final class LegacyScriptExecutor {
-        private final TrainEntity train;
-        public final long count;
-        // RTM 1.12.2 obfuscated field names used by legacy…
-        public final float field_70177_z; // yRot
-        public final float field_70125_A; // xRot
-        public final int field_70173_aa; // tickCount
-        public final net.minecraft.world.entity.Entity field_70153_n; // riding/driver compat Door animation state (access…
-        public final float doorMoveL;
-        public final float doorMoveR;
-        /** Raw value for convertible cross seats (-45 to 45). Public field matching the . */
-        public final float seatRotation;
-        public final float pantograph_F;
-        public final float pantograph_B;
-        // Brake pressure fields used by sd8200-style script…
-        public final float brakeCount;
-        public final float brakeAirCount;
-        // RTM 1.7/1.12.2 legacy coordinate fields
-        public final double xCoord;
-        public final double yCoord;
-        public final double zCoord;
-        // Wheel rotation in degrees (accessed as entity.whe…
-        public final float wheelRotationR;
-        // RTM 1.7.10 obfuscated world field (entity.field_7…
-        public final jp.ngt.mccompat.WorldCompat field_70170_p;
-
-        public LegacyScriptExecutor(TrainEntity train) {
-            this.train = train;
-            this.field_70170_p = train != null && train.level() != null
-                ? new jp.ngt.mccompat.WorldCompat(train.level()) : null;
-            this.count = train == null ? 0L : Math.max(0L, (long) train.tickCount);
-            this.field_70177_z = train == null ? 0.0F : train.getYRot();
-            this.field_70125_A = train == null ? 0.0F : train.getXRot();
-            this.field_70173_aa = train == null ? 0 : train.tickCount;
-            this.field_70153_n = resolvePrimaryPassenger(train);
-            this.doorMoveL = train == null ? 0.0F : train.doorMoveL;
-            this.doorMoveR = train == null ? 0.0F : train.doorMoveR;
-            this.seatRotation = train == null ? 0.0F : train.getSeatRotationRaw();
-            this.pantograph_F = train == null ? 0.0F : train.pantograph_F;
-            this.pantograph_B = train == null ? 0.0F : train.pantograph_B;
-            // brakeCount: 0–8 equivalent brake notch position f…
-            this.brakeCount = train == null ? 0.0F : Math.max(0, -train.getNotch());
-            // brakeAirCount: simulated MR pressure (starts at m…
-            this.brakeAirCount = train == null ? 800.0F : 800.0F - Math.max(0, -train.getNotch()) * 30.0F;
-            this.xCoord = train == null ? 0.0 : train.getX();
-            this.yCoord = train == null ? 0.0 : train.getY();
-            this.zCoord = train == null ? 0.0 : train.getZ();
-            // Cumulative rotation angle based on travel distance (added every tick in TrainEntity.tick).
-            this.wheelRotationR = train == null ? 0.0F : train.getWheelRotationDegrees();
-        }
-
-        public long getCount() {
-            return count;
-        }
-
-        public boolean once() {
-            return count <= 0L;
-        }
-
-        public boolean every(long interval) {
-            return interval > 0L && Math.floorMod(count, interval) == 0L;
-        }
-
-        public boolean between(long start, long endExclusive) {
-            return count >= start && (endExclusive < 0L || count < endExclusive);
-        }
-
-        public boolean times(long maxCount) {
-            return maxCount < 0L || count < maxCount;
-        }
-
-        public Object suggestState(Object value) {
-            return value;
-        }
-
-        public Object suggestState(Object value, Object fallback) {
-            return value == null ? fallback : value;
-        }
-
-        public float getSpeed() {
-            return train == null ? 0.0F : train.getSpeed() * 72.0F;
-        }
-
-        public TrainEntity getEntity() {
-            return train;
-        }
-
-        public TrainEntity getTrain() {
-            return train;
-        }
-
-        public TrainEntity getVehicle() {
-            return train;
-        }
-
-        public int getNotch() {
-            return train == null ? 0 : train.getNotch();
-        }
-
-        public int getReverser() {
-            return train == null ? 0 : train.getReverser();
-        }
-
-        public int getSound() {
-            return train == null ? 0 : train.getSoundIndex();
-        }
-
-        public int getRollsign() {
-            return train == null ? 0 : train.getDestinationIndex();
-        }
-
-        public boolean inTunnel() {
-            return false;
-        }
-
-        public boolean isComplessorActive() {
-            if (train == null) {
-                return false;
-            }
-            float speedKmh = Math.abs(getSpeed());
-            if (speedKmh > 2.0F || train.getNotch() > 0) {
-                return false;
-            }
-            int cycle = Math.floorMod(train.tickCount, 240);
-            return cycle < 55;
-        }
-
-        public int complessorCount() {
-            if (!isComplessorActive()) {
-                return 0;
-            }
-            return Math.floorMod(train.tickCount, 240);
-        }
-
-        public boolean isCompressorActive() {
-            return isComplessorActive();
-        }
-
-        public int compressorCount() {
-            return complessorCount();
-        }
-
-        public void playSound(String namespace, String soundName, double volume, double pitch) {
-            invokeLegacySoundManager("play", namespace, soundName, (float) volume, (float) pitch, true);
-        }
-
-        public void playSound(String namespace, String soundName, double volume, double pitch, boolean looping) {
-            invokeLegacySoundManager("play", namespace, soundName, (float) volume, (float) pitch, looping);
-        }
-
-        public void stopSound(String namespace, String soundName) {
-            invokeLegacySoundManager("stop", namespace, soundName, 0.0F, 0.0F, false);
-        }
-
-        private void invokeLegacySoundManager(String method, String namespace, String soundName, float volume, float pitch, boolean looping) {
-            if (train == null || !train.level().isClientSide()) {
-                return;
-            }
-            try {
-                Class<?> managerClass = Class.forName("com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager");
-                if ("play".equals(method)) {
-                    managerClass.getMethod("play", net.minecraft.world.entity.Entity.class, String.class, String.class, float.class, float.class, boolean.class)
-                        .invoke(null, train, namespace, soundName, volume, pitch, looping);
-                } else {
-                    managerClass.getMethod("stop", net.minecraft.world.entity.Entity.class, String.class, String.class)
-                        .invoke(null, train, namespace, soundName);
-                }
-            } catch (Exception e) {
-            }
-        }
-
-        // ---- TrainStateData (RTM 2.x API) ----
-
-        public float getTrainStateData(int stateType) {
-            return train == null ? 0.0F : train.getTrainStateData(stateType);
-        }
-
-        public float getVehicleState(int stateType) {
-            return getTrainStateData(stateType);
-        }
-
-        public void setTrainStateData(int stateType, float value) {
-            if (train == null) return;
-            train.syncVehicleState(stateType, value);
-        }
-
-        public Object getData(Object key) {
-            if (train == null || key == null) {
-                return 0;
-            }
-            String value = train.getScriptDataValue(String.valueOf(key));
-            if (value == null || value.isBlank()) {
-                return 0;
-            }
-            try {
-                if (value.indexOf('.') >= 0) {
-                    return Double.parseDouble(value);
-                }
-                return Integer.parseInt(value);
-            } catch (NumberFormatException ignored) {
-                return value;
-            }
-        }
-
-        public Object getData(long key) {
-            return getData(Long.toString(key));
-        }
-
-        public Object getData(int key) {
-            return getData(Integer.toString(key));
-        }
-
-        public void setData(Object key, Object value) {
-            if (train == null || key == null) {
-                return;
-            }
-            train.setScriptDataValue(String.valueOf(key), value == null ? "" : String.valueOf(value));
-        }
-
-        public void setData(long key, Object value) {
-            setData(Long.toString(key), value);
-        }
-
-        public void setData(int key, Object value) {
-            setData(Integer.toString(key), value);
-        }
-
-        // ---- RTM compat fields / methods ----
-
-        public float getSeatRotation() {
-            return train == null ? 0.0F : train.getSeatRotationRaw();
-        }
-
-        /** Convertible cross-seat orientation. 0=forward, 1=backward. */
-        public float getSeatDirection() {
-            return train == null ? 0.0F : train.getSeatDirection();
-        }
-
-        public Object getFormation() {
-            return train == null ? null : train.getFormation();
-        }
-
-        public int func_145782_y() {
-            return train == null ? 0 : train.getId();
-        }
-
-        public int func_70070_b() {
-            return train == null ? 0x00F000F0 : train.func_70070_b();
-        }
-
-        public int func_70070_b(int ignored) {
-            return func_70070_b();
-        }
-
-        // ---- Door state (RTM-compatible) ---- Returns: 0=…
-
-        public int getDoorState() {
-            if (train == null) return 0;
-            return (train.isDoorRightOpen() ? 1 : 0) | (train.isDoorLeftOpen() ? 2 : 0);
-        }
-
-        public int getDoorState(int side) {
-            if (train == null) return 0;
-            return side == 0 ? (train.isDoorRightOpen() ? 1 : 0) : (train.isDoorLeftOpen() ? 1 : 0);
-        }
-
-        public boolean isDoorOpen() {
-            return train != null && (train.isDoorRightOpen() || train.isDoorLeftOpen());
-        }
-
-        public boolean isDoorRightOpen() {
-            return train != null && train.isDoorRightOpen();
-        }
-
-        public boolean isDoorLeftOpen() {
-            return train != null && train.isDoorLeftOpen();
-        }
-
-        // ---- Custom buttons (RTM-compatible) ----
-
-        public boolean getCustomButton(int index) {
-            return train != null && train.isCustomButtonOn(index);
-        }
-
-        public int getCustomButtonValue(int index) {
-            return train == null ? 0 : train.getCustomButtonValue(index);
-        }
-
-        public void setCustomButton(int index, boolean on) {
-            if (train != null) train.setCustomButton(index, on);
-        }
-
-        public void setCustomButton(int index, int value) {
-            if (train != null) train.setCustomButton(index, value != 0);
-        }
-
-        public void toggleCustomButton(int index) {
-            if (train != null) train.toggleCustomButton(index);
-        }
-
-        // ---- Passengers / interior ----
-
-        public boolean isInsideTrain() {
-            return train != null && !train.getPassengers().isEmpty();
-        }
-
-        public boolean hasPassenger() {
-            return isInsideTrain();
-        }
-
-        public int getPassengerCount() {
-            return train == null ? 0 : train.getPassengers().size();
-        }
-
-        public net.minecraft.world.entity.Entity func_184207_aI() {
-            return resolvePrimaryPassenger(train);
-        }
-
-        public java.util.List<net.minecraft.world.entity.Entity> func_184188_bt() {
-            return train == null ? java.util.List.of() : train.getPassengers();
-        }
-
-        public net.minecraft.world.entity.Entity func_184187_bx() {
-            return func_184207_aI();
-        }
-
-        private static net.minecraft.world.entity.Entity resolvePrimaryPassenger(TrainEntity train) {
-            if (train == null) {
-                return null;
-            }
-            return train.getPassengers().isEmpty() ? null : train.getPassengers().get(0);
-        }
-
-        // ---- Train dimensions ----
-
-        public double getTrainLength() {
-            return train == null ? 0.0 : train.getTrainDistance();
-        }
-
-        public double getTrainDistance() {
-            return getTrainLength();
-        }
-
-        // ---- Bogie compat (RTM 1.12.2 entity.getBogie(n))…
-
-        public BogieCompat getBogie(int index) {
-            if (train == null) return null;
-            int mapped = train.scriptBogieIndexToDefinitionIndex(index);
-            float yaw = train.getBogieWorldYaw(mapped);
-            float pitch = train.getBogiePitch(mapped);
-            return new BogieCompat(yaw, pitch);
-        }
-
-        // ---- Connected trains (formation) ----
-
-        public TrainEntity getFrontTrain() {
-            return train == null ? null : train.getCoupledLeader();
-        }
-
-        public TrainEntity getRearTrain() {
-            return train == null ? null : train.getCoupledFollower();
-        }
-
-        public boolean hasFrontTrain() {
-            return getFrontTrain() != null;
-        }
-
-        public boolean hasRearTrain() {
-            return getRearTrain() != null;
-        }
-
-        // ---- Pantograph ----
-
-        public boolean isPantographUp() {
-            return train != null && train.isPantographUp();
-        }
-
-        public void setPantographUp(boolean up) {
-            if (train != null) train.setPantographUp(up);
-        }
-
-        // ---- Light mode ----
-
-        public int getLightMode() {
-            return train == null ? 0 : train.getLightMode();
-        }
-
-        public void setLightMode(int mode) {
-            if (train != null) train.setLightMode(mode);
-        }
-
-        // ---- Destination (rollsign) ----
-
-        public int getDestinationIndex() {
-            return train == null ? 0 : train.getDestinationIndex();
-        }
-
-        public void setDestinationIndex(int index) {
-            if (train != null) train.setDestinationIndex(index);
-        }
-
-        // ---- Speed (raw m/tick) ----
-
-        public float getRawSpeed() {
-            return train == null ? 0.0F : train.getSpeed();
-        }
-
-        // ---- World access ----
-
-        public Object getWorld() {
-            return train == null ? null : train.level();
-        }
-
-        public double getX() { return train == null ? 0 : train.getX(); }
-        public double getY() { return train == null ? 0 : train.getY(); }
-        public double getZ() { return train == null ? 0 : train.getZ(); }
-        public float getYaw() { return train == null ? 0 : train.getYRot(); }
-        public float getPitch() { return train == null ? 0 : train.getXRot(); }
-        // Legacy RTM render scripts obtain yaw via entity.getRotation.
-        public float getRotation() { return getYaw(); }
-
-        // ---- Speed (km/h, RTM compat alias) ----
-
-        public float getSpeedKmh() { return train == null ? 0.0F : Math.abs(train.getSpeed()) * 72.0F; }
-
-        // ---- Formation passenger count ----
-
-        public int getFormationPassengerCount() {
-            if (train == null) return 0;
-            int total = 0;
-            for (TrainEntity t : train.getFormationTrainsForDisplay()) {
-                total += t.getPassengers().size();
-                // also count passengers on seat entities attached t…
-                for (net.minecraft.world.entity.Entity e : t.level().getEntitiesOfClass(
-                        com.portofino.realtrainmodunofficial.entity.TrainSeatEntity.class,
-                        t.getBoundingBox().inflate(20.0))) {
-                    if (e instanceof com.portofino.realtrainmodunofficial.entity.TrainSeatEntity seat
-                            && seat.getTrain() == t && !seat.getPassengers().isEmpty()) {
-                        total += seat.getPassengers().size();
-                    }
-                }
-            }
-            return total;
-        }
-
-        // ---- Heading / direction ----
-
-        public float getHeadingAngle() {
-            return train == null ? 0.0F : train.getYRot();
-        }
-
-        // ---- RTM setTrainStateData (write from script) --…
-
-        public void setSound(int index) {
-            if (train != null) train.setSoundIndex(index);
-        }
-
-        public void setRollsign(int index) {
-            if (train != null) train.setDestinationIndex(index);
-        }
-
-        // ---- hasIndirectPassenger guard (passenger count…
-
-        public boolean hasDriver() {
-            if (train == null) return false;
-            for (net.minecraft.world.entity.Entity e : train.getPassengers()) {
-                if (e instanceof net.minecraft.world.entity.player.Player) return true;
-            }
-            return false;
-        }
-
-        // ---- Tick count helpers ----
-
-        public long getTick() { return count; }
-        public long getTime() { return count; }
-
-        // ---- Resource state (RTM 1.12.2 entity.getResourc…
-
-        public jp.ngt.rtm.modelpack.state.ResourceState getResourceState() {
-            return train == null ? null : train.getResourceState();
-        }
-
-        // ---- Formation / coupler (RTM 1.12.2 entity.getTr…
-
-        public float getTrainDirection() {
-            return train == null ? 0.0F : train.getTrainDirection();
-        }
-
-        public TrainEntity getConnectedTrain(int dir) {
-            return train == null ? null : train.getConnectedTrain(dir);
-        }
-
-        public float getCouplerYaw(int index) {
-            return train == null ? 0.0F : train.getCouplerYaw(index);
-        }
-
-        public int getRollsignAnimation() {
-            return train == null ? 0 : train.getRollsignAnimation();
-        }
-
-        // ---- Notch sync (called from cab controller scrip…
-
-        public void syncNotch(int notch) {
-            if (train != null) train.syncNotch(notch);
-        }
-
-        public int getDir() {
-            // For train entity: direction as 0/1.
-            if (train == null) return 0;
-            float yaw = ((train.getYRot() % 360.0F) + 360.0F) % 360.0F;
-            return Math.round(yaw / 90.0F) % 4;
-        }
-
-        public float getMoveDir() {
-            return train == null ? 0.0F : Math.signum(train.getSpeed());
-        }
-
-        public float getAccelerationForward() { return 0.0F; }
-        public float getAccelerationStrafe() { return 0.0F; }
-
-        // ---- Ground check ----
-
-        public boolean isOnGround() {
-            return train != null && train.onGround();
-        }
-
-        // ---- 1.7.10 / 1.12.2 obfuscated Minecraft entity…
-
-        // func_70089_S = isEntityAlive (1.7.10/1.12.2)
-        public boolean func_70089_S() {
-            return train != null && !train.isRemoved();
-        }
-
-        // func_70027_ad = isDead / isRemoved (1.7.10/1.12.2)
-        public boolean func_70027_ad() {
-            return train == null || train.isRemoved();
-        }
-
-        // func_70075_an = isInWater (1.7.10)
-        public boolean func_70075_an() {
-            return train != null && train.isInWater();
-        }
-
-        // func_70093_af = isSneaking (1.7.10/1.12.2)
-        public boolean func_70093_af() {
-            return false;
-        }
-
-        // func_70661_as = isSprinting (1.7.10/1.12.2)
-        public boolean func_70661_as() {
-            return false;
-        }
-
-        // func_70617_f_ = isInWater (1.12.2 variant)
-        public boolean func_70617_f_() {
-            return func_70075_an();
-        }
-
-        // func_70086_ai = isWet (1.7.10)
-        public boolean func_70086_ai() {
-            return train != null && train.isInWaterOrRain();
-        }
-
-        // func_70023_ah = isBurning (1.7.10)
-        public boolean func_70023_ah() {
-            return train != null && train.isOnFire();
-        }
-
-        // func_70040_Z = isSneaking variant (1.7.10)
-        public boolean func_70040_Z() {
-            return false;
-        }
-
-        // func_70003_b(int, String) = canUseCommand / hasPe…
-        public boolean func_70003_b(int level, String command) {
-            return false;
-        }
-
-        // func_110140_aT = getAttributeMap (1.12.2) — retur…
-        public Object func_110140_aT() {
-            return null;
-        }
-
-        // func_70012_b(double,double,double,float,float) =…
-        public void func_70012_b(double x, double y, double z, float yaw, float pitch) {
-            // no-op in render context
-        }
-
-        // func_70107_b(double,double,double) = setPosition…
-        public void func_70107_b(double x, double y, double z) {
-            // no-op in render context
-        }
-
-        // func_70030_z = preparePlayerToSpawn / onUpdate st…
-        public void func_70030_z() {}
-
-        // func_70021_al = getPassengerList (1.7.10) — retur…
-        public Object[] func_70021_al() {
-            return new Object[0];
-        }
-
-        // func_70678_g(float) = getEyeHeight variant (1.7.1…
-        public float func_70678_g(float partialTick) {
-            return 1.5F;
-        }
-
-        // func_70047_e = getEyeHeight (1.7.10/1.12.2)
-        public float func_70047_e() {
-            return 1.5F;
-        }
-
-        // func_70057_ab = getAir (1.7.10 variant)
-        public int func_70057_ab() {
-            return 300;
-        }
-
-        // func_70020_e = setAir (1.7.10)
-        public void func_70020_e(int air) {}
-
-        // Field equivalents often read as properties in JS…
-        public final boolean field_70128_N = false;
-
-        // field_70179_y = motionX (1.7.10)
-        public double field_70179_y() { return train == null ? 0 : train.getDeltaMovement().x; }
-        // field_70181_x = motionY (1.7.10)
-        public double field_70181_x() { return train == null ? 0 : train.getDeltaMovement().y; }
-        // field_70178_ae = motionZ (1.7.10)
-        public double field_70178_ae() { return train == null ? 0 : train.getDeltaMovement().z; }
-
-        // func_145782_y is already implemented (getId / ent…
-
-        // ---- Weapon entity stubs (RenderTank, RenderPhala…
-
-        public float getBarrelYaw() { return 0.0F; }
-        public float getBarrelPitch() { return 0.0F; }
-        public float getRecoil() { return 0.0F; }
-
-        // ---- Installed-object random scale (RenderPalm et…
-
-        public float getRandomScale() { return 1.0F; }
-
     }
 
     public static final class ScriptModelRenderer
@@ -963,8 +282,6 @@ public class TrainScriptSystem {
         public Object hittedEntity;
         public final Map<Object, jp.ngt.rtm.render.Parts> hittedParts = new java.util.HashMap<>();
         private final Map<Long, Object> scriptData = new HashMap<>();
-        private TrainEntity cachedExecutorTrain;
-        private LegacyScriptExecutor cachedExecutor;
         private boolean replayCacheDisabledForFrame = false;
         private final List<TessVertex> tessellatorVertices = new ArrayList<>();
         private float tessColorRed = 1.0F;
@@ -1146,17 +463,17 @@ public class TrainScriptSystem {
 
         /** Compress pass+entity state into a long. Includes only values that affect branching. */
         public long computeReplaySignature(int pass, Object entity) {
-            if (!(entity instanceof TrainEntity t)) return 0L;
+            if (!(entity instanceof jp.ngt.rtm.entity.train.EntityTrainBase t)) return 0L;
             if (Math.abs(t.getSpeed()) > 0.001F) {
                 return 0L;
             }
             int doorL = Math.round(t.doorMoveL * 32.0F);
             int doorR = Math.round(t.doorMoveR * 32.0F);
-            int lightMode = t.getLightMode();
+            int lightMode = t.getTrainStateData(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Light.id);
             int notch = t.getNotch();
-            int rev = t.getReverser();
-            int dest = t.getDestinationIndex();
-            int interior = t.isInteriorLightOn() ? 1 : 0;
+            int rev = t.getTrainDirection();
+            int dest = t.getTrainStateData(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Destination.id);
+            int interior = t.getTrainStateData(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_InteriorLight.id);
             long h = pass;
             h = h * 31 + doorL;
             h = h * 31 + doorR;
@@ -1712,10 +1029,10 @@ public class TrainScriptSystem {
         }
 
         private boolean shouldKeepNumberedVariantGroups(java.util.Set<String> names) {
-            if (!(currentEntity instanceof TrainEntity train)) {
+            if (!(currentEntity instanceof jp.ngt.rtm.entity.train.EntityTrainBase train)) {
                 return false;
             }
-            String id = train.getVehicleId();
+            String id = train.getModelName();
             if (id == null) {
                 return false;
             }
@@ -1759,7 +1076,7 @@ public class TrainScriptSystem {
         }
 
         public jp.ngt.rtm.modelpack.cfg.TrainConfig getConfig() {
-            if (currentEntity instanceof TrainEntity train) {
+            if (currentEntity instanceof jp.ngt.rtm.entity.train.EntityTrainBase train) {
                 Object config = train.getResourceState().getResourceSet().getConfig();
                 if (config instanceof jp.ngt.rtm.modelpack.cfg.TrainConfig tc) {
                     return tc;
@@ -1772,15 +1089,15 @@ public class TrainScriptSystem {
         }
 
         public String getResourceName() {
-            if (currentEntity instanceof TrainEntity train) {
-                return train.getVehicleId();
+            if (currentEntity instanceof jp.ngt.rtm.entity.train.EntityTrainBase train) {
+                return train.getModelName();
             }
             return defaultModelName.isBlank() ? "train" : defaultModelName;
         }
 
         public String getModelName() {
-            if (currentEntity instanceof TrainEntity train) {
-                return train.getVehicleId();
+            if (currentEntity instanceof jp.ngt.rtm.entity.train.EntityTrainBase train) {
+                return train.getModelName();
             }
             if (currentEntity instanceof InstalledObjectBlockEntity blockEntity) {
                 return blockEntity.getModelName();
@@ -1824,12 +1141,6 @@ public class TrainScriptSystem {
         }
 
         public Object scriptEntityFor(Object entity) {
-            if (entity instanceof TrainEntity train) {
-                // Legacy scripts read many values as plain fields (…
-                cachedExecutorTrain = train;
-                cachedExecutor = new LegacyScriptExecutor(train);
-                return cachedExecutor;
-            }
             return entity;
         }
 
@@ -2424,44 +1735,118 @@ public class TrainScriptSystem {
             }
         }
 
-        private static String readTextureComponent(Object texture, String methodName, String... fieldNames) {
-            try {
-                java.lang.reflect.Method hasMember = texture.getClass().getMethod("hasMember", String.class);
-                java.lang.reflect.Method getMember = texture.getClass().getMethod("getMember", String.class);
-                if (Boolean.TRUE.equals(hasMember.invoke(texture, methodName))) {
-                    Object fn = getMember.invoke(texture, methodName);
-                    if (fn != null) {
-                        try {
-                            Object value = fn.getClass().getMethod("execute", Object[].class).invoke(fn, (Object) new Object[0]);
-                            if (value != null) return String.valueOf(value);
-                        } catch (Exception ignored) {
-                        }
-                    }
-                }
-                for (String fieldName : fieldNames) {
-                    if (Boolean.TRUE.equals(hasMember.invoke(texture, fieldName))) {
-                        Object value = getMember.invoke(texture, fieldName);
-                        if (value != null) {
-                            return String.valueOf(value);
-                        }
-                    }
-                }
-            } catch (Exception ignored) {
+        private static final class ScriptReflectCache {
+            final java.lang.reflect.Method hasMember;
+            final java.lang.reflect.Method getMember;
+            final java.lang.reflect.Method isArray;
+            final java.lang.reflect.Method getSize;
+            final java.lang.reflect.Method get;
+            final java.lang.reflect.Method execute;
+            final java.util.concurrent.ConcurrentHashMap<String, java.lang.reflect.Method> noArgMethods = new java.util.concurrent.ConcurrentHashMap<>();
+            final java.util.concurrent.ConcurrentHashMap<String, java.lang.reflect.Field> publicFields = new java.util.concurrent.ConcurrentHashMap<>();
+
+            ScriptReflectCache(Class<?> type) {
+                this.hasMember = findMethod(type, "hasMember", String.class);
+                this.getMember = findMethod(type, "getMember", String.class);
+                this.isArray = findMethod(type, "isArray");
+                this.getSize = findMethod(type, "getSize");
+                this.get = findMethod(type, "get", Object.class);
+                this.execute = findMethod(type, "execute", Object[].class);
             }
-            try {
-                Object value = texture.getClass().getMethod(methodName).invoke(texture);
-                if (value != null) {
-                    return String.valueOf(value);
-                }
-            } catch (Exception ignored) {
-            }
-            for (String fieldName : fieldNames) {
+
+            private static java.lang.reflect.Method findMethod(Class<?> type, String name, Class<?>... params) {
                 try {
-                    Object value = texture.getClass().getField(fieldName).get(texture);
+                    return type.getMethod(name, params);
+                } catch (NoSuchMethodException e) {
+                    return null;
+                }
+            }
+
+            java.lang.reflect.Method getNoArgMethod(Class<?> type, String name) {
+                return noArgMethods.computeIfAbsent(name, n -> {
+                    java.lang.reflect.Method m = findMethod(type, n);
+                    return m != null ? m : SENTINEL_METHOD;
+                });
+            }
+
+            java.lang.reflect.Field getPublicField(Class<?> type, String name) {
+                return publicFields.computeIfAbsent(name, n -> {
+                    try {
+                        return type.getField(n);
+                    } catch (NoSuchFieldException e) {
+                        return SENTINEL_FIELD;
+                    }
+                });
+            }
+        }
+
+        private static final java.lang.reflect.Method SENTINEL_METHOD;
+        private static final java.lang.reflect.Field SENTINEL_FIELD;
+        static {
+            try {
+                SENTINEL_METHOD = Object.class.getMethod("toString");
+                SENTINEL_FIELD = ScriptReflectCache.class.getDeclaredField("hasMember");
+            } catch (NoSuchMethodException | NoSuchFieldException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
+
+        private static final ClassValue<ScriptReflectCache> SCRIPT_REFLECT_CACHE = new ClassValue<>() {
+            @Override
+            protected ScriptReflectCache computeValue(Class<?> type) {
+                return new ScriptReflectCache(type);
+            }
+        };
+
+        private static String readTextureComponent(Object texture, String methodName, String... fieldNames) {
+            Class<?> type = texture.getClass();
+            ScriptReflectCache cache = SCRIPT_REFLECT_CACHE.get(type);
+            try {
+                if (cache.hasMember != null && cache.getMember != null) {
+                    if (Boolean.TRUE.equals(cache.hasMember.invoke(texture, methodName))) {
+                        Object fn = cache.getMember.invoke(texture, methodName);
+                        if (fn != null) {
+                            java.lang.reflect.Method exec = SCRIPT_REFLECT_CACHE.get(fn.getClass()).execute;
+                            if (exec != null) {
+                                try {
+                                    Object value = exec.invoke(fn, (Object) new Object[0]);
+                                    if (value != null) return String.valueOf(value);
+                                } catch (Exception ignored) {
+                                }
+                            }
+                        }
+                    }
+                    for (String fieldName : fieldNames) {
+                        if (Boolean.TRUE.equals(cache.hasMember.invoke(texture, fieldName))) {
+                            Object value = cache.getMember.invoke(texture, fieldName);
+                            if (value != null) {
+                                return String.valueOf(value);
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            java.lang.reflect.Method m = cache.getNoArgMethod(type, methodName);
+            if (m != SENTINEL_METHOD) {
+                try {
+                    Object value = m.invoke(texture);
                     if (value != null) {
                         return String.valueOf(value);
                     }
                 } catch (Exception ignored) {
+                }
+            }
+            for (String fieldName : fieldNames) {
+                java.lang.reflect.Field f = cache.getPublicField(type, fieldName);
+                if (f != SENTINEL_FIELD) {
+                    try {
+                        Object value = f.get(texture);
+                        if (value != null) {
+                            return String.valueOf(value);
+                        }
+                    } catch (Exception ignored) {
+                    }
                 }
             }
             return null;
@@ -2506,8 +1891,9 @@ public class TrainScriptSystem {
             }
             renderPartsCalls++;
             // ActionParts :
-            if (groups instanceof java.util.Collection<?> coll) {
-                java.util.Set<String> norm = new java.util.LinkedHashSet<>();
+            if (groups instanceof java.util.Collection<?> coll
+                    && com.portofino.realtrainmodunofficial.client.render.ActionPartsPickBuffer.isActive()) {
+                java.util.Set<String> norm = new java.util.LinkedHashSet<>(coll.size());
                 for (Object o : coll) {
                     if (o == null) {
                         continue;
@@ -2570,55 +1956,54 @@ public class TrainScriptSystem {
                     if (legacyDisplaySelection && currentPass != 2) {
                         return;
                     }
-                    if (currentEntity instanceof TrainEntity train) {
-                        if (currentPass >= 2) {
-                            normalizedNames = cached.normalizedNames;
-                            presentGroupNames = cached.presentGroupNames;
-                        } else {
-                            normalizedNames = cached.normalizedNames;
-                            presentGroupNames = cached.presentGroupNames;
-                        }
-                    } else {
-                        normalizedNames = cached.normalizedNames;
-                        presentGroupNames = cached.presentGroupNames;
-                    }
+                    normalizedNames = cached.normalizedNames;
+                    presentGroupNames = cached.presentGroupNames;
                 } else {
                     // Collection/ cache
-                    groupNames = extractGroupNames(groups);
-                    groupNames = stripLegacyPlaceholderGroups(groupNames);
-                    groupNames = groupNames.stream()
-                        .filter(g -> {
-                            String n = normalizeLegacyGroupName(g);
-                            if (n.endsWith("_guide") || n.endsWith("[obj]") || n.endsWith("_atari") || n.endsWith(" atari")) return false;
-                            if (currentPass >= 2 && isLightOffGroup(n)) return false;
-                            return true;
-                        })
-                        .collect(Collectors.toList());
+                    List<String> extracted = stripLegacyPlaceholderGroups(extractGroupNames(groups));
+                    List<String> filtered = new ArrayList<>(extracted.size());
+                    for (String g : extracted) {
+                        String n = normalizeLegacyGroupName(g);
+                        if (n.endsWith("_guide") || n.endsWith("[obj]") || n.endsWith("_atari") || n.endsWith(" atari")) continue;
+                        if (currentPass >= 2 && isLightOffGroup(n)) continue;
+                        filtered.add(g);
+                    }
+                    groupNames = filtered;
                     legacyDisplaySelection = isLegacyDisplaySelection(groupNames);
                     if (legacyDisplaySelection && currentPass != 2) {
                         return;
                     }
-                    if (currentEntity instanceof TrainEntity train) {
-                        if (currentPass >= 2) {
-                            groupNames = groupNames.stream().collect(Collectors.toList());
-                        }
-                        if (groupNames.isEmpty()) {
-                            return;
+                    if (currentEntity instanceof jp.ngt.rtm.entity.train.EntityTrainBase && groupNames.isEmpty()) {
+                        return;
+                    }
+                    normalizedNames = new LinkedHashSet<>(groupNames.size());
+                    for (String g : groupNames) {
+                        String name = normalizeLegacyGroupName(g);
+                        if (!name.isEmpty()) {
+                            normalizedNames.add(name);
                         }
                     }
-                    normalizedNames = groupNames.stream()
-                        .map(ScriptModelRenderer::normalizeLegacyGroupName)
-                        .filter(name -> !name.isEmpty())
-                        .collect(Collectors.toCollection(LinkedHashSet::new));
-                    presentGroupNames = normalizedNames.stream()
-                        .filter(mqoModel::hasGroupNamed)
-                        .collect(Collectors.toCollection(LinkedHashSet::new));
+                    if (currentPass >= 2) {
+                        normalizedNames = filterLegacyScriptEmissiveGroups(normalizedNames);
+                    }
+                    presentGroupNames = new LinkedHashSet<>(normalizedNames.size());
+                    for (String name : normalizedNames) {
+                        if (mqoModel.hasGroupNamed(name)) {
+                            presentGroupNames.add(name);
+                        }
+                    }
+                    if (currentPass >= 2 && (normalizedNames.isEmpty() || presentGroupNames.isEmpty())) {
+                        return;
+                    }
                 }
-                if (currentPass >= 2) {
+                if (groups instanceof String && currentPass >= 2) {
                     normalizedNames = filterLegacyScriptEmissiveGroups(normalizedNames);
-                    presentGroupNames = normalizedNames.stream()
-                        .filter(mqoModel::hasGroupNamed)
-                        .collect(Collectors.toCollection(LinkedHashSet::new));
+                    presentGroupNames = new LinkedHashSet<>(normalizedNames.size());
+                    for (String name : normalizedNames) {
+                        if (mqoModel.hasGroupNamed(name)) {
+                            presentGroupNames.add(name);
+                        }
+                    }
                     if (normalizedNames.isEmpty() || presentGroupNames.isEmpty()) {
                         return;
                     }
@@ -2681,7 +2066,7 @@ public class TrainScriptSystem {
         }
 
         private int effectivePackedLightForScriptParts(Set<String> presentGroupNames) {
-            if (!(currentEntity instanceof TrainEntity train)) {
+            if (!(currentEntity instanceof jp.ngt.rtm.entity.train.EntityTrainBase train)) {
                 return packedLight;
             }
             // pass 3/4 = /
@@ -2703,7 +2088,7 @@ public class TrainScriptSystem {
                     return basePackedLight;
                 }
             }
-            if (!train.isInteriorLightOn()) {
+            if (train.getTrainStateData(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_InteriorLight.id) <= 0) {
                 for (String name : presentGroupNames) {
                     String lower = name == null ? "" : name.toLowerCase(Locale.ROOT);
                     if (isInteriorEmissionGroup(lower)) {
@@ -2733,38 +2118,6 @@ public class TrainScriptSystem {
                 || lowerGroupName.contains("-off-");
         }
 
-        private TrainEntity resolveCurrentTrainEntity() {
-            if (currentEntity instanceof TrainEntity train) {
-                return train;
-            }
-            if (currentEntity instanceof LegacyScriptExecutor exec) {
-                return exec.getTrain();
-            }
-            if (currentEntity != null) {
-                try {
-                    Object train = currentEntity.getClass().getMethod("getTrain").invoke(currentEntity);
-                    if (train instanceof TrainEntity resolved) {
-                        return resolved;
-                    }
-                } catch (Exception ignored) {
-                }
-            }
-            return null;
-        }
-
-        private boolean isFormationMiddle(TrainEntity train) {
-            if (train == null) {
-                return false;
-            }
-            try {
-                java.util.List<TrainEntity> trains = train.getFormationTrainsForDisplay();
-                int index = trains.indexOf(train);
-                return trains.size() > 1 && index > 0 && index < trains.size() - 1;
-            } catch (Exception ignored) {
-                return false;
-            }
-        }
-
         private List<String> stripLegacyPlaceholderGroups(List<String> groupNames) {
             if (groupNames == null || groupNames.isEmpty() || mqoModel == null) {
                 return groupNames;
@@ -2778,28 +2131,19 @@ public class TrainScriptSystem {
             boolean hasCabLeverStates = mqoModel.hasGroupNamed("L_F")
                 || mqoModel.hasGroupNamed("L_M")
                 || mqoModel.hasGroupNamed("L_B");
-            return groupNames.stream()
-                .filter(group -> {
-                    if (group == null) {
-                        return false;
-                    }
-                    String trimmed = group.trim();
-                    String lower = trimmed.toLowerCase(Locale.ROOT);
-                    if (hasIndexedDest && lower.equals("dest")) {
-                        return false;
-                    }
-                    if (hasIndexedType && lower.equals("type")) {
-                        return false;
-                    }
-                    if (hasCabLeverStates && lower.equals("lever")) {
-                        return false;
-                    }
-                    if (hasAnimatedDoors && lower.equals("door")) {
-                        return false;
-                    }
-                    return true;
-                })
-                .collect(Collectors.toList());
+            List<String> result = new ArrayList<>(groupNames.size());
+            for (String group : groupNames) {
+                if (group == null) {
+                    continue;
+                }
+                String lower = group.trim().toLowerCase(Locale.ROOT);
+                if (hasIndexedDest && lower.equals("dest")) continue;
+                if (hasIndexedType && lower.equals("type")) continue;
+                if (hasCabLeverStates && lower.equals("lever")) continue;
+                if (hasAnimatedDoors && lower.equals("door")) continue;
+                result.add(group);
+            }
+            return result;
         }
 
         private boolean isLegacyDisplaySelection(List<String> groupNames) {
@@ -2814,6 +2158,15 @@ public class TrainScriptSystem {
             return true;
         }
 
+        private static boolean isAllDigitsFrom(String s, int start) {
+            int len = s.length();
+            if (len <= start) return false;
+            for (int i = start; i < len; i++) {
+                if (!Character.isDigit(s.charAt(i))) return false;
+            }
+            return true;
+        }
+
         private boolean isLegacyDisplayGroup(String groupName) {
             if (groupName == null) {
                 return false;
@@ -2821,11 +2174,11 @@ public class TrainScriptSystem {
             String lower = groupName.trim().toLowerCase(Locale.ROOT);
             return lower.equals("dest")
                 || lower.equals("type")
-                || lower.startsWith("dest") && lower.length() > 4 && lower.substring(4).chars().allMatch(Character::isDigit)
-                || lower.startsWith("type") && lower.length() > 4 && lower.substring(4).chars().allMatch(Character::isDigit);
+                || (lower.startsWith("dest") && isAllDigitsFrom(lower, 4))
+                || (lower.startsWith("type") && isAllDigitsFrom(lower, 4));
         }
 
-        private boolean shouldRenderLightGroup(TrainEntity train, String groupName) {
+        private boolean shouldRenderLightGroup(jp.ngt.rtm.entity.train.EntityTrainBase train, String groupName) {
             if (train == null || groupName == null) {
                 return true;
             }
@@ -2840,7 +2193,7 @@ public class TrainScriptSystem {
             if (!head && !tail && !auxiliary) {
                 return true;
             }
-            int mode = train.getLightMode();
+            int mode = train.getTrainStateData(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Light.id);
             if (mode <= 0) {
                 return false;
             }
@@ -2853,16 +2206,6 @@ public class TrainScriptSystem {
             return true;
         }
 
-        private boolean shouldRenderTrainInterior(TrainEntity train) {
-            try {
-                net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-                return (mc.player != null && mc.player.getVehicle() == train)
-                    || (mc.cameraEntity != null && mc.cameraEntity.distanceToSqr(train) < 8.0D * 8.0D);
-            } catch (Throwable ignored) {
-                return true;
-            }
-        }
-
         private boolean shouldRenderInteriorGroup(String groupName, boolean renderInterior) {
             return true;
         }
@@ -2871,14 +2214,21 @@ public class TrainScriptSystem {
             if (groupNames == null || groupNames.isEmpty()) {
                 return groupNames;
             }
-            TrainEntity train = currentEntity instanceof TrainEntity t ? t : null;
-            boolean interiorOn = train != null && train.isInteriorLightOn();
-            return groupNames.stream()
-                .filter(name -> shouldRenderLegacyScriptEmissiveGroup(train, name, interiorOn))
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+            jp.ngt.rtm.entity.train.EntityTrainBase train =
+                currentEntity instanceof jp.ngt.rtm.entity.train.EntityTrainBase t ? t : null;
+            boolean interiorOn = train != null
+                && train.getTrainStateData(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_InteriorLight.id) > 0;
+            Set<String> result = new LinkedHashSet<>(groupNames.size());
+            for (String name : groupNames) {
+                if (shouldRenderLegacyScriptEmissiveGroup(train, name, interiorOn)) {
+                    result.add(name);
+                }
+            }
+            return result;
         }
 
-        private boolean shouldRenderLegacyScriptEmissiveGroup(TrainEntity train, String groupName, boolean interiorOn) {
+        private boolean shouldRenderLegacyScriptEmissiveGroup(jp.ngt.rtm.entity.train.EntityTrainBase train,
+                                                               String groupName, boolean interiorOn) {
             if (groupName == null || groupName.isBlank()) {
                 return false;
             }
@@ -2923,10 +2273,10 @@ public class TrainScriptSystem {
         }
 
         private boolean bindLegacyRollsignTextureIfPresent(List<String> groupNames) {
-            if (!(currentEntity instanceof TrainEntity train)) {
+            if (!(currentEntity instanceof jp.ngt.rtm.entity.train.EntityTrainBase train)) {
                 return false;
             }
-            var definition = com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(train.getVehicleId());
+            var definition = com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(train.getModelName());
             if (definition == null) {
                 return false;
             }
@@ -2935,7 +2285,9 @@ public class TrainScriptSystem {
                 return false;
             }
             int count = Math.max(1, definition.getRollsignNames().isEmpty() ? 1 : definition.getRollsignNames().size());
-            int index = Math.floorMod(train.getDestinationIndex(), count);
+            int rawDest = train.getTrainStateData(
+                jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Destination.id);
+            int index = Math.floorMod(rawDest, count);
             float v0 = index / (float) count;
             float v1 = (index + 1.0F) / (float) count;
             bindScriptTexture("minecraft", rollsignTexture, 0);
@@ -3026,10 +2378,10 @@ public class TrainScriptSystem {
         }
 
         private boolean currentTrainHasSeparateBogieModel() {
-            if (!(currentEntity instanceof TrainEntity train)) {
+            if (!(currentEntity instanceof jp.ngt.rtm.entity.train.EntityTrainBase train)) {
                 return false;
             }
-            VehicleDefinition def = VehicleRegistry.getById(train.getVehicleId());
+            VehicleDefinition def = VehicleRegistry.getById(train.getModelName());
             return def != null && def.getBogies().stream()
                 .anyMatch(b -> b.modelFile() != null && !b.modelFile().isBlank());
         }
@@ -3064,6 +2416,12 @@ public class TrainScriptSystem {
             return false;
         }
 
+        private static final java.util.regex.Pattern TRAILING_NUM_PATTERN = java.util.regex.Pattern.compile("[_-]?\\d+$");
+        private static final java.util.regex.Pattern STATE_SUFFIX_1 = java.util.regex.Pattern.compile("(?i)([_-]?(on|off))\\d*$");
+        private static final java.util.regex.Pattern STATE_SUFFIX_2 = java.util.regex.Pattern.compile("(?i)([_-]?(on|off))([_-].*)$");
+        private static final java.util.regex.Pattern TRAILING_SEP_PATTERN = java.util.regex.Pattern.compile("[_-]+$");
+        private static final java.util.regex.Pattern LV_PATTERN = java.util.regex.Pattern.compile("lv[_-]?[fnb]");
+
         private static String selectorFamilyKey(String groupName) {
             if (groupName == null || groupName.isBlank()) {
                 return null;
@@ -3080,25 +2438,24 @@ public class TrainScriptSystem {
             if (lower.startsWith("mark_old")) return "mark_old";
             if (lower.startsWith("mark_new")) return "mark_new";
             if (lower.startsWith("under_panel")) return "under_panel";
-            if (lower.matches("under\\d+.*")) return "under";
-            if (lower.matches("notch\\d+.*")) return "notch";
-            if (lower.matches("brake\\d+.*")) return "brake";
-            if (lower.matches("lv[_-]?[fnb]")) return "lv";
+            if (lower.startsWith("under") && lower.length() > 5 && Character.isDigit(lower.charAt(5))) return "under";
+            if (lower.startsWith("notch") && lower.length() > 5 && Character.isDigit(lower.charAt(5))) return "notch";
+            if (lower.startsWith("brake") && lower.length() > 5 && Character.isDigit(lower.charAt(5))) return "brake";
+            if (LV_PATTERN.matcher(lower).matches()) return "lv";
 
             // Generic state meshes used by many RTM scripts.
             if (lower.contains("light") || lower.contains("lamp") || lower.contains("marker")) {
                 String stripped = stripStateSuffix(lower);
-                stripped = stripped.replaceAll("[_-]?\\d+$", "");
+                stripped = TRAILING_NUM_PATTERN.matcher(stripped).replaceAll("");
                 return stripped.length() >= 3 ? stripped : null;
             }
             return null;
         }
 
         private static String stripStateSuffix(String lowerGroupName) {
-            String stripped = lowerGroupName
-                .replaceAll("(?i)([_-]?(on|off))\\d*$", "")
-                .replaceAll("(?i)([_-]?(on|off))([_-].*)$", "$2")
-                .replaceAll("[_-]+$", "");
+            String stripped = STATE_SUFFIX_1.matcher(lowerGroupName).replaceAll("");
+            stripped = STATE_SUFFIX_2.matcher(stripped).replaceAll("$2");
+            stripped = TRAILING_SEP_PATTERN.matcher(stripped).replaceAll("");
             return stripped.isEmpty() ? lowerGroupName : stripped;
         }
 
@@ -3120,31 +2477,19 @@ public class TrainScriptSystem {
 
         /** script ( ) */
         public float getWheelRotationR(Object entity) {
-            if (entity instanceof TrainEntity train) {
-                // (TrainEntity.tick tick )
-                return train.getWheelRotationDegrees();
-            }
-            if (entity instanceof LegacyScriptExecutor exec && exec.getTrain() != null) {
-                return getWheelRotationR(exec.getTrain());
+            if (entity instanceof jp.ngt.rtm.entity.train.EntityTrainBase train) {
+                return train.wheelRotationR;
             }
             return 0.0F;
         }
 
         public int getTick(Object entity) {
             jp.ngt.rtm.render.PartsRenderer.markTimeAccessed();
-            try {
-                if (entity instanceof LegacyScriptExecutor exec) {
-                    return (int) exec.getTick();
-                }
-                if (entity instanceof Entity e) {
-                    java.lang.reflect.Field field = Entity.class.getDeclaredField("tickCount");
-                    field.setAccessible(true);
-                    return field.getInt(e);
-                }
-                if (entity instanceof net.minecraft.world.level.block.entity.BlockEntity be) {
-                    return be.getLevel() == null ? 0 : (int) be.getLevel().getGameTime();
-                }
-            } catch (Exception ignored) {
+            if (entity instanceof Entity e) {
+                return e.tickCount;
+            }
+            if (entity instanceof net.minecraft.world.level.block.entity.BlockEntity be) {
+                return be.getLevel() == null ? 0 : (int) be.getLevel().getGameTime();
             }
             return 0;
         }
@@ -3242,26 +2587,26 @@ public class TrainScriptSystem {
         }
 
         public boolean isRenderingTrain() {
-            return currentEntity instanceof TrainEntity;
+            return currentEntity instanceof jp.ngt.rtm.entity.train.EntityTrainBase;
         }
 
         public boolean isRenderingInteriorLitTrain() {
-            return currentEntity instanceof TrainEntity t && t.isInteriorLightOn();
+            return currentEntity instanceof jp.ngt.rtm.entity.train.EntityTrainBase t
+                && t.getTrainStateData(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_InteriorLight.id) > 0;
         }
 
-        private TrainEntity extractTrain(Object entity) {
-            if (entity instanceof TrainEntity t) return t;
-            if (entity instanceof LegacyScriptExecutor e) return e.getTrain();
-            return currentEntity instanceof TrainEntity t ? t : null;
+        private jp.ngt.rtm.entity.train.EntityTrainBase extractTrain(Object entity) {
+            if (entity instanceof jp.ngt.rtm.entity.train.EntityTrainBase t) return t;
+            return currentEntity instanceof jp.ngt.rtm.entity.train.EntityTrainBase t ? t : null;
         }
 
         public float getDoorMovementL(Object entity) {
-            TrainEntity t = extractTrain(entity);
+            jp.ngt.rtm.entity.train.EntityTrainBase t = extractTrain(entity);
             return t == null ? 0.0F : Math.min(1.0F, t.doorMoveL / 60.0F);
         }
 
         public float getDoorMovementR(Object entity) {
-            TrainEntity t = extractTrain(entity);
+            jp.ngt.rtm.entity.train.EntityTrainBase t = extractTrain(entity);
             return t == null ? 0.0F : Math.min(1.0F, t.doorMoveR / 60.0F);
         }
 
@@ -3269,12 +2614,12 @@ public class TrainScriptSystem {
         public float getDoorMovementR() { return getDoorMovementR(currentEntity); }
 
         public float getPantographMovementBack(Object entity) {
-            TrainEntity t = extractTrain(entity);
+            jp.ngt.rtm.entity.train.EntityTrainBase t = extractTrain(entity);
             return t == null ? 1.0F : t.pantograph_B / 40.0F;
         }
 
         public float getPantographMovementFront(Object entity) {
-            TrainEntity t = extractTrain(entity);
+            jp.ngt.rtm.entity.train.EntityTrainBase t = extractTrain(entity);
             return t == null ? 1.0F : t.pantograph_F / 40.0F;
         }
 
@@ -3302,45 +2647,11 @@ public class TrainScriptSystem {
         public void translate(float x, float y, float z) {
             // NaN/Infinite : script undefined NaN p
             if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) return;
-            Vec3 applied = adjustLegacyScriptBogieTranslate(x, y, z);
             if (poseStack != null) {
-                poseStack.translate(applied.x, applied.y, applied.z);
+                poseStack.translate(x, y, z);
             }
-            scriptLocalOrigin = scriptLocalOrigin.add(applied);
+            scriptLocalOrigin = scriptLocalOrigin.add(x, y, z);
             recordOp(OP_TRANSLATE, x, y, z, 0, 0, null, ' ');
-        }
-
-        private Vec3 adjustLegacyScriptBogieTranslate(float x, float y, float z) {
-            Vec3 requested = new Vec3(x, y, z);
-            if (!(currentEntity instanceof TrainEntity train)) {
-                return requested;
-            }
-            VehicleDefinition def = VehicleRegistry.getById(train.getVehicleId());
-            if (def == null || def.getBogies().isEmpty()) {
-                return requested;
-            }
-
-            Vec3 targetLocal = scriptLocalOrigin.add(requested);
-            int bestIndex = -1;
-            double bestDistance = Double.POSITIVE_INFINITY;
-            for (int i = 0; i < def.getBogies().size(); i++) {
-                Vec3 bogiePos = def.getBogies().get(i).position();
-                double dx = bogiePos.x - targetLocal.x;
-                double dy = bogiePos.y - targetLocal.y;
-                double dz = bogiePos.z - targetLocal.z;
-                double distance = dx * dx + dy * dy + dz * dz;
-                if (distance < bestDistance) {
-                    bestDistance = distance;
-                    bestIndex = i;
-                }
-            }
-            if (bestIndex < 0 || bestDistance > 0.35D * 0.35D) {
-                return requested;
-            }
-
-            VehicleDefinition.BogieDefinition bogie = def.getBogies().get(bestIndex);
-            Vec3 corrected = train.getBogieRenderOffset(bestIndex, bogie, train.getYRot(), 1.0F);
-            return corrected.subtract(scriptLocalOrigin);
         }
 
         public void rotate(float angle, float x, float y, float z) {
@@ -3539,12 +2850,10 @@ public class TrainScriptSystem {
 
         private static List<String> extractScriptObjectGroupNames(Object groups) {
             try {
-                Class<?> type = groups.getClass();
-                try {
-                    java.lang.reflect.Method hasMember = type.getMethod("hasMember", String.class);
-                    java.lang.reflect.Method getMember = type.getMethod("getMember", String.class);
-                    if (Boolean.TRUE.equals(hasMember.invoke(groups, "groupsStr"))) {
-                        Object strVal = getMember.invoke(groups, "groupsStr");
+                ScriptReflectCache cache = SCRIPT_REFLECT_CACHE.get(groups.getClass());
+                if (cache.hasMember != null && cache.getMember != null) {
+                    if (Boolean.TRUE.equals(cache.hasMember.invoke(groups, "groupsStr"))) {
+                        Object strVal = cache.getMember.invoke(groups, "groupsStr");
                         if (strVal instanceof String s && !s.isBlank()) {
                             List<String> result = expandSerializedGroupNames(s);
                             if (!result.isEmpty()) {
@@ -3552,19 +2861,12 @@ public class TrainScriptSystem {
                             }
                         }
                     }
-                } catch (NoSuchMethodException ignored) {
-                } catch (Exception ignored) {
                 }
 
-                java.lang.reflect.Method isArrayMethod = null;
-                try {
-                    isArrayMethod = type.getMethod("isArray");
-                } catch (NoSuchMethodException ignored) {
-                }
-                if (isArrayMethod != null && Boolean.TRUE.equals(isArrayMethod.invoke(groups))) {
-                    Integer length = getScriptObjectLength(groups, type);
+                if (cache.isArray != null && Boolean.TRUE.equals(cache.isArray.invoke(groups))) {
+                    Integer length = getScriptObjectLength(groups, cache);
                     if (length != null && length >= 0) {
-                        List<String> out = getScriptObjectElements(groups, length);
+                        List<String> out = getScriptObjectElements(groups, cache, length);
                         return out.isEmpty() ? Collections.emptyList() : out;
                     }
                 }
@@ -3574,53 +2876,37 @@ public class TrainScriptSystem {
             return null;
         }
 
-        private static Integer getScriptObjectLength(Object groups, Class<?> type) {
+        private static Integer getScriptObjectLength(Object groups, ScriptReflectCache cache) {
             try {
-                java.lang.reflect.Method hasMember = type.getMethod("hasMember", String.class);
-                java.lang.reflect.Method getMember = type.getMethod("getMember", String.class);
-                if (Boolean.TRUE.equals(hasMember.invoke(groups, "length"))) {
-                    Object lengthValue = getMember.invoke(groups, "length");
+                if (cache.hasMember != null && cache.getMember != null
+                        && Boolean.TRUE.equals(cache.hasMember.invoke(groups, "length"))) {
+                    Object lengthValue = cache.getMember.invoke(groups, "length");
                     if (lengthValue instanceof Number lengthNumber) {
                         return lengthNumber.intValue();
                     }
                 }
-            } catch (NoSuchMethodException ignored) {
             } catch (Exception ignored) {
             }
 
             try {
-                java.lang.reflect.Method getSize = type.getMethod("getSize");
-                Object sizeValue = getSize.invoke(groups);
-                if (sizeValue instanceof Number lengthNumber) {
-                    return lengthNumber.intValue();
+                if (cache.getSize != null) {
+                    Object sizeValue = cache.getSize.invoke(groups);
+                    if (sizeValue instanceof Number lengthNumber) {
+                        return lengthNumber.intValue();
+                    }
                 }
-            } catch (NoSuchMethodException ignored) {
             } catch (Exception ignored) {
             }
 
             return null;
         }
 
-        private static List<String> getScriptObjectElements(Object groups, int length) {
+        private static List<String> getScriptObjectElements(Object groups, ScriptReflectCache cache, int length) {
             List<String> result = new ArrayList<>(Math.max(0, length));
             try {
-                Class<?> type = groups.getClass();
-                java.lang.reflect.Method getMember = type.getMethod("getMember", String.class);
-                for (int i = 0; i < length; i++) {
-                    Object value = getMember.invoke(groups, String.valueOf(i));
-                    if (value != null) {
-                        List<String> expanded = expandSerializedGroupNames(String.valueOf(value));
-                        if (expanded.size() == 1) result.add(expanded.get(0));
-                        else result.addAll(expanded);
-                    }
-                }
-                return result;
-            } catch (NoSuchMethodException e) {
-                try {
-                    Class<?> type = groups.getClass();
-                    java.lang.reflect.Method get = type.getMethod("get", Object.class);
+                if (cache.getMember != null) {
                     for (int i = 0; i < length; i++) {
-                        Object value = get.invoke(groups, i);
+                        Object value = cache.getMember.invoke(groups, String.valueOf(i));
                         if (value != null) {
                             List<String> expanded = expandSerializedGroupNames(String.valueOf(value));
                             if (expanded.size() == 1) result.add(expanded.get(0));
@@ -3628,7 +2914,20 @@ public class TrainScriptSystem {
                         }
                     }
                     return result;
-                } catch (Exception ignored) {
+                }
+            } catch (Exception ignored) {
+            }
+            try {
+                if (cache.get != null) {
+                    for (int i = 0; i < length; i++) {
+                        Object value = cache.get.invoke(groups, i);
+                        if (value != null) {
+                            List<String> expanded = expandSerializedGroupNames(String.valueOf(value));
+                            if (expanded.size() == 1) result.add(expanded.get(0));
+                            else result.addAll(expanded);
+                        }
+                    }
+                    return result;
                 }
             } catch (Exception ignored) {
             }
@@ -3641,10 +2940,7 @@ public class TrainScriptSystem {
             float pt = partialTick instanceof Number n ? n.floatValue() : 0.0F;
             float speed = 0.0F;
             boolean onGround = true;
-            if (entity instanceof LegacyScriptExecutor exec) {
-                speed = Math.abs(exec.getSpeed()) / 72.0F;
-                onGround = exec.isOnGround();
-            } else if (entity instanceof TrainEntity train) {
+            if (entity instanceof jp.ngt.rtm.entity.train.EntityTrainBase train) {
                 speed = Math.abs(train.getSpeed());
             }
             float swingProgress = Math.min(1.0F, speed * 10.0F);
@@ -3688,7 +2984,6 @@ public class TrainScriptSystem {
             if (entity instanceof net.minecraft.world.entity.Entity e) return e.getX();
             if (entity instanceof net.minecraft.world.level.block.entity.BlockEntity be)
                 return be.getBlockPos().getX();
-            if (entity instanceof LegacyScriptExecutor exec) return exec.getX();
             return 0.0;
         }
 
@@ -3696,7 +2991,6 @@ public class TrainScriptSystem {
             if (entity instanceof net.minecraft.world.entity.Entity e) return e.getY();
             if (entity instanceof net.minecraft.world.level.block.entity.BlockEntity be)
                 return be.getBlockPos().getY();
-            if (entity instanceof LegacyScriptExecutor exec) return exec.getY();
             return 0.0;
         }
 
@@ -3704,26 +2998,22 @@ public class TrainScriptSystem {
             if (entity instanceof net.minecraft.world.entity.Entity e) return e.getZ();
             if (entity instanceof net.minecraft.world.level.block.entity.BlockEntity be)
                 return be.getBlockPos().getZ();
-            if (entity instanceof LegacyScriptExecutor exec) return exec.getZ();
             return 0.0;
         }
 
         public float getYaw(Object entity) {
             if (entity instanceof net.minecraft.world.entity.Entity e) return e.getYRot();
-            if (entity instanceof LegacyScriptExecutor exec) return exec.getYaw();
             return 0.0F;
         }
 
         public float getPitch(Object entity) {
             if (entity instanceof net.minecraft.world.entity.Entity e) return e.getXRot();
-            if (entity instanceof LegacyScriptExecutor exec) return exec.getPitch();
             return 0.0F;
         }
 
         public Object getWorld(Object entity) {
             if (entity instanceof net.minecraft.world.entity.Entity e) return e.level();
             if (entity instanceof net.minecraft.world.level.block.entity.BlockEntity be) return be.getLevel();
-            if (entity instanceof LegacyScriptExecutor exec) return exec.getWorld();
             return null;
         }
 
@@ -3816,13 +3106,6 @@ public class TrainScriptSystem {
             if (entity instanceof InstalledObjectBlockEntity be) {
                 switch (axisId) {
                     case 3, 4 -> { return be.getYaw(); } // POSITIVE_Y / NEGATIVE_Y
-                    default   -> { return 0.0F; }
-                }
-            }
-            if (entity instanceof LegacyScriptExecutor exec) {
-                switch (axisId) {
-                    case 3, 4 -> { return exec.getYaw(); }
-                    case 1, 2 -> { return exec.getPitch(); }
                     default   -> { return 0.0F; }
                 }
             }

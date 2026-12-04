@@ -39,6 +39,22 @@ public class WorldCompat {
         ChunkCompat(net.minecraft.world.level.chunk.LevelChunk chunk) {field_150816_i=chunk.getBlockEntities();}
     }
 
+    private static final java.util.Map<Level, WorldCompat> CACHE =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    public static WorldCompat of(Level level) {
+        if (level == null) {
+            return null;
+        }
+        WorldCompat cached = CACHE.get(level);
+        if (cached != null) {
+            return cached;
+        }
+        WorldCompat created = new WorldCompat(level);
+        CACHE.put(level, created);
+        return created;
+    }
+
     /** 1.7.10 SRG: isRemote */
     public final boolean field_72995_K;
 

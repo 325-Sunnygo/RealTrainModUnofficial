@@ -36,8 +36,6 @@ public class SoundUpdaterTrain {
         boolean control;
         if (this.train instanceof jp.ngt.rtm.entity.train.EntityTrainBase legacy) {
             model = legacy.getModelName(); signal = legacy.getSignal(); control = legacy.isControlCar();
-        } else if (this.train instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity modern) {
-            model = modern.getVehicleId(); signal = modern.getSignal(); control = modern.isControlCar();
         } else return;
         if (!java.util.Objects.equals(model, this.atsModelName)) {
             stopAlarm(0); stopAlarm(1); this.currentAtsSignal=0; this.atsModelName=model;
@@ -87,9 +85,6 @@ public class SoundUpdaterTrain {
         if (this.train instanceof jp.ngt.rtm.entity.train.EntityTrainBase t) {
             return t.getSpeed();
         }
-        if (this.train instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity t) {
-            return t.getSpeed();
-        }
         return 0.0F;
     }
 
@@ -99,18 +94,12 @@ public class SoundUpdaterTrain {
             jp.ngt.rtm.entity.train.util.Formation formation = t.getFormation();
             return formation != null ? formation.getNotch() : t.getNotch();
         }
-        if (this.train instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity t) {
-            return t.getNotch();
-        }
         return 0;
     }
 
     /** 車両の状態値 (ドア/パンタ等)。本家 SoundUpdaterTrain.getState(id) 相当。 */
     public byte getState(int id) {
         if (this.train instanceof jp.ngt.rtm.entity.train.EntityTrainBase t) {
-            return (byte) t.getTrainStateData(id);
-        }
-        if (this.train instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity t) {
             return (byte) t.getTrainStateData(id);
         }
         return 0;
@@ -124,9 +113,6 @@ public class SoundUpdaterTrain {
         if (this.train instanceof jp.ngt.rtm.entity.train.EntityTrainBase t) {
             return t.getResourceState().getDataMap().getDouble("SU" + id);
         }
-        if (this.train instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity t) {
-            return t.getResourceState().getDataMap().getDouble("SU" + id);
-        }
         return 0.0D;
     }
 
@@ -134,8 +120,6 @@ public class SoundUpdaterTrain {
     public void setData(int id, Object value) {
         double v = value instanceof Number n ? n.doubleValue() : 0.0D;
         if (this.train instanceof jp.ngt.rtm.entity.train.EntityTrainBase t) {
-            t.getResourceState().getDataMap().setDouble("SU" + id, v, 0);
-        } else if (this.train instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity t) {
             t.getResourceState().getDataMap().setDouble("SU" + id, v, 0);
         }
     }
@@ -169,11 +153,6 @@ public class SoundUpdaterTrain {
     public boolean isComplessorActive() {
         if (this.train instanceof jp.ngt.rtm.entity.train.EntityTrainBase t) {
             return t.complessorActive;
-        }
-        if (this.train instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity t) {
-            // 旧エンティティは圧縮機の状態を持たないので、停車中に周期で回す近似
-            return Math.abs(t.getSpeed()) <= 0.03F && t.getNotch() <= 0
-                && Math.floorMod(t.tickCount, 240) < 55;
         }
         return false;
     }

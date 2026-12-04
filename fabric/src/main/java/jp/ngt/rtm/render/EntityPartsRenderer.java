@@ -13,4 +13,9 @@ public abstract class EntityPartsRenderer extends PartsRenderer {
         markTimeAccessed();
         return entity instanceof Entity e ? e.tickCount : 0;
     }
+
+    @Override
+    public net.minecraft.world.level.Level getWorld(Object entity) {
+        return entity instanceof Entity e ? e.level() : null;
+    }
 }

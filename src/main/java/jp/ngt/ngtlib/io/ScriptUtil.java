@@ -48,18 +48,9 @@ public final class ScriptUtil {
         if (prop.equalsIgnoreCase("rhino")) {
             return EngineKind.RHINO;
         }
-        try {
-            graalFactoryClass();
-            return EngineKind.GRAAL;
-        } catch (Throwable noGraal) {
-            // fall through
-        }
-        try {
-            Class.forName("org.openjdk.nashorn.api.scripting.NashornScriptEngineFactory");
-            return EngineKind.NASHORN;
-        } catch (Throwable noNashorn) {
-            return EngineKind.RHINO;
-        }
+        // デフォルト: Nashorn。本家 RTM/NGTLib と同一挙動で軽量。
+        // GraalJS は -Drtmu.scriptEngine=graal 明示指定時のみ使用（クラスパスに存在する場合）。
+        return EngineKind.NASHORN;
     }
 
     /** GraalJS generate (Nashorn compatibilitymode + )
@@ -202,10 +193,22 @@ public final class ScriptUtil {
     }
 
     public static Object doScriptFunction(ScriptEngine se, String func, Object... args) {
+        if ("init".equals(func) && se != null) {
+            FN_CACHE.remove(se);
+        }
         try {
+            Object fn = resolveFunction(se, func);
+            if (fn instanceof org.openjdk.nashorn.api.scripting.JSObject js) {
+                return js.call(null, args);
+            }
             return ((Invocable) se).invokeFunction(func, args);
         } catch (NoSuchMethodException | ScriptException e) {
             throw new RuntimeException("Script exec error : " + func, e);
+        } catch (RuntimeException e) {
+            if (e.getCause() instanceof NoSuchMethodException || e.getCause() instanceof ScriptException) {
+                throw new RuntimeException("Script exec error : " + func, e);
+            }
+            throw e;
         }
     }
 
@@ -215,51 +218,92 @@ public final class ScriptUtil {
         if (se == null || func == null) {
             return false;
         }
-        // GraalJS javax.script se.get() return value Function
-        // (PolyglotMapAndFunction) Nashorn case fastcheck otherwise
-        // call (doScriptIgnoreError )
-        Object value = se.get(func);
-        if (value == null) {
+        Object fn = resolveFunction(se, func);
+        if (fn == MISSING) {
             return false;
         }
-        if (value instanceof org.openjdk.nashorn.api.scripting.JSObject js) {
-            return js.isFunction();
+        if (fn instanceof org.openjdk.nashorn.api.scripting.JSObject) {
+            return true;
         }
         String engineName = String.valueOf(se.getFactory().getEngineName());
         if (engineName.contains("Graal")) {
-            // function invokeFunction NoSuchMethodException
             try {
                 ((javax.script.Invocable) se).invokeFunction(func);
                 return true;
             } catch (NoSuchMethodException notDefined) {
                 return false;
             } catch (Throwable callable) {
-                // failure = function exists
                 return true;
             }
         }
-        return value instanceof javax.script.Invocable;
+        return fn instanceof javax.script.Invocable;
     }
 
     /** samefailure log (type 1 ) */
     private static final java.util.Set<String> LOGGED_FAILURES =
         java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Object MISSING = new Object();
+    private static final java.util.Map<ScriptEngine, java.util.concurrent.ConcurrentHashMap<String, Object>> FN_CACHE =
+        java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private static Object resolveFunction(ScriptEngine se, String func) {
+        if (se == null || func == null) {
+            return MISSING;
+        }
+        java.util.concurrent.ConcurrentHashMap<String, Object> map = FN_CACHE.get(se);
+        if (map == null) {
+            synchronized (FN_CACHE) {
+                map = FN_CACHE.computeIfAbsent(se, k -> new java.util.concurrent.ConcurrentHashMap<>());
+            }
+        }
+        Object cached = map.get(func);
+        if (cached != null) {
+            return cached;
+        }
+        Object value = se.get(func);
+        Object resolved;
+        if (value == null) {
+            resolved = MISSING;
+        } else if (value instanceof org.openjdk.nashorn.api.scripting.JSObject js) {
+            resolved = js.isFunction() ? js : MISSING;
+        } else {
+            resolved = value;
+        }
+        map.putIfAbsent(func, resolved);
+        return resolved;
+    }
 
     /** failure scriptcall function rear from current … */
     public static Object doScriptIgnoreError(ScriptEngine se, String func, Object... args) {
         if (se == null || func == null) {
             return null;
         }
+        Object fn = resolveFunction(se, func);
+        if (fn == MISSING) {
+            return null;
+        }
         try {
-            Object result = doScriptFunction(se, func, args);
-            return result;
-        } catch (Exception e) {
+            if (fn instanceof org.openjdk.nashorn.api.scripting.JSObject js) {
+                return js.call(null, args);
+            }
+            if (se instanceof Invocable inv) {
+                return inv.invokeFunction(func, args);
+            }
+            return null;
+        } catch (NoSuchMethodException e) {
+            return null;
+        } catch (ScriptException e) {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            String key = func + "|" + cause;
+            if (LOGGED_FAILURES.size() < 256 && LOGGED_FAILURES.add(key)) {
+                NGTLog.debug("[ScriptUtil] %s failed: %s", func, String.valueOf(cause));
+            }
+            return null;
+        } catch (RuntimeException e) {
             Throwable cause = e.getCause() != null ? e.getCause() : e;
             if (cause instanceof NoSuchMethodException) {
-                // ignore rear from thennext
                 return null;
             }
-            // error function call log type 1
             String key = func + "|" + cause;
             if (LOGGED_FAILURES.size() < 256 && LOGGED_FAILURES.add(key)) {
                 NGTLog.debug("[ScriptUtil] %s failed: %s", func, String.valueOf(cause));

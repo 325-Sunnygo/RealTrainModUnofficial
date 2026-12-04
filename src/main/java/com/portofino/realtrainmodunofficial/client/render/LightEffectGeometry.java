@@ -16,6 +16,18 @@ public final class LightEffectGeometry {
     /** BRIGHTNESS_RATE */
     public static final double BRIGHTNESS_RATE = 1.0D / 256.0D;
 
+    private static final float[] COS_TABLE = new float[DIV_NUM + 1];
+    private static final float[] SIN_TABLE = new float[DIV_NUM + 1];
+
+    static {
+        final float angleStep = 360.0F / DIV_NUM;
+        for (int k = 0; k <= DIV_NUM; k++) {
+            double rad = Math.toRadians(k * angleStep);
+            COS_TABLE[k] = (float) Math.cos(rad);
+            SIN_TABLE[k] = (float) Math.sin(rad);
+        }
+    }
+
     public static final class Piece {
         public final int mode;
         public final float[] verts;
@@ -52,17 +64,15 @@ public final class LightEffectGeometry {
             lightStrength = (float) ((90.0D - viewerAngle) / 45.0D);
         }
 
-        final float angleStep = 360.0F / DIV_NUM;
-
         if (type == 0) {
             float[] verts = new float[(DIV_NUM + 2) * 9];
             int i = 0;
             putVertex(verts, i++, 0.0D, 0.0D, 0.0D, color, 0xFF);
+            float radius = rL * lightStrength;
             for (int k = 0; k <= DIV_NUM; k++) {
-                float rad = (float) Math.toRadians(k * angleStep);
                 putVertex(verts, i++,
-                    Math.cos(rad) * rL * lightStrength,
-                    Math.sin(rad) * rL * lightStrength,
+                    COS_TABLE[k] * radius,
+                    SIN_TABLE[k] * radius,
                     0.0D, 0x000000, 0x00);
             }
             out.add(new Piece(GL_TRIANGLE_FAN, verts));
@@ -85,10 +95,9 @@ public final class LightEffectGeometry {
                 int i = 0;
                 putVertex(fan, i++, 0.0D, 0.0D, 0.0D, color, alpha);
                 for (int k = 0; k <= DIV_NUM; k++) {
-                    float rad = (float) Math.toRadians(-k * angleStep);
                     putVertex(fan, i++,
-                        Math.cos(rad) * rL,
-                        Math.sin(rad) * rL,
+                        COS_TABLE[k] * rL,
+                        -SIN_TABLE[k] * rL,
                         length, 0x000000, 0x00);
                 }
                 out.add(new Piece(GL_TRIANGLE_FAN, fan));
@@ -101,10 +110,11 @@ public final class LightEffectGeometry {
                 float[] tris = new float[(DIV_NUM + 1) * 3 * 9];
                 int j = 0;
                 for (int k = 0; k <= DIV_NUM; k++) {
-                    float rad = (float) Math.toRadians(k * angleStep);
-                    putVertex(tris, j++, Math.cos(rad) * rL, Math.sin(rad) * rL, length, 0x000000, 0x00);
+                    float cos = COS_TABLE[k];
+                    float sin = SIN_TABLE[k];
+                    putVertex(tris, j++, cos * rL, sin * rL, length, 0x000000, 0x00);
                     putVertex(tris, j++, 0.0D, 0.0D, 0.0D, color, alpha >> 1);
-                    putVertex(tris, j++, Math.cos(rad) * f3, Math.sin(rad) * f3, 0.0D, 0x000000, 0x00);
+                    putVertex(tris, j++, cos * f3, sin * f3, 0.0D, 0x000000, 0x00);
                 }
                 out.add(new Piece(GL_TRIANGLES, tris));
             }

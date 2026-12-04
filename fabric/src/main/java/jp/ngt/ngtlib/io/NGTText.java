@@ -17,7 +17,7 @@ public final class NGTText {
         if (resource instanceof java.io.File file) {
             try {
                 String text = decodeText(java.nio.file.Files.readAllBytes(file.toPath()));
-                return new ArrayList<>(java.util.Arrays.asList(text.split(LINE_SEPARATOR_PATTERN)));
+                return new ArrayList<>(java.util.Arrays.asList(LINE_SEPARATOR_REGEX.split(text)));
             } catch (java.io.IOException e) {
                 throw new java.io.UncheckedIOException(e);
             }
@@ -45,9 +45,7 @@ public final class NGTText {
             }
             String text = decodeText(in.readAllBytes());
             // 本家 readTextList: indention=true で読んだ結果を行へ分解する (改行種別は問わない)。
-            for (String line : text.split(LINE_SEPARATOR_PATTERN, -1)) {
-                lines.add(line);
-            }
+            java.util.Collections.addAll(lines, LINE_SEPARATOR_REGEX.split(text, -1));
         } catch (Exception ignored) {
             // 読めない場合は空 (呼び出し側は include をスキップして続行)
         }
@@ -60,19 +58,26 @@ public final class NGTText {
      * 1.7.10 時代のパックは Shift_JIS の .js を持つものが多く、
      * これをやらないと日本語コメント/文字列が壊れて構文エラーになる。
      */
+    private static final java.nio.charset.Charset MS932_CHARSET;
+    static {
+        java.nio.charset.Charset cs = null;
+        try {
+            cs = java.nio.charset.Charset.forName("MS932");
+        } catch (Exception ignored) {
+        }
+        MS932_CHARSET = cs;
+    }
+
     public static String decodeText(byte[] bytes) {
         String utf8 = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
-        if (utf8.indexOf('\ufffd') >= 0) {
-            try {
-                return new String(bytes, java.nio.charset.Charset.forName("MS932"));
-            } catch (Exception ignored) {
-                return utf8;
-            }
+        if (utf8.indexOf('\ufffd') >= 0 && MS932_CHARSET != null) {
+            return new String(bytes, MS932_CHARSET);
         }
         return utf8;
     }
 
     private static final String LINE_SEPARATOR_PATTERN = "\r\n|[\n\r\u2028\u2029\u0085]";
+    private static final java.util.regex.Pattern LINE_SEPARATOR_REGEX = java.util.regex.Pattern.compile(LINE_SEPARATOR_PATTERN);
 
     public static String loadText(Object resource) {
         return "";
@@ -115,8 +120,8 @@ public final class NGTText {
             if (in == null) {
                 return "";
             }
-            return decodeText(in.readAllBytes())
-                    .replaceAll(LINE_SEPARATOR_PATTERN, indention ? "\n" : "");
+            return LINE_SEPARATOR_REGEX.matcher(decodeText(in.readAllBytes()))
+                    .replaceAll(indention ? "\n" : "");
         } catch (Exception ignored) {
             return "";
         }

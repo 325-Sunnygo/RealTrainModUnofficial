@@ -1,7 +1,5 @@
 package com.portofino.realtrainmodunofficial;
 
-import com.portofino.realtrainmodunofficial.client.PackRequirementWarnings;
-import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
@@ -26,11 +24,6 @@ public class RealTrainModUnofficialClient {
         // KaizPatchX processing (ModelPackManager) due tomodel
         jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.clearModelSetCache();
         com.portofino.realtrainmodunofficial.vehicle.VehiclePackLoader.reload();
-        PackRequirementWarnings.refresh();
-        com.portofino.realtrainmodunofficial.client.VehicleVisualSettings.load();
-        // (GitHub check) execute
-        com.portofino.realtrainmodunofficial.online.RtmuOnlineServices.init();
-        // RTMU set ( / height) file from
     }
 
     /** world RTMU set server sync ( up server reference ) */
@@ -45,6 +38,5 @@ public class RealTrainModUnofficialClient {
         com.portofino.realtrainmodunofficial.client.ServerPackClient.end();
         com.portofino.realtrainmodunofficial.client.mirror.MirrorRenderer.clear();
         com.portofino.realtrainmodunofficial.client.signboard.FontImage.clearCache();
-        com.portofino.realtrainmodunofficial.client.signboard.tt.TimeTableManager.INSTANCE.invalidate();
     }
 }

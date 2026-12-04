@@ -84,9 +84,7 @@ public record ChangeEntityModelPayload(int entityId, String modelId, String data
 
             // model position (slotPos)
             vehicle.onModelChanged();
-            if (entity instanceof com.portofino.realtrainmodunofficial.entity.TrainEntity train) {
-                train.getSoundUpdater().onModelChanged();
-            } else if (entity instanceof com.portofino.realtrainmodunofficial.entity.CarEntity car) {
+            if (entity instanceof com.portofino.realtrainmodunofficial.entity.CarEntity car) {
                 car.getSoundUpdater().onModelChanged();
             }
         });

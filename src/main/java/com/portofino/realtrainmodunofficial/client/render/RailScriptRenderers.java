@@ -111,12 +111,29 @@ public final class RailScriptRenderers {
     /** renderingframenumber brightnesscheck every frame */
     private static int frameCounter;
     /** brightness interval (frame) */
-    private static final int LIGHT_PROBE_INTERVAL = 10;
+    private static final int LIGHT_PROBE_INTERVAL = 30;
+
+    /** world切替時に位置依存キャッシュをクリア */
+    public static void clearRenderCaches() {
+        PLAIN_CACHE.clear();
+        SUB_CACHE.clear();
+        LIGHT_SIGNATURES.clear();
+        for (Scripted s : CACHE.values()) {
+            if (s != null && s != INVALID) {
+                s.staticCache.clear();
+            }
+        }
+    }
 
     /** rail 1 / call */
     public static void invalidate(BlockPos pos) {
         PLAIN_CACHE.remove(pos);
         LIGHT_SIGNATURES.remove(pos);
+        for (Scripted s : CACHE.values()) {
+            if (s != null && s != INVALID) {
+                s.staticCache.remove(pos);
+            }
+        }
         RailMeshCache.invalidate(pos);
     }
 
@@ -143,8 +160,8 @@ public final class RailScriptRenderers {
         if (level == null || maps == null) {
             return 0L;
         }
-        // 9 rail → load rear
-        final int probes = 8;
+        // 5点サンプリングで負荷軽減しつつ明るさ変化を検知
+        final int probes = 4;
         long signature = 1L;
         for (RailMap map : maps) {
             if (map == null) {

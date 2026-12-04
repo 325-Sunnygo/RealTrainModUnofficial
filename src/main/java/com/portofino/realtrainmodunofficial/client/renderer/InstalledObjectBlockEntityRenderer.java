@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
-import com.portofino.realtrainmodunofficial.client.ClientRenderProfiler;
 import com.portofino.realtrainmodunofficial.client.model.MqoModelLoader;
 import com.portofino.realtrainmodunofficial.client.signboard.SignboardTextRenderer;
 import com.portofino.realtrainmodunofficial.client.signboard.SolidTexture;
@@ -52,19 +51,16 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
     @Override
     public void render(InstalledObjectBlockEntity blockEntity, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        long profilerStart = ClientRenderProfiler.begin();
         InstalledObjectDefinition definition = InstalledObjectRegistry.getById(blockEntity.getDefinitionId());
         // Legacy behavior.
         boolean drewConnectionWire = renderConnectionWires(blockEntity, poseStack, buffer, packedLight, packedOverlay);
         if (definition == null) {
-            ClientRenderProfiler.endInstalledObject(profilerStart);
             return;
         }
         // Legacy behavior.
         if (blockEntity.getCategory() == InstalledObjectCategory.FLAG
                 && definition.getFlagParams() != null) {
             TextureFlagRenderer.render(blockEntity, definition, partialTick, poseStack, buffer, packedLight);
-            ClientRenderProfiler.endInstalledObject(profilerStart);
             return;
         }
         Vec3 cameraPos = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -78,7 +74,6 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         }
         // model catenary (original ModelSetWire)
         if (blockEntity.getCategory() == InstalledObjectCategory.WIRE) {
-            ClientRenderProfiler.endInstalledObject(profilerStart);
             return;
         }
         if (definition.getModelFile() != null && !definition.getModelFile().isBlank()) {
@@ -219,7 +214,6 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                             pushed = false;
                             // Legacy behavior.
                             renderSignalBase(blockEntity, partialTick, poseStack, buffer, packedLight, packedOverlay);
-                            ClientRenderProfiler.endInstalledObject(profilerStart);
                             return;
                         }
                     MqoModelLoader.GroupPredicate filter = groupName ->
@@ -279,23 +273,28 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                     com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
                         "Installed object render failed for {}.", definition.getId(), t);
                 }
-                ClientRenderProfiler.endInstalledObject(profilerStart);
                 return;
             }
         }
         if (blockEntity.getCategory() == InstalledObjectCategory.RAILROAD_SIGN) {
             renderRailroadSign(blockEntity, definition, poseStack, buffer, packedLight, packedOverlay);
-            ClientRenderProfiler.endInstalledObject(profilerStart);
             return;
         }
         if (blockEntity.getCategory() == InstalledObjectCategory.SIGNBOARD) {
             renderSignboard(blockEntity, definition, poseStack, buffer, packedLight, packedOverlay);
         }
-        ClientRenderProfiler.endInstalledObject(profilerStart);
     }
 
 
 
+
+    private static final class CachedSignalBase {
+        net.minecraft.nbt.CompoundTag origTag;
+        net.minecraft.world.level.Level level;
+        InstalledObjectBlockEntity base;
+    }
+    private static final java.util.Map<InstalledObjectBlockEntity, CachedSignalBase> SIGNAL_BASE_CACHE =
+        new java.util.WeakHashMap<>();
 
     /** RenderSignal.renderBaseTileEntity: signal */
     private void renderSignalBase(InstalledObjectBlockEntity signal, float partialTick, PoseStack poseStack,
@@ -309,14 +308,26 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
             return;
         }
         try {
-            InstalledObjectBlockEntity base =
-                com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlockEntities.INSTALLED_OBJECT.get()
-                    .create(signal.getBlockPos(), signal.getBlockState());
-            if (base == null) {
-                return;
+            CachedSignalBase cached = SIGNAL_BASE_CACHE.get(signal);
+            InstalledObjectBlockEntity base;
+            if (cached != null && cached.level == level && cached.origTag == orig && cached.base != null) {
+                base = cached.base;
+            } else {
+                base = com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlockEntities.INSTALLED_OBJECT.get()
+                        .create(signal.getBlockPos(), signal.getBlockState());
+                if (base == null) {
+                    return;
+                }
+                base.setLevel(level);
+                base.loadWithComponents(orig, level.registryAccess());
+                if (cached == null) {
+                    cached = new CachedSignalBase();
+                    SIGNAL_BASE_CACHE.put(signal, cached);
+                }
+                cached.origTag = orig;
+                cached.level = level;
+                cached.base = base;
             }
-            base.setLevel(level);
-            base.loadWithComponents(orig, level.registryAccess());
             // ( block) / signal ( )
             if (base.getDefinition() != null && base.getCategory() != InstalledObjectCategory.SIGNAL) {
                 render(base, partialTick, poseStack, buffer, packedLight, packedOverlay);
@@ -1083,9 +1094,46 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         if (emissiveModel == null) {
             return;
         }
-        // RTM signal scripts treat the active lamp groups a…
+        // RTM signal scripts treat the active lamp groups as lit in a single pass when they share a color.
+        if (groups.size() == 1) {
+            String single = groups.get(0);
+            int[] color = useLightTexture ? SIGNAL_LIT_COLOR : signalColorForGroup(single);
+            MqoModelLoader.renderModelColorOverlay(
+                emissiveModel, poseStack, buffer, packedOverlay,
+                candidate -> groupMatches(candidate, single),
+                color[0], color[1], color[2], color[3]
+            );
+            return;
+        }
+        int[] firstColor = useLightTexture ? SIGNAL_LIT_COLOR : signalColorForGroup(groups.get(0));
+        boolean uniformColor = useLightTexture;
+        if (!uniformColor) {
+            uniformColor = true;
+            for (int i = 1; i < groups.size(); i++) {
+                int[] c = signalColorForGroup(groups.get(i));
+                if (c[0] != firstColor[0] || c[1] != firstColor[1] || c[2] != firstColor[2] || c[3] != firstColor[3]) {
+                    uniformColor = false;
+                    break;
+                }
+            }
+        }
+        if (uniformColor) {
+            MqoModelLoader.renderModelColorOverlay(
+                emissiveModel, poseStack, buffer, packedOverlay,
+                candidate -> {
+                    for (int i = 0; i < groups.size(); i++) {
+                        if (groupMatches(candidate, groups.get(i))) {
+                            return true;
+                        }
+                    }
+                    return false;
+                },
+                firstColor[0], firstColor[1], firstColor[2], firstColor[3]
+            );
+            return;
+        }
         for (String group : groups) {
-            int[] color = useLightTexture ? SIGNAL_LIT_COLOR : signalColorForGroup(group);
+            int[] color = signalColorForGroup(group);
             MqoModelLoader.renderModelColorOverlay(
                 emissiveModel,
                 poseStack,

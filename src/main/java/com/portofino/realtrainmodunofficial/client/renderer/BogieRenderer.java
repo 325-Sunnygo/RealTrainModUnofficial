@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.portofino.realtrainmodunofficial.client.model.MqoModelLoader;
 import com.portofino.realtrainmodunofficial.client.model.MqoModelLoader.MqoModel;
-import com.portofino.realtrainmodunofficial.entity.TrainEntity;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -19,56 +18,6 @@ public class BogieRenderer {
     private static final double RTM_BOGIE_RENDER_LIFT = 1.1875D;
     private static final double WORLD_BOGIE_RENDER_LIFT = 0.02D;
     private static final String DEFAULT_CLASS_BOGIE_MODEL = "ModelBogie_ft1.obj";
-
-    public static void renderBogie(PoseStack poseStack, VehicleDefinition.BogieDefinition bogieDef, 
-                                   VehicleDefinition parentDef, TrainEntity entity, MultiBufferSource buffer, int packedLight) {
-        renderBogie(poseStack, 0, bogieDef, parentDef, entity, buffer, packedLight, entity != null ? entity.getYRot() : 0.0F, 1.0F);
-    }
-
-    public static void renderBogie(PoseStack poseStack, int bogieIndex, VehicleDefinition.BogieDefinition bogieDef,
-                                   VehicleDefinition parentDef, TrainEntity entity, MultiBufferSource buffer, int packedLight) {
-        renderBogie(poseStack, bogieIndex, bogieDef, parentDef, entity, buffer, packedLight, entity != null ? entity.getYRot() : 0.0F, 1.0F);
-    }
-
-    public static void renderBogie(PoseStack poseStack, VehicleDefinition.BogieDefinition bogieDef,
-                                   VehicleDefinition parentDef, TrainEntity entity, MultiBufferSource buffer, int packedLight,
-                                   float baseYaw) {
-        renderBogie(poseStack, 0, bogieDef, parentDef, entity, buffer, packedLight, baseYaw, 1.0F);
-    }
-
-    public static void renderBogie(PoseStack poseStack, int bogieIndex, VehicleDefinition.BogieDefinition bogieDef,
-                                   VehicleDefinition parentDef, TrainEntity entity, MultiBufferSource buffer, int packedLight,
-                                   float baseYaw, float partialTicks) {
-        if (entity != null) {
-            Vec3 cameraPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-            double distanceSq = cameraPos.distanceToSqr(entity.getX(), entity.getY() + 1.0D, entity.getZ());
-            if (distanceSq > 96.0D * 96.0D) {
-                return;
-            }
-        }
-        MqoModel bogieModel = loadBogieModel(bogieDef, parentDef);
-        if (bogieModel == null) {
-            return;
-        }
-
-        poseStack.pushPose();
-        try {
-            Vec3 offset = entity != null ? entity.getBogieRenderOffset(bogieIndex, bogieDef, baseYaw, partialTicks) : bogieDef.position();
-            // Legacy behavior.
-            poseStack.translate(offset.x, offset.y, offset.z);
-            if (entity != null) {
-                float yawApplied = entity.getBogieYawOffset(bogieIndex, bogieDef, baseYaw, partialTicks);
-                poseStack.mulPose(Axis.YP.rotationDegrees(yawApplied));
-                float bogiePitch = entity.getBogiePitch(bogieIndex);
-                if (Math.abs(bogiePitch) > 0.001F) {
-                    poseStack.mulPose(Axis.XP.rotationDegrees(-bogiePitch));
-                }
-            }
-            MqoModelLoader.renderModel(bogieModel, poseStack, buffer, packedLight, entity);
-        } finally {
-            poseStack.popPose();
-        }
-    }
 
     public static void renderStandaloneBogie(PoseStack poseStack, VehicleDefinition.BogieDefinition bogieDef,
                                              VehicleDefinition parentDef, MultiBufferSource buffer, int packedLight,

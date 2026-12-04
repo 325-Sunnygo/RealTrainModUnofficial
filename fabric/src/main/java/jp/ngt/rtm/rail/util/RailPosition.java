@@ -227,8 +227,18 @@ public final class RailPosition {
         return cross > 0.0D ? RailDir.LEFT : cross < 0.0D ? RailDir.RIGHT : RailDir.NONE;
     }
 
+    private transient BlockPos cachedBlockPos;
+
     public boolean checkRSInput(Level level) {
-        return level != null && level.getBestNeighborSignal(new BlockPos(this.blockX, this.blockY, this.blockZ)) > 0;
+        if (level == null) {
+            return false;
+        }
+        BlockPos pos = this.cachedBlockPos;
+        if (pos == null || pos.getX() != this.blockX || pos.getY() != this.blockY || pos.getZ() != this.blockZ) {
+            pos = new BlockPos(this.blockX, this.blockY, this.blockZ);
+            this.cachedBlockPos = pos;
+        }
+        return level.getBestNeighborSignal(pos) > 0;
     }
 
     @Override

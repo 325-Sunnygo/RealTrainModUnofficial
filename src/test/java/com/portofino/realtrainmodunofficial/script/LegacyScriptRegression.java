@@ -90,6 +90,39 @@ public final class LegacyScriptRegression {
         String japanese = "var name='①髙﨑';";
         equal(japanese, PackTextDecoder.decodeText(japanese.getBytes(Charset.forName("MS932"))));
         equal("var x=1;", PackTextDecoder.decodeText("\ufeffvar x=1;".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+
+        // Verify sound_E257.js + importPackage(java.util / jp.ngt.rtm.render) + ClassModelGeometry
+        String soundE257 = new String(java.nio.file.Files.readAllBytes(
+                java.nio.file.Path.of("bundled_pack_src/E257_DefaultPack/assets/minecraft/scripts/sound_E257.js")),
+                java.nio.charset.StandardCharsets.UTF_8);
+        ScriptEngine seE257 = jp.ngt.ngtlib.io.ScriptUtil.doScript(
+                PackScriptSource.PRELUDE + soundE257, "scripts/sound_E257.js");
+        equal(true, jp.ngt.ngtlib.io.ScriptUtil.hasFunction(seE257, "onUpdate"));
+        jp.ngt.rtm.sound.SoundUpdaterTrain fakeSu = new jp.ngt.rtm.sound.SoundUpdaterTrain(null) {
+            @Override public boolean isComplessorActive() { return false; }
+            @Override public int complessorCount() { return 0; }
+            @Override public int getNotch() { return 1; }
+            @Override public float getSpeed() { return 30.0F; }
+            @Override public boolean inTunnel() { return false; }
+            public void playSound(String domain, String path, float volume, float pitch) {}
+            public void playSound(String domain, String path, double volume, double pitch) {}
+            public void stopSound(String domain, String path) {}
+        };
+        jp.ngt.ngtlib.io.ScriptUtil.doScriptIgnoreError(seE257, "onUpdate", fakeSu);
+
+        ScriptEngine javaUtilEngine = jp.ngt.ngtlib.io.ScriptUtil.doScript(
+                PackScriptSource.PRELUDE
+                        + "importPackage(Packages.java.util);\n"
+                        + "importPackage(Packages.jp.ngt.rtm.render);\n"
+                        + "var listSize = new ArrayList().size();\n"
+                        + "var mcCls = MCModelRenderer;\n",
+                "java-util-import.js");
+        equal(0, ((Number) javaUtilEngine.get("listSize")).intValue());
+        equal("jp.ngt.rtm.render.MCModelRenderer",
+                String.valueOf(javaUtilEngine.get("mcCls")).replaceAll("^StaticClass\\[|\\]$", ""));
+        equal(true, com.portofino.realtrainmodunofficial.client.model.ClassModelGeometry.build("ModelTrain_223h.class").length > 0);
+        equal(true, com.portofino.realtrainmodunofficial.client.model.ClassModelGeometry.build("ModelTrain_223nd.class").length > 0);
+
         System.out.println("Legacy script regressions: " + checks + " passed");
     }
 }

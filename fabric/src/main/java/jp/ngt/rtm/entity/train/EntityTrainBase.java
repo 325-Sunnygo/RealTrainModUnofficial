@@ -220,10 +220,6 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
 
         int doorState = this.getTrainStateData(TrainStateType.State_Door.id);
-        // ドアカット: この車両がカット指定なら開扉指令を無視 (閉じたまま/閉じる方向へ)。
-        if (this.getTrainStateData(TrainStateType.State_DoorCut.id) != 0) {
-            doorState = 0;
-        }
         if ((doorState & 1) == 1) {
             if (this.doorMoveR < MAX_DOOR_MOVE) {
                 ++this.doorMoveR;
@@ -556,20 +552,34 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
     }
 
+    private int lastSignalBlockX = Integer.MIN_VALUE;
+    private int lastSignalBlockY = Integer.MIN_VALUE;
+    private int lastSignalBlockZ = Integer.MIN_VALUE;
+    private jp.ngt.rtm.rail.TileEntityLargeRailCore cachedSignalRailCore;
+
     /**
      * ATS 基礎 (Phase 1): 車両直下のレール (jp.ngt.rtm.rail.TileEntityLargeRailCore) の
      * signal を読み、#setSignal で自車 (=編成) の State_Signal に反映する。
      * これで ATC 地上子がレールに書いた信号を、通過した列車が拾えるようになる。
      */
     private void updateRailSignalPickup() {
-        jp.ngt.rtm.rail.TileEntityLargeRailBase rail =
-                jp.ngt.rtm.rail.TileEntityLargeRailBase.getRailFromCoordinates(
-                        this.level(), this.getX(), this.getY() + 1.0D, this.getZ());
-        if (rail != null) {
-            jp.ngt.rtm.rail.TileEntityLargeRailCore core = rail.getRailCore();
-            if (core != null) {
-                this.setSignal(core.getSignal());
-            }
+        int bx = net.minecraft.util.Mth.floor(this.getX());
+        int by = net.minecraft.util.Mth.floor(this.getY() + 1.0D);
+        int bz = net.minecraft.util.Mth.floor(this.getZ());
+        jp.ngt.rtm.rail.TileEntityLargeRailCore core = this.cachedSignalRailCore;
+        if (core == null || core.isRemoved()
+                || bx != this.lastSignalBlockX || by != this.lastSignalBlockY || bz != this.lastSignalBlockZ) {
+            jp.ngt.rtm.rail.TileEntityLargeRailBase rail =
+                    jp.ngt.rtm.rail.TileEntityLargeRailBase.getRailFromCoordinates(
+                            this.level(), this.getX(), this.getY() + 1.0D, this.getZ());
+            core = rail != null ? rail.getRailCore() : null;
+            this.cachedSignalRailCore = core;
+            this.lastSignalBlockX = bx;
+            this.lastSignalBlockY = by;
+            this.lastSignalBlockZ = bz;
+        }
+        if (core != null) {
+            this.setSignal(core.getSignal());
         }
     }
 
@@ -617,17 +627,45 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
                 new com.portofino.realtrainmodunofficial.network.DataMapSyncPayload(this.getId(), encoded));
     }
 
+    private long lastSyncedFormationId = Long.MIN_VALUE;
+    private int lastSyncedEntryId = Integer.MIN_VALUE;
+    private int lastSyncedEntryDir = Integer.MIN_VALUE;
+    private int lastSyncedFormationSize = Integer.MIN_VALUE;
+    private boolean hasSyncedFormation = false;
+
     /** サーバー: 編成の位置情報をクライアントへ流す (値が変わった時だけ同期が走る)。 */
     private void syncFormationData() {
-        String data = "";
         if (this.formation != null) {
             FormationEntry entry = this.formation.getEntry(this);
             if (entry != null) {
-                data = this.formation.id + "|" + entry.entryId + "|" + entry.dir + "|" + this.formation.size();
+                long fid = this.formation.id;
+                int eid = entry.entryId;
+                int dir = entry.dir;
+                int size = this.formation.size();
+                if (this.hasSyncedFormation && fid == this.lastSyncedFormationId
+                        && eid == this.lastSyncedEntryId && dir == this.lastSyncedEntryDir
+                        && size == this.lastSyncedFormationSize) {
+                    return;
+                }
+                this.lastSyncedFormationId = fid;
+                this.lastSyncedEntryId = eid;
+                this.lastSyncedEntryDir = dir;
+                this.lastSyncedFormationSize = size;
+                this.hasSyncedFormation = true;
+                String data = fid + "|" + eid + "|" + dir + "|" + size;
+                if (!data.equals(this.entityData.get(DATA_FORMATION))) {
+                    this.entityData.set(DATA_FORMATION, data);
+                }
+                return;
             }
         }
-        if (!data.equals(this.entityData.get(DATA_FORMATION))) {
-            this.entityData.set(DATA_FORMATION, data);
+        if (this.hasSyncedFormation && this.lastSyncedFormationId == -1L) {
+            return;
+        }
+        this.lastSyncedFormationId = -1L;
+        this.hasSyncedFormation = true;
+        if (!this.entityData.get(DATA_FORMATION).isEmpty()) {
+            this.entityData.set(DATA_FORMATION, "");
         }
     }
 
@@ -1345,9 +1383,21 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         this.formation = par1;
     }
 
+    private String cachedStateRaw;
+    private byte[] cachedStateBytes;
+
     private byte[] getByteArray() {
-        byte[] ba = Base64.getDecoder().decode(this.entityData.get(DATA_BYTE_ARRAY));
-        return ba.length < 16 ? new byte[16] : ba;
+        String raw = this.entityData.get(DATA_BYTE_ARRAY);
+        if (raw.equals(this.cachedStateRaw) && this.cachedStateBytes != null) {
+            return this.cachedStateBytes;
+        }
+        byte[] ba = Base64.getDecoder().decode(raw);
+        if (ba.length < 16) {
+            ba = new byte[16];
+        }
+        this.cachedStateRaw = raw;
+        this.cachedStateBytes = ba;
+        return ba;
     }
 
     private byte clampTrainStateData(int id, byte data) {
@@ -1368,8 +1418,14 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     private byte setByteToDataWatcher(int par1, byte par2) {
         byte data = this.clampTrainStateData(par1, par2);
         byte[] ba = this.getByteArray();
+        if (ba[par1] == data) {
+            return data;
+        }
         ba[par1] = data;
-        this.entityData.set(DATA_BYTE_ARRAY, Base64.getEncoder().encodeToString(ba));
+        String encoded = Base64.getEncoder().encodeToString(ba);
+        this.cachedStateRaw = encoded;
+        this.cachedStateBytes = ba;
+        this.entityData.set(DATA_BYTE_ARRAY, encoded);
         return data;
     }
 

@@ -54,6 +54,21 @@ public final class BezierCurve implements ILine {
     }
 
     @Override
+    public void getPoint(int split, int index, double[] out) {
+        this.curve.pointAt(this.arcLength.parameterAt(split == 0 ? 0.0D : (double) index / split), out);
+    }
+
+    @Override
+    public void getPoint(double ratio, double[] out) {
+        this.curve.pointAt(this.arcLength.parameterAt(ratio), out);
+    }
+
+    @Override
+    public double getPointY(double ratio) {
+        return this.curve.pointYAt(this.arcLength.parameterAt(ratio));
+    }
+
+    @Override
     public double getSlope(int split, int index) {
         return this.getSlope(split == 0 ? 0.0D : (double) index / split);
     }
@@ -70,12 +85,43 @@ public final class BezierCurve implements ILine {
 
     @Override
     public int getNearlestPoint(int split, double y, double x) {
+        if (split <= 0) {
+            return -1;
+        }
+        double[] pt = new double[2];
+        double invSplit = 1.0D / split;
         int nearest = -1;
         double shortest = Double.MAX_VALUE;
-        for (int index = 0; index < split; index++) {
-            double[] point = this.getPoint(split, index);
-            double dx = x - point[0];
-            double dy = y - point[1];
+        if (split <= 64) {
+            for (int index = 0; index < split; index++) {
+                this.curve.pointAt(this.arcLength.parameterAt(index * invSplit), pt);
+                double dx = x - pt[0];
+                double dy = y - pt[1];
+                double distance = dx * dx + dy * dy;
+                if (distance < shortest) {
+                    shortest = distance;
+                    nearest = index;
+                }
+            }
+            return nearest;
+        }
+        int step = Math.max(1, split / 64);
+        for (int index = 0; index < split; index += step) {
+            this.curve.pointAt(this.arcLength.parameterAt(index * invSplit), pt);
+            double dx = x - pt[0];
+            double dy = y - pt[1];
+            double distance = dx * dx + dy * dy;
+            if (distance < shortest) {
+                shortest = distance;
+                nearest = index;
+            }
+        }
+        int start = Math.max(0, nearest - step);
+        int end = Math.min(split - 1, nearest + step);
+        for (int index = start; index <= end; index++) {
+            this.curve.pointAt(this.arcLength.parameterAt(index * invSplit), pt);
+            double dx = x - pt[0];
+            double dy = y - pt[1];
             double distance = dx * dx + dy * dy;
             if (distance < shortest) {
                 shortest = distance;

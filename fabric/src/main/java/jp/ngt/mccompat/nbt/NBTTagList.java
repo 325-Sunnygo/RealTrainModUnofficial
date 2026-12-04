@@ -7,7 +7,15 @@ public final class NBTTagList {
     public final ListTag list;
     private final java.util.List<Runnable> observers=new java.util.ArrayList<>();
     public void watch(Runnable observer) { observers.add(observer); }
-    private void changed() { for(Runnable observer:java.util.List.copyOf(observers)) observer.run(); }
+    private void changed() {
+        int size = observers.size();
+        if (size == 0) return;
+        if (size == 1) {
+            observers.get(0).run();
+            return;
+        }
+        for (Runnable observer : java.util.List.copyOf(observers)) observer.run();
+    }
 
     public NBTTagList() {
         this(new ListTag());

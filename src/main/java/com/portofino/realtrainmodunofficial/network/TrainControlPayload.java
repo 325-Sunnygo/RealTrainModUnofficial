@@ -1,8 +1,6 @@
 package com.portofino.realtrainmodunofficial.network;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
-import com.portofino.realtrainmodunofficial.entity.TrainEntity;
-import com.portofino.realtrainmodunofficial.entity.TrainSeatEntity;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
 import io.netty.buffer.ByteBuf;
@@ -51,155 +49,6 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
             if (player.getVehicle() instanceof jp.ngt.rtm.entity.train.parts.EntityFloor) {
                 if ("dismount".equals(payload.action())) {
                     player.stopRiding();
-                }
-                return;
-            }
-            if (!(player.level().getEntity(payload.trainEntityId()) instanceof TrainEntity train)) {
-                return;
-            }
-            TrainEntity sourceTrain = train;
-            if (player.getVehicle() instanceof TrainEntity ridden && ridden.isAlive()) {
-                TrainEntity riddenHead = ridden.getFormationHead();
-                TrainEntity requestedHead = train.getFormationHead();
-                if (ridden == train || riddenHead == requestedHead) {
-                    sourceTrain = ridden;
-                }
-            } else if (player.getVehicle() instanceof TrainSeatEntity seat) {
-                TrainEntity seatedTrain = seat.getTrain();
-                if (seatedTrain != null && seatedTrain.isAlive()) {
-                    TrainEntity riddenHead = seatedTrain.getFormationHead();
-                    TrainEntity requestedHead = train.getFormationHead();
-                    if (seatedTrain == train || riddenHead == requestedHead) {
-                        sourceTrain = seatedTrain;
-                    }
-                }
-            }
-            TrainEntity controlTrain = sourceTrain.getFormationHead();
-            boolean sameFormationRide =
-                (player.getVehicle() instanceof TrainEntity ridden
-                    && ridden.isAlive()
-                    && ridden.getFormationHead() == controlTrain)
-                || (player.getVehicle() instanceof TrainSeatEntity seat
-                    && seat.getTrain() != null
-                    && seat.getTrain().isAlive()
-                    && seat.getTrain().getFormationHead() == controlTrain);
-            boolean assignedSeat = controlTrain.formationHasAssignedSeat(player.getUUID());
-            boolean driverPassenger = sourceTrain.isDriverPassenger(player) || train.isDriverPassenger(player);
-            boolean dismountAction = "dismount".equals(payload.action());
-            if (!dismountAction && !sameFormationRide && !assignedSeat && !driverPassenger) {
-                return;
-            }
-            if (!dismountAction && driverPassenger) {
-                controlTrain.markDriverControl(player);
-                sourceTrain.markDriverControl(player);
-            }
-
-            switch (payload.action()) {
-                case "mascon_power" -> {
-                    if (!driverPassenger) {
-                        return;
-                    }
-                    sourceTrain.ensureDriverReady(player);
-                    controlTrain.ensureDriverReady(player);
-                    controlTrain.stepMascon(1);
-                }
-                case "mascon_brake" -> {
-                    if (!driverPassenger) {
-                        return;
-                    }
-                    sourceTrain.ensureDriverReady(player);
-                    controlTrain.ensureDriverReady(player);
-                    controlTrain.stepMascon(-1);
-                }
-                case "mascon_neutral" -> {
-                    if (!driverPassenger) {
-                        return;
-                    }
-                    if (controlTrain.setNotch(0)) {
-                        controlTrain.playNotchSound();
-                    }
-                }
-                // Legacy behavior.
-                case "ats" -> {
-                    int signal = controlTrain.getSignal();
-                    if (signal == 1) {
-                        controlTrain.setSignal2(-1);
-                    } else if (signal == -1 && controlTrain.getNotch() == -controlTrain.getMaxBrakeNotch()) {
-                        controlTrain.setSignal2(0);
-                    }
-                }
-                // Legacy behavior.
-                case "eb" -> {
-                    controlTrain.setNotchForFormation(-controlTrain.getMaxBrakeNotch());
-                    playHorn(sourceTrain, controlTrain);
-                }
-                case "dismount" -> {
-                    player.stopRiding();
-                    controlTrain.clearSeatAssignment(player.getUUID());
-                    sourceTrain.clearSeatAssignment(player.getUUID());
-                }
-                case "toggle_headlight" -> controlTrain.setHeadlightOn(!controlTrain.isHeadlightOn());
-                case "set_light_mode" -> controlTrain.setLightModeForFormation(payload.value());
-                case "toggle_interior_light" -> controlTrain.setInteriorLightOnForFormation(!controlTrain.isInteriorLightOn());
-                case "toggle_door" -> controlTrain.toggleDoorForFormation();
-                case "toggle_door_left" -> controlTrain.toggleDoorSideForFormation(true);
-                case "toggle_door_right" -> controlTrain.toggleDoorSideForFormation(false);
-                case "toggle_pantograph" -> controlTrain.setPantographUpForFormation(!controlTrain.isPantographUp());
-                case "toggle_reverse" -> {
-                    if (controlTrain.getReverser() != (controlTrain.isReverse() ? 1 : -1)) {
-                        controlTrain.setReverse(!controlTrain.isReverse());
-                        controlTrain.playReversalSound();
-                    }
-                }
-                case "set_reverser" -> {
-                    if (controlTrain.getReverser() != payload.value()) {
-                        controlTrain.setReverser(payload.value());
-                        controlTrain.playReversalSound();
-                    }
-                }
-                // ↑↓ key ↑=front(+1)/↓=rear(-1) 1 (0) 3
-                case "reverser_up", "reverser_down" -> {
-                    if (!driverPassenger) {
-                        return;
-                    }
-                    if (controlTrain.getNotch() == -controlTrain.getMaxBrakeNotch()) {
-                        int delta = payload.action().equals("reverser_up") ? 1 : -1;
-                        int next = Math.max(-1, Math.min(1, controlTrain.getReverser() + delta));
-                        if (next != controlTrain.getReverser()) {
-                            controlTrain.setReverser(next);
-                            controlTrain.playReversalSound();
-                        }
-                    }
-                }
-                case "next_destination" -> {
-                    int count = Math.max(1, ((jp.ngt.rtm.modelpack.cfg.TrainConfig) controlTrain.getResourceState().getResourceSet().getConfig()).rollsignNames.length);
-                    controlTrain.setDestinationIndexForFormation((controlTrain.getDestinationIndex() + 1) % count);
-                }
-                case "prev_destination" -> {
-                    int count = Math.max(1, ((jp.ngt.rtm.modelpack.cfg.TrainConfig) controlTrain.getResourceState().getResourceSet().getConfig()).rollsignNames.length);
-                    controlTrain.setDestinationIndexForFormation(Math.floorMod(controlTrain.getDestinationIndex() - 1, count));
-                }
-                case "next_sound" -> controlTrain.setSoundIndex(resolveNextSoundIndex(controlTrain, 1));
-                case "prev_sound" -> controlTrain.setSoundIndex(resolveNextSoundIndex(controlTrain, -1));
-                case "play_selected_announcement" -> playSelectedAnnouncement(sourceTrain, controlTrain);
-                case "play_horn" -> playHorn(sourceTrain, controlTrain);
-                case "couple_nearest" -> sourceTrain.coupleNearest();
-                case "decouple" -> sourceTrain.decouple();
-                case "toggle_custom_button" -> controlTrain.toggleCustomButton(payload.value());
-                case "cycle_custom_button" -> {
-                    int index = (payload.value() >>> 8) & 0xFF;
-                    int currentValue = payload.value() & 0xFF;
-                    VehicleDefinition definition = VehicleRegistry.getById(controlTrain.getVehicleId());
-                    int nextValue = currentValue == 0 ? 1 : 0;
-                    if (definition != null && index >= 0 && index < definition.getCustomButtonOptions().size()) {
-                        List<String> options = definition.getCustomButtonOptions().get(index);
-                        if (!options.isEmpty()) {
-                            nextValue = (currentValue + 1) % options.size();
-                        }
-                    }
-                    controlTrain.setCustomButtonValue(index, nextValue);
-                }
-                default -> {
                 }
             }
         });
@@ -270,12 +119,6 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                 jp.ngt.rtm.entity.npc.macro.MacroRecorder.recDoor(player,
                         jp.ngt.rtm.entity.train.util.TrainState.getState(doorType.id, next));
             }
-            // driving GUI ( ) speedset JSON from
-            case "toggle_door_cut" -> {
-                var cutType = jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_DoorCut;
-                byte data = train.getTrainStateData(cutType.id);
-                train.setTrainStateData(cutType.id, (byte) (data == 0 ? 1 : 0));
-            }
             // couplingunregister: value = unregister bogie (0/1) driving from
             case "decouple_rtm" -> {
                 jp.ngt.rtm.entity.train.util.Formation formation = train.getFormation();
@@ -315,9 +158,6 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                 int next = Math.floorMod(cur + step, count);
                 train.setTrainStateData(destType.id, (byte) next);
             }
-            // RTMU add: (direction State_Type)
-            case "set_type" -> train.setTrainStateData(
-                    jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Type.id, (byte) value);
             case "set_announcement" -> train.setTrainStateData(
                     jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Announcement.id, (byte) value);
             // Legacy behavior.
@@ -388,45 +228,5 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
             default -> {
             }
         }
-    }
-
-    /** RTMKeyHandlerClient KEY_CHIME_NEXT/PREV same */
-    private static int resolveNextSoundIndex(TrainEntity controlTrain, int delta) {
-        jp.ngt.rtm.entity.train.util.TrainState.TrainStateType type =
-            jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Announcement;
-        int i0 = controlTrain.getSoundIndex() + delta;
-        return i0 < type.min ? type.max : (i0 > type.max ? 0 : i0);
-    }
-
-    /** RTMKeyHandlerClient.playSound(player, 3) same */
-    private static void playSelectedAnnouncement(TrainEntity sourceTrain, TrainEntity controlTrain) {
-        VehicleDefinition definition = VehicleRegistry.getById(controlTrain.getVehicleId());
-        if (definition == null) {
-            return;
-        }
-        List<String> announcements = definition.getAnnouncementSounds();
-        int index = controlTrain.getSoundIndex();
-        if (index < 0 || index >= announcements.size()) {
-            return;
-        }
-        broadcastTrainSound(sourceTrain, announcements.get(index), 1.0F, 1.0F);
-    }
-
-    private static void playHorn(TrainEntity sourceTrain, TrainEntity controlTrain) {
-        VehicleDefinition definition = VehicleRegistry.getById(controlTrain.getVehicleId());
-        if (definition == null || definition.getHornSound().isBlank()) {
-            return;
-        }
-        TrainSoundPayload.broadcast(sourceTrain, definition.getHornSound(), 1.0F, 1.0F,jp.ngt.rtm.RTMConfig.trainHornSoundRange);
-    }
-
-    private static void broadcastTrainSound(TrainEntity sourceTrain, String soundId, float volume, float pitch) {
-        if (sourceTrain == null || soundId == null || soundId.isBlank()) {
-            return;
-        }
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(
-            sourceTrain,
-            new TrainSoundPayload(sourceTrain.getId(), soundId, volume, pitch)
-        );
     }
 }

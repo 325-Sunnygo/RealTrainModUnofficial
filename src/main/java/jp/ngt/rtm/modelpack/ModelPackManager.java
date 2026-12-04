@@ -171,9 +171,19 @@ public final class ModelPackManager {
         this.clearScriptCache();
     }
 
+    private static boolean isClientDist() {
+        try {
+            return net.neoforged.fml.loading.FMLEnvironment.dist.isClient();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getTrainModelSet(String name) {
         if (name == null || name.isEmpty()) {
-            return new jp.ngt.rtm.modelpack.modelset.ModelSetTrain();
+            return isClientDist()
+                    ? new jp.ngt.rtm.modelpack.modelset.ModelSetTrainClient()
+                    : new jp.ngt.rtm.modelpack.modelset.ModelSetTrain();
         }
         jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> existing = this.trainModelSets.get(name);
         if (existing != null) {
@@ -187,11 +197,16 @@ public final class ModelPackManager {
         jp.ngt.rtm.modelpack.cfg.TrainConfig tc = def.getTrainConfig();
         jp.ngt.rtm.modelpack.cfg.VehicleConfig vc = def.getVehicleConfig();
         jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> created;
+        boolean client = isClientDist();
         try {
             if (tc != null) {
-                created = new jp.ngt.rtm.modelpack.modelset.ModelSetTrain(tc);
+                created = client
+                        ? new jp.ngt.rtm.modelpack.modelset.ModelSetTrainClient(tc)
+                        : new jp.ngt.rtm.modelpack.modelset.ModelSetTrain(tc);
             } else if (vc != null) {
-                created = new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle(vc);
+                created = client
+                        ? new jp.ngt.rtm.modelpack.modelset.ModelSetVehicleClient(vc)
+                        : new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle(vc);
             } else {
                 throw new ModelPackException("Train config not found", name);
             }
@@ -206,7 +221,9 @@ public final class ModelPackManager {
 
     public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getVehicleModelSet(String name) {
         if (name == null || name.isEmpty()) {
-            return new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle();
+            return isClientDist()
+                    ? new jp.ngt.rtm.modelpack.modelset.ModelSetVehicleClient()
+                    : new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle();
         }
         jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> existing = this.vehicleModelSets.get(name);
         if (existing != null) {
@@ -220,11 +237,16 @@ public final class ModelPackManager {
         jp.ngt.rtm.modelpack.cfg.VehicleConfig vc = def.getVehicleConfig();
         jp.ngt.rtm.modelpack.cfg.TrainConfig tc = def.getTrainConfig();
         jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> created;
+        boolean client = isClientDist();
         try {
             if (tc != null) {
-                created = new jp.ngt.rtm.modelpack.modelset.ModelSetTrain(tc);
+                created = client
+                        ? new jp.ngt.rtm.modelpack.modelset.ModelSetTrainClient(tc)
+                        : new jp.ngt.rtm.modelpack.modelset.ModelSetTrain(tc);
             } else if (vc != null) {
-                created = new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle(vc);
+                created = client
+                        ? new jp.ngt.rtm.modelpack.modelset.ModelSetVehicleClient(vc)
+                        : new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle(vc);
             } else {
                 throw new ModelPackException("Vehicle config not found", name);
             }

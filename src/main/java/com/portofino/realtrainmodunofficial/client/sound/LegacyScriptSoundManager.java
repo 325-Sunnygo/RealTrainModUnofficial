@@ -1,7 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.sound;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
-import com.portofino.realtrainmodunofficial.entity.TrainEntity;
 import net.minecraft.world.entity.Entity;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
@@ -55,7 +54,7 @@ public final class LegacyScriptSoundManager {
 
     /** Entity train */
     public static boolean isTrain(Entity e) {
-        return e instanceof TrainEntity || e instanceof jp.ngt.rtm.entity.train.EntityTrainBase;
+        return e instanceof jp.ngt.rtm.entity.train.EntityTrainBase;
     }
 
     /** client (player ) from distance block */
@@ -70,9 +69,6 @@ public final class LegacyScriptSoundManager {
 
     /** vehicle ID ( ModelTrain_*.json name) */
     private static String vehicleIdOf(Entity e) {
-        if (e instanceof TrainEntity t) {
-            return t.getVehicleId();
-        }
         if (e instanceof jp.ngt.rtm.entity.train.EntityTrainBase t) {
             // Legacy behavior.
             return t.getModelName();
@@ -82,9 +78,6 @@ public final class LegacyScriptSoundManager {
 
     /** ( = , = ) */
     private static int notchOf(Entity e) {
-        if (e instanceof TrainEntity t) {
-            return t.getNotch();
-        }
         if (e instanceof jp.ngt.rtm.entity.train.EntityTrainBase t) {
             return t.getNotch();
         }
@@ -93,9 +86,6 @@ public final class LegacyScriptSoundManager {
 
     /** speed */
     private static float speedOf(Entity e) {
-        if (e instanceof TrainEntity t) {
-            return t.getSpeed();
-        }
         if (e instanceof jp.ngt.rtm.entity.train.EntityTrainBase t) {
             return t.getSpeed();
         }

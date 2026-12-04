@@ -3,9 +3,6 @@ package com.portofino.realtrainmodunofficial;
 import com.portofino.realtrainmodunofficial.client.renderer.RailCoreBlockEntityRenderer;
 import com.portofino.realtrainmodunofficial.client.renderer.RtmBogieRenderer;
 import com.portofino.realtrainmodunofficial.client.renderer.RtmTrainRenderer;
-import com.portofino.realtrainmodunofficial.client.renderer.TrainBogieEntityRenderer;
-import com.portofino.realtrainmodunofficial.client.renderer.TrainEntityRenderer;
-import com.portofino.realtrainmodunofficial.client.renderer.TrainSeatEntityRenderer;
 import com.portofino.realtrainmodunofficial.client.TrainControlKeyMappings;
 import com.portofino.realtrainmodunofficial.client.renderer.CarRenderer;
 import com.portofino.realtrainmodunofficial.client.renderer.InstalledObjectBlockEntityRenderer;
@@ -185,24 +182,6 @@ public final class RealTrainModUnofficialClientModEvents {
             jp.ngt.rtm.entity.RTMEntities.FLOOR.get(),
             com.portofino.realtrainmodunofficial.client.renderer.RtmFloorRenderer::new
         );
-        if (RealTrainModUnofficialEntities.TRAIN.isBound()) {
-            event.registerEntityRenderer(
-                RealTrainModUnofficialEntities.TRAIN.get(),
-                TrainEntityRenderer::new
-            );
-        }
-        if (RealTrainModUnofficialEntities.TRAIN_BOGIE.isBound()) {
-            event.registerEntityRenderer(
-                RealTrainModUnofficialEntities.TRAIN_BOGIE.get(),
-                TrainBogieEntityRenderer::new
-            );
-        }
-        if (RealTrainModUnofficialEntities.TRAIN_SEAT.isBound()) {
-            event.registerEntityRenderer(
-                RealTrainModUnofficialEntities.TRAIN_SEAT.get(),
-                TrainSeatEntityRenderer::new
-            );
-        }
         event.registerEntityRenderer(
             com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.CAR.get(),
             CarRenderer::new
@@ -247,8 +226,6 @@ public final class RealTrainModUnofficialClientModEvents {
     @SubscribeEvent
     public static void registerPackFinders(AddPackFindersEvent event) {
         ExternalSoundPackBridge.register(event);
-        // mods フォルダの 1.7.10 建材ブロックぶんの blockstate/model/texture/lang を生成注入。
-        com.portofino.realtrainmodunofficial.client.building.ExternalBuildingPackBridge.register(event);
     }
 
     // 本家RTM同様、テクスチャ(白の marker_0 等)は変えず tint 色だけ変える。

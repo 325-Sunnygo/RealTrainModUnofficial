@@ -62,6 +62,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         HEIGHT(0xFF1E00),
         CONST_LIMIT_HP(0x1060FF),CONST_LIMIT_HN(0x1060FF),CONST_LIMIT_WP(0x1060FF),CONST_LIMIT_WN(0x1060FF);
 
+        public static final MarkerElement[] VALUES = values();
         public final int color;
 
         MarkerElement(int color) {
@@ -176,7 +177,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
 
         MarkerElement best=MarkerElement.NONE;
         double bestDist=Double.MAX_VALUE,bestEyeDist=Double.MAX_VALUE;
-        for(var element:MarkerElement.values()) {
+        for(var element:MarkerElement.VALUES) {
             if(element==MarkerElement.NONE)continue;
             if(RTMConfig.use1122Marker) {
                 if(element.ordinal()>=6&&!marker.getState(MarkerState.LINE2))continue;
@@ -320,7 +321,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
         if (mc.player == null) {
             return;
         }
-        MarkerElement curElm = MarkerElement.values()[Math.min(marker.editMode, MarkerElement.values().length - 1)];
+        MarkerElement curElm = MarkerElement.VALUES[Math.min(marker.editMode, MarkerElement.VALUES.length - 1)];
         RailPosition rp = marker.getMarkerRP();
         if (rp == null) {
             return;
@@ -543,9 +544,9 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
 
     private void renderAnchor(TileEntityMarker marker,PoseStack pose,MultiBufferSource buffer) {
         var rp=marker.getMarkerRP();if(rp==null)return;
-        var active=editingMarker==marker?MarkerElement.values()[marker.editMode]:(hoveredMarker==marker?hoveredElement:MarkerElement.NONE);
+        var active=editingMarker==marker?MarkerElement.VALUES[marker.editMode]:(hoveredMarker==marker?hoveredElement:MarkerElement.NONE);
         var lines=buffer.getBuffer(AnchorRenderTypes.THICK_LINES);
-        for(var element:MarkerElement.values()) {
+        for(var element:MarkerElement.VALUES) {
             if(element==MarkerElement.NONE)continue;
             if(element.ordinal()<6&&!marker.getState(MarkerState.LINE1))continue;
             if(element.ordinal()>=6&&!marker.getState(MarkerState.LINE2))continue;

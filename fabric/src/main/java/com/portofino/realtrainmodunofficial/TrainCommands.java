@@ -3,8 +3,6 @@ package com.portofino.realtrainmodunofficial;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import com.portofino.realtrainmodunofficial.entity.TrainBogieEntity;
-import com.portofino.realtrainmodunofficial.entity.TrainEntity;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -37,53 +35,10 @@ public final class TrainCommands {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
 
         dispatcher.register(
-            Commands.literal("del")
-                .then(Commands.literal("train")
-                    .executes(context -> executeDeleteTrain(context.getSource()))
-                )
-        );
-
-        dispatcher.register(
             Commands.literal("rtm")
                 .then(Commands.literal("delAlltrain")
                     .requires(source -> source.hasPermission(2))
                     .executes(context -> executeDeleteTrain(context.getSource()))
-                )
-                // 小文字表記でも効くように (コマンドリテラルは大文字小文字を区別する)
-                .then(Commands.literal("delalltrain")
-                    .requires(source -> source.hasPermission(2))
-                    .executes(context -> executeDeleteTrain(context.getSource()))
-                )
-                .then(Commands.literal("flyspeed")
-                    .requires(source -> source.hasPermission(2))
-                    .then(Commands.argument("speed", IntegerArgumentType.integer(1, 10))
-                        .executes(context -> executeSetFlySpeed(
-                            context.getSource(),
-                            IntegerArgumentType.getInteger(context, "speed")
-                        ))
-                    )
-                )
-                .then(Commands.literal("nashorntest")
-                    .requires(source -> source.hasPermission(2))
-                    .executes(context -> executeNashornTest(context.getSource()))
-                )
-                .then(Commands.literal("hidegroup")
-                    .executes(context -> executeHideGroup(context.getSource(), null))
-                    .then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.string())
-                        .executes(context -> executeHideGroup(
-                            context.getSource(),
-                            com.mojang.brigadier.arguments.StringArgumentType.getString(context, "name")
-                        ))
-                    )
-                )
-                .then(Commands.literal("serverscript")
-                    .requires(source -> source.hasPermission(2))
-                    .then(Commands.argument("id", com.mojang.brigadier.arguments.StringArgumentType.string())
-                        .executes(context -> executeServerScriptTest(
-                            context.getSource(),
-                            com.mojang.brigadier.arguments.StringArgumentType.getString(context, "id")
-                        ))
-                    )
                 )
                 // 本家 MacroRecorder: 運転操作 (ノッチ/ドア/警笛) をマクロとして録画する。
                 // start → 列車を運転 → stop で config/realtrainmodunofficial/macro/日時.txt へ保存。
@@ -294,11 +249,8 @@ public final class TrainCommands {
     private static int executeDeleteTrain(CommandSourceStack source) {
         MinecraftServer server = source.getServer();
         int removedCount = 0;
-        TrainEntity.clearCouplingModes();
 
         for (ServerLevel level : server.getAllLevels()) {
-            removedCount += removeTrainEntities(level);
-            removeBogieEntities(level);
             removedCount += removeRtmTrainEntities(level);
         }
         int finalRemovedCount = removedCount;
@@ -306,139 +258,6 @@ public final class TrainCommands {
         return removedCount;
     }
 
-    /**
-     * Phase 0 スモークテスト: スタンドアロン Nashorn が本家 RTM と同じフラグ
-     * ("-doe" "--language=es6" + mozilla_compat.js) で NeoForge/Java21 上で動き、
-     * MOD クラス (Packages.jp.ngt / Java.type) を解決できるかを検証する。
-     */
-    private static int executeNashornTest(CommandSourceStack source) {
-        try {
-            String script =
-                // mozilla_compat: importPackage / importClass が生えていること
-                "importPackage(java.util);\n" +
-                "var list = new ArrayList(); list.add('a'); list.add('b');\n" +
-                // ES6 構文が有効であること (--language=es6)
-                "let square = (x) => x * x;\n" +
-                "const msg = `es6:${square(4)}`;\n" +
-                // MOD クラスローダ経由で jp.ngt.* が見えること
-                "var su = Java.type('jp.ngt.ngtlib.io.ScriptUtil');\n" +
-                "function result() { return msg + ' list:' + list.size() + ' cls:' + su.class.getSimpleName(); }\n";
-            javax.script.ScriptEngine se = jp.ngt.ngtlib.io.ScriptUtil.doScript(script);
-            Object result = jp.ngt.ngtlib.io.ScriptUtil.doScriptFunction(se, "result");
-            String engineName = se.getFactory().getEngineName() + " " + se.getFactory().getEngineVersion();
-            source.sendSuccess(() -> Component.literal(
-                "Nashorn OK: engine=[" + engineName + "] result=[" + result + "]"), false);
-            return 1;
-        } catch (Throwable t) {
-            String detail = t.getClass().getSimpleName() + ": " + t.getMessage();
-            source.sendFailure(Component.literal("Nashorn NG: " + detail));
-            RealTrainModUnofficial.LOGGER.error("Nashorn smoke test failed", t);
-            return 0;
-        }
-    }
-
-
-    /**
-     * 車両のサーバースクリプトをその場で読み込ませて結果を出す。
-     * サーバースクリプトは車を置いたときに初めて読まれるので、失敗しても
-     * 「本来の機能が使えない」としか分からず、原因の切り分けができなかった。
-     */
-    private static int executeServerScriptTest(CommandSourceStack source, String id) {
-        var definition = com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(id);
-        if (definition == null) {
-            source.sendFailure(Component.literal("車両定義が見つかりません: " + id));
-            return 0;
-        }
-        if (!definition.hasServerScript()) {
-            source.sendSuccess(() -> Component.literal(
-                id + " はサーバースクリプトを持っていません"), false);
-            return 1;
-        }
-        // キャッシュ済みだと 2 回目以降が素通りするので、必ず読み直す
-        com.portofino.realtrainmodunofficial.script.CarServerScripts.forget(id);
-        var entry = com.portofino.realtrainmodunofficial.script.CarServerScripts.get(definition);
-        if (entry == null) {
-            source.sendFailure(Component.literal(
-                id + " のサーバースクリプト読み込みに失敗しました。原因はログを見てください ("
-                + definition.getServerScriptPath() + ")"));
-            return 0;
-        }
-        source.sendSuccess(() -> Component.literal(
-            id + " のサーバースクリプトを読み込めました (" + definition.getServerScriptPath() + ")"), false);
-        return 1;
-    }
-
-
-    /**
-     * 調査用: モデルのグループを名前で隠す / 戻す。引数なしで一覧と全解除。
-     * 「変な板が出ている」の類はどの部品かを先に確定させないと直せない。
-     */
-    private static int executeHideGroup(CommandSourceStack source, String name) {
-        if (name == null || name.isBlank()) {
-            var hidden = com.portofino.realtrainmodunofficial.client.DebugHiddenGroups.listHidden();
-            if (hidden.isEmpty()) {
-                source.sendSuccess(() -> Component.literal(
-                    "隠している部品はありません。/rtm hidegroup <名前> で切り替えます"), false);
-            } else {
-                String list = String.join(", ", hidden);
-                com.portofino.realtrainmodunofficial.client.DebugHiddenGroups.clear();
-                source.sendSuccess(() -> Component.literal(
-                    "隠していた部品を全て戻しました: " + list), false);
-            }
-            return 1;
-        }
-        boolean hidden = com.portofino.realtrainmodunofficial.client.DebugHiddenGroups.toggle(name);
-        source.sendSuccess(() -> Component.literal(
-            "部品 \"" + name + "\" を" + (hidden ? "隠しました" : "表示に戻しました")), false);
-        return 1;
-    }
-
-    private static int executeSetFlySpeed(CommandSourceStack source, int speed) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        ServerPlayer player = source.getPlayerOrException();
-        float normalizedSpeed = 0.05F * speed;
-        player.getAbilities().setFlyingSpeed(normalizedSpeed);
-        player.onUpdateAbilities();
-        source.sendSuccess(() -> Component.literal("飛行速度を " + speed + " に設定しました。"), false);
-        return speed;
-    }
-
-    private static int removeTrainEntities(ServerLevel level) {
-        AABB worldAABB = new AABB(-3.0E7D, -2048.0D, -3.0E7D, 3.0E7D, 4096.0D, 3.0E7D);
-        List<TrainEntity> trains = new ArrayList<>(level.getEntitiesOfClass(TrainEntity.class, worldAABB, entity -> true));
-        try {
-            for (Entity entity : level.getAllEntities()) {
-                if (entity instanceof TrainEntity train && !trains.contains(train)) {
-                    trains.add(train);
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        for (TrainEntity train : trains) {
-            train.forceDiscardTrain();
-        }
-        return trains.size();
-    }
-
-    private static void removeBogieEntities(ServerLevel level) {
-        AABB worldAABB = new AABB(-3.0E7D, -2048.0D, -3.0E7D, 3.0E7D, 4096.0D, 3.0E7D);
-        List<TrainBogieEntity> bogies = new ArrayList<>(level.getEntitiesOfClass(TrainBogieEntity.class, worldAABB, entity -> true));
-        try {
-            for (Entity entity : level.getAllEntities()) {
-                if (entity instanceof TrainBogieEntity bogie && !bogies.contains(bogie)) {
-                    bogies.add(bogie);
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        for (TrainBogieEntity bogie : bogies) {
-            bogie.discard();
-        }
-    }
-
-    /**
-     * 本家系の列車 (jp.ngt.rtm.entity.train.EntityTrainBase — 設置される列車はこちら) と
-     * その台車・車両パーツを全て削除する。旧 TrainEntity の削除だけでは実車が残る。
-     */
     private static int removeRtmTrainEntities(ServerLevel level) {
         List<Entity> targets = new ArrayList<>();
         int trainCount = 0;

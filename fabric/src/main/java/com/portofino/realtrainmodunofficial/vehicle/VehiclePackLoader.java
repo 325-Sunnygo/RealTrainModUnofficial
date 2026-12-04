@@ -124,12 +124,6 @@ public class VehiclePackLoader {
                 return false;
             }
         }
-        // README 同意ゲート: 未同意/拒否のパックはロードしない (タイトル画面で同意を取る)。
-        // zip / jar のみ対象 (ディレクトリ展開パックは README 同梱の概念が無いので従来どおり)。
-        if (!Files.isDirectory(container)
-                && !com.portofino.realtrainmodunofficial.pack.PackConsent.isAllowed(container)) {
-            return false;
-        }
         return true;
     }
 

@@ -20,10 +20,10 @@ public final class RailMeshCache {
     private static final long MAX_MERGED_VERTICES = 4_000_000L;
 
     /** keep railmeshcount up (VRAM up ) old from */
-    private static final int MAX_ENTRIES = 512;
+    private static final int MAX_ENTRIES = 2048;
 
     /** 1 frame new/ rail up */
-    private static final int MAX_BAKES_PER_FRAME = 8;
+    private static final int MAX_BAKES_PER_FRAME = 16;
 
     private static int bakesThisFrame;
 
@@ -63,7 +63,6 @@ public final class RailMeshCache {
     public static boolean draw(BlockPos pos, GLRecorder rec, MqoModelLoader.MqoModel model,
                                PoseStack poseStack, int packedLight, int packedOverlay, boolean rebuilt) {
         if (rec == null || model == null || rec.isEmpty()) {
-            com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countRailFallback();
             return false;
         }
         dropIfLevelChanged();
@@ -77,12 +76,10 @@ public final class RailMeshCache {
                                     PoseStack poseStack, int packedLight, int packedOverlay,
                                     boolean forceRebuild, Baker baker) {
         if (model == null || baker == null) {
-            com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countRailFallback();
             return false;
         }
         // ★ Iris/Oculus ( ) in use mesh (VBO)
         if (com.portofino.realtrainmodunofficial.client.ShaderCompat.active()) {
-            com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countRailFallback();
             return false;
         }
         dropIfLevelChanged();
@@ -106,20 +103,19 @@ public final class RailMeshCache {
                 if (mesh != null) {
                     // : oldmesh ( / countframeold invisible )
                 } else {
-                    // : not yet frame (countframe …
-                    return true;
+                    // : not yet baked -> queue for next frame and fallback draw immediately (no missing rail)
+                    PENDING_REBAKE.add(pos.immutable());
+                    return false;
                 }
             } else {
                 RailMesh old = CACHE.remove(pos);
                 if (old != null) {
                     old.close();
                 }
-                com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countRailBake();
                 bakesThisFrame++;
                 mesh = bake(baker, model, packedLight, variant);
                 if (mesh == null) {
                     // vertexcount up → every frame rendering ( )
-                    com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countRailFallback();
                     return false;
                 }
                 CACHE.put(pos, mesh);
@@ -134,11 +130,9 @@ public final class RailMeshCache {
                 // VBO disabled → rail mesh rendering return
                 CACHE.remove(pos);
                 mesh.close();
-                com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countRailFallback();
                 return false;
             }
         }
-        com.portofino.realtrainmodunofficial.client.ClientRenderProfiler.countRailMerged();
         return true;
     }
 
@@ -194,6 +188,7 @@ public final class RailMeshCache {
         Level level = Minecraft.getInstance().level;
         if (level != lastLevel) {
             clear();
+            RailScriptRenderers.clearRenderCaches();
             lastLevel = level;
         }
     }

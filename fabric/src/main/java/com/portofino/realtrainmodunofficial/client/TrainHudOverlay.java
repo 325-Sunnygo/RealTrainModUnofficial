@@ -1,8 +1,6 @@
 package com.portofino.realtrainmodunofficial.client;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
-import com.portofino.realtrainmodunofficial.entity.TrainEntity;
-import com.portofino.realtrainmodunofficial.entity.TrainSeatEntity;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
 import net.minecraft.client.Minecraft;
@@ -47,17 +45,6 @@ public final class TrainHudOverlay {
     }
 
     private static HudData getHudData(Minecraft mc) {
-        TrainEntity train = getControlledTrain(mc);
-        if (train != null && train.isDriverPassenger(mc.player)) {
-            // 旧 TrainEntity はドア状態を持たないため戸閉め灯は常時点灯 (閉扱い)。
-            // 旧実装は圧力を持たないのでノッチから概算する。
-            int maxBrake = Math.max(1, train.getMaxBrakeNotch());
-            int approxBrake = Math.round(144.0F * Math.max(0, -train.getNotch()) / maxBrake);
-            return new HudData(train.getNotch(), train.getSpeed(), train.getMaxBrakeNotch(),
-                train.getVehicleId(), true, approxBrake,
-                jp.ngt.rtm.entity.train.EntityTrainBase.MAX_AIR_COUNT);
-        }
-        // Phase 2: 本家忠実列車 — 運転士のみ表示 (客席 = 座席オフセット搭乗は非表示)
         if (mc.player.getVehicle() instanceof jp.ngt.rtm.entity.train.EntityTrainBase rtmTrain
                 && !rtmTrain.hasSeat(mc.player)) {
             return new HudData(
@@ -91,8 +78,7 @@ public final class TrainHudOverlay {
         if (getHudData(mc) == null) {
             return;
         }
-        // フリーカメラ中はキャブを隠すので、経験値バーの抑止もしない (通常表示に戻す)。
-        if (cabHidden || FreeCameraController.isActive()) {
+        if (cabHidden) {
             return;
         }
 
@@ -107,11 +93,6 @@ public final class TrainHudOverlay {
     public static void onRenderGui(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.screen != null || mc.options.hideGui) {
-            return;
-        }
-        // フリーカメラ中は運転UI (キャブ・速度計) を隠す (ユーザー要望)。カメラは車外を飛んでおり
-        // 運転していないため。
-        if (FreeCameraController.isActive()) {
             return;
         }
         HudData data = getHudData(mc);
@@ -147,19 +128,7 @@ public final class TrainHudOverlay {
 
     /** 運転中の車両エンティティ (gui スクリプトの renderGui に渡す実体)。 */
     private static Object getControlledVehicle(Minecraft mc) {
-        if (mc.player == null) {
-            return null;
-        }
-        if (mc.player.getVehicle() instanceof TrainEntity train) {
-            return train;
-        }
-        if (mc.player.getVehicle() instanceof TrainSeatEntity seat) {
-            return seat.getTrain();
-        }
-        if (mc.player.getVehicle() instanceof jp.ngt.rtm.entity.train.EntityTrainBase rtmTrain) {
-            return rtmTrain;
-        }
-        return mc.player.getVehicle();
+        return mc.player != null ? mc.player.getVehicle() : null;
     }
 
     private static void renderDefaultRtmCab(GuiGraphics graphics, Font font, HudData train,
@@ -212,19 +181,6 @@ public final class TrainHudOverlay {
         }
         // ラベル「戸閉」 (ランプの上)。緑=点灯時 / 灰=消灯時。
         graphics.drawString(font, "戸閉", lx - 3, ly - 9, closed ? 0x40FF60 : 0x808080, false);
-    }
-
-    private static TrainEntity getControlledTrain(Minecraft mc) {
-        if (mc.player == null) {
-            return null;
-        }
-        if (mc.player.getVehicle() instanceof TrainEntity train) {
-            return train;
-        }
-        if (mc.player.getVehicle() instanceof TrainSeatEntity seat) {
-            return seat.getTrain();
-        }
-        return null;
     }
 
     private static void drawLever(GuiGraphics graphics, int x, int y, HudData train) {

@@ -38,7 +38,11 @@ public final class ClassModelGeometry {
         }
         return switch (name) {
             case "modelbogie.class" -> "textures/train/bogie.png";
+            case "modeltrain_223h.class" -> "textures/train/223/223h.png";
+            case "modeltrain_223nd.class" -> "textures/train/223/223nd.png";
             case "modeltrain_kiha600.class" -> "textures/train/kiha600/kiha600.png";
+            case "modeltrain_test3.class" -> "textures/train/kiha600/kiha600.png";
+            case "modelcontainer_bigchest.class" -> "minecraft:textures/entity/chest/normal.png";
             // minecart texture original
             case "modeltrain_minecart.class" -> "minecraft:textures/entity/minecart.png";
             default -> null;
@@ -61,10 +65,14 @@ public final class ClassModelGeometry {
             return null;
         }
         return switch (name) {
-            case "modelbogie.class" -> capture(bakeBogie(), 1.0F, false);
-            case "modeltrain_kiha600.class" -> capture(bakeKiha600(), 1.0F, true);
+            case "modelbogie.class" -> capture(bakeBogie(), 1.0F, 0.0F);
+            case "modeltrain_223h.class" -> bakeLegacyTechneBoxes(MODEL_223H_BOXES, 1024.0F, 1024.0F, -90.0F);
+            case "modeltrain_223nd.class" -> bakeLegacyTechneBoxes(MODEL_223ND_BOXES, 1024.0F, 1024.0F, 90.0F);
+            case "modeltrain_kiha600.class" -> capture(bakeKiha600(), 1.0F, 90.0F);
+            case "modeltrain_test3.class" -> capture(bakeTest3(), 1.0F, 90.0F);
+            case "modelcontainer_bigchest.class" -> capture(bakeBigChest(), 3.0F, 0.0F);
             // Legacy behavior.
-            case "modeltrain_minecart.class" -> capture(MinecartModel.createBodyLayer().bakeRoot(), 3.0F, true);
+            case "modeltrain_minecart.class" -> capture(MinecartModel.createBodyLayer().bakeRoot(), 3.0F, 90.0F);
             default -> null;
         };
     }
@@ -77,22 +85,134 @@ public final class ClassModelGeometry {
         int slash = normalized.lastIndexOf('/');
         String leaf = slash >= 0 ? normalized.substring(slash + 1) : normalized;
         return switch (leaf) {
-            case "modelbogie.class", "modeltrain_kiha600.class", "modeltrain_minecart.class" -> leaf;
+            case "modelbogie.class",
+                 "modeltrain_223h.class",
+                 "modeltrain_223nd.class",
+                 "modeltrain_kiha600.class",
+                 "modeltrain_test3.class",
+                 "modelcontainer_bigchest.class",
+                 "modeltrain_minecart.class" -> leaf;
             default -> null;
         };
     }
 
     /** ModelPart vertex */
-    private static float[] capture(ModelPart root, float extraScale, boolean rotateY90) {
+    private static float[] capture(ModelPart root, float extraScale, float rotYDeg) {
         PoseStack pose = new PoseStack();
         // Legacy behavior.
         pose.scale(extraScale, -extraScale, -extraScale);
-        if (rotateY90) {
-            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(90.0F));
+        if (rotYDeg != 0.0F) {
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(rotYDeg));
         }
         Capture capture = new Capture();
         root.render(pose, capture, 0, 0);
         return capture.toArray();
+    }
+
+    private static ModelPart bakeTest3() {
+        MeshDefinition mesh = new MeshDefinition();
+        PartDefinition root = mesh.getRoot();
+        addBox(root, "body", 0, 0, -160.0F, -41.0F, -23.0F, 320, 41, 46);
+        return LayerDefinition.create(mesh, 1024, 1024).bakeRoot();
+    }
+
+    private static ModelPart bakeBigChest() {
+        MeshDefinition mesh = new MeshDefinition();
+        PartDefinition root = mesh.getRoot();
+        root.addOrReplaceChild("base",
+            CubeListBuilder.create().texOffs(0, 19).addBox(-7.0F, -10.0F, -7.0F, 14, 10, 14),
+            PartPose.ZERO);
+        root.addOrReplaceChild("lid",
+            CubeListBuilder.create().texOffs(0, 0).addBox(-7.0F, -14.0F, -7.0F, 14, 5, 14),
+            PartPose.ZERO);
+        return LayerDefinition.create(mesh, 64, 64).bakeRoot();
+    }
+
+    /** 1.7.10 ModelBox (mirror=true, flipFace) ベースの軽量直交ベーカー */
+    private static float[] bakeLegacyTechneBoxes(float[][] boxes, float texW, float texH, float rotYDeg) {
+        final float scale = 0.0625F;
+        final org.joml.Matrix4f root = new org.joml.Matrix4f()
+            .scale(1.0F, -1.0F, -1.0F)
+            .rotateY((float) Math.toRadians(rotYDeg));
+        final float[] out = new float[boxes.length * 6 * 4 * STRIDE];
+        final float[] vx = new float[8];
+        final float[] vy = new float[8];
+        final float[] vz = new float[8];
+        final org.joml.Matrix4f m = new org.joml.Matrix4f();
+        final org.joml.Vector3f tmp = new org.joml.Vector3f();
+        int w = 0;
+
+        for (float[] b : boxes) {
+            float tu = b[0], tv = b[1];
+            float x1 = b[2], y1 = b[3], z1 = b[4];
+            float dx = b[5], dy = b[6], dz = b[7];
+            float x2 = x1 + dx, y2 = y1 + dy, z2 = z1 + dz;
+            // mirror = true: swap x1 and x2
+            float swap = x2;
+            x2 = x1;
+            x1 = swap;
+
+            m.set(root)
+                .translate(b[8] * scale, b[9] * scale, b[10] * scale)
+                .rotateZYX(b[13], b[12], b[11]);
+
+            float sx1 = x1 * scale, sx2 = x2 * scale;
+            float sy1 = y1 * scale, sy2 = y2 * scale;
+            float sz1 = z1 * scale, sz2 = z2 * scale;
+            float[] rawX = {sx1, sx2, sx2, sx1, sx1, sx2, sx2, sx1};
+            float[] rawY = {sy1, sy1, sy2, sy2, sy1, sy1, sy2, sy2};
+            float[] rawZ = {sz1, sz1, sz1, sz1, sz2, sz2, sz2, sz2};
+            for (int i = 0; i < 8; i++) {
+                m.transformPosition(rawX[i], rawY[i], rawZ[i], tmp);
+                vx[i] = tmp.x;
+                vy[i] = tmp.y;
+                vz[i] = tmp.z;
+            }
+
+            // 6 quads with 1.7.10 flipFace() applied ([3, 2, 1, 0])
+            w = emitLegacyQuad(out, w, vx, vy, vz, 6, 2, 1, 5, (tu + dz + dx) / texW, (tv + dz) / texH, (tu + dz + dx + dz) / texW, (tv + dz + dy) / texH);
+            w = emitLegacyQuad(out, w, vx, vy, vz, 3, 7, 4, 0, tu / texW, (tv + dz) / texH, (tu + dz) / texW, (tv + dz + dy) / texH);
+            w = emitLegacyQuad(out, w, vx, vy, vz, 1, 0, 4, 5, (tu + dz) / texW, tv / texH, (tu + dz + dx) / texW, (tv + dz) / texH);
+            w = emitLegacyQuad(out, w, vx, vy, vz, 6, 7, 3, 2, (tu + dz + dx) / texW, (tv + dz) / texH, (tu + dz + dx + dx) / texW, tv / texH);
+            w = emitLegacyQuad(out, w, vx, vy, vz, 2, 3, 0, 1, (tu + dz) / texW, (tv + dz) / texH, (tu + dz + dx) / texW, (tv + dz + dy) / texH);
+            w = emitLegacyQuad(out, w, vx, vy, vz, 7, 6, 5, 4, (tu + dz + dx + dz) / texW, (tv + dz) / texH, (tu + dz + dx + dz + dx) / texW, (tv + dz + dy) / texH);
+        }
+        return out;
+    }
+
+    private static int emitLegacyQuad(float[] out, int w, float[] vx, float[] vy, float[] vz,
+                                      int i0, int i1, int i2, int i3,
+                                      float u1, float v1, float u2, float v2) {
+        float ax = vx[i1] - vx[i0], ay = vy[i1] - vy[i0], az = vz[i1] - vz[i0];
+        float bx = vx[i2] - vx[i0], by = vy[i2] - vy[i0], bz = vz[i2] - vz[i0];
+        float nx = ay * bz - az * by;
+        float ny = az * bx - ax * bz;
+        float nz = ax * by - ay * bx;
+        float len = Mth.sqrt(nx * nx + ny * ny + nz * nz);
+        if (len > 1.0E-5F) {
+            nx /= len;
+            ny /= len;
+            nz /= len;
+        } else {
+            nx = 0.0F;
+            ny = 1.0F;
+            nz = 0.0F;
+        }
+        int[] idx = {i0, i1, i2, i3};
+        float[] us = {u2, u1, u1, u2};
+        float[] vs = {v2, v2, v1, v1};
+        for (int k = 0; k < 4; k++) {
+            int vi = idx[k];
+            out[w++] = vx[vi];
+            out[w++] = vy[vi];
+            out[w++] = vz[vi];
+            out[w++] = nx;
+            out[w++] = ny;
+            out[w++] = nz;
+            out[w++] = us[k];
+            out[w++] = vs[k];
+        }
+        return w;
     }
 
     private static ModelPart bakeKiha600() {
@@ -130,6 +250,74 @@ public final class ClassModelGeometry {
             CubeListBuilder.create().texOffs(tu, tv).addBox(x, y, z, w, h, d),
             PartPose.ZERO);
     }
+
+    private static final float[][] MODEL_223H_BOXES = {
+        {0, 0, -160.0F, -1.0F, -22.0F, 320, 1, 44, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {0, 45, -159.0F, 0.0F, -20.0F, 318, 14, 40, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {0, 100, -160.0F, -8.0F, -1.0F, 320, 8, 1, 0.0F, -43.0F, 24.0F, 0.7853982F, 0.0F, 0.0F},
+        {0, 112, -160.0F, -30.0F, -1.0F, 320, 30, 1, 0.0F, -13.0F, 24.0F, 0.0F, 0.0F, 0.0F},
+        {0, 148, -160.0F, 0.0F, -1.0F, 320, 13, 1, 0.0F, -13.0F, 24.0F, -0.1570796F, 0.0F, 0.0F},
+        {0, 168, -160.0F, -8.0F, 0.0F, 320, 8, 1, 0.0F, -43.0F, -24.0F, -0.7853982F, 0.0F, 0.0F},
+        {0, 182, -160.0F, -30.0F, 0.0F, 320, 30, 1, 0.0F, -13.0F, -24.0F, 0.0F, 0.0F, 0.0F},
+        {0, 218, -160.0F, 0.0F, 0.0F, 320, 13, 1, 0.0F, -13.0F, -24.0F, 0.1570796F, 0.0F, 0.0F},
+        {0, 240, -160.0F, -1.0F, -19.0F, 320, 1, 38, 0.0F, -47.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {0, 282, -1.0F, -4.0F, -19.0F, 1, 4, 38, 160.0F, -44.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {80, 282, -1.0F, -36.0F, -23.0F, 1, 36, 46, 160.0F, -8.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {180, 282, -1.0F, -8.0F, -22.0F, 1, 8, 44, 160.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {0, 370, 0.0F, -4.0F, -19.0F, 1, 4, 38, -142.0F, -44.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {80, 370, 0.0F, -36.0F, -23.0F, 1, 36, 46, -142.0F, -8.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {180, 370, 0.0F, -8.0F, -22.0F, 1, 8, 44, -142.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {280, 282, -24.0F, -6.0F, -12.0F, 48, 6, 24, -60.0F, -48.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {280, 282, -24.0F, -6.0F, -12.0F, 48, 6, 24, 60.0F, -48.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {0, 450, 0.0F, -7.0F, -20.0F, 1, 7, 40, -164.0F, -43.0F, 0.0F, 0.0F, 0.0F, 0.6981317F},
+        {90, 455, 0.0F, -30.0F, -20.0F, 1, 30, 40, -164.0F, -13.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {180, 450, 0.0F, 0.0F, -20.0F, 1, 12, 40, -164.0F, -13.0F, 0.0F, 0.0F, 0.0F, -0.1745329F},
+        {270, 450, -4.0F, -2.0F, -19.0F, 4, 16, 38, -160.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {360, 450, 0.0F, -4.0F, -22.0F, 1, 4, 44, -163.0F, -43.0F, 0.0F, 0.0F, 0.0F, 0.6981317F},
+        {460, 450, 0.0F, -42.0F, -7.0F, 4, 42, 14, -164.0F, -1.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {0, 540, -1.0F, -30.0F, -6.0F, 1, 30, 6, -164.0F, -13.0F, 20.0F, 0.0F, -2.356194F, 0.0F},
+        {20, 540, -1.0F, 0.0F, -6.0F, 1, 13, 6, -164.0F, -13.0F, 20.0F, 0.0F, -2.356194F, -0.1745329F},
+        {40, 540, -2.0F, -2.0F, 0.0F, 2, 16, 5, -160.0F, 0.0F, 22.0F, 0.0F, -2.216568F, 0.0F},
+        {60, 540, 0.0F, -30.0F, -6.0F, 1, 30, 6, -164.0F, -13.0F, -20.0F, 0.0F, -0.7853982F, 0.0F},
+        {80, 540, 0.0F, 0.0F, -6.0F, 1, 13, 6, -164.0F, -13.0F, -20.0F, 0.0F, -0.7853982F, -0.1745329F},
+        {100, 540, 0.0F, -2.0F, 0.0F, 2, 16, 5, -160.0F, 0.0F, -22.0F, 0.0F, -0.9250245F, 0.0F},
+        {120, 540, 0.0F, -11.0F, -19.0F, 4, 11, 38, -164.0F, -2.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {740, 0, 0.0F, -38.0F, -8.0F, 5, 38, 16, 160.0F, -1.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {280, 370, -12.0F, -3.0F, -8.0F, 24, 3, 16, 120.0F, -48.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {360, 370, -2.0F, 0.0F, -14.0F, 4, 2, 28, 120.0F, -74.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {380, 420, 0.0F, 0.0F, -8.0F, 18, 1, 16, 120.0F, -74.0F, 0.0F, 0.0F, 0.0F, 0.5235988F},
+        {380, 420, -18.0F, 0.0F, -8.0F, 18, 1, 16, 120.0F, -74.0F, 0.0F, 0.0F, 0.0F, -0.5235988F},
+        {280, 420, -10.0F, 0.0F, -8.0F, 28, 1, 16, 120.0F, -56.0F, 0.0F, 0.0F, 0.0F, -0.5235988F},
+        {280, 420, -18.0F, 0.0F, -8.0F, 28, 1, 16, 120.0F, -56.0F, 0.0F, 0.0F, 0.0F, 0.5235988F},
+    };
+
+    private static final float[][] MODEL_223ND_BOXES = {
+        {0, 0, -160.0F, -1.0F, -22.0F, 320, 1, 44, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {0, 45, -159.0F, 0.0F, -20.0F, 318, 14, 40, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {0, 100, -160.0F, -8.0F, -1.0F, 320, 8, 1, 0.0F, -43.0F, 24.0F, 0.7853982F, 0.0F, 0.0F},
+        {0, 112, -160.0F, -30.0F, -1.0F, 320, 30, 1, 0.0F, -13.0F, 24.0F, 0.0F, 0.0F, 0.0F},
+        {0, 148, -160.0F, 0.0F, -1.0F, 320, 13, 1, 0.0F, -13.0F, 24.0F, -0.1570796F, 0.0F, 0.0F},
+        {0, 168, -160.0F, -8.0F, 0.0F, 320, 8, 1, 0.0F, -43.0F, -24.0F, -0.7853982F, 0.0F, 0.0F},
+        {0, 182, -160.0F, -30.0F, -1.0F, 320, 30, 1, 0.0F, -13.0F, -23.0F, 0.0F, 0.0F, 0.0F},
+        {0, 218, -160.0F, 0.0F, 0.0F, 320, 13, 1, 0.0F, -13.0F, -24.0F, 0.1570796F, 0.0F, 0.0F},
+        {0, 240, -160.0F, -1.0F, -19.0F, 320, 1, 38, 0.0F, -47.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {0, 282, -1.0F, -4.0F, -19.0F, 1, 4, 38, 160.0F, -44.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {80, 282, -1.0F, -36.0F, -23.0F, 1, 36, 46, 160.0F, -8.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {180, 282, -1.0F, -8.0F, -22.0F, 1, 8, 44, 160.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {0, 370, 0.0F, -4.0F, -19.0F, 1, 4, 38, -160.0F, -44.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {80, 370, 0.0F, -36.0F, -23.0F, 1, 36, 46, -160.0F, -8.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {180, 370, 0.0F, -8.0F, -22.0F, 1, 8, 44, -160.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {280, 282, -24.0F, -6.0F, -12.0F, 48, 6, 24, -60.0F, -48.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {280, 282, -24.0F, -6.0F, -12.0F, 48, 6, 24, 60.0F, -48.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {740, 0, -5.0F, -38.0F, -8.0F, 5, 38, 16, -160.0F, -1.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {740, 0, 0.0F, -38.0F, -8.0F, 5, 38, 16, 160.0F, -1.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {280, 370, -12.0F, -3.0F, -8.0F, 24, 3, 16, -120.0F, -48.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {360, 370, -2.0F, 0.0F, -14.0F, 4, 2, 28, -120.0F, -74.0F, 0.0F, 0.0F, 0.0F, 0.0F},
+        {380, 420, 0.0F, 0.0F, -8.0F, 18, 1, 16, -120.0F, -74.0F, 0.0F, 0.0F, 0.0F, 0.5235988F},
+        {380, 420, -18.0F, 0.0F, -8.0F, 18, 1, 16, -120.0F, -74.0F, 0.0F, 0.0F, 0.0F, -0.5235988F},
+        {280, 420, -10.0F, 0.0F, -8.0F, 28, 1, 16, -120.0F, -56.0F, 0.0F, 0.0F, 0.0F, -0.5235988F},
+        {280, 420, -18.0F, 0.0F, -8.0F, 28, 1, 16, -120.0F, -56.0F, 0.0F, 0.0F, 0.0F, 0.5235988F},
+    };
 
     /** {tu, tv, x, y, z, w, h, d, posX, posY, posZ} */
     private static final float[][] BOGIE_BOXES = {

@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.portofino.realtrainmodunofficial.client.model.MqoModelLoader;
 import com.portofino.realtrainmodunofficial.client.model.MqoModelLoader.MqoModel;
-import com.portofino.realtrainmodunofficial.entity.TrainEntity;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -19,58 +18,6 @@ public class BogieRenderer {
     private static final double RTM_BOGIE_RENDER_LIFT = 1.1875D;
     private static final double WORLD_BOGIE_RENDER_LIFT = 0.02D;
     private static final String DEFAULT_CLASS_BOGIE_MODEL = "ModelBogie_ft1.obj";
-
-    public static void renderBogie(PoseStack poseStack, VehicleDefinition.BogieDefinition bogieDef, 
-                                   VehicleDefinition parentDef, TrainEntity entity, MultiBufferSource buffer, int packedLight) {
-        renderBogie(poseStack, 0, bogieDef, parentDef, entity, buffer, packedLight, entity != null ? entity.getYRot() : 0.0F, 1.0F);
-    }
-
-    public static void renderBogie(PoseStack poseStack, int bogieIndex, VehicleDefinition.BogieDefinition bogieDef,
-                                   VehicleDefinition parentDef, TrainEntity entity, MultiBufferSource buffer, int packedLight) {
-        renderBogie(poseStack, bogieIndex, bogieDef, parentDef, entity, buffer, packedLight, entity != null ? entity.getYRot() : 0.0F, 1.0F);
-    }
-
-    public static void renderBogie(PoseStack poseStack, VehicleDefinition.BogieDefinition bogieDef,
-                                   VehicleDefinition parentDef, TrainEntity entity, MultiBufferSource buffer, int packedLight,
-                                   float baseYaw) {
-        renderBogie(poseStack, 0, bogieDef, parentDef, entity, buffer, packedLight, baseYaw, 1.0F);
-    }
-
-    public static void renderBogie(PoseStack poseStack, int bogieIndex, VehicleDefinition.BogieDefinition bogieDef,
-                                   VehicleDefinition parentDef, TrainEntity entity, MultiBufferSource buffer, int packedLight,
-                                   float baseYaw, float partialTicks) {
-        if (entity != null) {
-            Vec3 cameraPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-            double distanceSq = cameraPos.distanceToSqr(entity.getX(), entity.getY() + 1.0D, entity.getZ());
-            if (distanceSq > 96.0D * 96.0D) {
-                return;
-            }
-        }
-        MqoModel bogieModel = loadBogieModel(bogieDef, parentDef);
-        if (bogieModel == null) {
-            return;
-        }
-
-        poseStack.pushPose();
-        try {
-            Vec3 offset = entity != null ? entity.getBogieRenderOffset(bogieIndex, bogieDef, baseYaw, partialTicks) : bogieDef.position();
-            // 本家RTM準拠: 台車は車体と同じレール面基準(getBogieRenderOffset 側で算出済み)へ置く。
-            // 本家は func_70033_W=0 で視覚リフトを持たないため、ここでも一切リフトを足さない
-            // (従来の BOGIE_VISUAL_LIFT/-0.05 は車種ごとの浮き・沈みの原因だったので撤去)。
-            poseStack.translate(offset.x, offset.y, offset.z);
-            if (entity != null) {
-                float yawApplied = entity.getBogieYawOffset(bogieIndex, bogieDef, baseYaw, partialTicks);
-                poseStack.mulPose(Axis.YP.rotationDegrees(yawApplied));
-                float bogiePitch = entity.getBogiePitch(bogieIndex);
-                if (Math.abs(bogiePitch) > 0.001F) {
-                    poseStack.mulPose(Axis.XP.rotationDegrees(-bogiePitch));
-                }
-            }
-            MqoModelLoader.renderModel(bogieModel, poseStack, buffer, packedLight, entity);
-        } finally {
-            poseStack.popPose();
-        }
-    }
 
     public static void renderStandaloneBogie(PoseStack poseStack, VehicleDefinition.BogieDefinition bogieDef,
                                              VehicleDefinition parentDef, MultiBufferSource buffer, int packedLight,
@@ -88,9 +35,7 @@ public class BogieRenderer {
         if (parentDef == null) {
             return 0.0D;
         }
-        // ★親車体の縮尺は掛けない。本家は台車を別のモデルセットとして描くので、
-        // 車体側 ModelConfig の scale は台車に効かない (mo1600 は scale 0.1 の voxel 車体で、
-        // ここで掛けていたせいで台車だけ 1/10 の大きさになっていた)。
+        // ★ original bogie modelset ModelConf…
         return RTM_BOGIE_RENDER_LIFT + BOGIE_VISUAL_LIFT;
     }
 
@@ -153,7 +98,7 @@ public class BogieRenderer {
             if (Math.abs(pitch) > 0.001F) {
                 poseStack.mulPose(Axis.XP.rotationDegrees(-pitch));
             }
-            // 台車は本家どおり親の縮尺を継がない (上の getStandaloneRenderLift の説明と同じ)。
+            // bogie original (up getStandaloneRenderLift …
             MqoModelLoader.renderModel(bogieModel, poseStack, buffer, packedLight);
         } finally {
             poseStack.popPose();
@@ -170,8 +115,7 @@ public class BogieRenderer {
             return null;
         }
         Map<String, String> textureOverrides = bogieDef.textureOverrides();
-        // 本家組込の ModelBogie.class は移植済み (ClassModelGeometry) なのでそのまま読む。
-        // 移植していない .class だけ従来どおり汎用台車へ差し替える。
+        // Legacy behavior.
         if (modelFile.toLowerCase(Locale.ROOT).endsWith(".class")
                 && !com.portofino.realtrainmodunofficial.client.model.ClassModelGeometry.isSupported(modelFile)) {
             modelFile = DEFAULT_CLASS_BOGIE_MODEL;
@@ -180,8 +124,7 @@ public class BogieRenderer {
             }
         }
 
-        // ★読み込めなかったら描かない。本家 RenderBogie も isDummy なら欠落表示に落とすだけで、
-        //   それらしい台車を代わりに出したりはしない。
+        // ★ original RenderBogie isDummy display …
         return MqoModelLoader.loadModelForVehiclePart(parentDef, modelFile, textureOverrides, bogieDef.scriptPath());
     }
 

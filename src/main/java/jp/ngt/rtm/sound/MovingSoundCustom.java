@@ -37,10 +37,14 @@ public abstract class MovingSoundCustom<T> extends MovingSoundBase {
     }
 
     public void setVolume(float par1) {
-        this.prevVolume = Math.max(par1 * jp.ngt.rtm.RTMConfig.trainSoundVol, 0.0F);
+        float v = Math.max(par1 * jp.ngt.rtm.RTMConfig.trainSoundVol, 0.0F);
+        this.prevVolume = v;
+        this.volume = v;
     }
 
     public void setPitch(float par1) {
-        this.prevPitch = Math.max(par1, 0.0F);
+        float p = Math.max(par1, 0.0F);
+        this.prevPitch = p;
+        this.pitch = p;
     }
 }

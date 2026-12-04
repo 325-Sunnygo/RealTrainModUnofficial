@@ -1,17 +1,33 @@
 {
-  "name": "LighthouseLamp01",
-  "model": {
-      "modelFile": "LighthouseLamp.mqo",
-      "textures": [["default", "textures/machine/searchLight.png", "Light"]],
-      "rendererPath": "scripts/RenderLighthouseLamp.js"
-  },
-  "buttonTexture": "textures/machine/button_LighthouseLamp01.png",
-  "machineType": "Light",
-  "rotateByMetadata": true,
-  "brightness": [0, 15],
-  "useCustomColor": false,
-  "smoothing": true,
-  "doCulling": true,
-  "accuracy": "LOW",
-  "tags": "ngt5479"
+    "name": "LighthouseLamp01",
+    "model": {
+        "modelFile": "LighthouseLamp.mqo",
+        "textures": [
+            [
+                "default",
+                "textures/machine/searchLight.png",
+                "Light"
+            ]
+        ],
+        "rendererPath": "scripts/RenderLighthouseLamp.js"
+    },
+    "buttonTexture": "textures/machine/button_LighthouseLamp01.png",
+    "machineType": "Light",
+    "rotateByMetadata": true,
+    "brightness": [
+        0,
+        15
+    ],
+    "smoothing": true,
+    "doCulling": true,
+    "accuracy": "LOW",
+    "tags": "ngt5479",
+    "renderAABB": [
+        -256.0,
+        0.0,
+        -256.0,
+        256.0,
+        1.0,
+        256.0
+    ]
 }

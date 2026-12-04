@@ -65,8 +65,6 @@ public class SignSelectGridScreen extends Screen {
         // HUD ( / / etc.) all (F1 )
         this.prevHideGui = minecraft != null && minecraft.options.hideGui;
         if (minecraft != null) minecraft.options.hideGui = true;
-        // JourneyMap hideGui ignore map temporary
-        com.portofino.realtrainmodunofficial.client.JourneyMapCompat.setSuppressed(true);
 
         this.cellW = TILE_W + PAD_X;
         this.cellH = TILE_H + PAD_Y;
@@ -233,7 +231,6 @@ public class SignSelectGridScreen extends Screen {
     @Override
     public void removed() {
         if (minecraft != null) minecraft.options.hideGui = prevHideGui;
-        com.portofino.realtrainmodunofficial.client.JourneyMapCompat.setSuppressed(false);
         super.removed();
     }
 

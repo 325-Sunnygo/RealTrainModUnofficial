@@ -1,7 +1,5 @@
 package com.portofino.realtrainmodunofficial;
 
-import com.portofino.realtrainmodunofficial.blockentity.LargeRailCoreBlockEntity;
-import com.portofino.realtrainmodunofficial.blockentity.RailCollisionBlockEntity;
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -25,22 +23,6 @@ public class RealTrainModUnofficialBlockEntities {
         BLOCK_ENTITY_TYPES.register("miniature", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
             com.portofino.realtrainmodunofficial.blockentity.MiniatureBlockEntity::new,
             RealTrainModUnofficialBlocks.MINIATURE.get()).build(null));
-
-    /** レールコア: 起点ブロック1個。 */
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LargeRailCoreBlockEntity>> LARGE_RAIL_CORE =
-        BLOCK_ENTITY_TYPES.register("legacy_large_rail_core", () -> BlockEntityType.Builder.of(LargeRailCoreBlockEntity::new,
-            RealTrainModUnofficialBlocks.LARGE_RAIL_CORE.get()).build(null));
-
-    /** レール当たり判定ブロック: レールコア削除に追従する。 */
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RailCollisionBlockEntity>> RAIL_COLLISION =
-        BLOCK_ENTITY_TYPES.register("legacy_rail_collision", () -> BlockEntityType.Builder.of(RailCollisionBlockEntity::new,
-            RealTrainModUnofficialBlocks.RAIL_COLLISION.get()).build(null));
-
-    /** 道床ブロック: 対応レールコア位置を保持する。 */
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.portofino.realtrainmodunofficial.blockentity.BallastBlockEntity>> BALLAST =
-        BLOCK_ENTITY_TYPES.register("legacy_ballast", () -> BlockEntityType.Builder.of(
-            com.portofino.realtrainmodunofficial.blockentity.BallastBlockEntity::new,
-            RealTrainModUnofficialBlocks.BALLAST.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<InstalledObjectBlockEntity>> INSTALLED_OBJECT =
         BLOCK_ENTITY_TYPES.register("installed_object", () -> BlockEntityType.Builder.of(InstalledObjectBlockEntity::new,

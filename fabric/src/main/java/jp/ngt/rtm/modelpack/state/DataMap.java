@@ -44,10 +44,14 @@ public class DataMap {
     /** ★GraalJS 互換。 */
     public void setDouble(String key, String value, int flag) { }
 
+    private static final Object[] EMPTY_ARRAY = new Object[0];
+    private static final java.util.regex.Pattern SPACES_PATTERN = java.util.regex.Pattern.compile(" +");
+
     public void setInt(String key, int value, int flag) {
-        this.map.put(key, value);
-        if (this.shouldSync(flag)) {
-            this.pendingSync.put(key, value);
+        Integer boxed = value;
+        Object prev = this.map.put(key, boxed);
+        if (this.shouldSync(flag) && !boxed.equals(prev)) {
+            this.pendingSync.put(key, boxed);
         }
     }
 
@@ -59,9 +63,10 @@ public class DataMap {
     public void setBoolean(String key, boolean value, boolean flag) { this.setBoolean(key, value, flag ? 1 : 0); }
 
     public void setBoolean(String key, boolean value, int flag) {
-        this.map.put(key, value);
-        if (this.shouldSync(flag)) {
-            this.pendingSync.put(key, value);
+        Boolean boxed = value;
+        Object prev = this.map.put(key, boxed);
+        if (this.shouldSync(flag) && !boxed.equals(prev)) {
+            this.pendingSync.put(key, boxed);
         }
     }
 
@@ -73,9 +78,10 @@ public class DataMap {
     public void setDouble(String key, double value, boolean flag) { this.setDouble(key, value, flag ? 1 : 0); }
 
     public void setDouble(String key, double value, int flag) {
-        this.map.put(key, value);
-        if (this.shouldSync(flag)) {
-            this.pendingSync.put(key, value);
+        Double boxed = value;
+        Object prev = this.map.put(key, boxed);
+        if (this.shouldSync(flag) && !boxed.equals(prev)) {
+            this.pendingSync.put(key, boxed);
         }
     }
 
@@ -108,9 +114,10 @@ public class DataMap {
     public void setDouble(String key, boolean value, boolean flag) { this.setBoolean(key, value, flag); }
 
     public void setString(String key, String value, int flag) {
-        this.map.put(key, value == null ? "" : value);
-        if (this.shouldSync(flag)) {
-            this.pendingSync.put(key, value == null ? "" : value);
+        String normalized = value == null ? "" : value;
+        Object prev = this.map.put(key, normalized);
+        if (this.shouldSync(flag) && !normalized.equals(prev)) {
+            this.pendingSync.put(key, normalized);
         }
     }
 
@@ -121,9 +128,10 @@ public class DataMap {
     }
 
     public void setVec(String key, jp.ngt.ngtlib.math.Vec3 value, int flag) {
-        this.map.put(key, value == null ? jp.ngt.ngtlib.math.Vec3.ZERO : value);
-        if (this.shouldSync(flag)) {
-            this.pendingSync.put(key, this.map.get(key));
+        jp.ngt.ngtlib.math.Vec3 normalized = value == null ? jp.ngt.ngtlib.math.Vec3.ZERO : value;
+        Object prev = this.map.put(key, normalized);
+        if (this.shouldSync(flag) && !normalized.equals(prev)) {
+            this.pendingSync.put(key, normalized);
         }
     }
 
@@ -136,7 +144,7 @@ public class DataMap {
         if (v instanceof java.util.Collection<?> col) {
             return col.toArray();
         }
-        return new Object[0];
+        return EMPTY_ARRAY;
     }
 
     public void setArray(String key, Object value, int flag) {
@@ -183,10 +191,11 @@ public class DataMap {
     public void setHex(String key, int value, boolean flag) { this.setHex(key, value, flag ? 1 : 0); }
 
     public void setHex(String key, int value, int flag) {
-        this.map.put(key, value);
+        Integer boxed = value;
+        Object prev = this.map.put(key, boxed);
         this.hexKeys.add(key);
-        if (this.shouldSync(flag)) {
-            this.pendingSync.put(key, value);
+        if (this.shouldSync(flag) && !boxed.equals(prev)) {
+            this.pendingSync.put(key, boxed);
         }
     }
 
@@ -235,7 +244,7 @@ public class DataMap {
                 case "String" -> this.setString(key, body, flag);
                 case "Hex" -> this.setHex(key, body.isEmpty() ? 0 : Integer.decode(body.trim()), flag);
                 case "Vec" -> {
-                    String[] sa = body.trim().split(" +");
+                    String[] sa = SPACES_PATTERN.split(body.trim());
                     if (sa.length < 3) {
                         return false;
                     }

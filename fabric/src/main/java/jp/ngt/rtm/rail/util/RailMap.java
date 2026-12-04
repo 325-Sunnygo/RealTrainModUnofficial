@@ -1,10 +1,5 @@
 package jp.ngt.rtm.rail.util;
 
-import com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlocks;
-import com.portofino.realtrainmodunofficial.block.BallastBlock;
-import com.portofino.realtrainmodunofficial.block.LargeRailCoreBlock;
-import com.portofino.realtrainmodunofficial.block.RailCollisionBlock;
-import com.portofino.realtrainmodunofficial.blockentity.RailCollisionBlockEntity;
 import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.math.BezierCurve;
 import jp.ngt.ngtlib.math.NGTMath;
@@ -158,21 +153,25 @@ public abstract class RailMap {
     }
 
     protected void addRailBlock(int x, int y, int z) {
-        for (int i = 0; i < this.rails.size(); i++) {
+        for (int i = this.rails.size() - 1; i >= 0; i--) {
             int[] ia = this.rails.get(i);
             if (ia[0] == x && ia[2] == z) {
                 if (ia[1] <= y) {
                     return;
                 } else {
                     this.rails.remove(i);
-                    --i;
                 }
             }
         }
-        int[] pos = new int[]{x, y, z};
-        if (!Arrays.equals(pos, this.getStartRP().getNeighborPos()) && !Arrays.equals(pos, this.getEndRP().getNeighborPos())) {
-            this.rails.add(new int[]{x, y, z});//始点と終点に接する位置にはブロック生成しないように
+        int[] sn = this.getStartRP().getNeighborPos();
+        if (sn[0] == x && sn[1] == y && sn[2] == z) {
+            return;
         }
+        int[] en = this.getEndRP().getNeighborPos();
+        if (en[0] == x && en[1] == y && en[2] == z) {
+            return;
+        }
+        this.rails.add(new int[]{x, y, z});//始点と終点に接する位置にはブロック生成しないように
     }
 
     /** スクリプト互換: WorldCompat (entity.field_70170_p) を渡す SRB3 等の呼び出しを受ける。 */
@@ -409,199 +408,5 @@ public abstract class RailMap {
     @Deprecated
     public static int curveSplitForLength(double length) {
         return BezierCurve.splitForLength(length);
-    }
-
-    /** @deprecated 旧 RailCollisionBlock 方式。 */
-    @Deprecated
-    protected void createRailListLegacy(RailProperties prop) {
-        this.rails.clear();
-        double halfW = Math.max(prop.ballastWidth / 2.0D, 0.6D);
-        int split = (int) (this.getLength() * 4.0D);
-        if (split < 2) split = 2;
-        int n = split + 1;
-
-        double[] sx = new double[n];
-        double[] sz = new double[n];
-        int[] sy = new int[n];
-        double[] soff = new double[n];
-        double minx = Double.MAX_VALUE, maxx = -Double.MAX_VALUE;
-        double minz = Double.MAX_VALUE, maxz = -Double.MAX_VALUE;
-        for (int j = 0; j < n; ++j) {
-            double[] point = this.getRailPos(split, j);
-            sx[j] = point[1];
-            sz[j] = point[0];
-            double h = this.getRailHeight(split, j);
-            sy[j] = (int) Math.floor(h + 1.0e-4);
-            soff[j] = h - sy[j];
-            if (sx[j] < minx) minx = sx[j];
-            if (sx[j] > maxx) maxx = sx[j];
-            if (sz[j] < minz) minz = sz[j];
-            if (sz[j] > maxz) maxz = sz[j];
-        }
-
-        int bx0 = NGTMath.floor(minx - halfW - 1.0D);
-        int bx1 = NGTMath.floor(maxx + halfW + 1.0D);
-        int bz0 = NGTMath.floor(minz - halfW - 1.0D);
-        int bz1 = NGTMath.floor(maxz + halfW + 1.0D);
-        double thrSq = halfW * halfW;
-
-        for (int X = bx0; X <= bx1; ++X) {
-            for (int Z = bz0; Z <= bz1; ++Z) {
-                double cx = X + 0.5D;
-                double cz = Z + 0.5D;
-                double best = Double.MAX_VALUE;
-                int bestJ = 0;
-                for (int j = 0; j < n; ++j) {
-                    double dx = cx - sx[j];
-                    double dz = cz - sz[j];
-                    double d = dx * dx + dz * dz;
-                    if (d < best) {
-                        best = d;
-                        bestJ = j;
-                    }
-                }
-                if (best > thrSq) continue;
-                if (bestJ == 0 || bestJ == n - 1) {
-                    int inner = bestJ == 0 ? Math.min(1, n - 1) : Math.max(0, n - 2);
-                    double tinx = sx[inner] - sx[bestJ];
-                    double tinz = sz[inner] - sz[bestJ];
-                    double vx = cx - sx[bestJ];
-                    double vz = cz - sz[bestJ];
-                    if (vx * tinx + vz * tinz < -1.0e-3) {
-                        continue;
-                    }
-                }
-                for (int j = 0; j < n; ++j) {
-                    double dx = cx - sx[j];
-                    double dz = cz - sz[j];
-                    if (dx * dx + dz * dz > thrSq) continue;
-                    int off16 = (int) Math.round(soff[j] * 16.0D);
-                    if (off16 < 0) off16 = 0;
-                    if (off16 > 15) off16 = 15;
-                    this.addRailBlockLegacy(X, sy[j], Z, off16);
-                }
-            }
-        }
-    }
-
-    @Deprecated
-    private void addRailBlockLegacy(int x, int y, int z, int surfaceOffset16) {
-        for (int[] ia : this.rails) {
-            if (ia[0] == x && ia[1] == y && ia[2] == z) {
-                if (ia.length >= 4 && surfaceOffset16 > ia[3]) {
-                    ia[3] = surfaceOffset16;
-                }
-                return;
-            }
-        }
-        this.rails.add(new int[]{x, y, z, surfaceOffset16});
-    }
-
-    /** @deprecated 旧 RailCollisionBlock 方式。 */
-    @Deprecated
-    public void setRail(Level level, Block ballastBlock, int x0, int y0, int z0, RailProperties prop) {
-        if (level == null || prop == null) {
-            this.rails.clear();
-            return;
-        }
-        this.createRailListLegacy(prop);
-        Block collisionBlock = RealTrainModUnofficialBlocks.RAIL_COLLISION.get();
-        BlockPos corePos = new BlockPos(x0, y0, z0);
-        int placed = 0;
-        int candidates = this.rails.size();
-        for (int[] rail : this.rails) {
-            BlockPos pos = new BlockPos(rail[0], rail[1], rail[2]);
-            BlockState existingState = level.getBlockState(pos);
-            Block existing = existingState.getBlock();
-            // ★本家 setRail は「別のレールでなければ置き換える」。
-            // 空気系しか置き換えないと、草原など地面のある所では道床ブロックが 1 つも置かれず、
-            // 道床が出ない・当たり判定も付かない (実測)。
-            // レールのコアと、壊せないブロックだけは避ける。
-            boolean replaceable = !(existing instanceof LargeRailCoreBlock)
-                    && existingState.getDestroySpeed(level, pos) >= 0.0F;
-            if (replaceable) {
-                level.setBlock(pos, collisionBlock.defaultBlockState(), Block.UPDATE_ALL);
-                BlockEntity be = level.getBlockEntity(pos);
-                if (be instanceof RailCollisionBlockEntity rbe) {
-                    rbe.setCorePos(corePos);
-                    float surfaceY = rail.length >= 4 ? rail[3] / 16.0f : 0.0f;
-                    rbe.setSurfaceY(surfaceY);
-                    level.sendBlockUpdated(pos, rbe.getBlockState(), rbe.getBlockState(), Block.UPDATE_ALL);
-                    placed++;
-                }
-            }
-        }
-        this.rails.clear();
-    }
-
-    /** @deprecated 旧 RailCollisionBlock 方式。 */
-    @Deprecated
-    public boolean canPlaceRail(Level level, boolean isCreative, RailProperties prop) {
-        double len = this.getLength();
-        int samples = Math.max(3, (int) Math.ceil(len) + 1);
-        int split = curveSplitForLength(this.getHorizontalPathLength());
-        BlockPos startNeighbor = this.getStartRP().getNeighborBlockPos();
-        BlockPos endNeighbor = this.getEndRP().getNeighborBlockPos();
-        boolean allClear = true;
-        for (int i = 0; i < samples; i++) {
-            int j = samples <= 1 ? 0 : (int) Math.round((double) split * i / (samples - 1));
-            if (j > split) j = split;
-            double[] point = this.getRailPos(split, j);
-            int x = NGTMath.floor(point[1]);
-            int z = NGTMath.floor(point[0]);
-            int y = NGTMath.floor(this.getRailHeight(split, j));//(int) は負の Y で 1 つ上を指すため不可
-            BlockPos pos = new BlockPos(x, y, z);
-            if (pos.equals(startNeighbor) || pos.equals(endNeighbor)) {
-                continue;
-            }
-            Block block = level.getBlockState(pos).getBlock();
-            boolean passable = block == Blocks.AIR
-                    || block == Blocks.CAVE_AIR
-                    || block == Blocks.VOID_AIR
-                   
-                    || block instanceof BallastBlock
-                    || block instanceof RailCollisionBlock;
-            if (!passable) {
-                allClear = false;
-                if (!isCreative) return false;
-            }
-        }
-        return isCreative || allClear;
-    }
-
-    /** @deprecated 旧 RailCollisionBlock 方式。 */
-    @Deprecated
-    public List<int[]> getRailBlockList(RailProperties prop, boolean regenerate) {
-        if (this.rails.isEmpty() || regenerate) {
-            this.createRailListLegacy(prop);
-        }
-        return new ArrayList<>(this.rails);
-    }
-
-    /** @deprecated 旧 RailCollisionBlock 方式。 */
-    @Deprecated
-    public void removeRailBlocks(Level level) {
-        double len = this.getLength();
-        int split = curveSplitForLength(this.getHorizontalPathLength());
-        int samples = Math.max(3, split + 1);
-        for (int i = 0; i < samples; i++) {
-            int j = samples <= 1 ? 0 : (int) Math.round((double) split * i / (samples - 1));
-            if (j > split) j = split;
-            double[] point = this.getRailPos(split, j);
-            int x = NGTMath.floor(point[1]);
-            int z = NGTMath.floor(point[0]);
-            int y = NGTMath.floor(this.getRailHeight(split, j));//(int) は負の Y で 1 つ上を指すため不可
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    for (int dy = -1; dy <= 0; dy++) {
-                        BlockPos pos = new BlockPos(x + dx, y + dy, z + dz);
-                        Block block = level.getBlockState(pos).getBlock();
-                        if (block instanceof BallastBlock || block instanceof RailCollisionBlock) {
-                            level.removeBlock(pos, false);
-                        }
-                    }
-                }
-            }
-        }
     }
 }

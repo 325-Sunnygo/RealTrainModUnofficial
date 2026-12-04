@@ -35,34 +35,26 @@ public final class DynamicTextureRegistry {
             return null;
         }
         SAMPLING.put(loc,sampling);
-        DynamicTexture tex = new DynamicTexture(image);
-        // ★ from register sync
-        // recordRenderCall frame toexecute modelrendering
-        // TextureManager missing texture cache vehicle texture
-        Runnable doRegister = () -> { sampling.apply(tex); Minecraft.getInstance().getTextureManager().register(loc, tex); };
+        // GL context / deadlock prevention: always construct and register DynamicTexture on the render thread
+        // without blocking background prewarm threads (which can hold MqoModelLoader cache locks).
         if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
-            doRegister.run();
-        } else {
-            java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-            Throwable[] error = new Throwable[1];
-            com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(() -> {
-                try { doRegister.run(); } catch (Throwable t) { error[0] = t; } finally { latch.countDown(); }
-            });
-            // ( timeout wait)
-            try {
-                if (!latch.await(5L, java.util.concurrent.TimeUnit.SECONDS)) {
-                    com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
-                        "[RTMU] dynamic texture register timed out: {}", loc);
-                }
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            }
-            if (error[0] != null) {
-                com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
-                    "[RTMU] dynamic texture register failed: {}", error[0].toString());
-            }
+            DynamicTexture tex = new DynamicTexture(image);
+            sampling.apply(tex);
+            Minecraft.getInstance().getTextureManager().register(loc, tex);
+            return tex;
         }
-        return tex;
+        com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(() -> {
+            try {
+                DynamicTexture tex = new DynamicTexture(image);
+                sampling.apply(tex);
+                Minecraft.getInstance().getTextureManager().register(loc, tex);
+            } catch (Throwable t) {
+                closeQuietly(image);
+                com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
+                    "[RTMU] dynamic texture register failed: {}", t.toString());
+            }
+        });
+        return null;
     }
 
     /** discard ( register rear for) */

@@ -9,6 +9,8 @@ import com.google.gson.GsonBuilder;
  * (旧 RTMU 独自の手書き JSON パースを置き換える)
  */
 public final class NGTJson {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
     private NGTJson() {
     }
 
@@ -19,7 +21,7 @@ public final class NGTJson {
      */
     public static <T> T getObjectFromJson(String json, Class<T> clazz) throws NGTFileLoadException {
         try {
-            return getGson().fromJson(json, clazz);
+            return GSON.fromJson(json, clazz);
         } catch (Exception e) {
             String message = "Can't load json : " + json + " (" + e.getMessage() + ")";
             throw new NGTFileLoadException(message, e);
@@ -27,10 +29,6 @@ public final class NGTJson {
     }
 
     public static String getJsonFromObject(Object object) {
-        return getGson().toJson(object);
-    }
-
-    private static Gson getGson() {
-        return new GsonBuilder().setPrettyPrinting().create();
+        return GSON.toJson(object);
     }
 }

@@ -54,14 +54,20 @@ public class TileEntitySignalController extends BlockEntity {
             }
         }
         int MAXSIGNALLEVEL = 6;
-        List<Integer> nextSignalList = new ArrayList<>();
-        for (BlockPos pos : this.nextSignal) {
-            Integer level = this.getSignal(world, pos);
-            if (level != null) {
-                nextSignalList.add(level);
+        int nextSignalLevel = 0;
+        if (this.last) {
+            nextSignalLevel = 1;
+        } else {
+            for (BlockPos pos : this.nextSignal) {
+                InstalledObjectBlockEntity sig = this.getSignalEntity(world, pos);
+                if (sig != null) {
+                    int lvl = sig.getLegacySignalState();
+                    if (lvl > nextSignalLevel) {
+                        nextSignalLevel = lvl;
+                    }
+                }
             }
         }
-        int nextSignalLevel = (this.last) ? 1 : nextSignalList.stream().mapToInt(v -> v).max().orElse(0);
 
         // RSinput(stop ) getBestNeighborSignal directly (hasNei…
         boolean isRSPowered = world.getBestNeighborSignal(this.worldPosition) > 0
@@ -93,50 +99,48 @@ public class TileEntitySignalController extends BlockEntity {
         }
 
         if (this.above) {
-            BlockPos abovePos = this.searchSignalAbove(world);
-            if (abovePos != null) {
-                Integer current = this.getSignal(world, abovePos);
-                if (current != null && current != signalLevel) {
-                    this.setSignal(world, abovePos, signalLevel);
-                }
+            InstalledObjectBlockEntity aboveSig = this.searchSignalEntityAbove(world);
+            if (aboveSig != null && aboveSig.getLegacySignalState() != signalLevel) {
+                aboveSig.setElectricity(signalLevel);
             }
         }
 
         for (BlockPos pos : this.displayPos) {
             if (!(pos.getX() == 0 && pos.getY() == 0 && pos.getZ() == 0)) {
-                Integer current = this.getSignal(world, pos);
-                if (current != null && current != signalLevel) {
-                    this.setSignal(world, pos, signalLevel);
+                InstalledObjectBlockEntity dispSig = this.getSignalEntity(world, pos);
+                if (dispSig != null && dispSig.getLegacySignalState() != signalLevel) {
+                    dispSig.setElectricity(signalLevel);
                 }
             }
         }
     }
 
     /** MOD signal (SIGNAL category) from get signal outer null */
-    private Integer getSignal(Level world, BlockPos pos) {
+    private InstalledObjectBlockEntity getSignalEntity(Level world, BlockPos pos) {
         BlockEntity tile = world.getBlockEntity(pos);
         if (tile instanceof InstalledObjectBlockEntity be && be.getCategory() == InstalledObjectCategory.SIGNAL) {
-            return be.getLegacySignalState();
+            return be;
         }
         return null;
     }
 
-    private void setSignal(Level world, BlockPos pos, int level) {
-        BlockEntity tile = world.getBlockEntity(pos);
-        if (tile instanceof InstalledObjectBlockEntity be && be.getCategory() == InstalledObjectCategory.SIGNAL) {
-            // Legacy behavior.
-            be.setElectricity(level);
-        }
+    private Integer getSignal(Level world, BlockPos pos) {
+        InstalledObjectBlockEntity be = this.getSignalEntity(world, pos);
+        return be != null ? be.getLegacySignalState() : null;
     }
 
     /** searchSignalAboveY: up 32 block fromsignal */
-    private BlockPos searchSignalAbove(Level world) {
+    private InstalledObjectBlockEntity searchSignalEntityAbove(Level world) {
         int searchMaxCount = 32;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        int bx = this.worldPosition.getX();
+        int by = this.worldPosition.getY();
+        int bz = this.worldPosition.getZ();
         for (int i = 1; i <= searchMaxCount; i++) {
-            BlockPos pos = this.worldPosition.above(i);
-            BlockEntity tile = world.getBlockEntity(pos);
+            cursor.set(bx, by + i, bz);
+            BlockEntity tile = world.getBlockEntity(cursor);
             if (tile instanceof InstalledObjectBlockEntity be && be.getCategory() == InstalledObjectCategory.SIGNAL) {
-                return pos;
+                return be;
             }
         }
         return null;

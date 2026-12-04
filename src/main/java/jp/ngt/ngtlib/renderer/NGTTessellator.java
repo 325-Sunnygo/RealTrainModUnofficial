@@ -1,7 +1,6 @@
 package jp.ngt.ngtlib.renderer;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Arrays;
 
 /** jp.ngt.ngtlib.renderer.NGTTessellator (Tessell */
 @SuppressWarnings("unused")
@@ -9,8 +8,11 @@ public final class NGTTessellator implements IRenderer {
     public static final NGTTessellator instance = new NGTTessellator();
 
     private static final int GL_QUADS = 7;
+    private static final int INITIAL_CAPACITY = 256;
 
-    private final List<float[]> verts = new ArrayList<>();
+    private float[] flatBuf = new float[INITIAL_CAPACITY * 9];
+    private float[] normBuf = new float[INITIAL_CAPACITY * 3];
+    private int vertexCount = 0;
     private int mode = GL_QUADS;
     private float r = 1.0F, g = 1.0F, b = 1.0F, a = 1.0F;
     /** setTranslation/addTranslation vertex set */
@@ -32,7 +34,7 @@ public final class NGTTessellator implements IRenderer {
 
     public void startDrawing(int mode) {
         this.mode = mode;
-        this.verts.clear();
+        this.vertexCount = 0;
         this.r = this.g = this.b = this.a = 1.0F;
         this.xOffset = this.yOffset = this.zOffset = 0.0F;
         this.textureU = this.textureV = 0.0F;
@@ -118,33 +120,71 @@ public final class NGTTessellator implements IRenderer {
         addVertexWithUV((float)values[0],(float)values[1],(float)values[2],(float)values[3],(float)values[4]);
     }
 
+    private void ensureCapacity(int required) {
+        if (required * 9 > this.flatBuf.length) {
+            int newCap = Math.max(required, (this.flatBuf.length / 9) * 2);
+            this.flatBuf = Arrays.copyOf(this.flatBuf, newCap * 9);
+            this.normBuf = Arrays.copyOf(this.normBuf, newCap * 3);
+        }
+    }
+
     public void addVertex(double x, double y, double z) {
         float cr = this.colorDisabled ? 1.0F : this.r;
         float cg = this.colorDisabled ? 1.0F : this.g;
         float cb = this.colorDisabled ? 1.0F : this.b;
         float ca = this.colorDisabled ? 1.0F : this.a;
-        var recorder=GLRecorder.active();
-        float[] uv=recorder==null?new float[]{textureU,textureV}:recorder.matrices.uv(textureU,textureV);
-        this.verts.add(new float[]{
-                (float) x + this.xOffset, (float) y + this.yOffset, (float) z + this.zOffset,
-                this.hasTexture ? uv[0] : 0.0F, this.hasTexture ? uv[1] : 0.0F,
-                cr, cg, cb, ca, this.normalX, this.normalY, this.normalZ});
+        float u = 0.0F;
+        float v = 0.0F;
+        if (this.hasTexture) {
+            var recorder = GLRecorder.active();
+            if (recorder == null) {
+                u = this.textureU;
+                v = this.textureV;
+            } else {
+                float[] uv = recorder.matrices.uv(this.textureU, this.textureV);
+                u = uv[0];
+                v = uv[1];
+            }
+        }
+        int idx = this.vertexCount;
+        this.ensureCapacity(idx + 1);
+        int f = idx * 9;
+        float[] fb = this.flatBuf;
+        fb[f] = (float) x + this.xOffset;
+        fb[f + 1] = (float) y + this.yOffset;
+        fb[f + 2] = (float) z + this.zOffset;
+        fb[f + 3] = u;
+        fb[f + 4] = v;
+        fb[f + 5] = cr;
+        fb[f + 6] = cg;
+        fb[f + 7] = cb;
+        fb[f + 8] = ca;
+        int n = idx * 3;
+        float[] nb = this.normBuf;
+        nb[n] = this.normalX;
+        nb[n + 1] = this.normalY;
+        nb[n + 2] = this.normalZ;
+        this.vertexCount = idx + 1;
     }
 
     /** getVertexState vertex */
     public static final class TesselatorVertexState {
-        private final List<float[]> verts;
+        private final float[] flat;
+        private final float[] normals;
+        private final int count;
         private final int mode;
         private final boolean hasColor;
 
-        TesselatorVertexState(List<float[]> verts, int mode,boolean hasColor) {
-            this.hasColor=hasColor;
-            this.verts = verts;
+        TesselatorVertexState(float[] flat, float[] normals, int count, int mode, boolean hasColor) {
+            this.flat = flat;
+            this.normals = normals;
+            this.count = count;
             this.mode = mode;
+            this.hasColor = hasColor;
         }
 
         public int getVertexCount() {
-            return this.verts.size();
+            return this.count;
         }
 
         public int getDrawMode() {
@@ -153,23 +193,23 @@ public final class NGTTessellator implements IRenderer {
     }
 
     public TesselatorVertexState getVertexState(float x, float y, float z) {
-        List<float[]> copy = new ArrayList<>(this.verts.size());
-        for (float[] v : this.verts) {
-            copy.add(v.clone());
-        }
-        return new TesselatorVertexState(copy, this.mode,this.hasColor);
+        int c = this.vertexCount;
+        return new TesselatorVertexState(
+                Arrays.copyOf(this.flatBuf, c * 9),
+                Arrays.copyOf(this.normBuf, c * 3),
+                c, this.mode, this.hasColor);
     }
 
     public void setVertexState(Object state) {
         if (!(state instanceof TesselatorVertexState s)) {
             return;
         }
-        this.verts.clear();
-        for (float[] v : s.verts) {
-            this.verts.add(v.clone());
-        }
+        this.ensureCapacity(s.count);
+        System.arraycopy(s.flat, 0, this.flatBuf, 0, s.count * 9);
+        System.arraycopy(s.normals, 0, this.normBuf, 0, s.count * 3);
+        this.vertexCount = s.count;
         this.mode = s.mode;
-        this.hasColor=s.hasColor;
+        this.hasColor = s.hasColor;
     }
 
     /** draw count return value script */
@@ -177,21 +217,17 @@ public final class NGTTessellator implements IRenderer {
         this.textureU=u;this.textureV=v;this.hasTexture=true;this.addVertex(x,y,z);
     }
 
-    public void abortDrawing() { this.verts.clear(); }
+    public void abortDrawing() { this.vertexCount = 0; }
 
     public int draw() {
-        int count = this.verts.size();
+        int count = this.vertexCount;
         GLRecorder rec = GLRecorder.active();
         if (rec != null && count > 0) {
-            float[] flat = new float[count * 9];
-            float[] normals = new float[count * 3];
-            for (int i = 0; i < count; i++) {
-                System.arraycopy(this.verts.get(i), 0, flat, i * 9, 9);
-                System.arraycopy(this.verts.get(i), 9, normals, i * 3, 3);
-            }
-            rec.drawTess(new GLRecorder.TessDraw(this.mode, flat, false, false, normals,!this.hasColor));
+            float[] flat = Arrays.copyOf(this.flatBuf, count * 9);
+            float[] normals = Arrays.copyOf(this.normBuf, count * 3);
+            rec.drawTess(new GLRecorder.TessDraw(this.mode, flat, false, false, normals, !this.hasColor));
         }
-        this.verts.clear();
+        this.vertexCount = 0;
         this.xOffset = this.yOffset = this.zOffset = 0.0F;
         return count * 32;
     }

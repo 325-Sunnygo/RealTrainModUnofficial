@@ -1,22 +1,55 @@
-# RealTrainModUnofficial
+<div align="center">
 
-このmodはRealTrainModの非公式1.21.1移植版です。
+# 🚆 RealTrainModUnofficial
+
+**RealTrainMod の非公式 Minecraft 1.21.1 移植版**
+
+![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-62B47A?style=for-the-badge&logo=minecraft&logoColor=white)
+![Mod Loader](https://img.shields.io/badge/NeoForge-1.21.1-E07A2E?style=for-the-badge)
+![Status](https://img.shields.io/badge/Port-Unofficial-5865F2?style=for-the-badge)
+
+---
+
+この mod は **RealTrainMod** の非公式 1.21.1 移植版です。  
 この度は配布許可をくださり、誠にありがとうございます。
 
-## 📥インストールガイド
-このmodはNeoForge 1.21.1のみに対応しております。今後、対応バージョンが増える可能性があります。
-このmodをダウンロードし、解凍せずにmodsフォルダへ導入してください。
+</div>
 
-## 📃問題の報告方法
-バグ、クラッシュ、その他ご要望などは必ずRTMUのdiscordサーバーにてお願いします。
-クラッシュが発生した場合は、必ずクラッシュログの送付をお願いいたします。クラッシュログがない場合、対応いたしかねます。
+---
 
-## 🔧今後の予定
-未移植のアイテムを移植、オリジナル機能の実装
+## 📥 インストールガイド
 
-## Special thanks
+> [!NOTE]
+> この mod は **NeoForge 1.21.1** のみに対応しております。  
+> 今後、対応バージョンが増える可能性があります。
 
-- RealTrainMod / NGTLib — ngt5479
-- KaizPatchX — (c) Kaiz_JP and other authors 2021
-- SignalControllerMod — masa
-- E257系パック — fuyuzero
+1. この mod をダウンロードします。
+2. **解凍せずに** `mods` フォルダへ導入してください。
+
+---
+
+## 📃 問題の報告方法
+
+バグ、クラッシュ、その他ご要望などは必ず **RTMU の Discord サーバー**にてお願いします。
+
+> [!IMPORTANT]
+> クラッシュが発生した場合は、**必ずクラッシュログの送付**をお願いいたします。  
+> クラッシュログがない場合、対応いたしかねます。
+
+---
+
+## 🔧 今後の予定
+
+- 🚂 未移植のアイテムを移植
+- ✨ オリジナル機能の実装
+
+---
+
+## 💖 Special Thanks
+
+| プロジェクト / パック | 作者・クレジット |
+| :--- | :--- |
+| **RealTrainMod / NGTLib** | `ngt5479` |
+| **KaizPatchX** | `(c) Kaiz_JP and other authors 2021` |
+| **SignalControllerMod** | `masa` |
+| **E257系パック** | `fuyuzero` |

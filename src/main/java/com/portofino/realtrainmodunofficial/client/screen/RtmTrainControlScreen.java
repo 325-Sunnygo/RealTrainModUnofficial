@@ -80,22 +80,6 @@ public class RtmTrainControlScreen extends Screen {
                 addArrowButton(left + 152, top + 73, rowH, ">", "set_destination",
                         Math.floorMod(dest + 1, destCount));
             }
-            // RTMU add: direction down same
-            int typeCount = typeSignNames().length;
-            if (typeCount == 0) {
-                addArrowButton(left + 4, top + 92, rowH, "<", "noop", 0);
-                addButton(left + 28, top + 92, 120, rowH, "種別 null", "noop", 0);
-                addArrowButton(left + 152, top + 92, rowH, ">", "noop", 0);
-            } else {
-                int type = Math.floorMod(
-                        train.getTrainStateData(TrainStateType.State_Type.id), typeCount);
-                addArrowButton(left + 4, top + 92, rowH, "<", "set_type",
-                        Math.floorMod(type - 1, typeCount));
-                addButton(left + 28, top + 92, 120, rowH, typeLabel(), "set_type",
-                        Math.floorMod(type + 1, typeCount));
-                addArrowButton(left + 152, top + 92, rowH, ">", "set_type",
-                        Math.floorMod(type + 1, typeCount));
-            }
             // direction same front up count …
             int announceCount = announcementCount();
             if (announceCount == 0) {
@@ -228,21 +212,6 @@ public class RtmTrainControlScreen extends Screen {
         }
         int dest = Math.floorMod(train.getTrainStateData(TrainStateType.State_Destination.id), names.length);
         return "方向幕 " + names[dest];
-    }
-
-    // RTMU add: (typeSignNames)
-    private String[] typeSignNames() {
-        VehicleDefinition def = VehicleRegistry.getById(train.getModelName());
-        return def == null ? new String[0] : def.getTypeSignNames().toArray(new String[0]);
-    }
-
-    private String typeLabel() {
-        String[] names = typeSignNames();
-        if (names.length == 0) {
-            return "種別 null";
-        }
-        int type = Math.floorMod(train.getTrainStateData(TrainStateType.State_Type.id), names.length);
-        return "種別 " + names[type];
     }
 
     private void send(String action, int value) {

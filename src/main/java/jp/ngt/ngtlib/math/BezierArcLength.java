@@ -2,10 +2,23 @@ package jp.ngt.ngtlib.math;
 public final class BezierArcLength {
     private final double[] distances;
     private final double length;
-    public BezierArcLength(CubicBezier2D curve,int samplesPerUnit) {
-        int segments=Math.max(16,(int)Math.ceil(curve.controlPolygonLength*samplesPerUnit));distances=new double[segments+1];var previous=curve.offsetAt(0);
-        for(int i=1;i<=segments;i++) {var point=curve.offsetAt((double)i/segments);distances[i]=distances[i-1]+point.sub(previous).length();previous=point;}
-        length=distances[segments];
+    public BezierArcLength(CubicBezier2D curve, int samplesPerUnit) {
+        int segments = Math.max(16, (int) Math.ceil(curve.controlPolygonLength * samplesPerUnit));
+        this.distances = new double[segments + 1];
+        double prevX = 0.0D;
+        double prevY = 0.0D;
+        double invSegments = 1.0D / segments;
+        for (int i = 1; i <= segments; i++) {
+            double t = i * invSegments;
+            double x = curve.offsetX(t);
+            double y = curve.offsetY(t);
+            double dx = x - prevX;
+            double dy = y - prevY;
+            this.distances[i] = this.distances[i - 1] + Math.sqrt(dx * dx + dy * dy);
+            prevX = x;
+            prevY = y;
+        }
+        this.length = this.distances[segments];
     }
     public double getLength() {return length;}
     public double parameterAt(double ratio) {

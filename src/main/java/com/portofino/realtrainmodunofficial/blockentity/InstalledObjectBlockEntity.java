@@ -659,12 +659,26 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return definitionId;
     }
 
+    private String cachedCategoryStr;
+    private InstalledObjectCategory cachedCategory = InstalledObjectCategory.LIGHT;
+
     public InstalledObjectCategory getCategory() {
-        try {
-            return InstalledObjectCategory.valueOf(category);
-        } catch (Exception e) {
+        String cat = this.category;
+        if (cat == null) {
             return InstalledObjectCategory.LIGHT;
         }
+        if (cat.equals(this.cachedCategoryStr)) {
+            return this.cachedCategory;
+        }
+        InstalledObjectCategory resolved;
+        try {
+            resolved = InstalledObjectCategory.valueOf(cat);
+        } catch (Exception e) {
+            resolved = InstalledObjectCategory.LIGHT;
+        }
+        this.cachedCategoryStr = cat;
+        this.cachedCategory = resolved;
+        return resolved;
     }
 
     public float getYaw() {
@@ -1761,8 +1775,13 @@ public class InstalledObjectBlockEntity extends BlockEntity
             return blockEntity == null ? null : blockEntity.getModelSet();
         }
 
+        private DataMapCompat cachedDataMap;
+
         public DataMapCompat getDataMap() {
-            return new DataMapCompat(blockEntity);
+            if (this.cachedDataMap == null) {
+                this.cachedDataMap = new DataMapCompat(blockEntity);
+            }
+            return this.cachedDataMap;
         }
 
         public String getResourceName() {
@@ -1776,16 +1795,40 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
         public DataMapCompat(InstalledObjectBlockEntity blockEntity) {
             this.blockEntity = blockEntity;
-            refresh();
+        }
+
+        private static boolean isBuiltInKey(String key) {
+            return switch (key) {
+                case "powered", "isPowered", "isGettingPower", "barMoveCount",
+                     "lightCount", "signal", "signalAspect", "yaw" -> true;
+                default -> false;
+            };
         }
 
         public boolean contains(String key) {
-            refresh();
-            return values.containsKey(key) || blockEntity != null && blockEntity.scriptData.containsKey(key);
+            if (key == null || blockEntity == null) {
+                return values.containsKey(key);
+            }
+            return isBuiltInKey(key) || values.containsKey(key) || blockEntity.scriptData.containsKey(key);
         }
 
         public Object get(String key) {
-            refresh();
+            if (key == null) {
+                return null;
+            }
+            if (blockEntity != null) {
+                switch (key) {
+                    case "powered": return blockEntity.isPowered() ? 1 : 0;
+                    case "isPowered":
+                    case "isGettingPower": return blockEntity.isPowered();
+                    case "barMoveCount": return blockEntity.getBarMoveCount();
+                    case "lightCount": return blockEntity.getLightCount();
+                    case "signal": return blockEntity.getSignal();
+                    case "signalAspect": return blockEntity.getLegacySignalState();
+                    case "yaw": return blockEntity.getYaw();
+                    default: break;
+                }
+            }
             Object value = values.get(key);
             if (value != null) {
                 return value;

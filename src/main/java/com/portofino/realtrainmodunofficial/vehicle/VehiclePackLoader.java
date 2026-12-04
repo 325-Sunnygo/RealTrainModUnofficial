@@ -124,12 +124,6 @@ public class VehiclePackLoader {
                 return false;
             }
         }
-        // README : / ( )
-        // zip / jar only (directorydecompress README )
-        if (!Files.isDirectory(container)
-                && !com.portofino.realtrainmodunofficial.pack.PackConsent.isAllowed(container)) {
-            return false;
-        }
         return true;
     }
 

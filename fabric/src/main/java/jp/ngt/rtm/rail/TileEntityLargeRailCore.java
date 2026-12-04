@@ -320,7 +320,11 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
 
     /** レール情報の読み込みが完了してるかどうか(=RailPositionが存在する) */
     public boolean isLoaded() {
-        return (this.railPositions != null && this.railPositions.length > 0 && Arrays.stream(this.railPositions).allMatch(Objects::nonNull));
+        if (this.railPositions == null || this.railPositions.length == 0) return false;
+        for (RailPosition p : this.railPositions) {
+            if (p == null) return false;
+        }
+        return true;
     }
 
     public int getRailRenderMinimumSplit() { return 0; }
@@ -441,9 +445,19 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
     public boolean isSameLogicalRail(TileEntityLargeRailCore other) {return this==other;}
     public jp.ngt.rtm.rail.util.RailPosition[] getLogicalRailPositions() {return getRailPositions();}
 
+    private RailMap cachedSingleRailMap;
+    private RailMap[] cachedSingleRailMapArray;
+
     public RailMap[] getAllRailMaps() {
         RailMap rm = this.getRailMap(null);
-        return rm != null ? new RailMap[]{rm} : null;
+        if (rm == null) {
+            return null;
+        }
+        if (rm != this.cachedSingleRailMap || this.cachedSingleRailMapArray == null) {
+            this.cachedSingleRailMap = rm;
+            this.cachedSingleRailMapArray = new RailMap[]{rm};
+        }
+        return this.cachedSingleRailMapArray;
     }
 
     public AABB getRenderBoundingBox() {

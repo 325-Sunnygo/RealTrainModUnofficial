@@ -2,7 +2,9 @@ package com.portofino.realtrainmodunofficial.client.model;
 
 public final class LegacyTriangleSubmission {
     private LegacyTriangleSubmission() {}
-    public static int[] indices(float[] data) {return indices(data,new java.util.BitSet());}
+    private static final java.util.BitSet EMPTY_BITSET = new java.util.BitSet();
+
+    public static int[] indices(float[] data) { return indices(data, EMPTY_BITSET); }
     public static int[] indices(float[] data,java.util.BitSet originalQuads) {
         if(data.length%32!=0) throw new IllegalArgumentException("Incomplete stored face");
         int count=0;

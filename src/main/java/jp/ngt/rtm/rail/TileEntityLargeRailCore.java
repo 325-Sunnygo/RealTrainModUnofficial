@@ -59,9 +59,13 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
     /** 指定ワールドのロード済みレールコア一覧 (WebCTC の地図 API が使用)。 */
     public static java.util.List<TileEntityLargeRailCore> getLoadedCores(net.minecraft.world.level.Level level) {
         synchronized (LOADED_CORES) {
-            return LOADED_CORES.stream()
-                    .filter(c -> c.getLevel() == level && !c.isRemoved())
-                    .collect(java.util.stream.Collectors.toList());
+            java.util.ArrayList<TileEntityLargeRailCore> result = new java.util.ArrayList<>(LOADED_CORES.size());
+            for (TileEntityLargeRailCore core : LOADED_CORES) {
+                if (core != null && core.getLevel() == level && !core.isRemoved()) {
+                    result.add(core);
+                }
+            }
+            return result;
         }
     }
 
@@ -110,6 +114,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
         this.readRailData(nbt);
         // 同期・再読込時にキャッシュを無効化
         this.railmap = null;
+        this.renderAABB = null;
         this.shouldRerenderRail = true;
         // 線形や道床ブロックが変わったら道床も焼き直す (level 未設定なら中で弾かれる)
         this.refreshBallastArea();
@@ -287,7 +292,11 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
 
     /** レール情報の読み込みが完了してるかどうか(=RailPositionが存在する) */
     public boolean isLoaded() {
-        return (this.railPositions != null && this.railPositions.length > 0 && Arrays.stream(this.railPositions).allMatch(Objects::nonNull));
+        if (this.railPositions == null || this.railPositions.length == 0) return false;
+        for (RailPosition p : this.railPositions) {
+            if (p == null) return false;
+        }
+        return true;
     }
 
     public int getRailRenderMinimumSplit() { return 0; }
@@ -302,6 +311,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
     public void setRailPositions(RailPosition[] par1) {
         this.railPositions = par1;
         this.railmap = null;
+        this.renderAABB = null;
     }
 
     public RailProperty getProperty() {
@@ -408,9 +418,19 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
     public boolean isSameLogicalRail(TileEntityLargeRailCore other) {return this==other;}
     public jp.ngt.rtm.rail.util.RailPosition[] getLogicalRailPositions() {return getRailPositions();}
 
+    private RailMap cachedSingleRailMap;
+    private RailMap[] cachedSingleRailMapArray;
+
     public RailMap[] getAllRailMaps() {
         RailMap rm = this.getRailMap(null);
-        return rm != null ? new RailMap[]{rm} : null;
+        if (rm == null) {
+            return null;
+        }
+        if (rm != this.cachedSingleRailMap || this.cachedSingleRailMapArray == null) {
+            this.cachedSingleRailMap = rm;
+            this.cachedSingleRailMapArray = new RailMap[]{rm};
+        }
+        return this.cachedSingleRailMapArray;
     }
 
     public AABB getRenderBoundingBox() {
@@ -430,7 +450,26 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
     /** レールの描画用AABBを取得 呼び出しは最初の1回のみ */
     protected AABB getRenderAABB() {
         int[] size = this.getRailSize();
-        AABB aabb = new AABB(size[0] - 3.5, size[1] - 10, size[2] - 3.5, size[3] + 5.5, size[4] + 2, size[5] + 5.5);
+        double minX = size[0], minY = size[1], minZ = size[2];
+        double maxX = size[3], maxY = size[4], maxZ = size[5];
+        RailMap[] maps = this.getAllRailMaps();
+        if (maps != null) {
+            final int samples = 8;
+            for (RailMap map : maps) {
+                if (map == null) continue;
+                for (int i = 0; i <= samples; i++) {
+                    double[] p = map.getRailPos(samples, i);
+                    double h = map.getRailHeight(samples, i);
+                    if (p[1] < minX) minX = p[1];
+                    if (p[1] > maxX) maxX = p[1];
+                    if (h < minY) minY = h;
+                    if (h > maxY) maxY = h;
+                    if (p[0] < minZ) minZ = p[0];
+                    if (p[0] > maxZ) maxZ = p[0];
+                }
+            }
+        }
+        AABB aabb = new AABB(minX - 3.5, minY - 10, minZ - 3.5, maxX + 5.5, maxY + 2, maxZ + 5.5);
         if (aabb.maxX - aabb.minX <= 3 && aabb.maxZ - aabb.minZ <= 3) {
             return null;
         }
@@ -439,19 +478,22 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
 
     /** {XMin, YMin, ZMin, XMax, YMax, ZMax} */
     public int[] getRailSize() {
-        int startX = this.railPositions[0].blockX;
-        int startY = this.railPositions[0].blockY;
-        int startZ = this.railPositions[0].blockZ;
-        int endX = this.railPositions[1].blockX;
-        int endY = this.railPositions[1].blockY;
-        int endZ = this.railPositions[1].blockZ;
-
-        int minX = Math.min(startX, endX);
-        int maxX = Math.max(startX, endX);
-        int minY = Math.min(startY, endY);
-        int maxY = Math.max(startY, endY);
-        int minZ = Math.min(startZ, endZ);
-        int maxZ = Math.max(startZ, endZ);
+        int minX = this.railPositions[0].blockX;
+        int maxX = minX;
+        int minY = this.railPositions[0].blockY;
+        int maxY = minY;
+        int minZ = this.railPositions[0].blockZ;
+        int maxZ = minZ;
+        for (int i = 1; i < this.railPositions.length; i++) {
+            RailPosition rp = this.railPositions[i];
+            if (rp == null) continue;
+            if (rp.blockX < minX) minX = rp.blockX;
+            if (rp.blockX > maxX) maxX = rp.blockX;
+            if (rp.blockY < minY) minY = rp.blockY;
+            if (rp.blockY > maxY) maxY = rp.blockY;
+            if (rp.blockZ < minZ) minZ = rp.blockZ;
+            if (rp.blockZ > maxZ) maxZ = rp.blockZ;
+        }
         return new int[]{minX, minY, minZ, maxX, maxY, maxZ};
     }
 

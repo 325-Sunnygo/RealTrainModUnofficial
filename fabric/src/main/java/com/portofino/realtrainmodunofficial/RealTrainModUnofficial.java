@@ -236,23 +236,6 @@ public class RealTrainModUnofficial {
         output.accept(RealTrainModUnofficialItems.POS_SETTING_TOOL_1.get());
     }
 
-    /**
-     * mods フォルダの 1.7.10 建材 mod からかき集めたブロックを全部並べる専用タブ。
-     * 中身は com.portofino.realtrainmodunofficial.building.ExternalBuildingBlocks#TAB_ITEMS
-     * (コンストラクタの init で構築)。空でもタブ自体は出す (レンガアイコン)。
-     */
-    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> EXTERNAL_BUILDING_TAB =
-        CREATIVE_MODE_TABS.register("external_building_tab", () -> net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup.builder()
-            .title(Component.literal("外部建材 (1.7.10)"))
-            .icon(() -> com.portofino.realtrainmodunofficial.building.ExternalBuildingBlocks.TAB_ITEMS.isEmpty()
-                ? new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BRICKS)
-                : com.portofino.realtrainmodunofficial.building.ExternalBuildingBlocks.TAB_ITEMS.get(0).get().getDefaultInstance())
-            .displayItems((parameters, output) -> {
-                for (var item : com.portofino.realtrainmodunofficial.building.ExternalBuildingBlocks.TAB_ITEMS) {
-                    output.accept(item.get());
-                }
-            }).build());
-
     public RealTrainModUnofficial(IEventBus modEventBus, ModContainer modContainer, Dist dist) {
         // どのビルドが動いているかの唯一の証拠 (バージョン番号は再利用しているため)。
         LOGGER.info("[RTMU] {}", BUILD_TAG);
@@ -278,9 +261,6 @@ public class RealTrainModUnofficial {
         RealTrainModUnofficialMenus.MENUS.register(modEventBus);
         com.portofino.realtrainmodunofficial.recipe.RealTrainModUnofficialRecipes.RECIPE_TYPES.register(modEventBus);
         com.portofino.realtrainmodunofficial.recipe.RealTrainModUnofficialRecipes.RECIPE_SERIALIZERS.register(modEventBus);
-        // mods フォルダの 1.7.10 建材 mod をスキャンし、ブロックテクスチャをフルキューブブロックとして
-        // 登録する (レジストリ凍結前に走らせる必要があるのでここで呼ぶ)。
-        com.portofino.realtrainmodunofficial.building.ExternalBuildingBlocks.init(modEventBus);
         // jp.ngt.rtm.rail: 本家忠実移植のレール/マーカー (Phase 1)
         jp.ngt.rtm.rail.RTMRailBlocks.REGISTER.register(modEventBus);
         jp.ngt.rtm.rail.RTMRailBlockEntities.REGISTER.register(modEventBus);
@@ -288,7 +268,6 @@ public class RealTrainModUnofficial {
         // jp.ngt.rtm.entity: 本家忠実移植の列車/台車 (Phase 2)
         jp.ngt.rtm.entity.RTMEntities.REGISTER.register(modEventBus);
         RealTrainModUnofficialItems.ITEMS.register(modEventBus);
-        RealTrainModUnofficialEntities.ENTITIES.register(modEventBus);
         com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.ENTITY_TYPES.register(modEventBus);
         RealTrainModUnofficialBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
@@ -320,9 +299,6 @@ public class RealTrainModUnofficial {
             com.portofino.realtrainmodunofficial.rail.RailPackLoader.load();
             com.portofino.realtrainmodunofficial.vehicle.VehiclePackLoader.load();
             com.portofino.realtrainmodunofficial.installedobject.InstalledObjectPackLoader.load();
-            // 本家同様、前提パックが足りなければここで落とす (黙って崩れた見た目で動かさない)。
-            // 全パックのロード後に検証する — スクリプトは全パック横断の索引まで見て解決するため。
-            com.portofino.realtrainmodunofficial.pack.PackPrerequisiteCheck.verify();
             com.portofino.realtrainmodunofficial.script.TrainScriptSystem.getInstance().initialize();
         });
     }

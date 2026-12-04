@@ -140,8 +140,6 @@ public class ModelSelectScreen extends Screen {
         // 選択画面を開いている間は HUD (ホットバー/手/照準など) を全て隠す (F1相当)。
         this.prevHideGui = minecraft != null && minecraft.options.hideGui;
         if (minecraft != null) minecraft.options.hideGui = true;
-        // JourneyMap は hideGui を無視するので、ミニマップを一時的にオフにする。
-        com.portofino.realtrainmodunofficial.client.JourneyMapCompat.setSuppressed(true);
 
         // 本家 initGui の座標そのまま: nameField (width-205, 5, 120x…
         this.clusterLeftX = width - 205;
@@ -484,7 +482,6 @@ public class ModelSelectScreen extends Screen {
     public void removed() {
         // 画面を閉じたら HUD 表示 / ミニマップを元に戻す。
         if (minecraft != null) minecraft.options.hideGui = prevHideGui;
-        com.portofino.realtrainmodunofficial.client.JourneyMapCompat.setSuppressed(false);
         super.removed();
     }
 

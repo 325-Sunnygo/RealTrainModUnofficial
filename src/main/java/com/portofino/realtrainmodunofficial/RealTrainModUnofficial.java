@@ -221,20 +221,6 @@ public class RealTrainModUnofficial {
         }
     }
 
-    /** mods 1.7.10 mod from block dedicated */
-    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> EXTERNAL_BUILDING_TAB =
-        CREATIVE_MODE_TABS.register("external_building_tab", () -> CreativeModeTab.builder()
-            .title(Component.literal("外部建材 (1.7.10)"))
-            .withTabsAfter(TOOLS_TAB.getKey())
-            .icon(() -> com.portofino.realtrainmodunofficial.building.ExternalBuildingBlocks.TAB_ITEMS.isEmpty()
-                ? new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BRICKS)
-                : com.portofino.realtrainmodunofficial.building.ExternalBuildingBlocks.TAB_ITEMS.get(0).get().getDefaultInstance())
-            .displayItems((parameters, output) -> {
-                for (var item : com.portofino.realtrainmodunofficial.building.ExternalBuildingBlocks.TAB_ITEMS) {
-                    output.accept(item.get());
-                }
-            }).build());
-
     public RealTrainModUnofficial(IEventBus modEventBus, ModContainer modContainer, Dist dist) {
         // build ( number reuse )
         LOGGER.info("[RTMU] {}", BUILD_TAG);
@@ -265,8 +251,6 @@ public class RealTrainModUnofficial {
         RealTrainModUnofficialMenus.MENUS.register(modEventBus);
         com.portofino.realtrainmodunofficial.recipe.RealTrainModUnofficialRecipes.RECIPE_TYPES.register(modEventBus);
         com.portofino.realtrainmodunofficial.recipe.RealTrainModUnofficialRecipes.RECIPE_SERIALIZERS.register(modEventBus);
-        // mods 1.7.10 mod blocktexture queue …
-        com.portofino.realtrainmodunofficial.building.ExternalBuildingBlocks.init(modEventBus);
         // jp.ngt.rtm.rail: original rail/ (Phase 1)
         jp.ngt.rtm.rail.RTMRailBlocks.REGISTER.register(modEventBus);
         jp.ngt.rtm.rail.RTMRailBlockEntities.REGISTER.register(modEventBus);
@@ -274,7 +258,6 @@ public class RealTrainModUnofficial {
         // jp.ngt.rtm.entity: original train/bogie (Phase 2)
         jp.ngt.rtm.entity.RTMEntities.REGISTER.register(modEventBus);
         RealTrainModUnofficialItems.ITEMS.register(modEventBus);
-        RealTrainModUnofficialEntities.ENTITIES.register(modEventBus);
         com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.ENTITY_TYPES.register(modEventBus);
         RealTrainModUnofficialBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
@@ -308,8 +291,6 @@ public class RealTrainModUnofficial {
             com.portofino.realtrainmodunofficial.rail.RailPackLoader.load();
             com.portofino.realtrainmodunofficial.vehicle.VehiclePackLoader.load();
             com.portofino.realtrainmodunofficial.installedobject.InstalledObjectPackLoader.load();
-            // Legacy behavior.
-            com.portofino.realtrainmodunofficial.pack.PackPrerequisiteCheck.verify();
             com.portofino.realtrainmodunofficial.script.TrainScriptSystem.getInstance().initialize();
         });
     }

@@ -3,68 +3,47 @@ package jp.ngt.ngtlib.renderer.model;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.Charset;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/**
- * MQO (Metasequoia) テキストの唯一の読み取り口。
- * 以前は同じ書式を 2 箇所で別々に解析していた (ModelLoader のグラフ生成と、
- * 描画用バッチを組む MqoModelLoader)。
- */
+/** MQO (Metasequoia) fast zero-regex parser */
 public final class MqoReader {
-    private static final Pattern OBJECT_NAME = Pattern.compile("Object\\s+\"([^\"]*)\"");
-    private static final Pattern TEX = Pattern.compile("tex\\(\"([^\"]*)\"\\)");
-    private static final Pattern COL = Pattern.compile("col\\(([-0-9.]+)\\s+([-0-9.]+)\\s+([-0-9.]+)\\s+([-0-9.]+)\\)");
-    private static final Pattern V = Pattern.compile("V\\(([^)]*)\\)");
-    private static final Pattern M = Pattern.compile("M\\(([^)]*)\\)");
-    private static final Pattern UV = Pattern.compile("UV\\(([^)]*)\\)");
+    private static final Charset SHIFT_JIS = resolveShiftJis();
 
     private MqoReader() {
     }
 
-    /** 読み取り結果の受け口。必要なものだけ実装すればよい。 */
+    private static Charset resolveShiftJis() {
+        try {
+            return Charset.forName("Shift_JIS");
+        } catch (Exception e) {
+            return Charset.defaultCharset();
+        }
+    }
+
     public interface Handler {
-        /** Material チャンクの 1 行。index は面の M(n) が指す番号。 */
         default void material(int index, String name, String texPath, float r, float g, float b, float a) {
         }
 
-        /** Object チャンクの開始。facet / mirror は既定値へ戻っている。 */
         default void objectStart(String name) {
         }
 
-        /** スムージング角 (Object 内 facet)。 */
         default void facet(float angle) {
         }
 
-        /** ミラー軸 (Object 内 mirror_axis)。1=X, 2=Y, 4=Z のビットマスク。 */
         default void mirrorAxis(int axis) {
         }
 
-        /** vertex チャンクの開始。ここまでに溜めた頂点は捨てる。 */
         default void verticesStart() {
         }
 
-        /**
-         * 頂点 1 個。MQO の生の単位 (スケール前)。
-         * z を持たない 2 成分表記の場合 z は 0。
-         */
         default void vertex(float x, float y, float z) {
         }
 
-        /**
-         * 面 1 枚。vertexIndices は直前の vertex チャンク内の番号、
-         * 順序も MQO の記述どおり。uvs は count * 2 個、無ければ null。
-         */
         default void face(int count, int materialId, int[] vertexIndices, float[] uvs) {
         }
     }
 
-    /**
-     * .mqoz (zip 内に .mqo) にも対応してテキストを取り出す。
-     * 文字コードは Shift_JIS 前提 (MQO の既定)。
-     */
     public static String extractText(byte[] bytes, String name) throws IOException {
         if (bytes == null) {
             return null;
@@ -74,91 +53,82 @@ public final class MqoReader {
                 ZipEntry entry;
                 while ((entry = zip.getNextEntry()) != null) {
                     if (entry.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".mqo")) {
-                        return new String(zip.readAllBytes(), charset());
+                        return new String(zip.readAllBytes(), SHIFT_JIS);
                     }
                 }
             }
             return null;
         }
-        return new String(bytes, charset());
+        return new String(bytes, SHIFT_JIS);
     }
 
-    private static Charset charset() {
-        try {
-            return Charset.forName("Shift_JIS");
-        } catch (Exception e) {
-            return Charset.defaultCharset();
-        }
-    }
-
-    /** MQO テキストを 1 回走査して Handler へ流す。 */
     public static void read(String text, Handler handler) {
         if (text == null || handler == null) {
             return;
         }
-        // 0=外, 1=vertex, 2=face, 3=Material, 4=読み飛ばす (BVertex 等の未対応チャンク)
-        int chunk = 0;
+        int len = text.length();
+        int chunk = 0; // 0=outer, 1=vertex, 2=face, 3=Material, 4=BVertex
         int materialIndex = 0;
-        for (String raw : text.split("\\R")) {
-            String line = raw.trim();
-            if (line.isEmpty() || line.startsWith("//")) {
-                continue;
-            }
-            if (line.equals("{")) {
-                continue;
-            }
-            if (line.startsWith("}")) {
+        int lineStart = 0;
+        while (lineStart < len) {
+            int nl = text.indexOf('\n', lineStart);
+            int lineEnd = nl < 0 ? len : nl;
+            int s = lineStart;
+            int e = lineEnd;
+            lineStart = lineEnd + 1;
+
+            while (s < e && text.charAt(s) <= ' ') s++;
+            while (e > s && text.charAt(e - 1) <= ' ') e--;
+            if (s == e) continue;
+            if (e - s >= 2 && text.charAt(s) == '/' && text.charAt(s + 1) == '/') continue;
+
+            if (e - s == 1 && text.charAt(s) == '{') continue;
+            if (text.charAt(s) == '}') {
                 chunk = 0;
                 continue;
             }
+
             if (chunk != 0) {
                 switch (chunk) {
-                    case 1 -> readVertex(line, handler);
-                    case 2 -> readFace(line, handler);
-                    case 3 -> materialIndex = readMaterial(line, materialIndex, handler);
+                    case 1 -> readVertex(text, s, e, handler);
+                    case 2 -> readFace(text, s, e, handler);
+                    case 3 -> materialIndex = readMaterial(text, s, e, materialIndex, handler);
                     default -> { }
                 }
                 continue;
             }
-            if (line.startsWith("Material ")) {
+
+            if (regionMatches(text, s, e, "Material ")) {
                 chunk = 3;
                 materialIndex = 0;
-                continue;
-            }
-            if (line.startsWith("vertex ")) {
+            } else if (regionMatches(text, s, e, "vertex ")) {
                 chunk = 1;
                 handler.verticesStart();
-                continue;
-            }
-            if (line.startsWith("BVertex")) {
-                // バイナリ頂点は未対応。チャンクごと読み飛ばす (面は出ないので描画されない)
+            } else if (regionMatches(text, s, e, "BVertex")) {
                 chunk = 4;
-                continue;
-            }
-            if (line.startsWith("face ")) {
+            } else if (regionMatches(text, s, e, "face ")) {
                 chunk = 2;
-                continue;
-            }
-            Matcher om = OBJECT_NAME.matcher(line);
-            if (om.find()) {
-                handler.objectStart(om.group(1));
-                continue;
-            }
-            if (line.startsWith("facet ")) {
-                String[] p = line.split("\\s+");
-                if (p.length > 1) {
+            } else if (regionMatches(text, s, e, "Object ")) {
+                int q1 = text.indexOf('"', s + 7);
+                int q2 = q1 >= 0 && q1 + 1 < e ? text.indexOf('"', q1 + 1) : -1;
+                if (q2 > q1 && q2 < e) {
+                    handler.objectStart(text.substring(q1 + 1, q2));
+                }
+            } else if (regionMatches(text, s, e, "facet ")) {
+                int vs = skipSpaces(text, s + 6, e);
+                int ve = nextSpace(text, vs, e);
+                if (ve > vs) {
                     try {
-                        handler.facet(Float.parseFloat(p[1]));
+                        handler.facet(Float.parseFloat(text.substring(vs, ve)));
                     } catch (NumberFormatException ignored) {
                     }
                 }
-                continue;
-            }
-            if (line.startsWith("mirror_axis ")) {
-                String[] p = line.split("\\s+");
-                if (p.length > 1) {
+            } else if (regionMatches(text, s, e, "mirror_axis ")) {
+                int vs = skipSpaces(text, s + 12, e);
+                int ve = nextSpace(text, vs, e);
+                if (ve > vs) {
                     try {
-                        handler.mirrorAxis(Integer.parseInt(p[1]));
+                        handler.mirrorAxis(Integer.parseInt(text.substring(vs, ve)));
                     } catch (NumberFormatException ignored) {
                     }
                 }
@@ -166,67 +136,87 @@ public final class MqoReader {
         }
     }
 
-    private static void readVertex(String line, Handler handler) {
-        String[] t = line.split("\\s+");
+    private static void readVertex(String t, int s, int e, Handler handler) {
+        int a1 = skipSpaces(t, s, e);
+        int b1 = nextSpace(t, a1, e);
+        int a2 = skipSpaces(t, b1, e);
+        int b2 = nextSpace(t, a2, e);
+        if (b1 <= a1 || b2 <= a2) return;
+        int a3 = skipSpaces(t, b2, e);
+        int b3 = nextSpace(t, a3, e);
         try {
-            if (t.length == 2) {
-                handler.vertex(Float.parseFloat(t[0]), Float.parseFloat(t[1]), 0.0F);
-            } else if (t.length >= 3) {
-                handler.vertex(Float.parseFloat(t[0]), Float.parseFloat(t[1]), Float.parseFloat(t[2]));
-            }
+            float x = Float.parseFloat(t.substring(a1, b1));
+            float y = Float.parseFloat(t.substring(a2, b2));
+            float z = b3 > a3 ? Float.parseFloat(t.substring(a3, b3)) : 0.0F;
+            handler.vertex(x, y, z);
         } catch (NumberFormatException ignored) {
         }
     }
 
-    private static void readFace(String line, Handler handler) {
-        int sp = line.indexOf(' ');
-        if (sp <= 0) {
-            return;
-        }
+    private static void readFace(String t, int s, int e, Handler handler) {
+        int sp = nextSpace(t, s, e);
+        if (sp <= s || sp >= e) return;
         int count;
         try {
-            count = Integer.parseInt(line.substring(0, sp).trim());
-        } catch (NumberFormatException e) {
+            count = Integer.parseInt(t.substring(s, sp));
+        } catch (NumberFormatException ex) {
             return;
         }
-        if (count < 3) {
-            return;
-        }
-        Matcher vm = V.matcher(line);
-        if (!vm.find()) {
-            return;
-        }
-        String[] vt = vm.group(1).trim().split("\\s+");
-        if (vt.length < count) {
-            return;
-        }
+        if (count < 3) return;
+
+        int vStart = indexOfSub(t, sp, e, "V(");
+        if (vStart < 0) return;
+        int vOpen = vStart + 2;
+        int vClose = t.indexOf(')', vOpen);
+        if (vClose < 0 || vClose > e) return;
+
         int[] indices = new int[count];
+        int pos = vOpen;
         try {
             for (int i = 0; i < count; i++) {
-                indices[i] = Integer.parseInt(vt[i]);
+                pos = skipSpaces(t, pos, vClose);
+                int tokEnd = nextSpace(t, pos, vClose);
+                if (tokEnd <= pos) return;
+                indices[i] = Integer.parseInt(t.substring(pos, tokEnd));
+                pos = tokEnd;
             }
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException ex) {
             return;
         }
+
         int materialId = 0;
-        Matcher mm = M.matcher(line);
-        if (mm.find()) {
-            try {
-                materialId = Integer.parseInt(mm.group(1).trim());
-            } catch (NumberFormatException ignored) {
+        int mStart = indexOfSub(t, sp, e, "M(");
+        if (mStart >= 0) {
+            int mOpen = mStart + 2;
+            int mClose = t.indexOf(')', mOpen);
+            if (mClose > mOpen && mClose <= e) {
+                try {
+                    materialId = Integer.parseInt(t.substring(mOpen, mClose).trim());
+                } catch (NumberFormatException ignored) {
+                }
             }
         }
+
         float[] uvs = null;
-        Matcher um = UV.matcher(line);
-        if (um.find()) {
-            String[] ut = um.group(1).trim().split("\\s+");
-            if (ut.length >= count * 2) {
+        int uvStart = indexOfSub(t, sp, e, "UV(");
+        if (uvStart >= 0) {
+            int uOpen = uvStart + 3;
+            int uClose = t.indexOf(')', uOpen);
+            if (uClose > uOpen && uClose <= e) {
                 uvs = new float[count * 2];
+                int upos = uOpen;
                 try {
                     for (int i = 0; i < count * 2; i++) {
-                        uvs[i] = Float.parseFloat(ut[i]);
+                        upos = skipSpaces(t, upos, uClose);
+                        int tokEnd = nextSpace(t, upos, uClose);
+                        if (tokEnd <= upos) {
+                            uvs = null;
+                            break;
+                        }
+                        uvs[i] = Float.parseFloat(t.substring(upos, tokEnd));
+                        upos = tokEnd;
                     }
-                } catch (NumberFormatException e) {
+                } catch (NumberFormatException ex) {
                     uvs = null;
                 }
             }
@@ -234,29 +224,68 @@ public final class MqoReader {
         handler.face(count, materialId, indices, uvs);
     }
 
-    private static int readMaterial(String line, int index, Handler handler) {
-        String[] tok = line.split("\\s+");
-        if (tok.length == 0) {
-            return index;
+    private static int readMaterial(String t, int s, int e, int index, Handler handler) {
+        int tokEnd = nextSpace(t, s, e);
+        if (tokEnd <= s) return index;
+        String rawName = t.substring(s, tokEnd);
+        String name = rawName.indexOf('"') >= 0 ? rawName.replace("\"", "") : rawName;
+        if (name.isBlank()) return index;
+
+        String texPath = null;
+        int texIdx = indexOfSub(t, tokEnd, e, "tex(\"");
+        if (texIdx >= 0) {
+            int pStart = texIdx + 5;
+            int pEnd = t.indexOf('"', pStart);
+            if (pEnd >= pStart && pEnd <= e) {
+                texPath = t.substring(pStart, pEnd);
+            }
         }
-        String name = tok[0].replace("\"", "");
-        if (name.isBlank()) {
-            return index;
-        }
-        Matcher tm = TEX.matcher(line);
-        String texPath = tm.find() ? tm.group(1) : null;
+
         float r = 1.0F, g = 1.0F, b = 1.0F, a = 1.0F;
-        Matcher cm = COL.matcher(line);
-        if (cm.find()) {
-            try {
-                r = Float.parseFloat(cm.group(1));
-                g = Float.parseFloat(cm.group(2));
-                b = Float.parseFloat(cm.group(3));
-                a = Float.parseFloat(cm.group(4));
-            } catch (NumberFormatException ignored) {
+        int colIdx = indexOfSub(t, tokEnd, e, "col(");
+        if (colIdx >= 0) {
+            int cOpen = colIdx + 4;
+            int cClose = t.indexOf(')', cOpen);
+            if (cClose > cOpen && cClose <= e) {
+                try {
+                    int p0 = skipSpaces(t, cOpen, cClose);
+                    int q0 = nextSpace(t, p0, cClose);
+                    int p1 = skipSpaces(t, q0, cClose);
+                    int q1 = nextSpace(t, p1, cClose);
+                    int p2 = skipSpaces(t, q1, cClose);
+                    int q2 = nextSpace(t, p2, cClose);
+                    int p3 = skipSpaces(t, q2, cClose);
+                    int q3 = nextSpace(t, p3, cClose);
+                    if (q3 > p3) {
+                        r = Float.parseFloat(t.substring(p0, q0));
+                        g = Float.parseFloat(t.substring(p1, q1));
+                        b = Float.parseFloat(t.substring(p2, q2));
+                        a = Float.parseFloat(t.substring(p3, q3));
+                    }
+                } catch (NumberFormatException ignored) {
+                }
             }
         }
         handler.material(index, name, texPath, r, g, b, a);
         return index + 1;
+    }
+
+    private static boolean regionMatches(String t, int s, int e, String prefix) {
+        return e - s >= prefix.length() && t.regionMatches(s, prefix, 0, prefix.length());
+    }
+
+    private static int skipSpaces(String t, int pos, int end) {
+        while (pos < end && t.charAt(pos) <= ' ') pos++;
+        return pos;
+    }
+
+    private static int nextSpace(String t, int pos, int end) {
+        while (pos < end && t.charAt(pos) > ' ') pos++;
+        return pos;
+    }
+
+    private static int indexOfSub(String t, int start, int end, String sub) {
+        int idx = t.indexOf(sub, start);
+        return idx >= 0 && idx + sub.length() <= end ? idx : -1;
     }
 }

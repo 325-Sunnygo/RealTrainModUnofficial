@@ -64,7 +64,8 @@ public final class NGTFileLoader {
         if (Files.isDirectory(container)) {
             return Files.readAllBytes(container.resolve(entry.entryName()));
         }
-        try (ZipFile zip = openZip(container)) {
+        ZipFile zip = openZipCached(container);
+        synchronized (zip) {
             var zipped = zip.getEntry(entry.entryName());
             if (zipped == null) {
                 return null;
@@ -75,7 +76,20 @@ public final class NGTFileLoader {
         }
     }
 
-    public static synchronized void invalidateAssets() {index=null;CONTENT_CACHE.clear();MISSING_CACHE.clear();TEXTURE_CACHE.clear();}
+    public static synchronized void invalidateAssets() {
+        index = null;
+        CONTENT_CACHE.clear();
+        MISSING_CACHE.clear();
+        TEXTURE_CACHE.clear();
+        for (ZipFile zf : OPEN_ZIP_CACHE.values()) {
+            try {
+                zf.close();
+            } catch (IOException ignored) {
+            }
+        }
+        OPEN_ZIP_CACHE.clear();
+        SHIFT_JIS_CONTAINERS.clear();
+    }
     private NGTFileLoader() {
     }
 
@@ -146,13 +160,16 @@ public final class NGTFileLoader {
             if (Files.isDirectory(ref.container)) {
                 bytes = Files.readAllBytes(ref.container.resolve(ref.entryName));
             } else {
-                try (ZipFile zip = openZip(ref.container)) {
+                ZipFile zip = openZipCached(ref.container);
+                synchronized (zip) {
                     ZipEntry entry = zip.getEntry(ref.entryName);
                     if (entry == null) {
                         MISSING_CACHE.add(key);
                         return null;
                     }
-                    bytes = zip.getInputStream(entry).readAllBytes();
+                    try (InputStream in = zip.getInputStream(entry)) {
+                        bytes = in.readAllBytes();
+                    }
                 }
             }
             if (bytes.length < 4 * 1024 * 1024) {
@@ -268,12 +285,38 @@ public final class NGTFileLoader {
      * zip を開く。UTF-8 で開けないエントリ名 (Windows 製の Shift_JIS パック) は SJIS で開き直す。
      * これをしないと SJIS パックが 1 つあるだけで "invalid CEN header" を出して索引から丸ごと漏れる。
      */
+    private static final Map<Path, ZipFile> OPEN_ZIP_CACHE = new ConcurrentHashMap<>();
+    private static final java.util.Set<Path> SHIFT_JIS_CONTAINERS = ConcurrentHashMap.newKeySet();
+    private static final java.nio.charset.Charset SHIFT_JIS_CHARSET = java.nio.charset.Charset.forName("Shift_JIS");
+
+    private static ZipFile openZipCached(Path container) throws IOException {
+        ZipFile cached = OPEN_ZIP_CACHE.get(container);
+        if (cached != null) {
+            return cached;
+        }
+        ZipFile opened = openZip(container);
+        ZipFile prev = OPEN_ZIP_CACHE.putIfAbsent(container, opened);
+        if (prev != null) {
+            try {
+                opened.close();
+            } catch (IOException ignored) {
+            }
+            return prev;
+        }
+        return opened;
+    }
+
     private static ZipFile openZip(Path container) throws IOException {
+        if (SHIFT_JIS_CONTAINERS.contains(container)) {
+            return new ZipFile(container.toFile(), SHIFT_JIS_CHARSET);
+        }
         try {
             return new ZipFile(container.toFile());
         } catch (IOException first) {
             try {
-                return new ZipFile(container.toFile(), java.nio.charset.Charset.forName("Shift_JIS"));
+                ZipFile sjis = new ZipFile(container.toFile(), SHIFT_JIS_CHARSET);
+                SHIFT_JIS_CONTAINERS.add(container);
+                return sjis;
             } catch (Exception ignored) {
                 throw first;
             }
@@ -466,7 +509,7 @@ public final class NGTFileLoader {
                         for(Path path:files.filter(Files::isRegularFile).filter(p->p.getFileName().toString().equals("pack.json")).toList())
                             if(Files.size(path)<=65536)result.add(Files.readAllBytes(path));
                     }
-                } else if(com.portofino.realtrainmodunofficial.pack.PackConsent.isAllowed(container)) {
+                } else {
                     try(var zip=openZip(container)) {
                         var entries=zip.entries();
                         while(entries.hasMoreElements()) {

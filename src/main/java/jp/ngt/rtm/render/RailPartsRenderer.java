@@ -156,19 +156,25 @@ public class RailPartsRenderer extends PartsRenderer {
         }
     }
 
-    /** rail 1 brightness rail up */
-    private static int sampleBrightness(TileEntityLargeRailCore tile, double wx, double wy, double wz) {
-        net.minecraft.world.level.Level level = tile.getLevel();
+    /** rail 1 brightness rail up (MutableBlockPos 再利用版) */
+    private static int sampleBrightness(net.minecraft.world.level.Level level,
+                                        net.minecraft.core.BlockPos.MutableBlockPos sp,
+                                        double wx, double wy, double wz) {
         if (level == null) {
             return 0;
         }
-        net.minecraft.core.BlockPos sp = net.minecraft.core.BlockPos.containing(wx, wy + 0.25D, wz);
+        int bx = net.minecraft.util.Mth.floor(wx);
+        int by = net.minecraft.util.Mth.floor(wy + 0.25D);
+        int bz = net.minecraft.util.Mth.floor(wz);
+        sp.set(bx, by, bz);
         int light = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, sp);
         if (light == 0) {
-            light = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, sp.above());
+            sp.setY(by + 1);
+            light = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, sp);
         }
         if (light == 0) {
-            light = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, sp.above(2));
+            sp.setY(by + 2);
+            light = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, sp);
         }
         return light;
     }
@@ -260,51 +266,79 @@ public class RailPartsRenderer extends PartsRenderer {
             }
         }
         net.minecraft.core.BlockPos origin = tile.getBlockPos();
-        int logicalCount=0;
-        for(var map:maps) if(map!=null) {
-            int split=LegacyRailSampling.split(map.getLength(),tile.getRailRenderMinimumSplit());
-            if(split>0) logicalCount+=LegacyRailSampling.lastIndex(split,tile.getRailRenderEndOffset())+1;
+        net.minecraft.world.level.Level level = tile.getLevel();
+        net.minecraft.core.BlockPos.MutableBlockPos mutablePos = new net.minecraft.core.BlockPos.MutableBlockPos();
+        boolean startCap = tile.shouldRenderRailStartCap();
+        boolean endCap = tile.shouldRenderRailEndCap();
+        int minSplit = tile.getRailRenderMinimumSplit();
+        int endOffset = tile.getRailRenderEndOffset();
+
+        int logicalCount = 0;
+        for (var map : maps) if (map != null) {
+            int split = LegacyRailSampling.split(map.getLength(), minSplit);
+            if (split > 0) logicalCount += LegacyRailSampling.lastIndex(split, endOffset) + 1;
         }
-        int logicalIndex=0;
-        for (jp.ngt.rtm.rail.util.RailMap map : maps) {
-        if (map == null) {
-            continue;
+        if (logicalCount <= 0) {
+            return;
         }
-        double length = map.getLength();
-        int max=LegacyRailSampling.split(length,tile.getRailRenderMinimumSplit());
-        if(max<1) continue;
-        for (int i=0;i<=LegacyRailSampling.lastIndex(max,tile.getRailRenderEndOffset());i++,logicalIndex++) {
-            java.util.Set<String> allowed = new java.util.LinkedHashSet<>();
+
+        // スクリプト無しの場合は中間セグメントの許可グループ集合を事前計算して使い回す
+        java.util.Set<String> plainMiddleAllowed = null;
+        if (this.script == null) {
+            java.util.Set<String> mid = new java.util.LinkedHashSet<>();
             for (String name : this.modelGroupNames) {
-                if (LegacyRailSampling.crossSection(name,logicalIndex,logicalCount,tile.shouldRenderRailStartCap(),tile.shouldRenderRailEndCap())
-                        && this.shouldRenderObject(tile,name,logicalCount,logicalIndex)) {
-                    allowed.add(name.trim().toLowerCase(java.util.Locale.ROOT));
+                if (!name.startsWith("side")) {
+                    mid.add(name.trim().toLowerCase(java.util.Locale.ROOT));
                 }
             }
-            if (allowed.isEmpty()) {
+            plainMiddleAllowed = mid;
+        }
+
+        int logicalIndex = 0;
+        for (jp.ngt.rtm.rail.util.RailMap map : maps) {
+            if (map == null) {
                 continue;
             }
-            double[] p1 = map.getRailPos(max, i);
-            double h = map.getRailHeight(max, i);
-            float yaw = map.getRailYaw(max, i);
-            float pitch = map.getRailPitch(max, i);
-            float roll = map.getRailRoll(max, i);
+            double length = map.getLength();
+            int max = LegacyRailSampling.split(length, minSplit);
+            if (max < 1) continue;
+            int lastIdx = LegacyRailSampling.lastIndex(max, endOffset);
+            for (int i = 0; i <= lastIdx; i++, logicalIndex++) {
+                java.util.Set<String> allowed;
+                if (plainMiddleAllowed != null && logicalIndex > 0 && logicalIndex < logicalCount - 1) {
+                    allowed = plainMiddleAllowed;
+                } else {
+                    allowed = new java.util.LinkedHashSet<>();
+                    for (String name : this.modelGroupNames) {
+                        if (LegacyRailSampling.crossSection(name, logicalIndex, logicalCount, startCap, endCap)
+                                && this.shouldRenderObject(tile, name, logicalCount, logicalIndex)) {
+                            allowed.add(name.trim().toLowerCase(java.util.Locale.ROOT));
+                        }
+                    }
+                }
+                if (allowed.isEmpty()) {
+                    continue;
+                }
+                double[] p1 = map.getRailPos(max, i);
+                double h = map.getRailHeight(max, i);
+                float yaw = map.getRailYaw(max, i);
+                float pitch = map.getRailPitch(max, i);
+                float roll = map.getRailRoll(max, i);
 
-            // rendering blockPos x/y/z script set
-            float relX = (float) (x + p1[1] - origin.getX());
-            float relY = (float) (y + h - origin.getY() - 0.0625D);
-            float relZ = (float) (z + p1[0] - origin.getZ());
+                // rendering blockPos x/y/z script set
+                float relX = (float) (x + p1[1] - origin.getX());
+                float relY = (float) (y + h - origin.getY() - 0.0625D);
+                float relZ = (float) (z + p1[0] - origin.getZ());
 
-            // Legacy behavior.
-            rec.brightness(sampleBrightness(tile, origin.getX() + relX, origin.getY() + relY, origin.getZ() + relZ));
-            rec.push();
-            rec.translate(relX, relY, relZ);
-            rec.rotate(yaw, 0.0F, 1.0F, 0.0F);
-            rec.rotate(-pitch, 1.0F, 0.0F, 0.0F);
-            rec.rotate(roll, 0.0F, 0.0F, 1.0F);
-            rec.renderGroups(allowed);
-            rec.pop();
-        }
+                rec.brightness(sampleBrightness(level, mutablePos, origin.getX() + relX, origin.getY() + relY, origin.getZ() + relZ));
+                rec.push();
+                rec.translate(relX, relY, relZ);
+                rec.rotate(yaw, 0.0F, 1.0F, 0.0F);
+                rec.rotate(-pitch, 1.0F, 0.0F, 0.0F);
+                rec.rotate(roll, 0.0F, 0.0F, 1.0F);
+                rec.renderGroups(allowed);
+                rec.pop();
+            }
         }
     }
 }

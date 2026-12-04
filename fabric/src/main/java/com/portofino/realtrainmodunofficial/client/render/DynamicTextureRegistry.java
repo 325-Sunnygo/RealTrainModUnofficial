@@ -58,34 +58,26 @@ public final class DynamicTextureRegistry {
             return null;
         }
         SAMPLING.put(loc,sampling);
-        DynamicTexture tex = new DynamicTexture(image);
-        // ★オフスレッドからの登録は「同期的に」完了させる。
-        // recordRenderCall は次のフレームまで実行されないため、その間にモデル描画が走ると
-        // TextureManager が missing texture をキャッシュしてしまい、車両のテクスチャが壊れる。
-        Runnable doRegister = () -> { sampling.apply(tex); Minecraft.getInstance().getTextureManager().register(loc, tex); };
+        // プリウォーム等のバックグラウンドスレッドが MqoModelLoader のロックを保持したまま
+        // レンダースレッドを待機してデッドロックするのを防ぐため、非同期で RenderThread に積む。
         if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
-            doRegister.run();
-        } else {
-            java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-            Throwable[] error = new Throwable[1];
-            com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(() -> {
-                try { doRegister.run(); } catch (Throwable t) { error[0] = t; } finally { latch.countDown(); }
-            });
-            // レンダースレッドが止まっていない限り即完了する (デッドロック防止のタイムアウト付き待機)
-            try {
-                if (!latch.await(5L, java.util.concurrent.TimeUnit.SECONDS)) {
-                    com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
-                        "[RTMU] dynamic texture register timed out: {}", loc);
-                }
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            }
-            if (error[0] != null) {
-                com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
-                    "[RTMU] dynamic texture register failed: {}", error[0].toString());
-            }
+            DynamicTexture tex = new DynamicTexture(image);
+            sampling.apply(tex);
+            Minecraft.getInstance().getTextureManager().register(loc, tex);
+            return tex;
         }
-        return tex;
+        com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(() -> {
+            try {
+                DynamicTexture tex = new DynamicTexture(image);
+                sampling.apply(tex);
+                Minecraft.getInstance().getTextureManager().register(loc, tex);
+            } catch (Throwable t) {
+                closeQuietly(image);
+                com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
+                    "[RTMU] dynamic texture register failed: {}", t.toString());
+            }
+        });
+        return null;
     }
 
     /** 破棄 (リロード等で登録が消えたときの後始末用)。 */

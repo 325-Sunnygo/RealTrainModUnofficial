@@ -69,14 +69,7 @@ public final class ActionPartsPicker {
     /** player vehicle ( train) */
     private static Object riddenVehicle() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return null;
-        }
-        Object v = mc.player.getVehicle();
-        if (v instanceof com.portofino.realtrainmodunofficial.entity.TrainSeatEntity seat) {
-            return seat.getTrain();
-        }
-        return v;
+        return mc.player != null ? mc.player.getVehicle() : null;
     }
 
     /** rendering call: ActionParts list (ID ) */

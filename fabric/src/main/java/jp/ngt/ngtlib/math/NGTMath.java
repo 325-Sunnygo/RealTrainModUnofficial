@@ -16,7 +16,23 @@ public final class NGTMath {
 
     /** 本家 NGTMath.generateHash: 配列から 0..bound-1 の決定的な値を作る。 */
     public static int generateHash(int[] data, int bound) {
-        return new Random(Arrays.hashCode(data)).nextInt(bound);
+        if (bound <= 0) {
+            throw new IllegalArgumentException("bound must be positive");
+        }
+        long seed = (Arrays.hashCode(data) ^ 0x5DEECE66DL) & ((1L << 48) - 1);
+        seed = (seed * 0x5DEECE66DL + 0xBL) & ((1L << 48) - 1);
+        int r = (int) (seed >>> 17);
+        int m = bound - 1;
+        if ((bound & m) == 0) {
+            return (int) ((bound * (long) r) >> 31);
+        }
+        int u = r;
+        int val;
+        while (u - (val = u % bound) + m < 0) {
+            seed = (seed * 0x5DEECE66DL + 0xBL) & ((1L << 48) - 1);
+            u = (int) (seed >>> 17);
+        }
+        return val;
     }
 
     public static final float PI;
@@ -129,9 +145,18 @@ public final class NGTMath {
     public static double pow(double par1, int par2) {
         if (par2 <= 0) {
             return 1.0D;
-        } else {
-            return IntStream.range(0, par2).mapToDouble(i -> par1).reduce(1.0D, (a, b) -> a * b);
         }
+        if (par2 == 1) {
+            return par1;
+        }
+        if (par2 == 2) {
+            return par1 * par1;
+        }
+        double result = 1.0D;
+        for (int i = 0; i < par2; i++) {
+            result *= par1;
+        }
+        return result;
     }
 
     public static boolean isVecEquals(Vec3 v1, Vec3 v2) {

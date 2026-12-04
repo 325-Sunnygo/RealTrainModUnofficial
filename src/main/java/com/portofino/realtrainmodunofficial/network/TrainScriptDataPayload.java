@@ -1,7 +1,6 @@
 package com.portofino.realtrainmodunofficial.network;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
-import com.portofino.realtrainmodunofficial.entity.TrainEntity;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -50,9 +49,6 @@ public record TrainScriptDataPayload(int trainEntityId, Map<String, String> data
         context.enqueueWork(() -> {
             Minecraft minecraft = Minecraft.getInstance();
             if (minecraft.level == null) return;
-            if (minecraft.level.getEntity(payload.trainEntityId()) instanceof TrainEntity train) {
-                train.applyScriptDataSync(payload.data());
-            }
         });
     }
 }

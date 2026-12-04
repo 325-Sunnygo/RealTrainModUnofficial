@@ -217,14 +217,10 @@ public abstract class EntityElectricalWiring extends EntityInstalledObject imple
         if (level == null || pos == null) {
             return null;
         }
-        for (net.minecraft.world.entity.Entity entity : level.getEntitiesOfClass(
-                net.minecraft.world.entity.Entity.class,
-                new net.minecraft.world.phys.AABB(pos).inflate(0.5D))) {
-            if (entity instanceof EntityElectricalWiring wiring) {
-                return wiring;
-            }
-        }
-        return null;
+        java.util.List<EntityElectricalWiring> found = level.getEntitiesOfClass(
+                EntityElectricalWiring.class,
+                new net.minecraft.world.phys.AABB(pos).inflate(0.5D));
+        return found.isEmpty() ? null : found.get(0);
     }
 
     /** EntityElectricalWiring.interactFirst: item */
