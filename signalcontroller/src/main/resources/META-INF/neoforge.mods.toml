@@ -4,7 +4,7 @@ license="See original SignalControllerMod by masa300"
 
 [[mods]]
 modId="signalcontrollermod"
-version="1.21.1-1.0.0"
+version="1.21.1-1.1.0"
 displayName="RTMU-SignalControllerMod_1.21.1"
 authors="masa300"
 description='''SignalControllerMod (Unofficial 1.21.1 port, add-on for RTMU)'''

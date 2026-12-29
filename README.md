@@ -56,7 +56,7 @@ RTMU は、鉄道 mod **RealTrainMod** と、その改良版 **KaizPatchX** を 
 | [WebCTC](https://github.com/325-Sunnygo/RTMU-WebCTC_1.21.1) | ブラウザから列車や信号の状態を確認・操作 |
 
 > [!IMPORTANT]
-> SignalControllerMod は、以前は RTMU に内蔵されていました。**1.0.24 からは別の mod** です。
+> SignalControllerMod は、以前は RTMU に内蔵されていました。**1.1.0 からは別の mod** です。
 > 使っているワールドでは、更新のときに一緒に入れてください。
 
 ## 不具合の報告
