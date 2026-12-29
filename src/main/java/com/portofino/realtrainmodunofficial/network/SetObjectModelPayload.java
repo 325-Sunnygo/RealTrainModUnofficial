@@ -13,7 +13,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /** model/texture */
-public record SetObjectModelPayload(BlockPos pos, String definitionId) implements CustomPacketPayload {
+public record SetObjectModelPayload(BlockPos pos, String definitionId, String dataMap, int color) implements CustomPacketPayload {
+    /** 色を変えない */
+    private static final int KEEP_COLOR = -1;
+
+    public SetObjectModelPayload(BlockPos pos, String definitionId) {
+        this(pos, definitionId, "", KEEP_COLOR);
+    }
+
 
     public static final Type<SetObjectModelPayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "set_object_model"));
@@ -22,8 +29,10 @@ public record SetObjectModelPayload(BlockPos pos, String definitionId) implement
             (buf, p) -> {
                 buf.writeBlockPos(p.pos());
                 buf.writeUtf(p.definitionId(), 256);
+                buf.writeUtf(p.dataMap());
+                buf.writeInt(p.color());
             },
-            buf -> new SetObjectModelPayload(buf.readBlockPos(), buf.readUtf(256)));
+            buf -> new SetObjectModelPayload(buf.readBlockPos(), buf.readUtf(256), buf.readUtf(), buf.readInt()));
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -48,6 +57,12 @@ public record SetObjectModelPayload(BlockPos pos, String definitionId) implement
                 return;
             }
             be.setDefinition(definition.getId(), be.getCategory(), be.getYaw());
+            if (!payload.dataMap().isBlank()) {
+                com.portofino.realtrainmodunofficial.item.InstalledObjectItem.applyDataMap(payload.dataMap(), be);
+            }
+            if (payload.color() != KEEP_COLOR) {
+                be.setWireColor(payload.color());
+            }
             be.setChanged();
             player.level().sendBlockUpdated(payload.pos(), be.getBlockState(), be.getBlockState(), 3);
         });

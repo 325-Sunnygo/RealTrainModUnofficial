@@ -77,6 +77,10 @@ public final class ClientHooks {
         invokeClient("openCarSelectScreen", new Class<?>[]{Player.class, ItemStack.class}, player, stack);
     }
 
+    public static void openPlacedModelSelectScreen(net.minecraft.core.BlockPos pos) {
+        invokeClient("openPlacedModelSelectScreen", new Class<?>[]{net.minecraft.core.BlockPos.class}, pos);
+    }
+
     public static void openInstalledObjectSelectScreen(Player player, ItemStack stack, InstalledObjectCategory category) {
         invokeClient("openInstalledObjectSelectScreen", new Class<?>[]{Player.class, ItemStack.class, InstalledObjectCategory.class}, player, stack, category);
     }

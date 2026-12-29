@@ -91,7 +91,12 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
 
     /** default (Input01/Output01 category ) */
     private static InstalledObjectDefinition findDefaultConnector(InstalledObjectCategory category) {
-        String defaultName = category == InstalledObjectCategory.CONNECTOR_INPUT ? "input01" : "output01";
+        String defaultName = switch (category) {
+            case CONNECTOR_INPUT -> "input01";
+            case SCAFFOLD -> "scaffold01";
+            case STAIR -> "scaffoldstair01";
+            default -> "output01";
+        };
         InstalledObjectDefinition fallback = null;
         for (InstalledObjectDefinition def : InstalledObjectRegistry.getByCategory(category)) {
             if (fallback == null) {
@@ -186,6 +191,15 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         }
     }
 
+    public static void applyDataMap(String dataMap,
+                                    com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity blockEntity) {
+        for (String[] entry : jp.ngt.rtm.modelpack.state.DataMap.convertArg(dataMap)) {
+            if (entry != null && entry.length >= 3) {
+                blockEntity.putScriptData(entry[0], entry[2]);
+            }
+        }
+    }
+
     /** block : scriptData (DataMap) color */
     private static void applySelectedStateToBlock(ItemStack stack,
                                                   com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity blockEntity) {
@@ -194,14 +208,14 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         }
         String dataMap = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedDataMap(stack);
         if (dataMap != null && !dataMap.isBlank()) {
-            for (String[] entry : jp.ngt.rtm.modelpack.state.DataMap.convertArg(dataMap)) {
-                if (entry != null && entry.length >= 3) {
-                    blockEntity.putScriptData(entry[0], entry[2]);
-                }
-            }
+            applyDataMap(dataMap, blockEntity);
         }
         blockEntity.setWireColor(
                 com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedColor(stack));
+    }
+
+    private boolean isScaffold() {
+        return category == InstalledObjectCategory.SCAFFOLD || category == InstalledObjectCategory.STAIR;
     }
 
     private static float honkeRotation(net.minecraft.world.entity.player.Player player) {
@@ -217,10 +231,11 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         return (float) steps * interval;
     }
 
-    /** Block.onBlockPlacedBy same 4 */
-    private static float vanillaDirYaw(net.minecraft.world.entity.player.Player player) {
-        int dir = net.minecraft.util.Mth.floor(player.getYRot() * 4.0F / 360.0F + 0.5F) & 3;
-        return dir * 90.0F;
+    /** 本家 BlockScaffold / BlockScaffoldStairs.onBlockPlacedBy: 南向きが 2、足場は Z = 0 / X = 1 だけ */
+    private static float scaffoldYaw(net.minecraft.world.entity.player.Player player, InstalledObjectCategory category) {
+        int dir = net.minecraft.util.Mth.floor(
+            jp.ngt.ngtlib.math.NGTMath.normalizeAngle(player.getYRot() + 180.0D) / 90.0D + 0.5D) & 3;
+        return (category == InstalledObjectCategory.SCAFFOLD ? dir & 1 : dir) * 90.0F;
     }
 
     /** signal ItemSignal player */
@@ -271,6 +286,9 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
                     }
                     return InteractionResult.FAIL;
                 }
+            } else if (isScaffold() && (definition = findDefaultConnector(category)) != null) {
+                // 本家 getDefaultModelName: 選ばずに置くと Scaffold01 / ScaffoldStair01
+                selectedId = definition.getId();
             } else {
                 if (level.isClientSide) {
                     ClientHooks.openInstalledObjectSelectScreen(player, stack, category);
@@ -298,6 +316,10 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         BlockState state = level.getBlockState(placePos);
         if (!signal && !state.canBeReplaced()) {
             return InteractionResult.FAIL;
+        }
+        // 本家は空気の所にだけ置ける
+        if (isScaffold() && !state.isAir()) {
+            return InteractionResult.sidedSuccess(level.isClientSide);
         }
         // Legacy behavior.
         if (signal
@@ -351,7 +373,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         } else if (category == InstalledObjectCategory.SCAFFOLD
                 || category == InstalledObjectCategory.STAIR) {
             // Legacy behavior.
-            placeYaw = vanillaDirYaw(player);
+            placeYaw = scaffoldYaw(player, category);
         } else {
             // Legacy behavior.
             placeYaw = honkeRotation(player);

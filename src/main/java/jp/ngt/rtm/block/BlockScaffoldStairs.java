@@ -38,7 +38,7 @@ public final class BlockScaffoldStairs {
         if (categoryAt(level, pos.above()) == InstalledObjectCategory.STAIR) {
             return sameDir(level, pos.above(), dir);
         }
-        return level.getBlockState(pos).isSolidRender(level, pos) ? (byte) 4 : (byte) 0;
+        return BlockScaffold.isOpaqueCube(level, pos) ? (byte) 4 : (byte) 0;
     }
 
     private static byte sameDir(BlockGetter level, BlockPos pos, int dir) {

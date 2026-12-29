@@ -51,6 +51,10 @@ public final class ClientHooksClient {
         ClientItemHelper.openCarSelectScreen(player, stack);
     }
 
+    public static void openPlacedModelSelectScreen(net.minecraft.core.BlockPos pos) {
+        ClientItemHelper.openPlacedModelSelectScreen(pos);
+    }
+
     public static void openInstalledObjectSelectScreen(Player player, ItemStack stack, InstalledObjectCategory category) {
         ClientItemHelper.openInstalledObjectSelectScreen(player, stack, category);
     }

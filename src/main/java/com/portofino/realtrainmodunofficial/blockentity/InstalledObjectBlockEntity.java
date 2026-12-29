@@ -1192,7 +1192,9 @@ public class InstalledObjectBlockEntity extends BlockEntity
         if (getCategory() == InstalledObjectCategory.FLUORESCENT) {
             return fluorescentDir;
         }
-        return Math.floorMod(Math.round(yaw / 90.0F), 4);
+        int dir = Math.floorMod(Math.round(yaw / 90.0F), 4);
+        // 本家 BlockScaffold.onBlockPlacedBy: 足場の向きは 0 (Z) と 1 (X) だけ
+        return getCategory() == InstalledObjectCategory.SCAFFOLD ? dir & 1 : dir;
     }
 
     // ---- (original TileEntityFluorescent) ----

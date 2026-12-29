@@ -40,12 +40,69 @@ public class InstalledObjectBlock extends BaseEntityBlock {
     }
 
     public InstalledObjectBlock() {
-        this(BlockBehaviour.Properties.of().sound(SoundType.STONE).strength(0.4F, 2.0F).noOcclusion());
+        this(BlockBehaviour.Properties.of().sound(SoundType.STONE).strength(0.4F, 2.0F).noOcclusion()
+            // 形は種類・向き・隣で変わる。固定扱いにすると「1 マス満杯」として覚えられ、窒息や柵のすり抜けが起きる。
+            .dynamicShape()
+            .isSuffocating((state, level, pos) -> false)
+            .isViewBlocking((state, level, pos) -> false)
+            .isRedstoneConductor((state, level, pos) -> false)
+            .isValidSpawn((state, level, pos, type) -> false));
     }
 
     @Override
     protected MapCodec<? extends BaseEntityBlock> codec() {
         return CODEC;
+    }
+
+    // 本家はどれも isOpaqueCube = false。光・描画の隠れ判定は種類によらず素通し。
+    @Override
+    protected VoxelShape getOcclusionShape(BlockState state, BlockGetter level, BlockPos pos) {
+        return Shapes.empty();
+    }
+
+    @Override
+    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+        return true;
+    }
+
+    @Override
+    protected int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
+        return 0;
+    }
+
+    @Override
+    protected float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
+        return 1.0F;
+    }
+
+    private static boolean isScaffold(@Nullable InstalledObjectCategory category) {
+        return category == InstalledObjectCategory.SCAFFOLD || category == InstalledObjectCategory.STAIR;
+    }
+
+    private static final BlockState ROCK = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+
+    /** 本家 BlockScaffold: Material.rock, setHardness(2.0F) */
+    @Override
+    protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be && isScaffold(be.getCategory())) {
+            return player.getDestroySpeed(ROCK) / 2.0F / (player.hasCorrectToolForDrops(ROCK) ? 30.0F : 100.0F);
+        }
+        return super.getDestroyProgress(state, player, level, pos);
+    }
+
+    /** 本家 dropBlockAsItemWithChance: 必ず 1 個落とす。プレイヤーが壊す時は岩と同じくツルハシが要る。 */
+    @Override
+    protected java.util.List<ItemStack> getDrops(BlockState state,
+                                                 net.minecraft.world.level.storage.loot.LootParams.Builder params) {
+        var entityParam = net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY;
+        var tileParam = net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY;
+        if (params.getOptionalParameter(tileParam) instanceof InstalledObjectBlockEntity be && isScaffold(be.getCategory())) {
+            if (params.getOptionalParameter(entityParam) instanceof Player player && !player.hasCorrectToolForDrops(ROCK)) {
+                return java.util.List.of();
+            }
+            return java.util.List.of(new ItemStack(RealTrainModUnofficialItems.getInstalledObjectItem(be.getCategory())));
+        }
+        return super.getDrops(state, params);
     }
 
     @Override
@@ -64,7 +121,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
                 String defId = be.getDefinitionId();
                 if (defId != null && !defId.isBlank()) {
                     // model ( same )
-                    com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.setSelectedModelData(stack, defId, "");
+                    com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.setSelectedModelData(stack, defId, "", "", be.getWireColor());
                 }
                 return stack;
             }
@@ -209,9 +266,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             case INSULATOR, CONNECTOR_INPUT, CONNECTOR_OUTPUT -> connectorShape(level, pos);
             case FLAG -> FLAG_SHAPE;
             case TICKET_GATE -> ticketGateShape(level, pos);
-            // ★original BlockScaffold/BlockScaffoldStairs block…
-            case SCAFFOLD -> scaffoldShape(level, pos);
-            case STAIR -> stairShape(level, pos);
+            // 足場・階段の選択枠は 1 マス (本家 setBlockBoundsForItemRender)。柵や段は当たり判定だけ。
             // signal catenary etc. original BlockContainer 1…
             default -> RTM_SELECTION_SHAPE;
         };
@@ -249,53 +304,52 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         return TICKET_GATE_SHAPE_Z;
     }
 
-    /** BlockScaffold.addCollisionBoxToList */
+    /** 本家 BlockScaffold.addCollisionBoxesToList */
     private static VoxelShape scaffoldShape(BlockGetter level, BlockPos pos) {
-        int dir = scaffoldDir(level, pos) & 3;
-        boolean b0 = (dir == 0 || dir == 2);
-        byte f0 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX() + 1, pos.getY(), pos.getZ(), dir);
-        byte f1 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX() - 1, pos.getY(), pos.getZ(), dir);
-        byte f2 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX(), pos.getY(), pos.getZ() + 1, dir);
-        byte f3 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX(), pos.getY(), pos.getZ() - 1, dir);
+        boolean b0 = jp.ngt.rtm.block.BlockScaffold.dirAt(level, pos) == 0;
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        byte f0 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, x + 1, y, z);
+        byte f1 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, x - 1, y, z);
+        byte f2 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, x, y, z + 1);
+        byte f3 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, x, y, z - 1);
+        boolean alongZ = f2 == 1 || f3 == 1 || f2 == 3 || f3 == 3;
+        boolean alongX = f0 == 2 || f1 == 2 || f0 == 3 || f1 == 3;
 
         int mask = 0;
-        if ((b0 && f0 == 0) || (!b0 && f0 == 0 && (f2 == 1 || f3 == 1 || f2 == 3 || f3 == 3))) mask |= 1;
-        if ((b0 && f1 == 0) || (!b0 && f1 == 0 && (f2 == 1 || f3 == 1 || f2 == 3 || f3 == 3))) mask |= 2;
-        if ((!b0 && f2 == 0) || (b0 && f2 == 0 && (f0 == 2 || f1 == 2 || f0 == 3 || f1 == 3))) mask |= 4;
-        if ((!b0 && f3 == 0) || (b0 && f3 == 0 && (f0 == 2 || f1 == 2 || f0 == 3 || f1 == 3))) mask |= 8;
+        if (f0 == 0 && (b0 || alongZ)) mask |= 1;
+        if (f1 == 0 && (b0 || alongZ)) mask |= 2;
+        if (f2 == 0 && (!b0 || alongX)) mask |= 4;
+        if (f3 == 0 && (!b0 || alongX)) mask |= 8;
         return SCAFFOLD_SHAPES[mask];
     }
 
-    /** BlockScaffoldStairs.addCollisionBoxToList: 事前ベイク済み配列から O(1) で取得 */
+    /** 本家 BlockScaffoldStairs.addCollisionBoxesToList */
     private static VoxelShape stairShape(BlockGetter level, BlockPos pos) {
-        int dir = scaffoldDir(level, pos) & 3;
-        int wallMask = 0;
-        if (dir == 0 || dir == 2) {
-            byte f1 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX() - 1, pos.getY(), pos.getZ(), dir);
-            byte f0 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX() + 1, pos.getY(), pos.getZ(), dir);
-            if (f1 != 3) wallMask |= 1;
-            if (f0 != 3) wallMask |= 2;
-        } else {
-            byte f3 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX(), pos.getY(), pos.getZ() - 1, dir);
-            byte f2 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX(), pos.getY(), pos.getZ() + 1, dir);
-            if (f3 != 3) wallMask |= 1;
-            if (f2 != 3) wallMask |= 2;
-        }
-        return STAIR_SHAPES[dir][wallMask];
+        int dir = jp.ngt.rtm.block.BlockScaffold.dirAt(level, pos);
+        boolean alongZ = dir == 0 || dir == 2;
+        BlockPos negative = alongZ ? pos.west() : pos.north();
+        BlockPos positive = alongZ ? pos.east() : pos.south();
+        int walls = 0;
+        if (stairConnection(level, negative, dir) != 3) walls |= 1;
+        if (stairConnection(level, positive, dir) != 3) walls |= 2;
+        return STAIR_SHAPES[dir][walls];
     }
 
-    private static int scaffoldDir(BlockGetter level, BlockPos pos) {
-        return jp.ngt.rtm.block.BlockScaffold.dirAt(level, pos);
+    private static byte stairConnection(BlockGetter level, BlockPos pos, int dir) {
+        return jp.ngt.rtm.block.BlockScaffoldStairs.getConnectionType(level, pos.getX(), pos.getY(), pos.getZ(), dir);
     }
 
-    /** BlockScaffold.modifyAcceleration: (con */
+    /**
+     * 本家 BlockScaffoldStairs.onEntityWalking。1.7.10 では毎 tick ではなく、足音の鳴る 1 歩ごとに呼ばれる。
+     * 1.21 の stepOn は接地中毎 tick 呼ばれるので、この tick の移動で歩数が進む時だけ動かす。
+     */
     @Override
-    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
-        if (!(level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be)) {
-            return;
-        }
-        InstalledObjectCategory category = be.getCategory();
-        if (category != InstalledObjectCategory.SCAFFOLD && category != InstalledObjectCategory.STAIR) {
+    public void stepOn(Level level, BlockPos pos, BlockState state, Entity entity) {
+        super.stepOn(level, pos, state, entity);
+        if (!(level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be)
+                || be.getCategory() != InstalledObjectCategory.STAIR
+                || entity.isPassenger() || entity instanceof Player && entity.isShiftKeyDown()
+                || !entity.isPushedByFluid()) {
             return;
         }
         var definition = be.getDefinition();
@@ -303,19 +357,16 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         if (speed == 0.0F) {
             return;
         }
-        // Legacy behavior.
-        double horizontal = speed;
-        double vertical = 0.0D;
-        if (category == InstalledObjectCategory.STAIR) {
-            double d0 = Math.sin(Math.toRadians(45.0D));
-            horizontal = speed * d0;
-            vertical = speed * d0;
+        double dx = entity.getX() - entity.xo;
+        double dz = entity.getZ() - entity.zo;
+        double walked = Math.sqrt(dx * dx + dz * dz) * 0.6D;
+        if ((int) (entity.moveDist + walked) <= (int) entity.moveDist) {
+            return;
         }
-        int dir = scaffoldDir(level, pos);
-        float rad = (float) Math.toRadians(180.0F - (dir * 90.0F));
-        double mx = net.minecraft.util.Mth.sin(rad) * horizontal;
-        double mz = net.minecraft.util.Mth.cos(rad) * horizontal;
-        entity.setDeltaMovement(entity.getDeltaMovement().add(mx, vertical, mz));
+        // TileEntityScaffold.getMotionVec: (0, 0, speed) を 180 - dir * 90 度回す
+        float rad = (float) Math.toRadians(180.0F - be.getDir() * 90.0F);
+        entity.setDeltaMovement(entity.getDeltaMovement().add(
+            net.minecraft.util.Mth.sin(rad) * speed, 0.0D, net.minecraft.util.Mth.cos(rad) * speed));
     }
 
     /** block for: category collision log */
@@ -439,6 +490,14 @@ public class InstalledObjectBlock extends BaseEntityBlock {
     @Override
     protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
             net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult hit) {
+        // 本家 BlockOrnamentBase.onBlockActivated: 素手でスニーク+右クリックするとモデルを選び直せる
+        if (player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be
+            && isScaffold(be.getCategory())) {
+            if (level.isClientSide) {
+                com.portofino.realtrainmodunofficial.ClientHooks.openPlacedModelSelectScreen(pos);
+            }
+            return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
+        }
         // Legacy behavior.
         if (level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be && be.isSpeaker()
             && !player.isShiftKeyDown()) {

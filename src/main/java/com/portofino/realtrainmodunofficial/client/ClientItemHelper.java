@@ -245,10 +245,29 @@ public final class ClientItemHelper {
         Minecraft.getInstance().setScreen(new ModelSelectScreen(
             Component.translatable(getInstalledObjectTitleKey(category)),
             infos,
-            selection -> PacketDistributor.sendToServer(new SelectModelPayload(selection.modelId(), selection.dataMapValue())),
+            selection -> PacketDistributor.sendToServer(new SelectModelPayload(
+                selection.modelId(), selection.dataMapValue(), selection.customName(), selection.color())),
             LegacyItemStackBridge.getSelectedModelId(stack),
-            LegacyItemStackBridge.getSelectedDataMap(stack)
+            LegacyItemStackBridge.getSelectedDataMap(stack),
+            LegacyItemStackBridge.getSelectedCustomName(stack),
+            LegacyItemStackBridge.getSelectedColor(stack)
         ));
+    }
+
+    /** 本家 guiIdSelectTileEntityModel: 置いてある物のモデルと色を選び直す */
+    public static void openPlacedModelSelectScreen(net.minecraft.core.BlockPos pos) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !(mc.level.getBlockEntity(pos)
+                instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity be)) {
+            return;
+        }
+        mc.setScreen(new ModelSelectScreen(
+            Component.translatable(getInstalledObjectTitleKey(be.getCategory())),
+            InstalledObjectRegistry.getByCategory(be.getCategory()).stream().map(ModelSelectScreen.ModelInfo::of).toList(),
+            selection -> PacketDistributor.sendToServer(
+                new com.portofino.realtrainmodunofficial.network.SetObjectModelPayload(
+                    pos, selection.modelId(), selection.dataMapValue(), selection.color() & 0xFFFFFF)),
+            be.getDefinitionId(), "", "", be.getWireColor()));
     }
 
     /** guiIdSelectTileEntityTexture: right */
