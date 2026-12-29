@@ -56,6 +56,21 @@ public final class RTMUConfig {
             if (readFile) SPEC.save();
         } catch (java.io.IOException e) { throw new IllegalStateException("Could not load or save RTM.cfg", e); }
     }
+    /** ゲーム中の変更を反映して保存する。 */
+    public static void set(String field, Object newValue) {
+        Map<RTMConfigOptions.Option,Object> current = new LinkedHashMap<>();
+        for (var entry : VALUES.entrySet()) {
+            var option = entry.getKey();
+            if (option.field().equals(field)) {
+                setValue(entry.getValue(), option.validate(newValue));
+                option.apply(option.validate(newValue));
+            }
+            current.put(option, option.validate(entry.getValue().get()));
+        }
+        SPEC.save();
+        try { RTMConfigOptions.writeLegacy(FMLPaths.CONFIGDIR.get().resolve("RTM.cfg"),current); }
+        catch (java.io.IOException e) { RealTrainModUnofficial.LOGGER.warn("Could not save RTM.cfg", e); }
+    }
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void setValue(ModConfigSpec.ConfigValue property,Object value) { property.set(value); }
 }

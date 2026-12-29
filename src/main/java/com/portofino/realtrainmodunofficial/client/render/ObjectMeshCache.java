@@ -56,9 +56,10 @@ public final class ObjectMeshCache {
      * @param key   見た目を決める全入力のハッシュ
      * @return メッシュで描いたら true。false なら呼び出し側が直接描く。
      */
-    public static boolean draw(Object id, Object owner, PoseStack poseStack, int key,
+    public static boolean draw(Object id, Object owner, PoseStack poseStack, MultiBufferSource buffer, int key,
                                Consumer<MultiBufferSource> baker) {
-        if (com.portofino.realtrainmodunofficial.client.ShaderCompat.active()) {
+        if (com.portofino.realtrainmodunofficial.client.ShaderCompat.active()
+                && !com.portofino.realtrainmodunofficial.client.ShaderCompat.renderingLevel()) {
             return false;
         }
         Entry entry = CACHE.computeIfAbsent(id, k -> new Entry(owner));
@@ -87,7 +88,7 @@ public final class ObjectMeshCache {
             }
         }
         for (MeshCapture.Section section : sections) {
-            RailDrawQueue.enqueue(section.vbo(), section.renderType(), poseStack);
+            section.draw(poseStack, buffer);
         }
         return true;
     }

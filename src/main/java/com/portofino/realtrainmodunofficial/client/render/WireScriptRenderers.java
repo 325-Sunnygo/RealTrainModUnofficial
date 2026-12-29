@@ -190,7 +190,7 @@ public final class WireScriptRenderers {
             if (!any) {
                 return false;
             }
-            if (target != null && ObjectMeshCache.draw(new WireId(owner, target, this), owner, poseStack, key,
+            if (target != null && ObjectMeshCache.draw(new WireId(owner, target, this), owner, poseStack, buffer, key,
                         captured -> this.replay(recorded, new PoseStack(), captured, packedLight, packedOverlay, model))) {
                 return true;
             }

@@ -21,6 +21,20 @@ public final class LegacyRenderTypes extends RenderType {
                        boolean cull, boolean depthWrite, VertexFormat.Mode mode, int source, int destination, boolean points, float vertexAlpha) {}
     private static final Map<Key,RenderType> TYPES = new ConcurrentHashMap<>();
 
+    private static final java.util.Set<RenderType> OPAQUE = java.util.Collections.synchronizedSet(
+        java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
+
+    /** 描く順番に左右されない材質か。 */
+    public static boolean isOpaque(RenderType type) {
+        if (OPAQUE.contains(type)) {
+            return true;
+        }
+        String name = type.toString();
+        int end = name.indexOf(':');
+        name = end < 0 ? name : name.substring(0, end);
+        return name.contains("cutout") || name.contains("solid");
+    }
+
     private static final Map<Key,RenderType> SHADER_TYPES = new ConcurrentHashMap<>();
     public static void forgetTexture(ResourceLocation texture) {SHADER_TYPES.keySet().removeIf(key->key.texture.equals(texture));}
     private static Map<Key,RenderType> types() {return com.portofino.realtrainmodunofficial.client.ShaderCompat.active()?SHADER_TYPES:TYPES;}
@@ -119,6 +133,9 @@ public final class LegacyRenderTypes extends RenderType {
                 .setLightmapState(LIGHTMAP).setOverlayState(OVERLAY)
                 .setLineState(new LineStateShard(java.util.OptionalDouble.of(state.lineWidth()==null ? 1 : state.lineWidth())));
         RenderType type=create("rtmu_legacy_state",DefaultVertexFormat.NEW_ENTITY,key.mode,1536,true,false,pipeline.createCompositeState(true));
+        if (!blend && !key.points) {
+            OPAQUE.add(type);
+        }
         return key.points ? new LegacyPointRenderType(type,state.pointSize()==null?1F:state.pointSize()) : type;
     }
 

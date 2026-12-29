@@ -276,7 +276,7 @@ public final class MachineScriptRenderers {
             for (Step step : fixed) {
                 key = 31 * key + GLRecorder.mixKey(step.recorder.contentKey() + step.pass * 31 + step.material);
             }
-            boolean baked = target != null && !fixed.isEmpty() && ObjectMeshCache.draw(target, target, poseStack, key, captured -> {
+            boolean baked = target != null && !fixed.isEmpty() && ObjectMeshCache.draw(target, target, poseStack, buffer, key, captured -> {
                 PoseStack local = new PoseStack();
                 fixed.forEach(step -> this.replay(step, local, captured, packedLight, packedOverlay, model));
             });

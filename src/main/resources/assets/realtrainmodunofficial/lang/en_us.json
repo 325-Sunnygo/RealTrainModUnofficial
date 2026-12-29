@@ -85,6 +85,7 @@
   "message.train.concatenation_mode": "Coupling mode enabled",
   "message.train.already_concatenation_mode": "Already in coupling mode",
   "message.train.start_auto_concatenation": "Starting automatic coupling",
+  "message.train.concatenated": "Concatenated",
   "message.train.deconcatenation": "Uncoupled",
   "message.rail.obstacle": "There is an obstacle on the rail path%s",
   "message.rail.switch_type": "Switched marker type",

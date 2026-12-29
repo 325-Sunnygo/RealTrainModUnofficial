@@ -87,6 +87,7 @@
   "message.train.concatenation_mode": "連結モードになりました",
   "message.train.already_concatenation_mode": "既に連結モードです",
   "message.train.start_auto_concatenation": "自動連結を開始します",
+  "message.train.concatenated": "連結完了",
   "message.train.deconcatenation": "連結を解除しました",
   "message.rail.obstacle": "レールの敷設先に障害物があります%s",
   "message.rail.switch_type": "マーカーの種類を切り替えました",

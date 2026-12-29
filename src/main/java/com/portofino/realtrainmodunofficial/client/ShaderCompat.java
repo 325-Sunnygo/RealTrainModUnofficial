@@ -7,6 +7,8 @@ public final class ShaderCompat {
     private static Boolean available;
     private static Object irisApiInstance;
     private static Method isShaderPackInUse;
+    private static Method isRenderingShadowPass;
+    private static java.lang.invoke.MethodHandle levelFlag;
 
     private ShaderCompat() {}
 
@@ -29,6 +31,30 @@ public final class ShaderCompat {
     /** #refresh enabled ( ) */
     public static boolean active() {
         return cachedActive&&!com.portofino.realtrainmodunofficial.client.mirror.IrisMirrorView.vanillaView();
+    }
+
+    /** 影 mod の影用の描画中か。影に出ない物 (灯火・表示など) を省くために使う。 */
+    public static boolean shadowPass() {
+        if (!active()) {
+            return false;
+        }
+        try {
+            return (boolean) isRenderingShadowPass.invoke(irisApiInstance);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 影 mod のシェーダーで世界を描いている最中か (GUI の中では false)。 */
+    public static boolean renderingLevel() {
+        if (!active() || levelFlag == null) {
+            return false;
+        }
+        try {
+            return (boolean) levelFlag.invokeExact();
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     public static int epoch() {
@@ -55,9 +81,12 @@ public final class ShaderCompat {
             Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
             irisApiInstance = api.getMethod("getInstance").invoke(null);
             isShaderPackInUse = api.getMethod("isShaderPackInUse");
+            isRenderingShadowPass = api.getMethod("isRenderingShadowPass");
             available = irisApiInstance != null;
+            levelFlag = java.lang.invoke.MethodHandles.publicLookup().findStaticGetter(
+                Class.forName("net.irisshaders.iris.vertices.ImmediateState"), "isRenderingLevel", boolean.class);
         } catch (Throwable t) {
-            available = false;
+            available = irisApiInstance != null && isRenderingShadowPass != null;
         }
     }
 }

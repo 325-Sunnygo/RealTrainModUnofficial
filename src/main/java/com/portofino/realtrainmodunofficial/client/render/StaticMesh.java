@@ -38,6 +38,16 @@ public final class StaticMesh {
     /** 頂点を三角形の並びで書き出す。明るさ・オーバーレイ・色は書かなくてよい。 */
     public interface Source {
         void emit(Writer writer);
+
+        /**
+         * 影 mod 用。影 mod は四角形なら面の法線、三角形なら頂点の法線を使うので、平らな面は四角形で渡す。
+         * @param quads true なら平らな面を四角形で、false なら残りを三角形で書く
+         */
+        default void emitForShaderPack(Writer writer, boolean quads) {
+            if (!quads) {
+                this.emit(writer);
+            }
+        }
     }
 
     public static final class Writer {
@@ -59,10 +69,25 @@ public final class StaticMesh {
 
     private VertexBuffer buffer;
     private boolean failed;
+    /** 影 mod の頂点形式で作った物。0 = 四角形、1 = 三角形 */
+    private VertexBuffer[] shaderPackBuffers;
+
+    /** 影 mod 使用中は世界の描画だけ。UV のずらしは頂点に焼く必要があるので対象外。 */
+    public static boolean usable() {
+        if (!com.portofino.realtrainmodunofficial.client.ShaderCompat.active()) {
+            return true;
+        }
+        var state = jp.ngt.ngtlib.renderer.LegacyRenderState.playback();
+        return com.portofino.realtrainmodunofficial.client.ShaderCompat.renderingLevel()
+            && (state == null || state.textureU() == 0 && state.textureV() == 0);
+    }
 
     /** @return 描けたら true。false なら呼び出し側が頂点を直接流す。 */
     public boolean draw(Source source, RenderType type, PoseStack pose, int packedLight,
                         float red, float green, float blue, float alpha) {
+        if (com.portofino.realtrainmodunofficial.client.ShaderCompat.active()) {
+            return this.drawForShaderPack(source, type, pose, packedLight, red, green, blue, alpha);
+        }
         if (!this.prepare(source)) {
             return false;
         }
@@ -116,6 +141,49 @@ public final class StaticMesh {
         }
     }
 
+    /** 影 mod は光源を自分で計算し、法線行列も渡した行列から作る。 */
+    private boolean drawForShaderPack(Source source, RenderType type, PoseStack pose, int packedLight,
+                                      float red, float green, float blue, float alpha) {
+        if (this.shaderPackBuffers == null) {
+            if (this.failed) {
+                return false;
+            }
+            this.shaderPackBuffers = new VertexBuffer[]{
+                this.upload(w -> source.emitForShaderPack(w, true), VertexFormat.Mode.QUADS),
+                this.upload(w -> source.emitForShaderPack(w, false), VertexFormat.Mode.TRIANGLES)};
+        }
+        if (this.failed) {
+            return false;
+        }
+        boolean tinted = red != 1.0F || green != 1.0F || blue != 1.0F || alpha != 1.0F;
+        float[] savedColor = tinted ? RenderSystem.getShaderColor().clone() : null;
+        if (tinted) {
+            RenderSystem.setShaderColor(red, green, blue, alpha);
+        }
+        type.setupRenderState();
+        try {
+            ShaderInstance shader = RenderSystem.getShader();
+            if (shader == null) {
+                return false;
+            }
+            MODEL_VIEW.set(RenderSystem.getModelViewMatrix()).mul(pose.last().pose());
+            for (VertexBuffer part : this.shaderPackBuffers) {
+                if (part != null && !part.isInvalid()) {
+                    part.bind();
+                    GL30.glVertexAttribI2i(LIGHT_ATTRIBUTE, packedLight & 0xFFFF, packedLight >>> 16 & 0xFFFF);
+                    part.drawWithShader(MODEL_VIEW, RenderSystem.getProjectionMatrix(), shader);
+                }
+            }
+            VertexBuffer.unbind();
+            return true;
+        } finally {
+            type.clearRenderState();
+            if (savedColor != null) {
+                RenderSystem.setShaderColor(savedColor[0], savedColor[1], savedColor[2], savedColor[3]);
+            }
+        }
+    }
+
     private boolean prepare(Source source) {
         if (this.buffer != null && !this.buffer.isInvalid()) {
             return true;
@@ -123,15 +191,21 @@ public final class StaticMesh {
         if (this.failed) {
             return false;
         }
+        this.buffer = this.upload(source, VertexFormat.Mode.TRIANGLES);
+        this.failed |= this.buffer == null;
+        return !this.failed;
+    }
+
+    /** @return 頂点が無ければ null */
+    private VertexBuffer upload(Source source, VertexFormat.Mode mode) {
         // Tesselator の共有バッファは描画途中の BufferBuilder と競合し得るので専用に確保する。
         try (ByteBufferBuilder memory = new ByteBufferBuilder(1 << 16)) {
             BufferBuilder builder = new BufferBuilder(memory,
-                VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.NEW_ENTITY);
+                mode, DefaultVertexFormat.NEW_ENTITY);
             source.emit(new Writer(builder));
             MeshData mesh = builder.build();
             if (mesh == null) {
-                this.failed = true;
-                return false;
+                return null;
             }
             VertexBuffer created = new VertexBuffer(VertexBuffer.Usage.STATIC);
             created.bind();
@@ -139,13 +213,12 @@ public final class StaticMesh {
             // この無効化は VAO ごとに記録される。
             GL20.glDisableVertexAttribArray(LIGHT_ATTRIBUTE);
             VertexBuffer.unbind();
-            this.buffer = created;
-            return true;
+            return created;
         } catch (RuntimeException e) {
             this.failed = true;
             com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
                 "Static mesh upload failed; falling back to direct vertices", e);
-            return false;
+            return null;
         }
     }
 
@@ -155,6 +228,14 @@ public final class StaticMesh {
             this.buffer.close();
         }
         this.buffer = null;
+        if (this.shaderPackBuffers != null) {
+            for (VertexBuffer part : this.shaderPackBuffers) {
+                if (part != null && !part.isInvalid()) {
+                    part.close();
+                }
+            }
+            this.shaderPackBuffers = null;
+        }
         this.failed = false;
     }
 }

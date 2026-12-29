@@ -255,10 +255,6 @@ public final class RailScriptRenderers {
 
     private static void drawStatic(Part part, PoseStack poseStack, MultiBufferSource buffer,
                                    int packedLight, int packedOverlay) {
-        if (ShaderCompat.active()) {
-            replay(part.recorder, poseStack, buffer, packedLight, packedOverlay, part.model);
-            return;
-        }
         boolean lightChanged = part.recorder.usesAmbientBrightness() && part.bakedLight != packedLight;
         if ((part.mesh == null || part.meshDirty || lightChanged) && buildNanos < BUILD_BUDGET_NANOS) {
             long start = System.nanoTime();
@@ -271,7 +267,7 @@ public final class RailScriptRenderers {
         }
         if (part.mesh != null) {
             for (MeshCapture.Section section : part.mesh) {
-                RailDrawQueue.enqueue(section.vbo(), section.renderType(), poseStack);
+                section.draw(poseStack, buffer);
             }
         }
     }
@@ -320,7 +316,7 @@ public final class RailScriptRenderers {
             return;
         }
         int key = 31 * GLRecorder.mixKey(recorder.contentKey()) + packedLight;
-        if (recorder.isViewDependent() || !ObjectMeshCache.draw(part, core, poseStack, key,
+        if (recorder.isViewDependent() || !ObjectMeshCache.draw(part, core, poseStack, buffer, key,
                 captured -> replay(recorder, new PoseStack(), captured, packedLight, packedOverlay, part.model))) {
             replay(recorder, poseStack, buffer, packedLight, packedOverlay, part.model);
         }

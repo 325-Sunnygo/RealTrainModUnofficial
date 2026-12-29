@@ -1046,11 +1046,10 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         if (!this.level().isClientSide) {
             int id1 = bogie.getBogieId();
             net.minecraft.world.item.ItemStack itemstack = player.getMainHandItem();
-            if (!itemstack.isEmpty() && itemstack.getItem() instanceof com.portofino.realtrainmodunofficial.item.CrowbarItem) {
-                if (player.getCooldowns().isOnCooldown(itemstack.getItem())) {
-                    return InteractionResult.SUCCESS;
-                }
-                player.getCooldowns().addCooldown(itemstack.getItem(), 5);
+            // バールは本家と同じ。レンチは連結モードと自動連結だけで、連結解除はしない。
+            boolean wrench = itemstack.getItem() instanceof com.portofino.realtrainmodunofficial.item.RtmWrenchItem
+                && id1 >= 0 && this.getConnectedTrain(id1) == null;
+            if (wrench || itemstack.getItem() instanceof com.portofino.realtrainmodunofficial.item.CrowbarItem) {
                 if (id1 >= 0) {
                     if (this.getConnectedTrain(id1) == null) {
                         if (bogie.isActivated) {
@@ -1164,7 +1163,12 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
             int id2 = par2.getBogieId();
             if (id1 >= 0 && id2 >= 0 && this.getConnectedTrain(id1) == null && par2.getTrain().getFormation() != null) {
                 this.formation.connectTrain(this, par2.getTrain(), id1, id2, par2.getTrain().getFormation());
-                this.level().levelEvent(1022, this.blockPosition(), 0);
+                this.level().levelEvent(1022, par1.blockPosition(), 0);
+                Player driver = this.getFirstPassenger() instanceof Player p0 ? p0
+                    : par2.getTrain().getFirstPassenger() instanceof Player p1 ? p1 : null;
+                if (driver != null) {
+                    jp.ngt.ngtlib.io.NGTLog.sendChatMessage(driver, "message.train.concatenated");
+                }
             }
         }
     }

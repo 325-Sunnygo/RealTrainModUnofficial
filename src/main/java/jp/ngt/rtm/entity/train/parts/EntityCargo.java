@@ -1,6 +1,7 @@
 package jp.ngt.rtm.entity.train.parts;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents;
+import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -37,6 +38,21 @@ public abstract class EntityCargo extends EntityVehiclePart {
     public void initPlaced(ItemStack stack) {
         this.setItem(stack);
         this.isIndependent = true;
+    }
+
+    /** 貨車に積む。stack は荷台の枠と同じ実体で、中身の変更がそのまま枠に反映される。 */
+    public void initLoaded(EntityVehicleBase<?> vehicle, ItemStack stack, float z, byte slot) {
+        this.setItem(stack);
+        this.setVehicle(vehicle);
+        this.setPartPos(0.0F, 0.0F, z);
+        this.setCargoId(slot);
+    }
+
+    @Override
+    public void updatePartPos(EntityVehicleBase<?> vehicle) {
+        super.updatePartPos(vehicle);
+        this.setYRot(vehicle.getYRot());
+        this.setXRot(vehicle.getXRot());
     }
 
     @Override

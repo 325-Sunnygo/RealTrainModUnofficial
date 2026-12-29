@@ -80,6 +80,7 @@
   "message.train.concatenation_mode": "연결 모드로 전환했습니다",
   "message.train.already_concatenation_mode": "이미 연결 모드입니다",
   "message.train.start_auto_concatenation": "자동 연결을 시작합니다",
+  "message.train.concatenated": "연결 완료",
   "message.train.deconcatenation": "연결을 해제했습니다",
   "message.rail.obstacle": "레일 부설 경로에 장애물이 있습니다%s",
   "message.rail.switch_type": "마커 종류를 전환했습니다",

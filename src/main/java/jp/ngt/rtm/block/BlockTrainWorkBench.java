@@ -4,7 +4,6 @@ import com.mojang.serialization.MapCodec;
 import com.portofino.realtrainmodunofficial.menu.WorkBenchMenu;
 import jp.ngt.rtm.block.tileentity.TileEntityTrainWorkBench;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
@@ -65,14 +64,5 @@ public class BlockTrainWorkBench extends BaseEntityBlock {
                 this.getName()));
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
-    }
-
-    /** 本家は壊すと中身が消える。1.21 では落とす。 */
-    @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moved) {
-        if (!state.is(next.getBlock()) && level.getBlockEntity(pos) instanceof TileEntityTrainWorkBench bench) {
-            Containers.dropContents(level, pos, bench.items);
-        }
-        super.onRemove(state, level, pos, next, moved);
     }
 }

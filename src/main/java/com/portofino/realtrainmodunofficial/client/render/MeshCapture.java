@@ -1,5 +1,7 @@
 package com.portofino.realtrainmodunofficial.client.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.portofino.realtrainmodunofficial.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
@@ -68,14 +70,29 @@ public final class MeshCapture {
                 vbo.bind();
                 vbo.upload(mesh);
                 VertexBuffer.unbind();
-                sections.add(new Section(type, vbo, sink.count));
+                boolean opaque = LegacyRenderTypes.isOpaque(type);
+                if (!opaque) {
+                    sink.trim();
+                }
+                sections.add(new Section(type, vbo, sink.count, opaque ? null : sink, opaque));
             }
             return sections;
         }
     }
 
     /** 1 RenderType mesh */
-    public record Section(RenderType renderType, VertexBuffer vbo, int vertexCount) {
+    public record Section(RenderType renderType, VertexBuffer vbo, int vertexCount, Sink vertices, boolean opaque) {
+        public void draw(PoseStack poseStack, MultiBufferSource buffer) {
+            if (!ShaderCompat.active()) {
+                RailDrawQueue.enqueue(this.vbo, this.renderType, poseStack);
+            } else if (this.opaque || ShaderCompat.shadowPass()) {
+                RailDrawQueue.drawForShaderPack(this.vbo, this.renderType, poseStack);
+            } else {
+                // 半透明の順番は影 mod が管理するので、頂点のまま渡す。
+                this.vertices.emit(poseStack.last(), buffer.getBuffer(this.renderType));
+            }
+        }
+
         public void close() {
             if (vbo != null && !vbo.isInvalid()) {
                 vbo.close();
@@ -84,13 +101,31 @@ public final class MeshCapture {
     }
 
     /** VertexConsumer inner array */
-    private static final class Sink implements VertexConsumer {
+    static final class Sink implements VertexConsumer {
+        void emit(PoseStack.Pose pose, VertexConsumer out) {
+            for (int i = 0; i < this.count; i++) {
+                int f = i * 8;
+                int m = i * 3;
+                out.addVertex(pose, this.data[f], this.data[f + 1], this.data[f + 2])
+                    .setColor(this.meta[m])
+                    .setUv(this.data[f + 3], this.data[f + 4])
+                    .setOverlay(this.meta[m + 2])
+                    .setLight(this.meta[m + 1])
+                    .setNormal(pose, this.data[f + 5], this.data[f + 6], this.data[f + 7]);
+            }
+        }
+
         // x,y,z,u,v,nx,ny,nz
         private float[] data = new float[8 * 4096];
         // color(ARGB), light, overlay
         private int[] meta = new int[3 * 4096];
         private int count;
         private int cur = -1;
+
+        void trim() {
+            this.data = java.util.Arrays.copyOf(this.data, this.count * 8);
+            this.meta = java.util.Arrays.copyOf(this.meta, this.count * 3);
+        }
 
         private void ensureCapacity() {
             if ((count + 1) * 8 > data.length) {

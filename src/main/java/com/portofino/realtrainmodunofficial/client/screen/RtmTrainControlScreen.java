@@ -10,6 +10,7 @@ import jp.ngt.rtm.entity.train.util.TrainState;
 import jp.ngt.rtm.entity.train.util.TrainState.TrainStateType;
 import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -464,7 +465,9 @@ public class RtmTrainControlScreen extends RtmContainerScreen<RtmTrainControlScr
             if (this.entry.train == RtmTrainControlScreen.this.player.getVehicle()) {
                 g.blit(Tab.FORMATION.texture, this.getX() + 12, this.getY() - 16, 180, 0, 10, 16);
             }
-            g.drawCenteredString(RtmTrainControlScreen.this.font, this.getMessage(), this.getX() + this.width / 2, this.getY() + 2, 0xFF000000);
+            // 黒い文字に影を付けると二重に見える。
+            Font font = RtmTrainControlScreen.this.font;
+            g.drawString(font, this.getMessage(), this.getX() + (this.width - font.width(this.getMessage())) / 2, this.getY() + 2, 0xFF000000, false);
         }
     }
 

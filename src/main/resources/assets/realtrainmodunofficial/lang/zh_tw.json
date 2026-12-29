@@ -80,6 +80,7 @@
   "message.train.concatenation_mode": "已進入連結模式",
   "message.train.already_concatenation_mode": "已處於連結模式",
   "message.train.start_auto_concatenation": "開始自動連結",
+  "message.train.concatenated": "連結完成!!",
   "message.train.deconcatenation": "已解除連結",
   "message.rail.obstacle": "軌道鋪設路徑上有障礙物%s",
   "message.rail.switch_type": "已切換標記類型",

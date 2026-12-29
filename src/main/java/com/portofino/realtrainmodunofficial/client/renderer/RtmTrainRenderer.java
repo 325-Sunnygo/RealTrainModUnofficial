@@ -118,7 +118,10 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
             poseStack.translate(def.getModelOffset().x, def.getModelOffset().y, def.getModelOffset().z);
 
             // ★front (original RenderVehicleBase.renderLightEffect…
-            renderLightEffect(entity, def, poseStack, buffer);
+            boolean shadow = com.portofino.realtrainmodunofficial.client.ShaderCompat.shadowPass();
+            if (!shadow) {
+                renderLightEffect(entity, def, poseStack, buffer);
+            }
             // ★ model (.ngto/.ngtz)
             if (!model.isVoxelModel()) {
                 poseStack.scale(def.getModelScale(), def.getModelScale(), def.getModelScale());
@@ -188,7 +191,7 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
             }
 
             // ★ direction (JSON rollsigns)
-            renderConfiguredRollsigns(
+            if (!shadow) renderConfiguredRollsigns(
                     entity.getTrainStateData(
                             jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Destination.id),
                     entity.getRollsignAnimation(),

@@ -93,13 +93,18 @@ public final class TrainHudOverlay {
         drawNeedle(g, texture, k + 112, h - 16, 96, 360.0F * ((time / 1000 + 6) % 12) / 12.0F + 135.0F);
         drawNeedle(g, texture, k + 112, h - 16, 128, 360.0F * getMinute(time) / 60.0F + 135.0F);
 
-        g.drawString(font, String.valueOf(getSpeed(train)), k - 138, h - 11, GREEN);
-        g.drawString(font, String.valueOf(getBrake(train)), k - 178, h - 11, GREEN);
+        drawCentered(g, font, String.valueOf(getSpeed(train)), k - 136, h - 11);
+        drawCentered(g, font, String.valueOf(getBrake(train)), k - 176, h - 11);
         g.drawString(font, String.valueOf(time), k + 130, h - 40, GREEN);
         g.drawString(font, getTime(), k + 130, h - 30, GREEN);
     }
 
     /** 32x32 の針を中心で回す。 */
+    /** 黒い窓は 32 ドット幅。桁数で寄らないよう中央に置く。 */
+    private static void drawCentered(GuiGraphics g, Font font, String text, int centerX, int y) {
+        g.drawString(font, text, centerX - font.width(text) / 2, y, GREEN);
+    }
+
     private static void drawNeedle(GuiGraphics g, ResourceLocation texture, int x, int y, int u, float rotation) {
         PoseStack pose = g.pose();
         pose.pushPose();

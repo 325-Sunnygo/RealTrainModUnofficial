@@ -1,10 +1,8 @@
 package com.portofino.realtrainmodunofficial.menu;
 
-import com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialMenus;
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCategory;
-import com.portofino.realtrainmodunofficial.item.TicketItem;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -15,8 +13,6 @@ import net.minecraft.world.item.ItemStack;
 
 /** 本家 ContainerTicketVendor */
 public class TicketVendorMenu extends AbstractContainerMenu {
-    public static final int BUTTON_TICKET = 0;
-    public static final int BUTTON_TICKET_BOOK = 1;
     private static final int PLAYER_SLOTS = 36;
 
     private final SimpleContainer vendor = new SimpleContainer(12);
@@ -43,20 +39,6 @@ public class TicketVendorMenu extends AbstractContainerMenu {
             this.addSlot(new Slot(this.vendor, 2 + i, 8 + i % 3 * 18, 146 + i / 3 * 18));
         }
         this.addSlot(new Slot(this.vendor, 11, 26, 204));
-    }
-
-    /** 本家は値段を選んでも何も起きない (未完成) ので、発券は RTMU の独自動作 */
-    @Override
-    public boolean clickMenuButton(Player player, int button) {
-        if (button != BUTTON_TICKET && button != BUTTON_TICKET_BOOK) {
-            return false;
-        }
-        this.access.execute((level, pos) -> {
-            TicketItem item = (button == BUTTON_TICKET_BOOK
-                ? RealTrainModUnofficialItems.TICKET_BOOK_ITEM : RealTrainModUnofficialItems.TICKET_ITEM).get();
-            player.getInventory().placeItemBackInInventory(item.createIssued());
-        });
-        return true;
     }
 
     @Override

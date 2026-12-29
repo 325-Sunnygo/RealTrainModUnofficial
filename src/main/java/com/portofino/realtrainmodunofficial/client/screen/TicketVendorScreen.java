@@ -11,8 +11,8 @@ import net.minecraft.world.entity.player.Inventory;
 public class TicketVendorScreen extends RtmContainerScreen<TicketVendorMenu> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("rtm", "textures/gui/ticketvendor.png");
 
-    /** 選んだ券種。-1 なら券種の選択画面 */
-    private int ticket = -1;
+    /** 券種を選んだ後の値段の画面 */
+    private boolean selectingPrice;
 
     public TicketVendorScreen(TicketVendorMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 256, 228);
@@ -21,14 +21,14 @@ public class TicketVendorScreen extends RtmContainerScreen<TicketVendorMenu> {
     @Override
     protected void init() {
         super.init();
-        if (this.ticket < 0) {
-            this.button(24, 20, 100, 50, "Ticket", 0x00FFFF, () -> this.select(TicketVendorMenu.BUTTON_TICKET));
-            this.button(132, 20, 100, 50, "Ticket book", 0x50FF30, () -> this.select(TicketVendorMenu.BUTTON_TICKET_BOOK));
+        if (!this.selectingPrice) {
+            this.button(24, 20, 100, 50, "Ticket", 0x00FFFF, this::showPrices);
+            this.button(132, 20, 100, 50, "Ticket book", 0x50FF30, this::showPrices);
             return;
         }
+        // 本家は値段のボタンに動作が無い。
         for (int i = 0; i < 20; i++) {
-            this.button(10 + i % 5 * 45, 10 + i / 5 * 25, 40, 20, String.valueOf(160 + i * 60), 0x00FFFF,
-                () -> this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, this.ticket));
+            this.button(10 + i % 5 * 45, 10 + i / 5 * 25, 40, 20, String.valueOf(160 + i * 60), 0x00FFFF, () -> { });
         }
     }
 
@@ -37,8 +37,8 @@ public class TicketVendorScreen extends RtmContainerScreen<TicketVendorMenu> {
             b -> action.run()));
     }
 
-    private void select(int ticket) {
-        this.ticket = ticket;
+    private void showPrices() {
+        this.selectingPrice = true;
         this.rebuildWidgets();
     }
 

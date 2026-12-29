@@ -80,6 +80,7 @@
   "message.train.concatenation_mode": "已进入连挂模式",
   "message.train.already_concatenation_mode": "已处于连挂模式",
   "message.train.start_auto_concatenation": "开始自动连挂",
+  "message.train.concatenated": "连结完毕",
   "message.train.deconcatenation": "已解挂",
   "message.rail.obstacle": "轨道铺设路径上有障碍物%s",
   "message.rail.switch_type": "已切换标记类型",

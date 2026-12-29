@@ -42,6 +42,27 @@ public final class RailDrawQueue {
             new Draw(vbo, new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.pose()), normal));
     }
 
+    /** 影 mod は影用と本番用で別々に描くので、溜めずにその場で描く。 */
+    static void drawForShaderPack(VertexBuffer vbo, RenderType type, PoseStack poseStack) {
+        if (vbo == null || vbo.isInvalid()) {
+            return;
+        }
+        type.setupRenderState();
+        try {
+            ShaderInstance shader = RenderSystem.getShader();
+            if (shader != null) {
+                vbo.bind();
+                vbo.drawWithShader(SCRATCH.set(RenderSystem.getModelViewMatrix()).mul(poseStack.last().pose()),
+                    RenderSystem.getProjectionMatrix(), shader);
+                VertexBuffer.unbind();
+            }
+        } finally {
+            type.clearRenderState();
+        }
+    }
+
+    private static final Matrix4f SCRATCH = new Matrix4f();
+
     private static boolean isIdentity(Matrix3f m) {
         return m.m00() == 1.0F && m.m11() == 1.0F && m.m22() == 1.0F
             && m.m01() == 0.0F && m.m02() == 0.0F
@@ -65,6 +86,12 @@ public final class RailDrawQueue {
             ObjectMeshCache.beginFrame();
             RailScriptRenderers.beginFrame();
             VehicleScriptRenderers.beginLevelRender();
+            return;
+        }
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES
+                && com.portofino.realtrainmodunofficial.client.ShaderCompat.active()) {
+            // 影 mod はエンティティ用のシェーダーを、エンティティの描画中だけ選ぶ。
+            VehicleScriptRenderers.flushDeferredTranslucent();
             return;
         }
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
