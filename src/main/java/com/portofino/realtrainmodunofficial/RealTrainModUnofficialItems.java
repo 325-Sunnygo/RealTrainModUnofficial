@@ -301,6 +301,10 @@ public class RealTrainModUnofficialItems {
         "slot", () -> new net.minecraft.world.item.BlockItem(
             RealTrainModUnofficialBlocks.SLOT.get(), new net.minecraft.world.item.Item.Properties())
     );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> EFFECT_ITEM = ITEMS.register(
+        "effect", () -> new net.minecraft.world.item.BlockItem(
+            RealTrainModUnofficialBlocks.EFFECT.get(), new net.minecraft.world.item.Item.Properties())
+    );
     public static final DeferredItem<net.minecraft.world.item.BlockItem> FIRE_BRICK_ITEM = ITEMS.register(
         "fire_brick", () -> new net.minecraft.world.item.BlockItem(
             RealTrainModUnofficialBlocks.FIRE_BRICK.get(), new net.minecraft.world.item.Item.Properties())

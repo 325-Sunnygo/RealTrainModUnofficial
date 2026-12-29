@@ -373,6 +373,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
                 wiringEntity.rotationRoll = placeRoll;
                 applySelectedState(stack, wiringEntity.getResourceState());
                 level.addFreshEntity(wiringEntity);
+                jp.ngt.rtm.RTMSoundTypes.playPlace(level, placePos, net.minecraft.world.level.block.SoundType.STONE);
             }
             if (!player.getAbilities().instabuild) {
                 stack.shrink(1);
@@ -434,6 +435,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
                 }
                 level.sendBlockUpdated(placePos, blockEntity.getBlockState(), blockEntity.getBlockState(), 3);
             }
+            jp.ngt.rtm.RTMSoundTypes.playPlace(level, placePos, jp.ngt.rtm.RTMSoundTypes.of(category));
             if (!player.getAbilities().instabuild) {
                 stack.shrink(1);
             }

@@ -1,8 +1,5 @@
 package jp.ngt.rtm.entity.npc.macro;
 
-import com.portofino.realtrainmodunofficial.network.TrainSoundPayload;
-import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
-import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
 import jp.ngt.rtm.entity.npc.macro.TrainCommand.CommandType;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.entity.train.util.TrainState;
@@ -78,15 +75,13 @@ public class MacroExecutor {
     }
 
     private void execHorn(EntityTrainBase train) {
-        VehicleDefinition def = VehicleRegistry.getById(train.getModelName());
-        if (def != null && !def.getHornSound().isBlank()) {
-            TrainSoundPayload.broadcast(train, def.getHornSound(), 1.0F, 1.0F,jp.ngt.rtm.RTMConfig.trainHornSoundRange);
-        }
+        String horn = train.getConfig().sound_Horn;
+        jp.ngt.rtm.RTMCore.proxy.playSound(train, horn.contains(":") ? horn : "rtm:" + horn, 1.0F, 1.0F);
     }
 
     private void execChime(EntityTrainBase train, String name) {
-        if (name != null && name.contains(":")) {
-            TrainSoundPayload.broadcast(train, name, 1.0F, 1.0F);
+        if (name.split(":").length == 2) {
+            jp.ngt.rtm.RTMCore.proxy.playSound(train, name, 1.0F, 1.0F);
         }
     }
 

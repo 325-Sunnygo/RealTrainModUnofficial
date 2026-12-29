@@ -165,6 +165,7 @@ public class RealTrainModUnofficial {
     /** CreativeTabRTM.TOOLS */
     /** CreativeTabRTM.TOOLS RTMItem.init register */
     private static void acceptToolsTab(net.minecraft.world.item.CreativeModeTab.Output output) {
+        output.accept(RealTrainModUnofficialItems.EFFECT_ITEM.get());          // effect
         output.accept(RealTrainModUnofficialItems.CROWBAR_ITEM.get());         // crowbar
         output.accept(RealTrainModUnofficialItems.WRENCH_ITEM.get());          // wrench (本家tab=null・要望で表示)
         output.accept(RealTrainModUnofficialItems.PAINTER_ITEM.get());         // paintTool
@@ -258,9 +259,6 @@ public class RealTrainModUnofficial {
         RealTrainModUnofficialSounds.SOUNDS.register(modEventBus);
         RealTrainModUnofficialArmorMaterials.ARMOR_MATERIALS.register(modEventBus);
         // WebCTC mod (RTMU-WebCTC_1.21.1, webctc …
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartingEvent.class,
-             e ->
-                com.portofino.realtrainmodunofficial.installedobject.SpeakerSoundConfig.load());
         // block model (world ngt/rtm/decoration/*.json)
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartingEvent.class,
              e ->
@@ -268,10 +266,6 @@ public class RealTrainModUnofficial {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.class,
              e -> {
                 if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) {
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
-                        new com.portofino.realtrainmodunofficial.network.SyncSpeakerSoundsPayload(
-                            java.util.Arrays.asList(
-                                com.portofino.realtrainmodunofficial.installedobject.SpeakerSoundConfig.snapshot())));
                     jp.ngt.rtm.block.decoration.DecorationStore.INSTANCE.syncAllTo(sp);
                 }
             });

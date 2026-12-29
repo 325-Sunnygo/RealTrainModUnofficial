@@ -17,7 +17,7 @@ public class BlockIronPillar extends Block {
         super(Properties.of()
             .mapColor(MapColor.METAL)
             .strength(2.0F, 10.0F)
-            .sound(SoundType.METAL)
+            .sound(SoundType.STONE)
             .noOcclusion()
             .requiresCorrectToolForDrops());
     }

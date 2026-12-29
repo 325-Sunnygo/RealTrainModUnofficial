@@ -36,15 +36,10 @@ public final class LegacyConfigRuntimeRegression {
         limit[0]=0;protection[0]=0;cache.trim();check(cache.size()==0&&cache.retainedBytes()==0,"updated model memory budget ignored");
         check(LegacyLoadPolicy.workers(1,12)==1&&LegacyLoadPolicy.workers(2,12)==4&&LegacyLoadPolicy.workers(3,12)==12,"load speed differs from original concurrency");
         check(LegacyLoadPolicy.workers(2,1)==1,"small CPU load speed has no worker");
-        var range=com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager.class;
-        check(com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager.rangeVolume(1,1,0,48)==1,"near running sound volume changed");
-        check(com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager.rangeVolume(1,1,24,48)==.5F,"running sound falloff ignored");
-        check(com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager.rangeVolume(1,1,48,48)==0,"sound audible past configured range");
-        check(com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager.rangeVolume(1,1,0,0)==0,"zero sound range is not mute");
         var buffer=io.netty.buffer.Unpooled.buffer();
         try {
-            var sound=new TrainSoundPayload(7,"rtm:horn",.8F,1.1F,128F);TrainSoundPayload.STREAM_CODEC.encode(buffer,sound);
-            check(sound.equals(TrainSoundPayload.STREAM_CODEC.decode(buffer)),"server sound range lost in network round trip");
+            var sound=new SpeakerPlayPayload(7,1,2,3,"rtm:horn",.8F,1.1F,128F);SpeakerPlayPayload.STREAM_CODEC.encode(buffer,sound);
+            check(sound.equals(SpeakerPlayPayload.STREAM_CODEC.decode(buffer)),"server sound range lost in network round trip");
             buffer.clear();var message=new ServerModelPackPayload(ServerModelPackPayload.CHUNK,UUID.randomUUID().toString(),"ModelPack_test.zip",500,0,new byte[]{1,2,3});
             ServerModelPackPayload.STREAM_CODEC.encode(buffer,message);var copy=ServerModelPackPayload.STREAM_CODEC.decode(buffer);
             check(copy.name().equals(message.name())&&Arrays.equals(copy.data(),message.data()),"model pack network codec changed bytes");

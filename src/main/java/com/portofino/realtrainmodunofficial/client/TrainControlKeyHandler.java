@@ -117,6 +117,11 @@ public final class TrainControlKeyHandler {
             return;
         }
 
+        // 本家 KEY_Fire は警笛と同じキー
+        if (mc.player.getVehicle() instanceof jp.ngt.rtm.entity.train.parts.EntityArtillery artillery) {
+            sendIfPressed(TrainControlKeyMappings.KEY_HORN, artillery.getId(), "fire");
+        }
+
         // jp.ngt original train: W/S
         if (mc.player.getVehicle() instanceof jp.ngt.rtm.entity.train.EntityTrainBase rtmTrain
                 && !rtmTrain.hasSeat(mc.player)) {

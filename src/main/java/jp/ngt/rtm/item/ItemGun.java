@@ -1,12 +1,10 @@
 package jp.ngt.rtm.item;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems;
-import com.portofino.realtrainmodunofficial.RealTrainModUnofficialSounds;
 import jp.ngt.rtm.entity.EntityBullet;
 import jp.ngt.rtm.item.ItemAmmunition.BulletType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -24,8 +22,9 @@ import java.util.List;
 public class ItemGun extends Item {
     /** ItemGun.INTERVAL */
     public static final int INTERVAL = 2;
-    /** config Sound / sound gun 100 (= 1.0) */
-    public static final float GUN_SOUND_VOLUME = 1.0F;
+    /** 本家 rtm:item.gun (master) */
+    public static final net.minecraft.sounds.SoundEvent GUN_SOUND = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(
+        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("rtm", "item.gun"));
 
     public final GunType gunType;
 
@@ -39,16 +38,20 @@ public class ItemGun extends Item {
         ItemStack itemstack = player.getItemInHand(hand);
         if (itemstack.getDamageValue() < itemstack.getMaxDamage()) {
             player.startUsingItem(hand);
+            return InteractionResultHolder.consume(itemstack);
         } else {
             if (!player.getAbilities().instabuild && !level.isClientSide()) {
                 int i0 = this.setMagazine(player);
                 if (i0 < itemstack.getMaxDamage()) {
                     itemstack.setDamageValue(i0);
-                    player.drop(new ItemStack(this.getMagazineFromGunType(), 1), false, false);
+                    // 抜いた弾倉は空
+                    ItemStack empty = new ItemStack(this.getMagazineFromGunType());
+                    empty.setDamageValue(itemstack.getMaxDamage());
+                    player.spawnAtLocation(empty, 1.0F);
                 }
             }
         }
-        return InteractionResultHolder.success(itemstack);
+        return InteractionResultHolder.pass(itemstack);
     }
 
     /** setMagazine: from 1 return */
@@ -96,44 +99,35 @@ public class ItemGun extends Item {
         return 1;
     }
 
-    /** onUsingGun: item tick */
+    /** 使用中 1tick ごとに呼ばれる。撃ったら true (残弾が 1 減る) */
     protected boolean onUsingGun(ItemStack itemstack, Level level, Player player, int count) {
-        if (count % INTERVAL > 0) {
+        if (!this.firesAt(count)) {
             return false;
         }
-        if (!this.gunType.rapidFire && count < this.gunType.useDuration) {
-            return false;
-        }
-
         if (!level.isClientSide()) {
-            if (hasPermission(player)) {
-                EntityBullet bullet = new EntityBullet(level, player, this.gunType.speed, this.gunType.bulletType);
-                level.addFreshEntity(bullet);
-                level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    RealTrainModUnofficialSounds.GUN.get(), SoundSource.PLAYERS, GUN_SOUND_VOLUME * jp.ngt.rtm.RTMConfig.gunSoundVol, 1.0F);
-
-                if (!player.getAbilities().instabuild) {
-                    // (original same = * 4 + 2)
-                    int variant = this.gunType.bulletType.id * 4 + 2;
-                    player.drop(ItemAmmunition.create(RealTrainModUnofficialItems.BULLET_ITEM.get(), variant),
-                        false, false);
-                }
+            this.shoot(level, player, new EntityBullet(level, player, this.gunType.speed, this.gunType.bulletType));
+            if (!player.getAbilities().instabuild) {
+                player.spawnAtLocation(ItemAmmunition.create(RealTrainModUnofficialItems.BULLET_ITEM.get(),
+                    this.gunType.bulletType.id * 4 + 2), 0.5F);
             }
         }
-
-        return false;
+        return true;
     }
 
-    /** PermissionManager.hasPermission(player, RTMCor */
-    private static boolean hasPermission(Player player) {
-        if (!(player instanceof ServerPlayer serverPlayer)) {
-            return false;
-        }
-        var server = serverPlayer.getServer();
-        if (server == null || !server.isDedicatedServer()) {
-            return true;
-        }
-        return serverPlayer.hasPermissions(2);
+    /** 連射銃は 2tick ごと、それ以外は使い始めだけ撃つ */
+    public boolean firesAt(int count) {
+        return count % INTERVAL == 0 && (this.gunType.rapidFire || count >= this.gunType.useDuration);
+    }
+
+    /** 発砲炎を出すのは撃った次の tick */
+    public boolean flashesAt(int count) {
+        return count % INTERVAL > 0 && (this.gunType.rapidFire || count == this.gunType.useDuration - 1);
+    }
+
+    public void shoot(Level level, LivingEntity shooter, EntityBullet bullet) {
+        level.addFreshEntity(bullet);
+        level.playSound(null, shooter.getX(), shooter.getY(), shooter.getZ(),
+            GUN_SOUND, SoundSource.MASTER, jp.ngt.rtm.RTMConfig.gunSoundVol, 1.0F);
     }
 
     @Override

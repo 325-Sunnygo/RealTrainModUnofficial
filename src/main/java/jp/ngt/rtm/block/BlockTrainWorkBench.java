@@ -23,7 +23,7 @@ public class BlockTrainWorkBench extends Block {
         super(Properties.of()
             .mapColor(MapColor.STONE)
             .strength(2.5F)
-            .sound(SoundType.WOOD));
+            .sound(SoundType.STONE));
         this.railType = railType;
     }
 

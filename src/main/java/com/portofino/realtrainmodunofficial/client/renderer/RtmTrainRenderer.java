@@ -81,6 +81,14 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
                              MultiBufferSource buffer, int packedLight) {
         VehicleDefinition def = VehicleRegistry.getById(entity.getModelName());
         if (def == null) {
+            this.renderRidersFirst(entity, partialTicks, poseStack, buffer, packedLight);
+            poseStack.pushPose();
+            poseStack.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(partialTicks, entity.yRotO, entity.getYRot())));
+            poseStack.mulPose(Axis.XP.rotationDegrees(-Mth.lerp(partialTicks, entity.xRotO, entity.getXRot())));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(
+                    Mth.lerp(partialTicks, entity.prevRotationRoll, entity.rotationRoll)));
+            MissingModels.renderVehicle(poseStack, buffer, packedLight);
+            poseStack.popPose();
             return;
         }
         MqoModelLoader.MqoModel model = MqoModelLoader.loadModelForVehicle(def);

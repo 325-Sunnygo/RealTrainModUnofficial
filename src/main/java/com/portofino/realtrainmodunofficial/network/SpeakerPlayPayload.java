@@ -1,7 +1,7 @@
 package com.portofino.realtrainmodunofficial.network;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
-import com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager;
+import jp.ngt.rtm.sound.ClientSounds;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -13,6 +13,10 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public record SpeakerPlayPayload(int entityId, double x, double y, double z, String soundId,
                                  float volume, float pitch, float range)
         implements CustomPacketPayload {
+
+    /** entityId の代わり: その座標のブロックから鳴らす / その座標に置く */
+    public static final int TILE = -1;
+    public static final int POSITION = -2;
 
     public static final Type<SpeakerPlayPayload> TYPE = new Type<>(
         ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "speaker_play")
@@ -43,10 +47,22 @@ public record SpeakerPlayPayload(int entityId, double x, double y, double z, Str
 
     public static void handleOnClient(SpeakerPlayPayload payload, IPayloadContext context) {
         context.enqueueWork(() ->
-            LegacyScriptSoundManager.playOriginal(
-                payload.entityId(), payload.x(), payload.y(), payload.z(),
-                payload.soundId(), payload.volume(), payload.pitch(), payload.range()
-            )
-        );
+            payload.play(context.player().level()));
+    }
+
+    private void play(net.minecraft.world.level.Level level) {
+        if (this.entityId == POSITION) {
+            ClientSounds.playAt(this.x, this.y, this.z, this.soundId, this.volume, this.pitch);
+        } else if (this.entityId == TILE) {
+            var tile = level.getBlockEntity(net.minecraft.core.BlockPos.containing(this.x, this.y, this.z));
+            if (tile != null) {
+                ClientSounds.play(tile, this.soundId, this.volume, this.pitch, this.range);
+            }
+        } else {
+            var entity = level.getEntity(this.entityId);
+            if (entity != null) {
+                ClientSounds.play(entity, this.soundId, this.volume, this.pitch, this.range);
+            }
+        }
     }
 }

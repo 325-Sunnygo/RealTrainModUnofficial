@@ -2,7 +2,10 @@ package com.portofino.realtrainmodunofficial.cargo;
 
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /** ( / ) */
 public class CargoDefinition {
@@ -39,7 +42,16 @@ public class CargoDefinition {
     private Vec3 partsPosY = Vec3.ZERO;
     private Vec3 partsPosX = Vec3.ZERO;
     private Vec3 partsPosBarrel = Vec3.ZERO;
-    private int magazineSize = 1;
+    /** 各可動部のオブジェクト名 (N, Y, X, Barrel の順) */
+    private java.util.List<Set<String>> partsObjects = java.util.List.of(Set.of(), Set.of(), Set.of(), Set.of());
+    private float rotationSpeedY;
+    private float rotationSpeedX;
+    private float recoil;
+    private boolean fpvMode;
+
+    /** パックが無い火砲の代わり (本家 FirearmConfig.getDummyConfig) */
+    public static final CargoDefinition DUMMY_FIREARM = new CargoDefinition("DummyFirearm", "DummyFirearm", "",
+        Kind.FIREARM, "", Map.of(), "", true, 0.0F, 0.0F, 0.0F, null, null, null, null, "");
 
     public CargoDefinition(String id, String displayName, String packName, Kind kind,
                            String modelFile, Map<String, String> textureOverrides,
@@ -58,10 +70,10 @@ public class CargoDefinition {
         this.containerWidth = containerWidth;
         this.containerHeight = containerHeight;
         this.containerLength = containerLength;
-        this.muzzlePos = muzzlePos == null ? Vec3.ZERO : muzzlePos;
-        this.playerPos = playerPos == null ? Vec3.ZERO : playerPos;
-        this.yawRange = yawRange == null ? new float[]{-180.0F, 180.0F} : yawRange;
-        this.pitchRange = pitchRange == null ? new float[]{-30.0F, 60.0F} : pitchRange;
+        this.muzzlePos = muzzlePos == null ? new Vec3(0.0D, 0.0D, 5.0D) : muzzlePos;
+        this.playerPos = playerPos == null ? new Vec3(0.0D, 2.0D, -1.0D) : playerPos;
+        this.yawRange = yawRange == null || yawRange.length != 2 ? new float[2] : yawRange;
+        this.pitchRange = pitchRange == null || pitchRange.length != 2 ? new float[2] : pitchRange;
         this.bulletType = bulletType == null ? "" : bulletType;
     }
 
@@ -96,13 +108,28 @@ public class CargoDefinition {
     public Vec3 getPartsPosY() { return partsPosY; }
     public Vec3 getPartsPosX() { return partsPosX; }
     public Vec3 getPartsPosBarrel() { return partsPosBarrel; }
-    public int getMagazineSize() { return magazineSize; }
+    public Set<String> getPartsObjects(int index) { return partsObjects.get(index); }
+    public float getRotationSpeedY() { return rotationSpeedY; }
+    public float getRotationSpeedX() { return rotationSpeedX; }
+    public float getRecoil() { return recoil; }
+    public boolean isFpvMode() { return fpvMode; }
 
-    public void setFirearmParts(Vec3 n, Vec3 y, Vec3 x, Vec3 barrel, int magazineSize) {
-        this.partsPosN = n == null ? Vec3.ZERO : n;
-        this.partsPosY = y == null ? Vec3.ZERO : y;
-        this.partsPosX = x == null ? Vec3.ZERO : x;
-        this.partsPosBarrel = barrel == null ? Vec3.ZERO : barrel;
-        this.magazineSize = Math.max(1, magazineSize);
+    public void setFirearmParts(Vec3 n, Vec3 y, Vec3 x, Vec3 barrel) {
+        this.partsPosN = n;
+        this.partsPosY = y;
+        this.partsPosX = x;
+        this.partsPosBarrel = barrel;
+    }
+
+    public void setFirearmObjects(java.util.List<java.util.List<String>> objects) {
+        this.partsObjects = objects.stream().map(names -> names.stream()
+            .map(name -> name.trim().toLowerCase(Locale.ROOT)).collect(Collectors.toUnmodifiableSet())).toList();
+    }
+
+    public void setFirearmMotion(float speedY, float speedX, float recoil, boolean fpvMode) {
+        this.rotationSpeedY = speedY;
+        this.rotationSpeedX = speedX;
+        this.recoil = recoil;
+        this.fpvMode = fpvMode;
     }
 }

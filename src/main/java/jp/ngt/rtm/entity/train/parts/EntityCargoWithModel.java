@@ -37,8 +37,9 @@ public abstract class EntityCargoWithModel extends EntityCargo {
 
     /** model set ( return) */
     public CargoDefinition getDefinition() {
-        CargoDefinition def = CargoRegistry.getById(this.getModelId());
-        return def != null ? def : CargoRegistry.getDefault(this.getKind());
+        String id = this.getModelId();
+        // パックが無いモデルは null (本家のダミー)。未設定のときだけ既定のモデルにする
+        return id.isEmpty() ? CargoRegistry.getDefault(this.getKind()) : CargoRegistry.getById(id);
     }
 
     protected abstract CargoDefinition.Kind getKind();

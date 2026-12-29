@@ -45,6 +45,12 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                 handleRtmTrain(rtmTrain, player, payload.action(), payload.value());
                 return;
             }
+            if (player.getVehicle() instanceof jp.ngt.rtm.entity.train.parts.EntityArtillery artillery) {
+                if ("fire".equals(payload.action())) {
+                    artillery.onFireKeyDown(player);
+                }
+                return;
+            }
             // slotPos (EntityFloor): only
             if (player.getVehicle() instanceof jp.ngt.rtm.entity.train.parts.EntityFloor) {
                 if ("dismount".equals(payload.action())) {
@@ -52,6 +58,15 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                 }
             }
         });
+    }
+
+    private static void playHorn(jp.ngt.rtm.entity.train.EntityTrainBase train, ServerPlayer player) {
+        jp.ngt.rtm.entity.npc.macro.MacroRecorder.recHorn(player);
+        String horn = train.getConfig().sound_Horn;
+        if (horn != null && !horn.isEmpty()) {
+            jp.ngt.rtm.RTMCore.proxy.playSound(train, horn.contains(":") ? horn : "rtm:" + horn,
+                    1.0F, 1.0F, jp.ngt.rtm.RTMConfig.trainHornSoundRange);
+        }
     }
 
     /** jp.ngt.rtm.entity.train.EntityTrainBase for processing (P… */
@@ -66,15 +81,13 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
             case "mascon_brake" -> train.addNotch(player, -1);
             // 0 return original addNotch same
             case "mascon_neutral" -> {
-                if (train.setNotch(0)) {
-                    train.playNotchSound();
-                }
+                train.addNotch(player, -train.getNotch());
             }
             case "dismount" -> player.stopRiding();
             case "toggle_reverse" -> {
                 if (train.getNotch() == 0) {
                     train.setTrainDirection(1 - train.getTrainDirection());
-                    train.playReversalSound();
+                    train.playReversalSound(player);
                 }
             }
             // ↑↓ key ★ position ( )
@@ -91,7 +104,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                     byte target = action.equals("reverser_up") ? front : back;
                     if (train.getTrainStateData(dirType.id) != target) {
                         train.setTrainStateData(dirType.id, target);
-                        train.playReversalSound();
+                        train.playReversalSound(player);
                     }
                 }
             }
@@ -173,11 +186,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                 jp.ngt.rtm.modelpack.cfg.TrainConfig cfg = train.getConfig();
                 int ebNotch = cfg != null && cfg.deccelerations != null ? -(cfg.deccelerations.length - 1) : -8;
                 train.syncTrainStateData(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Notch.id, (byte) ebNotch);
-                String horn = cfg != null ? cfg.sound_Horn : null;
-                if (horn != null && !horn.isBlank()) {
-                    com.portofino.realtrainmodunofficial.network.TrainSoundPayload.broadcast(
-                            train, horn, 1.0F, 1.0F);
-                }
+                playHorn(train, player);
             }
             case "next_sound", "prev_sound" -> {
                 jp.ngt.rtm.entity.train.util.TrainState.TrainStateType announceType =
@@ -191,24 +200,25 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                 int step = "next_sound".equals(action) ? 1 : -1;
                 train.syncTrainStateData(announceType.id, (byte) Math.floorMod(cur + step, count));
             }
-            // inner : (TrainState Announcement original …
+            // 車内放送は編成の全車両から 32m
             case "play_selected_announcement" -> {
-                VehicleDefinition def = VehicleRegistry.getById(train.getModelName());
-                List<String> sounds = def != null ? def.getAnnouncementSounds() : List.of();
-                if (!sounds.isEmpty()) {
-                    int index = Math.floorMod(train.getTrainStateData(
-                            jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Announcement.id),
-                            sounds.size());
-                    TrainSoundPayload.broadcast(train, sounds.get(index), 1.0F, 1.0F);
+                int index = train.getTrainStateData(
+                        jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Announcement.id);
+                String[][] announce = train.getConfig().sound_Announcement;
+                if (announce != null && index >= 0 && index < announce.length && announce[index].length > 1) {
+                    String sound = announce[index][1];
+                    if (sound != null && sound.split(":").length == 2) {
+                        jp.ngt.rtm.entity.npc.macro.MacroRecorder.recChime(player, sound);
+                        if (train.getFormation() != null) {
+                            train.getFormation().getTrainStream().forEach(car ->
+                                    jp.ngt.rtm.RTMCore.proxy.playSound(car, sound, 1.0F, 1.0F, 32.0F));
+                        } else {
+                            jp.ngt.rtm.RTMCore.proxy.playSound(train, sound, 1.0F, 1.0F, 32.0F);
+                        }
+                    }
                 }
             }
-            case "play_horn" -> {
-                VehicleDefinition def = VehicleRegistry.getById(train.getModelName());
-                if (def != null && !def.getHornSound().isBlank()) {
-                    TrainSoundPayload.broadcast(train, def.getHornSound(), 1.0F, 1.0F,jp.ngt.rtm.RTMConfig.trainHornSoundRange);
-                    jp.ngt.rtm.entity.npc.macro.MacroRecorder.recHorn(player);
-                }
-            }
+            case "play_horn" -> playHorn(train, player);
             case "cycle_custom_button" -> {
                 int index = (value >>> 8) & 0xFF;
                 int currentValue = value & 0xFF;

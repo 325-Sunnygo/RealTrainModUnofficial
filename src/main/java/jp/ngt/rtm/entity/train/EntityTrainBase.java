@@ -104,13 +104,14 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     }
 
     /** ModelSetBase.serverSE */
-    private com.portofino.realtrainmodunofficial.script.SoundScriptExecutor legacySoundUpdater;
+    private jp.ngt.rtm.sound.SoundUpdaterTrain soundUpdater;
 
     @net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
-    public com.portofino.realtrainmodunofficial.script.SoundScriptExecutor getSoundUpdater() {
-        if (this.legacySoundUpdater == null) this.legacySoundUpdater =
-                new com.portofino.realtrainmodunofficial.script.SoundScriptExecutor(this);
-        return this.legacySoundUpdater;
+    public jp.ngt.rtm.sound.SoundUpdaterTrain getSoundUpdater() {
+        if (this.soundUpdater == null) {
+            this.soundUpdater = new jp.ngt.rtm.sound.SoundUpdaterTrain(this);
+        }
+        return this.soundUpdater;
     }
 
     /** Script engine is resolved from the entity's ModelSet each call. */
@@ -139,9 +140,11 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return 1.0F;
     }
 
-    // client (sound_DoorOpen/sound_DoorClose) state…
-    private int prevDoorStateForSound;
-    private boolean doorSoundStateInitialized;
+    private void playDoorSound(boolean open) {
+        if (this.getModelSet() instanceof jp.ngt.rtm.modelpack.modelset.ModelSetVehicleBase<?> set) {
+            jp.ngt.rtm.RTMCore.proxy.playSound(this, open ? set.sound_doorOpen : set.sound_doorClose, 1.0F, 1.0F);
+        }
+    }
 
     /** updateAnimation (Client): / / */
     @Override
@@ -166,43 +169,29 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         int doorState = this.getTrainStateData(TrainStateType.State_Door.id);
         if ((doorState & 1) == 1) {
             if (this.doorMoveR < MAX_DOOR_MOVE) {
+                if (this.doorMoveR == 0) {
+                    this.playDoorSound(true);
+                }
                 ++this.doorMoveR;
             }
         } else if (this.doorMoveR > 0) {
+            if (this.doorMoveR == MAX_DOOR_MOVE) {
+                this.playDoorSound(false);
+            }
             --this.doorMoveR;
         }
         if ((doorState & 2) == 2) {
             if (this.doorMoveL < MAX_DOOR_MOVE) {
+                if (this.doorMoveL == 0) {
+                    this.playDoorSound(true);
+                }
                 ++this.doorMoveL;
             }
         } else if (this.doorMoveL > 0) {
-            --this.doorMoveL;
-        }
-
-        // client : state (State_Door, bit0=right/bit1=left) …
-        if (this.level().isClientSide()) {
-            if (!this.doorSoundStateInitialized) {
-                this.prevDoorStateForSound = doorState;
-                this.doorSoundStateInitialized = true;
-            } else if (doorState != this.prevDoorStateForSound) {
-                int prev = this.prevDoorStateForSound;
-                this.prevDoorStateForSound = doorState;
-                boolean opened = (doorState & ~prev & 3) != 0; // 新たに開いた側
-                boolean closed = (~doorState & prev & 3) != 0; // 新たに閉じた側
-                com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition def =
-                        com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(this.getModelName());
-                if (def != null) {
-                    // : register 2 bypass=t…
-                    if (opened && !def.getSoundDoorOpen().isBlank()) {
-                        com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager
-                                .playLegacyId(this, def.getSoundDoorOpen(), 1.0F, 1.0F, false, true);
-                    }
-                    if (closed && !def.getSoundDoorClose().isBlank()) {
-                        com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager
-                                .playLegacyId(this, def.getSoundDoorClose(), 1.0F, 1.0F, false, true);
-                    }
-                }
+            if (this.doorMoveL == MAX_DOOR_MOVE) {
+                this.playDoorSound(false);
             }
+            --this.doorMoveL;
         }
 
         int pantoState = this.getTrainStateData(TrainStateType.State_Pantograph.id);
@@ -466,7 +455,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         super.tick();
 
         if (this.level().isClientSide()) {
-            this.tickSound();
+            this.getSoundUpdater().update();
             // : player vehicle movement ( )
             com.portofino.realtrainmodunofficial.client.StandingRideClient.tick(this);
             // ★client script flag=1 value server
@@ -634,17 +623,6 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         this.formation = f;
     }
 
-    /** script vehicle vehicle JSON runni… */
-    private void tickSound() {
-        // lightweight optimization: from ( distanceouter ) train processing every tick
-        if (com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager.beyondCameraRange(
-                this, Math.max(96.0, jp.ngt.rtm.RTMConfig.trainRunningSoundRange))) {
-            return;
-        }
-        // Legacy behavior.
-        this.getSoundUpdater().update();
-    }
-
     @Override
     protected void onVehicleUpdate() {
         this.updateSpeed();
@@ -661,9 +639,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
                     this.complessorActive = false;
                     String cpFin = this.getModelSet().getConfig() instanceof TrainConfig cfg
                             ? cfg.sound_CpFin : null;
-                    com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager
-                            .playLegacyId(this, cpFin == null || cpFin.isBlank()
-                                    ? "rtm:train.cp_fin" : cpFin, 1.0F, 1.0F, false, true, 32.0F);
+                    jp.ngt.rtm.RTMCore.proxy.playSound(this, cpFin == null ? "rtm:train.cp_fin" : cpFin, 1.0F, 1.0F);
                 }
             } else if (this.brakeAirCount < MIN_AIR_COUNT) {
                 this.complessorActive = true;
@@ -1355,8 +1331,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return this.getByteFromDataWatcher(TrainStateType.State_Notch.id);
     }
 
-    /** rtm:sounds/train/lever.ogg ( / ) */
-    private static final String SOUND_LEVER = "rtm:sounds/train/lever.ogg";
+    private static final String SOUND_LEVER = "rtm:train.lever";
 
     /** EntityTrainBase.atsCount (ATS check ) */
     public int atsCount;
@@ -1365,11 +1340,8 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         if (par2 != 0) {
             int i = this.getNotch();
             if (this.setNotch(i + par2)) {
-                this.playNotchSound();
-                // → ( -1 from )
-                if (i < 0 && par2 > 0 && !this.level().isClientSide()) {
-                    this.playBrakeReleaseSound(i == -1);
-                }
+                String sound = this.getConfig().sound_Notch;
+                jp.ngt.rtm.RTMProxy.playSoundAtEntity(driver, sound == null ? SOUND_LEVER : sound);
                 // Legacy behavior.
                 jp.ngt.rtm.entity.npc.macro.MacroRecorder.recNotch(driver, par2);
                 return true;
@@ -1378,34 +1350,16 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return false;
     }
 
-    /** EntityTrainBase.addNotch (sound_Notch / */
-    public void playNotchSound() {
-        String sound = this.getModelSet().getConfig() instanceof jp.ngt.rtm.modelpack.cfg.TrainConfig cfg
-                ? cfg.sound_Notch : null;
-        com.portofino.realtrainmodunofficial.network.TrainSoundPayload.broadcast(
-                this, sound == null || sound.isBlank() ? SOUND_LEVER : sound, 1.0F, 1.0F);
+    /** 逆転器の音。本家は運転士のクライアントだけで鳴らす。 */
+    public void playReversalSound(net.minecraft.server.level.ServerPlayer driver) {
+        String sound = this.getConfig().sound_Reversal;
+        jp.ngt.rtm.RTMProxy.playSoundTo(driver, sound == null ? SOUND_LEVER : sound);
     }
 
-    /** sound_Reversal: */
-    public void playReversalSound() {
-        String sound = this.getModelSet().getConfig() instanceof jp.ngt.rtm.modelpack.cfg.TrainConfig cfg
-                ? cfg.sound_Reversal : null;
-        com.portofino.realtrainmodunofficial.network.TrainSoundPayload.broadcast(
-                this, sound == null || sound.isBlank() ? SOUND_LEVER : sound, 1.0F, 1.0F);
-    }
-
-    /** playBrakeReleaseSound: vehicle JSON sound_BrakeR */
     protected void playBrakeReleaseSound(boolean isStrong) {
-        com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition def =
-                com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(this.getModelName());
-        if (def == null) {
-            return;
-        }
-        String sound = isStrong ? def.getSoundBrakeRelease() : def.getSoundBrakeRelease2();
-        if (sound == null || sound.isBlank()) {
-            return;
-        }
-        com.portofino.realtrainmodunofficial.network.TrainSoundPayload.broadcast(this, sound, 1.0F, 1.0F,jp.ngt.rtm.RTMConfig.trainBrakeReleaseSoundRange);
+        TrainConfig config = this.getConfig();
+        jp.ngt.rtm.RTMCore.proxy.playSound(this, isStrong ? config.sound_BrakeRelease : config.sound_BrakeRelease2,
+                1.0F, 1.0F, jp.ngt.rtm.RTMConfig.trainBrakeReleaseSoundRange);
     }
 
     public boolean setNotch(int par1) {
@@ -1414,6 +1368,14 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
             int prevNotch = this.getNotch();
             if (prevNotch != notch) {
                 this.setByteToDataWatcher(TrainStateType.State_Notch.id, notch);
+                // ブレーキを緩めると編成全体で緩解音。全部緩めたら強、途中なら弱
+                if (prevNotch < 0 && notch - prevNotch > 0 && !this.level().isClientSide()) {
+                    if (this.formation == null) {
+                        this.playBrakeReleaseSound(notch >= 0);
+                    } else {
+                        this.formation.getTrainStream().forEach(train -> train.playBrakeReleaseSound(notch >= 0));
+                    }
+                }
                 return true;
             }
         }
@@ -1565,6 +1527,9 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
         if (DATA_MODEL_NAME.equals(key)) {
             this.configCache = null;
+            if (this.soundUpdater != null) {
+                this.soundUpdater.onModelChanged();
+            }
         }
         if (DATA_SEATS.equals(key) && this.level().isClientSide) {
             this.readSeats(this.entityData.get(DATA_SEATS));

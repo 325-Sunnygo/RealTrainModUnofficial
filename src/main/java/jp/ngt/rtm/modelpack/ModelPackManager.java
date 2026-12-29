@@ -179,11 +179,31 @@ public final class ModelPackManager {
         }
     }
 
-    public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getTrainModelSet(String name) {
-        if (name == null || name.isEmpty()) {
-            return isClientDist()
+    /** 本家 dummyMap: パックが無いモデル名にはダミーを返し、車両はそのまま残す。 */
+    private jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> dummyTrain;
+    private jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> dummyVehicle;
+
+    private synchronized jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> dummyTrain() {
+        if (this.dummyTrain == null) {
+            this.dummyTrain = isClientDist()
                     ? new jp.ngt.rtm.modelpack.modelset.ModelSetTrainClient()
                     : new jp.ngt.rtm.modelpack.modelset.ModelSetTrain();
+        }
+        return this.dummyTrain;
+    }
+
+    private synchronized jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> dummyVehicle() {
+        if (this.dummyVehicle == null) {
+            this.dummyVehicle = isClientDist()
+                    ? new jp.ngt.rtm.modelpack.modelset.ModelSetVehicleClient()
+                    : new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle();
+        }
+        return this.dummyVehicle;
+    }
+
+    public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getTrainModelSet(String name) {
+        if (name == null || name.isEmpty()) {
+            return this.dummyTrain();
         }
         jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> existing = this.trainModelSets.get(name);
         if (existing != null) {
@@ -192,7 +212,7 @@ public final class ModelPackManager {
         com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition def =
                 com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(name);
         if (def == null) {
-            throw new ModelPackException("Train model not found", name);
+            return this.dummyTrain();
         }
         jp.ngt.rtm.modelpack.cfg.TrainConfig tc = def.getTrainConfig();
         jp.ngt.rtm.modelpack.cfg.VehicleConfig vc = def.getVehicleConfig();
@@ -221,9 +241,7 @@ public final class ModelPackManager {
 
     public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getVehicleModelSet(String name) {
         if (name == null || name.isEmpty()) {
-            return isClientDist()
-                    ? new jp.ngt.rtm.modelpack.modelset.ModelSetVehicleClient()
-                    : new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle();
+            return this.dummyVehicle();
         }
         jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> existing = this.vehicleModelSets.get(name);
         if (existing != null) {
@@ -232,7 +250,7 @@ public final class ModelPackManager {
         com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition def =
                 com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(name);
         if (def == null) {
-            throw new ModelPackException("Vehicle model not found", name);
+            return this.dummyVehicle();
         }
         jp.ngt.rtm.modelpack.cfg.VehicleConfig vc = def.getVehicleConfig();
         jp.ngt.rtm.modelpack.cfg.TrainConfig tc = def.getTrainConfig();

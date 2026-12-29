@@ -167,14 +167,6 @@ public final class ClientHooks {
         invokeClient("openCameraScreen", new Class<?>[]{});
     }
 
-    public static void stopCrossingGateSound(Level level, BlockPos pos) {
-        invokeClient("stopCrossingGateSound", new Class<?>[]{Level.class, BlockPos.class}, level, pos);
-    }
-
-    public static void tickCrossingGateSound(com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity blockEntity) {
-        invokeClient("tickCrossingGateSound", new Class<?>[]{com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity.class}, blockEntity);
-    }
-
     public static void showScriptErrorMessage(String message) {
         invokeClient("showScriptErrorMessage", new Class<?>[]{String.class}, message);
     }

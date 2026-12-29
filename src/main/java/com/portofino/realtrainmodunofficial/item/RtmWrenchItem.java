@@ -89,7 +89,9 @@ public class RtmWrenchItem extends Item {
         if (player.isShiftKeyDown()) {
             boolean locked = isModeLocked(stack);
             setModeLocked(stack, !locked);
-            if (!level.isClientSide) {
+            if (level.isClientSide) {
+                jp.ngt.rtm.RTMCore.proxy.playSound(player, "minecraft:block.lever.click", 0.5F, locked ? 0.6F : 1.0F);
+            } else {
                 player.displayClientMessage(Component.literal(!locked
                         ? "レンチのモード変更をロックしました" : "レンチのモード変更をアンロックしました")
                         .withStyle(!locked ? ChatFormatting.GOLD : ChatFormatting.GREEN), true);
@@ -117,7 +119,9 @@ public class RtmWrenchItem extends Item {
         }
         int next = MODE_CYCLE[(idx + 1) % MODE_CYCLE.length];
         setMode(stack, next);
-        if (!level.isClientSide) {
+        if (level.isClientSide) {
+            jp.ngt.rtm.RTMCore.proxy.playSound(player, "minecraft:block.lever.click", 1.0F, 1.0F);
+        } else {
             player.displayClientMessage(Component.literal("モード: ")
                     .append(Component.literal(modeName(next)).withStyle(modeColor(next))), true);
         }
@@ -188,6 +192,7 @@ public class RtmWrenchItem extends Item {
             // Legacy behavior.
             marker.setPlacedBy(level, pos, state, player, ItemStack.EMPTY);
         }
+        jp.ngt.rtm.RTMSoundTypes.playPlace(level, pos, state.getSoundType());
     }
 
     /** revertRailToMarker: rail RailPosition from */

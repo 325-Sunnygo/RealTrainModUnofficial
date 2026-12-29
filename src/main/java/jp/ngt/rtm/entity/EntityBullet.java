@@ -16,9 +16,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.GameRules;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.TntBlock;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.ExplosionDamageCalculator;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.material.Fluids;
@@ -37,15 +40,14 @@ public class EntityBullet extends Projectile {
     private static final EntityDataAccessor<Byte> AMMO_TYPE =
         SynchedEntityData.defineId(EntityBullet.class, EntityDataSerializers.BYTE);
 
-    private static final int LIFE_ON_GROUND = 400;
+    private static final int LIFE_ON_GROUND = 200;
     private static final int LIFE_IN_AIR = 1200;
 
     private BulletType type;
 
-    private int tileX = -1;
-    private int tileY = -1;
-    private int tileZ = -1;
-    private Block landingBlock;
+    /** 当たったブロック。まだどこにも当たっていなければ null */
+    private BlockPos tile;
+    private BlockState landingState = Blocks.AIR.defaultBlockState();
     private boolean inGround;
     private int ticksInGround;
     private int ticksInAir;
@@ -56,6 +58,31 @@ public class EntityBullet extends Projectile {
 
     public EntityBullet(Level level) {
         this(RTMEntities.BULLET.get(), level);
+    }
+
+    /** 火砲用。motion の向きに速度 10 で飛ぶ */
+    public EntityBullet(Level level, BulletType type, Vec3 pos, Vec3 motion) {
+        this(level);
+        this.setBulletType(type);
+        this.setPos(pos);
+        this.shootBullet(motion.x, motion.y, motion.z, type == BulletType.rocket ? 1.25F : 10.0F);
+    }
+
+    /** NPC の銃用。相手の体の下から 1/3 を狙う。本家はここで弾種を設定しないので、銃によらず拳銃弾になる */
+    public EntityBullet(Level level, LivingEntity shooter, LivingEntity target, float speed) {
+        this(level);
+        this.setOwner(shooter);
+        double y = shooter.getEyeY() - 0.1D;
+        double d0 = target.getX() - shooter.getX();
+        double d1 = target.getBoundingBox().minY + target.getBbHeight() / 3.0F - y;
+        double d2 = target.getZ() - shooter.getZ();
+        double distance = Math.sqrt(d0 * d0 + d2 * d2);
+        if (distance >= 1.0E-7D) {
+            this.setPos(shooter.getX() + d0 / distance, y, shooter.getZ() + d2 / distance);
+            this.shootBullet(d0, d1, d2, speed);
+        } else {
+            this.setPos(shooter.getX(), y, shooter.getZ());
+        }
     }
 
     /** ItemGun for constructor */
@@ -82,9 +109,10 @@ public class EntityBullet extends Projectile {
 
     @Override
     public void addAdditionalSaveData(CompoundTag nbt) {
-        nbt.putShort("xTile", (short) this.tileX);
-        nbt.putShort("yTile", (short) this.tileY);
-        nbt.putShort("zTile", (short) this.tileZ);
+        if (this.tile != null) {
+            nbt.putIntArray("tile", new int[]{this.tile.getX(), this.tile.getY(), this.tile.getZ()});
+            nbt.putInt("inTile", Block.getId(this.landingState));
+        }
         nbt.putShort("life", (short) this.ticksInGround);
         nbt.putByte("inGround", (byte) (this.inGround ? 1 : 0));
         nbt.putByte("canBreak", (byte) (this.getCanBreakBlock() ? 1 : 0));
@@ -93,18 +121,15 @@ public class EntityBullet extends Projectile {
 
     @Override
     public void readAdditionalSaveData(CompoundTag nbt) {
-        this.tileX = nbt.getShort("xTile");
-        this.tileY = nbt.getShort("yTile");
-        this.tileZ = nbt.getShort("zTile");
+        int[] tilePos = nbt.getIntArray("tile");
+        if (tilePos.length == 3) {
+            this.tile = new BlockPos(tilePos[0], tilePos[1], tilePos[2]);
+            this.landingState = Block.stateById(nbt.getInt("inTile"));
+        }
         this.ticksInGround = nbt.getShort("life");
-        this.inGround = nbt.getByte("inGround") == 1;
+        this.inGround = this.tile != null && nbt.getByte("inGround") == 1;
         this.setCanBreakBlock(nbt.getByte("canBreak") == 1);
         this.setBulletType(BulletType.getBulletType(nbt.getByte("bulletType")));
-    }
-
-    /** EntityArtillery for: */
-    public void shootFrom(double dx, double dy, double dz, float speed) {
-        this.shootBullet(dx, dy, dz, speed);
     }
 
     /** shoot: speed speed return */
@@ -121,14 +146,6 @@ public class EntityBullet extends Projectile {
         this.yRotO = this.getYRot();
         this.xRotO = this.getXRot();
         this.ticksInGround = 0;
-
-        Entity shooter = this.getOwner();
-        if (shooter != null) {
-            double recoilCoe = 0.01D;
-            shooter.setDeltaMovement(shooter.getDeltaMovement()
-                .subtract(par1 * recoilCoe, par3 * recoilCoe, par5 * recoilCoe));
-            shooter.hurtMarked = true;
-        }
     }
 
     @Override
@@ -148,23 +165,21 @@ public class EntityBullet extends Projectile {
             this.xRotO = this.getXRot();
         }
 
-        BlockPos pos = new BlockPos(this.tileX, this.tileY, this.tileZ);
-        BlockState state = this.level().getBlockState(pos);
+        BlockState state = this.tile == null ? Blocks.AIR.defaultBlockState() : this.level().getBlockState(this.tile);
         if (!state.isAir()) {
-            var shape = state.getCollisionShape(this.level(), pos);
-            if (!shape.isEmpty()
-                && shape.bounds().move(pos).contains(this.getX(), this.getY(), this.getZ())) {
+            var shape = state.getCollisionShape(this.level(), this.tile);
+            if (!shape.isEmpty() && isVecInside(shape.bounds().move(this.tile), this.position())) {
                 this.inGround = true;
             }
         }
 
         if (this.inGround) {
-            if (state.getBlock() == this.landingBlock) {
+            if (state == this.landingState) {
                 ++this.ticksInGround;
-                if (!this.level().isClientSide() && this.ticksInGround >= LIFE_ON_GROUND) {
+                if (!this.level().isClientSide() && this.ticksInGround == LIFE_ON_GROUND) {
                     this.discard();
                 }
-                this.onLanding(this.tileX, this.tileY, this.tileZ);
+                this.onLanding(this.tile);
             } else {
                 this.inGround = false;
                 this.ticksInGround = 0;
@@ -198,7 +213,7 @@ public class EntityBullet extends Projectile {
                 if (entity.equals(this.getOwner())) {
                     continue;
                 }
-                if (entity.canBeCollidedWith()) {
+                if (entity.isPickable()) {
                     AABB aabb = entity.getBoundingBox().inflate(0.5D);
                     var clip = aabb.clip(vecPos, vec3);
                     if (clip.isPresent()) {
@@ -217,10 +232,13 @@ public class EntityBullet extends Projectile {
             this.onHitEntity(new EntityHitResult(hitEntity));
         } else if (blockHit.getType() != HitResult.Type.MISS) {
             hitBlock = true;
-            this.tileX = blockHit.getBlockPos().getX();
-            this.tileY = blockHit.getBlockPos().getY();
-            this.tileZ = blockHit.getBlockPos().getZ();
-            this.landingBlock = this.level().getBlockState(blockHit.getBlockPos()).getBlock();
+            // 本家と同じく、記録するのは「この tick の頭に見ていたブロック」。
+            // 初回は食い違うので一度飛び直し、2 回目に当たって初めて着弾する
+            this.landingState = state;
+            this.tile = blockHit.getBlockPos().immutable();
+            if (!state.isAir()) {
+                state.entityInside(this.level(), this.tile, this);
+            }
             this.inGround = true;
         }
 
@@ -263,6 +281,18 @@ public class EntityBullet extends Projectile {
         } else {
             this.setDeltaMovement(motion.x * d3, motion.y * d3 - 0.001D, motion.z * d3);
         }
+        this.checkInsideBlocks();
+    }
+
+    /** 境界上は「中」に含めない (1.7.10 AxisAlignedBB.isVecInside) */
+    private static boolean isVecInside(AABB box, Vec3 v) {
+        return v.x > box.minX && v.x < box.maxX && v.y > box.minY && v.y < box.maxY && v.z > box.minZ && v.z < box.maxZ;
+    }
+
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        double range = this.getBoundingBox().getSize() * 64.0D * 10.0D * getViewScale();
+        return distance < range * range;
     }
 
     private void updateClient() {
@@ -323,96 +353,114 @@ public class EntityBullet extends Projectile {
 
         if (!this.level().isClientSide()) {
             BulletType bullet = this.getBulletType();
-            if (bullet == BulletType.cannon_40cm || bullet == BulletType.rocket) {
-                boolean doMobGriefing = this.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
-                this.level().explode(this, entity.getX(), entity.getY(), entity.getZ(), 12.0F, doMobGriefing,
-                    doMobGriefing ? Level.ExplosionInteraction.MOB : Level.ExplosionInteraction.NONE);
+            // 砲弾は直撃なら爆発しない。爆発するのは 1.12 由来のロケット弾だけ
+            if (bullet == BulletType.rocket) {
+                this.explode(entity.position(), this.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING));
             }
             this.discard();
         }
     }
 
-    /** onLanding */
-    protected void onLanding(int x, int y, int z) {
-        BlockPos pos = new BlockPos(x, y, z);
-        BlockState state = this.level().getBlockState(pos);
-        Block block = state.getBlock();
-
+    /** 着弾 */
+    protected void onLanding(BlockPos pos) {
+        BlockState state = this.landingState;
         boolean doMobGriefing = this.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
         BulletType bullet = this.getBulletType();
 
-        if (bullet == BulletType.cannon_40cm || bullet == BulletType.rocket
-            || bullet == BulletType.cannon_Atomic) {
+        if (bullet == BulletType.cannon_40cm || bullet == BulletType.rocket || bullet == BulletType.cannon_Atomic) {
             if (!this.level().isClientSide()) {
                 float hardness = state.getDestroySpeed(this.level(), pos);
-                if (!state.isAir() && doMobGriefing) {
-                    if (hardness >= 0.0F && hardness < 500.0F) {
-                        this.level().removeBlock(pos, false);
+                if (hardness > 0.0F && hardness < 500.0F) {
+                    if (bullet == BulletType.cannon_Atomic) {
+                        // 本家の核爆発は無効化されていて、効果ブロックが残るだけ
+                        this.level().setBlockAndUpdate(pos, com.portofino.realtrainmodunofficial
+                            .RealTrainModUnofficialBlocks.EFFECT.get().defaultBlockState());
+                        this.level().playSound(null, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D,
+                            SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 4.0F,
+                            (1.0F + (this.random.nextFloat() - this.random.nextFloat()) * 0.2F) * 0.7F);
+                    } else {
+                        if (doMobGriefing) {
+                            this.level().removeBlock(pos, false);
+                        }
+                        this.explode(pos.getCenter(), doMobGriefing);
                     }
-                    this.level().explode(this, this.getX(), this.getY(), this.getZ(), 12.0F, doMobGriefing,
-                        Level.ExplosionInteraction.MOB);
-                }
-                if (bullet == BulletType.cannon_Atomic) {
-                    this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                        SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 10.0F, 1.0F);
                 }
                 this.discard();
             }
-        } else if (this.landingBlock != null && this.getCanBreakBlock()) {
-            if (!jp.ngt.rtm.RTMConfig.gunBreakBlock) {
-                this.level().levelEvent(2001, pos, Block.getId(state));
-            } else if (this.isBreakableBlock(bullet, state, pos, doMobGriefing)) {
+        } else if (!state.isAir() && this.getCanBreakBlock()) {
+            if (jp.ngt.rtm.RTMConfig.gunBreakBlock && this.isBreakableBlock(bullet, state, pos, doMobGriefing)) {
                 if (!this.level().isClientSide()) {
                     this.level().destroyBlock(pos, false);
                     this.discard();
                 }
-            } else if (this.landingBlock == Blocks.TNT) {
+            } else if (jp.ngt.rtm.RTMConfig.gunBreakBlock && state.is(Blocks.TNT)) {
                 if (!this.level().isClientSide()) {
                     TntBlock.explode(this.level(), pos);
                     this.level().removeBlock(pos, false);
                     this.discard();
                 }
             } else {
-                this.level().playSound(null, pos, state.getSoundType().getBreakSound(),
-                    SoundSource.BLOCKS, 1.0F, 1.0F);
+                this.level().levelEvent(2001, pos, Block.getId(state));
             }
         }
 
         this.setCanBreakBlock(false);
     }
 
-    /** isBreakableBlock: */
+    /** 1.7.10 の爆発ダメージ (1.21 は係数が 7 に下がっている) */
+    private static final ExplosionDamageCalculator DAMAGE = new ExplosionDamageCalculator() {
+        @Override
+        public float getEntityDamageAmount(Explosion explosion, Entity entity) {
+            float size = explosion.radius() * 2.0F;
+            double d0 = Math.sqrt(entity.distanceToSqr(explosion.center())) / size;
+            double d1 = (1.0D - d0) * Explosion.getSeenPercent(explosion.center(), entity);
+            return (int) ((d1 * d1 + d1) / 2.0D * 8.0D * size + 1.0D);
+        }
+    };
+
+    private void explode(Vec3 at, boolean breakBlocks) {
+        Explosion explosion = this.level().explode(this, null, DAMAGE, at.x, at.y, at.z, 12.0F, false,
+            breakBlocks ? Level.ExplosionInteraction.MOB : Level.ExplosionInteraction.NONE);
+        if (breakBlocks && this.level() instanceof ServerLevel level) {
+            com.portofino.realtrainmodunofficial.network.ExplosionSmokePayload.send(level, explosion);
+        }
+    }
+
+    /** 銃弾で壊せるブロックか */
     protected boolean isBreakableBlock(BulletType bullet, BlockState state, BlockPos pos, boolean doMobGriefing) {
         if (!doMobGriefing) {
             return false;
         }
-        float hardness = state.getDestroySpeed(this.level(), pos);
-        if (hardness < 0.0F) {
-            return false;
-        }
         if (bullet == BulletType.rifle_12_7mm) {
-            // Legacy behavior.
-            return hardness < 5.0F && state.getBlock().getExplosionResistance() <= 6.0F;
+            return state.getDestroySpeed(this.level(), pos) < 5.0F && state.getBlock().getExplosionResistance() <= 6.0F;
         }
-        boolean fragile = state.is(net.minecraft.tags.BlockTags.LEAVES)
-            || state.is(net.minecraft.tags.BlockTags.REPLACEABLE)
-            || state.is(net.minecraft.tags.BlockTags.WOOL_CARPETS)
-            || state.is(net.minecraft.tags.BlockTags.FLOWERS)
-            || state.is(net.minecraft.tags.BlockTags.SAPLINGS)
-            || state.is(net.minecraft.tags.BlockTags.IMPERMEABLE)   // ガラス
-            || state.is(net.minecraft.tags.BlockTags.CORAL_BLOCKS)
-            || state.is(net.minecraft.tags.BlockTags.CANDLES)
-            || state.is(Blocks.REDSTONE_LAMP) || state.is(Blocks.CACTUS) || state.is(Blocks.CAKE)
-            || state.is(Blocks.SNOW) || state.is(Blocks.SNOW_BLOCK) || state.is(Blocks.VINE);
-        if (bullet == BulletType.handgun_9mm) {
-            // Comment translated.
-            return fragile && !state.is(net.minecraft.tags.BlockTags.LOGS)
-                && !state.is(net.minecraft.tags.BlockTags.PLANKS);
-        }
-        return fragile
-            || state.is(net.minecraft.tags.BlockTags.LOGS)
-            || state.is(net.minecraft.tags.BlockTags.PLANKS)
-            || state.is(net.minecraft.tags.BlockTags.ICE);
+        return isFragile(state) || isFragileObject(pos) || bullet != BulletType.handgun_9mm && (state.is(BlockTags.ICE)
+            || state.instrument() == NoteBlockInstrument.BASS);
+    }
+
+    /** RTM の設置物のうち、本家でガラス・回路・植物の材質だったもの */
+    private boolean isFragileObject(BlockPos pos) {
+        return this.level().getBlockEntity(pos)
+                instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity object
+            && switch (object.getCategory()) {
+                case FLUORESCENT, PLANT, RAILROAD_SIGN, SIGNBOARD, LIGHT, SPEAKER -> true;
+                default -> false;
+            };
+    }
+
+    /** 本家の材質 leaves/plants/vine/circuits/carpet/glass/redstoneLight/snow/cactus/cake にあたるブロック */
+    private static boolean isFragile(BlockState state) {
+        Block block = state.getBlock();
+        return state.is(BlockTags.LEAVES) || state.is(BlockTags.WOOL_CARPETS) || state.is(BlockTags.FLOWER_POTS)
+            || state.is(BlockTags.RAILS) || state.is(BlockTags.BUTTONS) || state.is(BlockTags.IMPERMEABLE)
+            || state.is(BlockTags.CANDLE_CAKES) || state.is(BlockTags.SNOW)
+            || state.instrument() == NoteBlockInstrument.HAT
+            || block instanceof BushBlock || block instanceof VineBlock || block instanceof MultifaceBlock
+            || block instanceof SugarCaneBlock || block instanceof CocoaBlock || block instanceof GrowingPlantBlock
+            || block instanceof BaseTorchBlock || block instanceof LeverBlock || block instanceof RedStoneWireBlock
+            || block instanceof DiodeBlock || block instanceof TripWireBlock || block instanceof TripWireHookBlock
+            || block instanceof LadderBlock || block instanceof AbstractSkullBlock
+            || block instanceof jp.ngt.rtm.rail.BlockMarker || block == Blocks.GLOWSTONE || block == Blocks.REDSTONE_LAMP || block == Blocks.CACTUS || block == Blocks.CAKE;
     }
 
     @Override

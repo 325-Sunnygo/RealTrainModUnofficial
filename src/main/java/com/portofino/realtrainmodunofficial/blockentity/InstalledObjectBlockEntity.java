@@ -86,8 +86,6 @@ public class InstalledObjectBlockEntity extends BlockEntity
     private BlockPos directTarget;
     /** TileEntityConnector.prevOutputSignal */
     private int prevOutputSignal = Integer.MIN_VALUE;
-    // : range(block) GUI
-    private int speakerRange = 32;
     private final Map<String, String> scriptData = new HashMap<>();
 
     /** DataMap (scriptData) valueset */
@@ -426,7 +424,6 @@ public class InstalledObjectBlockEntity extends BlockEntity
         tag.putFloat("offsetY", (float) offsetY);
         tag.putFloat("offsetZ", (float) offsetZ);
         tag.putInt("SignalChannel", signalChannel);
-        tag.putInt("SpeakerRange", speakerRange);
         // / (original TileEntityFluorescent.dir, TileEnti…
         tag.putByte("FluorescentDir", fluorescentDir);
         tag.putBoolean("PointActivated", pointActivated);
@@ -506,7 +503,6 @@ public class InstalledObjectBlockEntity extends BlockEntity
         if (getCategory() == InstalledObjectCategory.SIGNAL && !tag.contains("Electricity")) {
             electricity = SignalAspect.byId(tag.getInt("SignalAspect")).getLegacyValue();
         }
-        speakerRange = tag.contains("SpeakerRange") ? tag.getInt("SpeakerRange") : 32;
         fluorescentDir = tag.getByte("FluorescentDir");
         pointActivated = tag.getBoolean("PointActivated");
         // Legacy behavior.
@@ -515,7 +511,8 @@ public class InstalledObjectBlockEntity extends BlockEntity
         if (tag.contains("ScriptData")) {
             CompoundTag scriptDataTag = tag.getCompound("ScriptData");
             for (String key : scriptDataTag.getAllKeys()) {
-                scriptData.put(key, scriptDataTag.getString(key));
+                // 前のバージョンのスピーカーは独自のキーで保存していた
+                scriptData.put(key.startsWith("SpeakerSound") ? key.substring(12) : key, scriptDataTag.getString(key));
             }
         }
         // world defaultValues ( setkey only)
@@ -801,6 +798,11 @@ public class InstalledObjectBlockEntity extends BlockEntity
     }
 
     public void setElectricity(int levelValue) {
+        if (isSpeaker()) {
+            // 本家 TileEntitySpeaker: 届くたびに鳴らし、値は持たない
+            playSpeakerSound(levelValue);
+            return;
+        }
         // ★original TileEntitySignal.setElectricity: model up …
         if (getCategory() == InstalledObjectCategory.SIGNAL) {
             com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition def =
@@ -815,10 +817,6 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
         if (this.electricity != levelValue) {
             this.electricity = levelValue;
-            // Legacy behavior.
-            if (isSpeaker() && levelValue >= 1 && levelValue <= 64) {
-                playSpeakerSound(levelValue);
-            }
             setChanged();
             if (level != null && !level.isClientSide) {
                 if (getCategory() == InstalledObjectCategory.CONNECTOR_OUTPUT) {
@@ -1024,57 +1022,22 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return getCategory() == InstalledObjectCategory.SPEAKER;
     }
 
-    /** range(block) */
-    /** TileEntitySpeaker.setSound/getSound ( */
+    /** 本家 TileEntitySpeaker.setSound: DataMap に番号をキーにして入る */
     public void setSpeakerSound(int index, String sound) {
-        scriptData.put("SpeakerSound" + index, sound == null ? "" : sound);
-        setChanged();
-        if (level != null && !level.isClientSide) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-        }
+        this.putScriptData(String.valueOf(index), sound);
     }
 
     public String getSpeakerSound(int index) {
-        String own = scriptData.get("SpeakerSound" + index);
-        if (own != null && !own.isBlank()) {
-            return own;
-        }
-        return com.portofino.realtrainmodunofficial.installedobject.SpeakerSoundConfig.getSound(index);
+        return this.getScriptDataValue(String.valueOf(index));
     }
 
-    /** TileEntitySpeaker.setElectricity (index */
-    public void playSpeakerSound(int index) {
-        if (level == null || level.isClientSide || !isSpeaker()) {
+    private void playSpeakerSound(int index) {
+        if (level == null || level.isClientSide || index <= 0 || index > 64) {
             return;
         }
         String sound = getSpeakerSound(index);
-        if (sound == null || sound.isBlank()) {
-            return;
-        }
-        double cx = worldPosition.getX() + 0.5D;
-        double cy = worldPosition.getY() + 0.5D;
-        double cz = worldPosition.getZ() + 0.5D;
-        int range = getSpeakerRange();
-        var payload = new com.portofino.realtrainmodunofficial.network.SpeakerPlayPayload(
-                -1, cx, cy, cz, sound, -1.0F, 1.0F, range);
-        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-            for (net.minecraft.server.level.ServerPlayer p : serverLevel.players()) {
-                if (p.distanceToSqr(cx, cy, cz) <= 256.0D * 256.0D) {
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, payload);
-                }
-            }
-        }
-    }
-
-    public int getSpeakerRange() {
-        return speakerRange;
-    }
-
-    public void setSpeakerRange(int range) {
-        this.speakerRange = Math.max(1, Math.min(256, range));
-        setChanged();
-        if (level != null && !level.isClientSide) {
-            level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), 3);
+        if (!sound.isEmpty()) {
+            jp.ngt.rtm.RTMCore.proxy.playSound(this, sound, 1.0F, 1.0F);
         }
     }
 
@@ -1562,6 +1525,42 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
     }
 
+    private jp.ngt.rtm.sound.SoundPlayer soundPlayer;
+    private String soundModel = "";
+
+    /** 本家 TileEntityCrossingGate.updateEntity の警報音 */
+    private void updateCrossingSound() {
+        if (this.soundPlayer == null) {
+            this.soundPlayer = jp.ngt.rtm.sound.SoundPlayer.create(true);
+        }
+        if (this.soundPlayer.isPlaying() && (!this.isGettingPower || !this.soundModel.equals(this.definitionId))) {
+            this.soundPlayer.stopSound();
+        }
+        if (this.isGettingPower && !this.soundPlayer.isPlaying()) {
+            InstalledObjectDefinition definition = this.getDefinition();
+            net.minecraft.resources.ResourceLocation sound = definition == null ? null
+                    : legacySound(definition.getRunningSound());
+            if (sound != null) {
+                this.soundModel = this.definitionId;
+                this.soundPlayer.playSound(this, sound, true);
+            }
+        }
+    }
+
+    /** 本家 TileEntityMachineBase.onActivate: 操作した本人にだけ sound_OnActivate を鳴らす。 */
+    public void onActivate() {
+        InstalledObjectDefinition definition = this.getDefinition();
+        if (this.level != null && this.level.isClientSide && definition != null) {
+            jp.ngt.rtm.RTMCore.proxy.playSound(this, legacySound(definition.getActivateSound()), 1.0F, 1.0F);
+        }
+    }
+
+    /** 本家 ModelSetBase.getSoundResource: ドメインを省くと rtm */
+    private static net.minecraft.resources.ResourceLocation legacySound(String sound) {
+        return sound == null || sound.isEmpty() ? null
+                : new jp.ngt.mccompat.ResourceLocation(sound.contains(":") ? sound : "rtm:" + sound).toReal();
+    }
+
     /** TileEntityMachineBase.isGettingPower: script */
     public boolean isGettingPower;
 
@@ -1585,11 +1584,8 @@ public class InstalledObjectBlockEntity extends BlockEntity
                 int period = signDef == null ? 1 : Math.max(1, signDef.getSignFrame() * signDef.getAnimationCycle());
                 be.signCounter = (be.signCounter + 1) % period;
             }
-            // sound_Running object( / /crossing etc.) …
-            InstalledObjectDefinition definition = be.getDefinition();
-            String running = definition == null ? null : definition.getRunningSound();
-            if (running != null && !running.isBlank()) {
-                ClientHooks.tickCrossingGateSound(be);
+            if (be.getCategory() == InstalledObjectCategory.CROSSING) {
+                be.updateCrossingSound();
             }
             // lightweight optimization: ( / /catenary /signal etc. count) …
             return;
@@ -1616,11 +1612,6 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
         // : original TileEntitySignBoard.update — state …
         if (be.isSpeaker()) {
-            boolean sig = be.redstoneOn(level, pos);
-            if (sig && !be.powered) {
-                be.playSpeakerSound(1);   // 立ち上がりでスロット1の音を再生
-            }
-            be.powered = sig;
             return;
         }
         if (be.getCategory() == InstalledObjectCategory.SIGNBOARD) {

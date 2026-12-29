@@ -472,6 +472,12 @@ public class RtmTrainControlScreen extends RtmScreen {
             this.leftDoor = leftDoor;
         }
 
+        /** 本家 GuiButtonDoor: ドアスイッチはレバーの音 */
+        @Override
+        public void playDownSound(net.minecraft.client.sounds.SoundManager manager) {
+            jp.ngt.rtm.RTMCore.proxy.playSound(net.minecraft.client.Minecraft.getInstance().player, "rtm:train.lever", 1.0F, 1.0F);
+        }
+
         @Override
         protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             int doorState = train.getTrainStateData(TrainStateType.State_Door.id);

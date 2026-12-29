@@ -391,6 +391,17 @@ public class InstalledObjectDefinition {
         return signTexture;
     }
 
+    /** sound_OnActivate (Loader が JSON 読込後に設定) */
+    private String activateSound = "";
+
+    public String getActivateSound() {
+        return activateSound;
+    }
+
+    public void setActivateSound(String sound) {
+        this.activateSound = sound == null ? "" : sound;
+    }
+
     public String getRunningSound() {
         return runningSound;
     }

@@ -18,6 +18,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Gui.class)
 public class GuiLayerMixin {
 
+    /** HUD 全体の手前 (スコープ・暗視装置・カメラの画面加工) */
+    @Inject(method = "render", at = @At("HEAD"))
+    private void rtmu$beforeGui(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
+        NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.client.event.RenderGuiEvent.Pre(
+            graphics, delta.getGameTimeDeltaPartialTick(false)));
+    }
+
     @Inject(method = "renderItemHotbar", at = @At("HEAD"), cancellable = true)
     private void rtmu$hotbarLayer(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
         if (post(graphics, VanillaGuiLayers.HOTBAR)) {

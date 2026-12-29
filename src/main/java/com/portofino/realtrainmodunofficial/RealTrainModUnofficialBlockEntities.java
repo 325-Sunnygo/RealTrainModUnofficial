@@ -44,6 +44,10 @@ public class RealTrainModUnofficialBlockEntities {
         BLOCK_ENTITY_TYPES.register("slot", () -> BlockEntityType.Builder.of(
             jp.ngt.rtm.block.tileentity.TileEntitySlot::new,
             RealTrainModUnofficialBlocks.SLOT.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<jp.ngt.rtm.block.tileentity.TileEntityEffect>> EFFECT =
+        BLOCK_ENTITY_TYPES.register("effect", () -> BlockEntityType.Builder.of(
+            jp.ngt.rtm.block.tileentity.TileEntityEffect::new,
+            RealTrainModUnofficialBlocks.EFFECT.get()).build(null));
     /** TileEntityStation (station ) */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<jp.ngt.rtm.block.tileentity.TileEntityStation>> STATION =
         BLOCK_ENTITY_TYPES.register("station_core", () -> BlockEntityType.Builder.of(

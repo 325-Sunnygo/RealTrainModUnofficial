@@ -35,7 +35,7 @@ public class MiniatureBlock extends BaseEntityBlock {
         super(BlockBehaviour.Properties.of()
             .mapColor(MapColor.METAL)
             .strength(0.8F)
-            .sound(SoundType.METAL)
+            .sound(SoundType.STONE)
             .noOcclusion()
             .lightLevel(state -> 0)
             .pushReaction(PushReaction.BLOCK));

@@ -38,16 +38,16 @@ public class RtmBogieRenderer extends EntityRenderer<EntityBogie> {
             return;
         }
         VehicleDefinition def = VehicleRegistry.getById(train.getModelName());
-        if (def == null || def.getBogies().isEmpty()) {
-            return;
-        }
         int index = bogie.getBogieId();
-        if (index < 0 || index >= def.getBogies().size()) {
-            return;
-        }
-        VehicleDefinition.BogieDefinition bogieDef = def.getBogies().get(index);
-        if (bogieDef == null || bogieDef.modelFile() == null || bogieDef.modelFile().isBlank()) {
-            return;
+        VehicleDefinition.BogieDefinition bogieDef = null;
+        if (def != null) {
+            if (index < 0 || index >= def.getBogies().size()) {
+                return;
+            }
+            bogieDef = def.getBogies().get(index);
+            if (bogieDef == null || bogieDef.modelFile() == null || bogieDef.modelFile().isBlank()) {
+                return;
+            }
         }
         // ★ (/9600 ) rendering
         double bogieFX = Mth.lerp(partialTicks, bogie.xOld, bogie.getX());
@@ -75,6 +75,13 @@ public class RtmBogieRenderer extends EntityRenderer<EntityBogie> {
             float yaw = Mth.rotLerp(partialTicks, bogie.yRotO, bogie.getYRot());
             float pitch = Mth.lerp(partialTicks, bogie.xRotO, bogie.getXRot());
             // 本家 RenderBogie と同じ yaw → pitch → roll の順
+            if (def == null) {
+                poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
+                poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-pitch));
+                poseStack.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(roll));
+                MissingModels.renderBox(poseStack, buffer, packedLight);
+                return;
+            }
             BogieRenderer.renderEntityBogie(poseStack, bogie, index, bogieDef, def, buffer, packedLight,
                 yaw, pitch, roll, partialTicks);
         } finally {

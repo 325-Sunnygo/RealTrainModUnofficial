@@ -91,9 +91,10 @@ public final class LegacyRuntimeRegression {
         equal(1.25D, free.posX);
         equal(64.75D, free.posY);
         equal(-2.5D, free.posZ);
-        SoundScriptExecutor sound = new SoundScriptExecutor(null);
-        equal(true, sound instanceof jp.ngt.rtm.sound.SoundUpdaterTrain);
-        equal(0.0F, sound.getSpeed());
+        jp.ngt.rtm.sound.SoundUpdaterVehicle sound = new jp.ngt.rtm.sound.SoundUpdaterTrain(null);
+        equal(0, sound.getData(3));
+        sound.setData(3, 1.5D);
+        equal(1.5D, sound.getData(3));
         equal(false, engine.eval("null instanceof Packages.jp.ngt.rtm.block.tileentity.TileEntityScaffold"));
         String originalText = "var message='x.seatRotation x.func_74737_b()'; /* x.seatRotation */";
         equal(originalText, PackScriptSource.prepare(originalText, "regression.js", path -> null));

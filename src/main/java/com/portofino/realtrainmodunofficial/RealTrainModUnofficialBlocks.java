@@ -38,12 +38,16 @@ public class RealTrainModUnofficialBlocks {
             net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()
                 .mapColor(net.minecraft.world.level.material.MapColor.METAL)
                 .strength(2.0F, 10.0F)
-                .sound(net.minecraft.world.level.block.SoundType.METAL)
+                .sound(jp.ngt.rtm.RTMSoundTypes.METAL2)
                 .requiresCorrectToolForDrops()));
 
     /** slot: */
     public static final DeferredBlock<jp.ngt.rtm.block.BlockSlot> SLOT
         = BLOCKS.register("slot", jp.ngt.rtm.block.BlockSlot::new);
+
+    /** バリアブロック */
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockEffect> EFFECT
+        = BLOCKS.register("effect", jp.ngt.rtm.block.BlockEffect::new);
 
     /** fire_brick: */
     public static final DeferredBlock<jp.ngt.rtm.block.BlockFireBrick> FIRE_BRICK

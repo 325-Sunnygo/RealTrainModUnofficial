@@ -16,6 +16,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
 
+    /** 1 フレームに 1 回。鏡の描画で WorldRenderEvents は何度も飛ぶのでここで出す */
+    @Inject(method = "render", at = @At("HEAD"))
+    private void rtmu$beforeFrame(net.minecraft.client.DeltaTracker delta, boolean renderLevel,
+                                  org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.client.event.RenderFrameEvent.Pre());
+    }
+
     // ★getFov が返すのは double。Float で受けると ClassCastException で落ちる。
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void rtmu$computeFov(Camera camera, float partialTick, boolean useConfigured,

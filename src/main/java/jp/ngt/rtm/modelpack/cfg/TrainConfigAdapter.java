@@ -22,7 +22,8 @@ public final class TrainConfigAdapter {
         if (modelName == null || modelName.isEmpty()) {
             return DEFAULT;
         }
-        return CACHE.computeIfAbsent(modelName, name -> create(VehicleRegistry.getById(name)));
+        VehicleDefinition def = VehicleRegistry.getById(modelName);
+        return def == null ? DEFAULT : CACHE.computeIfAbsent(modelName, name -> create(def));
     }
 
     private static TrainConfig create(VehicleDefinition def) {

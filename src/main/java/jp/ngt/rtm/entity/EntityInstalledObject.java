@@ -386,7 +386,7 @@ public abstract class EntityInstalledObject extends Entity
                 // Legacy behavior.
                 this.level().playSound(null, this.blockPosition(),
                         net.minecraft.sounds.SoundEvents.STONE_BREAK,
-                        net.minecraft.sounds.SoundSource.BLOCKS, 0.5F, 0.8F);
+                        net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 0.8F);
                 this.discard();
             }
             return true;

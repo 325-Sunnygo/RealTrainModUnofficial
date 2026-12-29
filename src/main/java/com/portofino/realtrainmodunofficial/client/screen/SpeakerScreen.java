@@ -1,259 +1,122 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
-import com.portofino.realtrainmodunofficial.installedobject.SpeakerSoundConfig;
 import com.portofino.realtrainmodunofficial.network.ConfigureSpeakerPayload;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
-/** setGUI RTM GuiSpeaker */
+/** 本家 GuiSpeaker。ボタンは画面に入る行だけ作る。 */
 public class SpeakerScreen extends RtmScreen {
-    private static final int SLOT_COUNT = 15;
-    private static final int SLOT_ROW_H = 16;
-    private static final int SOUND_ROW_H = 14;
+    private static final int SLOTS = 64;
+    private static final int ROW = 20;
+    private static final int SELECT_WIDTH = 30;
+    private static final int SOUND_WIDTH = 200;
 
     private final BlockPos pos;
-    private EditBox rangeBox;
-    private EditBox searchBox;
-    private int speakerRange = 32;
-
-    private int selectedSlot = -1;           // select 中のスロット (信号強度)。-1 = 未選択
-    private int slotScroll = 0;              // スロット一覧のスクロール位置
-    private int soundScroll = 0;             // サウンド一覧のスクロール位置
-
-    private int slotTop, slotRowsVisible, slotLabelX, slotSelectX, slotSelectW;
-    private int soundListX, soundListTop, soundListRows, soundListW;
-
-    private final List<Button> slotSelectButtons = new ArrayList<>();
-    private final List<ResourceLocation> filteredSounds = new ArrayList<>();
-    private final List<Button> soundButtons = new ArrayList<>();
+    private final List<Button> rows = new ArrayList<>();
+    private List<String> sounds = List.of();
+    private EditBox searchField;
+    private String searchText = "";
+    private int scrollMain;
+    private int scrollSub;
+    private int chooseSoundId;
 
     public SpeakerScreen(BlockPos pos) {
-        super(Component.literal("スピーカー設定"));
+        super(Component.empty());
         this.pos = pos.immutable();
     }
 
     @Override
     protected void init() {
-        readState();
-
-        int margin = 12;
-        int top = 24;
-
-        // range (up )
-        rangeBox = new EditBox(font, margin, top, 70, 18, Component.literal("可聴範囲(ブロック)"));
-        rangeBox.setMaxLength(4);
-        rangeBox.setValue(Integer.toString(speakerRange));
-        addRenderableWidget(rangeBox);
-        addRenderableWidget(Button.builder(Component.literal("範囲を設定"), b -> submitRange())
-            .bounds(margin + 74, top, 96, 18).build());
-
-        // left: list ( )
-        slotTop = top + 28;
-        int slotLabelW = 150;
-        slotLabelX = margin;
-        slotSelectX = margin + slotLabelW;
-        slotSelectW = 54;
-        int bottomLimit = height - 30;                     // 完了ボタンの上まで
-        slotRowsVisible = Math.max(1, Math.min(SLOT_COUNT, (bottomLimit - slotTop) / SLOT_ROW_H));
-
-        // right: list
-        soundListX = slotSelectX + slotSelectW + 16;
-        soundListW = Math.max(140, width - soundListX - margin);
-        searchBox = new EditBox(font, soundListX, top, Math.min(soundListW, 220), 18, Component.literal("音を検索"));
-        searchBox.setMaxLength(64);
-        searchBox.setResponder(s -> { soundScroll = 0; rebuildSoundList(); });
-        addRenderableWidget(searchBox);
-        soundListTop = top + 24;
-        soundListRows = Math.max(4, (bottomLimit - soundListTop) / SOUND_ROW_H);
-
-        // Comment translated.
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
-            .bounds(margin, height - 26, 100, 20).build());
-
-        rebuildSlots();
-        rebuildSoundList();
+        this.rows.clear();
+        this.addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> this.onClose())
+            .bounds(this.width / 2 + 20, this.height - 28, 120, 20).build());
+        this.searchField = new EditBox(this.font, this.width / 2 - 140, this.height - 28, 120, 20, Component.empty());
+        this.searchField.setMaxLength(32767);
+        this.searchField.setValue(this.searchText);
+        this.searchField.setResponder(text -> {
+            this.searchText = text;
+            this.initSoundList();
+        });
+        this.addRenderableWidget(this.searchField);
+        this.initSoundList();
     }
 
-    private void readState() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level != null && mc.level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be) {
-            speakerRange = be.getSpeakerRange();
+    private void initSoundList() {
+        this.scrollSub = 0;
+        // 本家 RTMSoundHandler.ALL_OGG_FILES: パックの sound_ ドメインの音
+        this.sounds = this.chooseSoundId <= 0 ? List.of()
+            : this.minecraft.getSoundManager().getAvailableSounds().stream()
+                .filter(id -> id.getNamespace().startsWith("sound_"))
+                .map(Object::toString)
+                .filter(id -> id.contains(this.searchText))
+                .sorted().toList();
+        this.rebuildRows();
+    }
+
+    private void rebuildRows() {
+        this.rows.forEach(this::removeWidget);
+        this.rows.clear();
+        int visible = this.height / ROW + 1;
+        for (int i = this.scrollMain; i < Math.min(SLOTS, this.scrollMain + visible); i++) {
+            int id = i + 1;
+            Button button = Button.builder(Component.literal("select"), b -> {
+                this.chooseSoundId = id;
+                this.rebuildWidgets();
+            }).bounds(this.width - SELECT_WIDTH, (i - this.scrollMain) * ROW, SELECT_WIDTH, ROW).build();
+            button.active = id != this.chooseSoundId;
+            this.rows.add(this.addRenderableWidget(button));
         }
-    }
-
-    private int maxSlotScroll() {
-        return Math.max(0, SLOT_COUNT - slotRowsVisible);
-    }
-
-    /** display select ( ) */
-    private void rebuildSlots() {
-        for (Button b : slotSelectButtons) {
-            removeWidget(b);
-        }
-        slotSelectButtons.clear();
-        slotScroll = Math.max(0, Math.min(maxSlotScroll(), slotScroll));
-        for (int row = 0; row < slotRowsVisible; row++) {
-            final int level = slotScroll + row + 1;   // 1..15
-            if (level > SLOT_COUNT) {
-                break;
-            }
-            int y = slotTop + row * SLOT_ROW_H;
-            Button sel = Button.builder(Component.literal("select"), b -> selectSlot(level))
-                .bounds(slotSelectX, y, slotSelectW, SLOT_ROW_H - 2).build();
-            addRenderableWidget(sel);
-            slotSelectButtons.add(sel);
+        for (int i = this.scrollSub; i < Math.min(this.sounds.size(), this.scrollSub + visible); i++) {
+            String sound = this.sounds.get(i);
+            this.rows.add(this.addRenderableWidget(Button.builder(Component.literal(sound), b -> this.choose(sound))
+                .bounds(this.width - SELECT_WIDTH - SOUND_WIDTH, (i - this.scrollSub) * ROW, SOUND_WIDTH, ROW).build()));
         }
     }
 
-    private void selectSlot(int level) {
-        selectedSlot = level;
-        soundScroll = 0;
-        rebuildSoundList();
-    }
-
-    /** search filter list display */
-    private void rebuildSoundList() {
-        for (Button b : soundButtons) {
-            removeWidget(b);
-        }
-        soundButtons.clear();
-        filteredSounds.clear();
-        if (selectedSlot < 0) {
-            return;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.getSoundManager() == null) {
-            return;
-        }
-        String query = searchBox == null ? "" : searchBox.getValue().trim().toLowerCase(Locale.ROOT);
-        List<ResourceLocation> all = new ArrayList<>(mc.getSoundManager().getAvailableSounds());
-        all.sort((a, b) -> a.toString().compareTo(b.toString()));
-        for (ResourceLocation id : all) {
-            if (query.isEmpty() || id.toString().toLowerCase(Locale.ROOT).contains(query)) {
-                filteredSounds.add(id);
-            }
-        }
-
-        int shown = 0;
-        // / unregister
-        Button clear = Button.builder(Component.literal("（なし / 解除）"), b -> assignSound(""))
-            .bounds(soundListX, soundListTop, soundListW, SOUND_ROW_H - 1).build();
-        addRenderableWidget(clear);
-        soundButtons.add(clear);
-        shown++;
-
-        soundScroll = Math.max(0, Math.min(Math.max(0, filteredSounds.size() - 1), soundScroll));
-        for (int i = soundScroll; i < filteredSounds.size() && shown < soundListRows; i++) {
-            final String chosen = filteredSounds.get(i).toString();
-            Button b = Button.builder(Component.literal(chosen), btn -> assignSound(chosen))
-                .bounds(soundListX, soundListTop + shown * SOUND_ROW_H, soundListW, SOUND_ROW_H - 1)
-                .build();
-            addRenderableWidget(b);
-            soundButtons.add(b);
-            shown++;
-        }
-    }
-
-    private void assignSound(String sound) {
-        if (selectedSlot < 1 || selectedSlot > 15) {
-            return;
-        }
-        PacketDistributor.sendToServer(new ConfigureSpeakerPayload(pos, selectedSlot, sound, 0));
-        toast(sound.isEmpty()
-            ? ("信号強度 " + selectedSlot + " の割り当てを解除しました")
-            : ("信号強度 " + selectedSlot + " → " + sound));
-        selectedSlot = -1;
-        rebuildSoundList();
-    }
-
-    private void submitRange() {
-        try {
-            int range = Integer.parseInt(rangeBox.getValue().trim());
-            speakerRange = Math.max(1, range);
-            PacketDistributor.sendToServer(new ConfigureSpeakerPayload(pos, 0, "", speakerRange));
-            toast("可聴範囲を " + speakerRange + " ブロックに設定しました");
-        } catch (NumberFormatException ignored) {
-            toast("数字で入力してください");
-        }
+    private void choose(String sound) {
+        PacketDistributor.sendToServer(new ConfigureSpeakerPayload(this.pos, this.chooseSoundId, sound));
+        this.chooseSoundId = 0;
+        this.onClose();
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int dir = -(int) Math.signum(scrollY);
-        // right list up →
-        if (selectedSlot >= 0 && mouseX >= soundListX) {
-            int max = Math.max(0, filteredSounds.size() - 1);
-            soundScroll = Math.max(0, Math.min(max, soundScroll + dir));
-            rebuildSoundList();
-            return true;
+        if (scrollY != 0.0D) {
+            int step = scrollY > 0.0D ? 1 : -1;
+            if (this.chooseSoundId > 0) {
+                this.scrollSub = scroll(this.scrollSub - step, this.sounds.size());
+            } else {
+                this.scrollMain = scroll(this.scrollMain - step, SLOTS);
+            }
+            this.rebuildRows();
         }
-        // left list up →
-        if (mouseX < soundListX && maxSlotScroll() > 0) {
-            slotScroll = Math.max(0, Math.min(maxSlotScroll(), slotScroll + dir));
-            rebuildSlots();
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return true;
     }
 
-    private String currentSound(int level) {
-        InstalledObjectBlockEntity be = speakerBe();
-        String s = be != null ? be.getSpeakerSound(level) : SpeakerSoundConfig.getSound(level);
-        return s == null ? "" : s;
-    }
-
-    private InstalledObjectBlockEntity speakerBe() {
-        return minecraft != null && minecraft.level != null
-            && minecraft.level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity b ? b : null;
-    }
-
-    private void toast(String msg) {
-        if (Minecraft.getInstance().player != null) {
-            Minecraft.getInstance().player.displayClientMessage(Component.literal(msg), true);
-        }
+    private static int scroll(int scroll, int max) {
+        return Math.max(0, Math.min(scroll, max - 1));
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(font, title, width / 2, 8, 0xFFFFFF);
-
-        // left: display N : current
-        for (int row = 0; row < slotRowsVisible; row++) {
-            int level = slotScroll + row + 1;
-            if (level > SLOT_COUNT) {
+        if (!(this.minecraft.level.getBlockEntity(this.pos) instanceof InstalledObjectBlockEntity speaker)) {
+            return;
+        }
+        for (int i = this.scrollMain; i < SLOTS; i++) {
+            int y = (i - this.scrollMain) * ROW + 4;
+            if (y > this.height) {
                 break;
             }
-            int y = slotTop + row * SLOT_ROW_H + 3;
-            String snd = currentSound(level);
-            String shown = snd.isEmpty() ? "null" : (snd.length() > 24 ? snd.substring(0, 23) + "…" : snd);
-            int color = (level == selectedSlot) ? 0xFFFF66 : (snd.isEmpty() ? 0x888888 : 0xFFFFFF);
-            graphics.drawString(font, Component.literal(level + " : " + shown), slotLabelX, y, color, false);
-        }
-        // possible display
-        if (maxSlotScroll() > 0) {
-            graphics.drawString(font, Component.literal("[" + (slotScroll + 1) + "-"
-                + Math.min(SLOT_COUNT, slotScroll + slotRowsVisible) + "/" + SLOT_COUNT + " ホイールで移動]"),
-                slotLabelX, slotTop - 11, 0xAAAAAA, false);
-        }
-        // right:
-        if (selectedSlot >= 0) {
-            graphics.drawString(font, Component.literal("信号強度 " + selectedSlot + " に割り当てる音"),
-                soundListX, soundListTop - 11, 0xFFFF66, false);
-        } else {
-            graphics.drawString(font, Component.literal("← select で信号強度を選ぶ"),
-                soundListX, soundListTop, 0xAAAAAA, false);
+            graphics.drawString(this.font, (i + 1) + " : " + speaker.getSpeakerSound(i + 1), 20, y, 0xFFFFFF);
         }
     }
 

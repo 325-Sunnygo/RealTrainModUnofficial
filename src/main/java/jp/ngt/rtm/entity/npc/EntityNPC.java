@@ -44,6 +44,8 @@ import net.minecraft.world.level.Level;
 public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.rtm.modelpack.IModelSelector {
     private static final EntityDataAccessor<String> MODEL_ID =
         SynchedEntityData.defineId(EntityNPC.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Boolean> USE_ITEM =
+        SynchedEntityData.defineId(EntityNPC.class, EntityDataSerializers.BOOLEAN);
     /** menu: (NBT string {list:[{item,price}...]} */
     private static final EntityDataAccessor<String> MENU =
         SynchedEntityData.defineId(EntityNPC.class, EntityDataSerializers.STRING);
@@ -83,6 +85,7 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
         super.defineSynchedData(builder);
         builder.define(MODEL_ID, "");
         builder.define(MENU, "");
+        builder.define(USE_ITEM, false);
     }
 
     public String getMenu() {
@@ -184,7 +187,7 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
                 ItemStack held = this.getMainHandItem();
                 if (held.getItem() instanceof ItemGun) {
                     // Legacy behavior.
-                    this.goalSelector.addGoal(3, new RangedAttackGoal(this, SPEED * 1.5D, 25, 20.0F));
+                    this.goalSelector.addGoal(3, new RangedAttackGoal(this, SPEED * 1.5D, 20, 30, 20.0F));
                 } else {
                     this.goalSelector.addGoal(2, new LeapAtTargetGoal(this, SPEED));
                     this.goalSelector.addGoal(3, new MeleeAttackGoal(this, SPEED * 1.5D, true));
@@ -215,11 +218,38 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
             this.roleDirty = false;
             this.applyRole();
         }
+        this.updateUseItem();
         if (!this.level().isClientSide()) {
             this.healNPC();
             // Legacy behavior.
             this.scriptExecuter.execScript(this);
         }
+    }
+
+    /** 銃を構えている間の処理。プレイヤーと違い 0 から数え上げる。 */
+    private void updateUseItem() {
+        if (!this.entityData.get(USE_ITEM)) {
+            this.useItemCount = 0;
+            return;
+        }
+        ItemStack held = this.getMainHandItem();
+        if (!(held.getItem() instanceof ItemGun gun) || this.useItemCount > gun.gunType.useDuration) {
+            if (!this.level().isClientSide()) {
+                this.entityData.set(USE_ITEM, false);
+            }
+            this.useItemCount = 0;
+        } else if (!this.level().isClientSide() && held.getDamageValue() != held.getMaxDamage()
+                && gun.firesAt(this.useItemCount)) {
+            LivingEntity target = this.getTarget();
+            gun.shoot(this.level(), this, target == null
+                ? new EntityBullet(this.level(), this, gun.gunType.speed, gun.gunType.bulletType)
+                : new EntityBullet(this.level(), this, target, gun.gunType.speed));
+        }
+        ++this.useItemCount;
+    }
+
+    public int getItemUseCount() {
+        return this.useItemCount;
     }
 
     /** healNPC: */
@@ -262,17 +292,10 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
     /** attackEntityWithRangedAttack: */
     @Override
     public void performRangedAttack(LivingEntity target, float power) {
-        ItemStack held = this.getMainHandItem();
-        if (!(held.getItem() instanceof ItemGun gun)) {
-            return;
+        // 引き金を引くだけ。弾は updateUseItem が撃つ
+        if (this.getMainHandItem().getItem() instanceof ItemGun) {
+            this.entityData.set(USE_ITEM, true);
         }
-        this.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, target.getEyePosition());
-        // Legacy behavior.
-        EntityBullet bullet = new EntityBullet(this.level(), this, gun.gunType.speed, gun.gunType.bulletType);
-        this.level().addFreshEntity(bullet);
-        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-            com.portofino.realtrainmodunofficial.RealTrainModUnofficialSounds.GUN.get(),
-            SoundSource.NEUTRAL, ItemGun.GUN_SOUND_VOLUME, 1.0F);
     }
 
     // ───── ─────

@@ -42,6 +42,13 @@ public final class CarRenderer extends EntityRenderer<CarEntity> {
         jp.ngt.mccompat.Minecraft.refresh();
         VehicleDefinition def = VehicleRegistry.getById(entity.getVehicleId());
         if (def == null) {
+            poseStack.pushPose();
+            poseStack.mulPose(Axis.YP.rotationDegrees(-entityYaw));
+            poseStack.mulPose(Axis.XP.rotationDegrees(Mth.lerp(partialTick, entity.xRotO, entity.getXRot())));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(
+                Mth.lerp(partialTick, entity.prevRotationRoll, entity.rotationRoll)));
+            MissingModels.renderVehicle(poseStack, bufferSource, packedLight);
+            poseStack.popPose();
             super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
             return;
         }

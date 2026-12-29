@@ -53,9 +53,9 @@ public final class RTMEntities {
     public static final DeferredHolder<EntityType<?>, EntityType<EntityBullet>> BULLET =
             REGISTER.register("rtm_bullet", () -> EntityType.Builder.<EntityBullet>of(
                             EntityBullet::new, MobCategory.MISC)
-                    .sized(0.5F, 0.5F)
-                    .clientTrackingRange(8)
-                    .updateInterval(1)
+                    .sized(0.05F, 0.05F)
+                    .clientTrackingRange(16)
+                    .updateInterval(3)
                     .build("rtm_bullet"));
 
     /** EntityFluid ( / ) */

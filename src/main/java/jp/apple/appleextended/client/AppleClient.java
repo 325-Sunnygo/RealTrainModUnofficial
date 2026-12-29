@@ -1,7 +1,8 @@
 package jp.apple.appleextended.client;
 
 import com.portofino.realtrainmodunofficial.client.screen.ModelSelectScreen;
-import com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager;
+import jp.ngt.rtm.RTMConfig;
+import jp.ngt.rtm.sound.MovingSoundEntity;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
 import jp.apple.appleextended.AppleExtended;
@@ -26,7 +27,7 @@ import java.util.function.Supplier;
 
 public final class AppleClient {
     /** 車両 → 今付いているサウンダーの音 */
-    private static final Map<Entity, String> ATTACHED = new WeakHashMap<>();
+    private static final Map<Entity, MovingSoundEntity> ATTACHED = new WeakHashMap<>();
 
     private AppleClient() {
     }
@@ -67,17 +68,17 @@ public final class AppleClient {
         if (train == null) {
             return;
         }
-        String previous = ATTACHED.remove(train);
+        MovingSoundEntity previous = ATTACHED.remove(train);
         if (previous != null) {
-            LegacyScriptSoundManager.stopLegacyId(train, previous);
+            previous.stop();
         }
         if (sound.isEmpty() || sound.equals("none")) {
-            LegacyScriptSoundManager.stopAll(train);
             return;
         }
-        if (loop) {
-            ATTACHED.put(train, sound);
-        }
-        LegacyScriptSoundManager.playLegacyId(train, sound, 1.0F, 1.0F, loop, true);
+        MovingSoundEntity playing = new MovingSoundEntity(train, sound, loop, RTMConfig.trainRunningSoundRange);
+        playing.setVolume(1.0F);
+        playing.setPitch(1.0F);
+        ATTACHED.put(train, playing);
+        Minecraft.getInstance().getSoundManager().play(playing);
     }
 }

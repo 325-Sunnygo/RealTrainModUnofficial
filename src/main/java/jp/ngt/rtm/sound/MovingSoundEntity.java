@@ -3,23 +3,26 @@ package jp.ngt.rtm.sound;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 
+/** 本家 jp.ngt.rtm.sound.MovingSoundEntity */
 public class MovingSoundEntity extends MovingSoundCustom<Entity> {
-    public MovingSoundEntity(Entity entity, Object sound, boolean repeat) { this(entity,sound,repeat,16.0F); }
+    public MovingSoundEntity(Entity entity, Object sound, boolean repeat) {
+        this(entity, sound, repeat, 16.0F);
+    }
+
+    /** 位置は最初の update で決まる (本家と同じ。それまでは可聴距離ぶんの音量なので、ここで置くと一瞬大きく鳴る)。 */
     public MovingSoundEntity(Entity entity, Object sound, boolean repeat, float range) {
-        super(entity, resource(sound), repeat, range);
-        updatePosition();
+        super(entity, ClientSounds.location(sound), repeat, range);
     }
-    private static ResourceLocation resource(Object value) {
-        if(value instanceof ResourceLocation location) return location;
-        if(value instanceof jp.ngt.mccompat.ResourceLocation location) return location.toReal();
-        return ResourceLocation.parse(String.valueOf(value));
-    }
-    @Override public void func_73660_a() {
-        if(this.entity==null || !this.entity.isAlive()) { stop(); return; }
+
+    @Override
+    public void func_73660_a() {
+        if (this.entity.isRemoved()) {
+            this.stop();
+            return;
+        }
+        this.x = (float) this.entity.getX();
+        this.y = (float) this.entity.getY();
+        this.z = (float) this.entity.getZ();
         super.func_73660_a();
-    }
-    @Override protected void updatePosition() {
-        if(this.entity==null) return;
-        this.x=this.entity.getX(); this.y=this.entity.getY(); this.z=this.entity.getZ();
     }
 }

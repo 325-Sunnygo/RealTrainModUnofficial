@@ -1,7 +1,6 @@
 package com.portofino.realtrainmodunofficial.client;
 
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
-import com.portofino.realtrainmodunofficial.client.sound.CrossingGateSoundManager;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCategory;
 import com.portofino.realtrainmodunofficial.item.TrainItem;
 import net.minecraft.client.Minecraft;
@@ -221,14 +220,6 @@ public final class ClientHooksClient {
 
     public static void openStationCoreScreen(BlockPos pos) {
         com.portofino.realtrainmodunofficial.client.screen.StationCoreScreen.open(pos);
-    }
-
-    public static void stopCrossingGateSound(Level level, BlockPos pos) {
-        CrossingGateSoundManager.stop(level, pos);
-    }
-
-    public static void tickCrossingGateSound(InstalledObjectBlockEntity blockEntity) {
-        CrossingGateSoundManager.tick(blockEntity);
     }
 
     public static void showScriptErrorMessage(String message) {

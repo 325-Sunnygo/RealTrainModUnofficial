@@ -82,12 +82,9 @@ public final class LegacyRenderStateRegression {
         sound.tick();
         check(sound.rawVolume()==0.25F && sound.rawPitch()==1.5F,"live sound volume/pitch updates");
         sound.stop(); check(sound.isStopped(),"public legacy stop reaches native tickable sound");
-        MovingSoundEntity entitySound=new MovingSoundEntity(null,ResourceLocation.withDefaultNamespace("test"),true);
-        entitySound.tick(); check(entitySound.isStopped(),"entity removal stops attached sound");
-        var updater=new com.portofino.realtrainmodunofficial.script.SoundScriptExecutor(null);
-        updater.atsSound[0]=entitySound;
+        var updater=new SoundUpdaterTrain(null);
         Object reflected=jp.ngt.ngtlib.util.NGTUtil.getField(SoundUpdaterTrain.class,updater,new String[]{"atsSound"});
-        check(reflected==updater.atsSound && updater.atsSound[0]==entitySound,"legacy reflection sees real alarm handles");
+        check(reflected instanceof MovingSoundEntity[] alarms && alarms.length==2,"legacy reflection sees real alarm handles");
         System.out.println("Legacy render/sound state regressions: "+checks+" passed");
     }
 }

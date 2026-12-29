@@ -366,8 +366,6 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
             this.vehicleFloors.stream().filter(java.util.Objects::nonNull).forEach(Entity::discard);
             this.vehicleFloors.clear();
             this.floorLoaded = false;
-        } else {
-            com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager.stopAll(this);
         }
     }
 

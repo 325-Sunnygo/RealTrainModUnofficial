@@ -40,7 +40,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
     }
 
     public InstalledObjectBlock() {
-        this(BlockBehaviour.Properties.of().sound(SoundType.METAL).strength(0.4F, 2.0F).noOcclusion());
+        this(BlockBehaviour.Properties.of().sound(SoundType.STONE).strength(0.4F, 2.0F).noOcclusion());
     }
 
     @Override
@@ -70,6 +70,14 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             }
         }
         return super.getCloneItemStack(level, pos, state);
+    }
+
+    /** 本家は種類ごとに別ブロックで、setStepSound もそれぞれ違う */
+    @Override
+    public SoundType getSoundType(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos,
+                                  @Nullable net.minecraft.world.entity.Entity entity) {
+        return level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be
+            ? jp.ngt.rtm.RTMSoundTypes.of(be.getCategory()) : SoundType.STONE;
     }
 
     // category blocklight source 15 return
@@ -371,6 +379,10 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         if (stack.is(RealTrainModUnofficialItems.IC_CARD_ITEM.get())
             && level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be
             && be.getCategory() == InstalledObjectCategory.TICKET_GATE) {
+            // 閉じているときだけ開き、操作した本人に sound_OnActivate が鳴る
+            if (!be.isTicketGateOpen()) {
+                be.onActivate();
+            }
             if (!level.isClientSide) {
                 be.activateTicketGate();
             }
@@ -380,6 +392,10 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         if (stack.getItem() instanceof com.portofino.realtrainmodunofficial.item.TicketItem ticket
             && level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be
             && be.getCategory() == InstalledObjectCategory.TICKET_GATE) {
+            // 閉じているときだけ開き、操作した本人に sound_OnActivate が鳴る
+            if (!be.isTicketGateOpen()) {
+                be.onActivate();
+            }
             if (!level.isClientSide) {
                 ItemStack remainder = ticket.consume(stack);
                 // Legacy behavior.
@@ -395,6 +411,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             if (!level.isClientSide) {
                 point.setPointMove(-point.getPointMove());
             }
+            point.onActivate();
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
         // Legacy behavior.
@@ -454,9 +471,8 @@ public class InstalledObjectBlock extends BaseEntityBlock {
                 // Legacy behavior.
                 level.updateNeighborsAt(pos, this);
                 level.updateNeighborsAt(pos.below(), this);
-                level.playSound(null, pos, net.minecraft.sounds.SoundEvents.LEVER_CLICK,
-                    net.minecraft.sounds.SoundSource.BLOCKS, 0.3F, be.isPointActivated() ? 0.6F : 0.5F);
             }
+            be.onActivate();
             return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
         }
         // Legacy behavior.
@@ -598,21 +614,8 @@ public class InstalledObjectBlock extends BaseEntityBlock {
                 && !SIGNAL_RESTORATIONS.get().contains(new SignalRestoration(level,pos))) {
             removeSignalLink(level, pos);
             removeAttachedWires(level, pos);
-            stopSpeakerSoundOnRemove(level, pos);
         }
         super.onRemove(state, level, pos, newState, isMoving);
-    }
-
-    /** block play rangeinnerplayer stop ( ) */
-    private static void stopSpeakerSoundOnRemove(Level level, BlockPos pos) {
-        if (!(level instanceof ServerLevel serverLevel)) {
-            return;
-        }
-        double cx = pos.getX() + 0.5D, cy = pos.getY() + 0.5D, cz = pos.getZ() + 0.5D;
-        var stop = new com.portofino.realtrainmodunofficial.network.SpeakerStopPayload(cx, cy, cz);
-        for (net.minecraft.server.level.ServerPlayer p : serverLevel.players()) {
-            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, stop);
-        }
     }
 
     private static void removeSignalLink(Level level, BlockPos pos) {
@@ -649,8 +652,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             return;
         }
         InstalledObjectCategory cat = blockEntity.getCategory();
-        if (cat == InstalledObjectCategory.SPEAKER && !hasDefinitionRunningSound(blockEntity)) {
-            updateSpeaker(level, pos, blockEntity);
+        if (cat == InstalledObjectCategory.SPEAKER) {
             return;
         }
         // : signal / blocklight source update
@@ -676,29 +678,5 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         var definition = InstalledObjectRegistry.getById(blockEntity.getDefinitionId());
         String sound = definition == null ? "" : definition.getRunningSound();
         return sound != null && !sound.isBlank();
-    }
-
-    private static void updateSpeaker(Level level, BlockPos pos, InstalledObjectBlockEntity blockEntity) {
-        // signal (1-15) ID(original ) up (OFF→ON) …
-        int signal = level.getBestNeighborSignal(pos);
-        boolean wasPowered = blockEntity.isPowered();
-        boolean nowPowered = signal > 0;
-        blockEntity.setPowered(nowPowered);
-        if (level instanceof ServerLevel serverLevel) {
-            double cx = pos.getX() + 0.5D;
-            double cy = pos.getY() + 0.5D;
-            double cz = pos.getZ() + 0.5D;
-            if (nowPowered && !wasPowered) {
-                // up : play (original RS =
-                blockEntity.playSpeakerSound(signal);
-            } else if (!nowPowered && wasPowered) {
-                // down ( OFF): play rangeouterplayer prevent
-                var stop = new com.portofino.realtrainmodunofficial.network.SpeakerStopPayload(cx, cy, cz);
-                for (net.minecraft.server.level.ServerPlayer p : serverLevel.players()) {
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, stop);
-                }
-            }
-        }
-        level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
     }
 }

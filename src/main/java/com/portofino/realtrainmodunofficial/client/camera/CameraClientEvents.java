@@ -12,21 +12,20 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 @EventBusSubscriber(modid=RealTrainModUnofficial.MODID,value=Dist.CLIENT)
 public final class CameraClientEvents {
     private CameraClientEvents() {}
-    private static boolean cameraView(Minecraft mc) {
-        return mc.level!=null && mc.player!=null && mc.options.getCameraType().isFirstPerson()
-                && mc.player.getMainHandItem().getItem() instanceof com.portofino.realtrainmodunofficial.item.CameraItem
-                && !(mc.player.getInventory().armor.get(3).getItem() instanceof jp.ngt.rtm.item.ItemNVD);
+    private static boolean cameraView() {
+        return com.portofino.realtrainmodunofficial.client.RtmViewMode.get()
+                == com.portofino.realtrainmodunofficial.client.RtmViewMode.CAMERA;
     }
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         var mc=Minecraft.getInstance();
         com.portofino.realtrainmodunofficial.client.model.GifTextures.tick();
-        RtmCamera.INSTANCE.setActive(cameraView(mc));RtmCamera.INSTANCE.tick(mc);
+        RtmCamera.INSTANCE.setActive(cameraView());RtmCamera.INSTANCE.tick(mc);
     }
     @SubscribeEvent public static void fov(ViewportEvent.ComputeFov event) {
         if(RtmCamera.INSTANCE.isActive()) event.setFOV(RtmCamera.INSTANCE.computeFov(event.getFOV()));
     }
     @SubscribeEvent public static void beforeGui(RenderGuiEvent.Pre event) {
-        var mc=Minecraft.getInstance();RtmCamera.INSTANCE.setActive(cameraView(mc));
+        var mc=Minecraft.getInstance();RtmCamera.INSTANCE.setActive(cameraView());
         if(RtmCamera.INSTANCE.isActive()) CameraPostProcessor.process(mc,RtmCamera.INSTANCE.state());
     }
     @SubscribeEvent public static void hud(RenderGuiEvent.Post event) {

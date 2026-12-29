@@ -28,7 +28,7 @@ public class BlockMetalSlab extends Block {
         super(Properties.of()
             .mapColor(MapColor.METAL)
             .strength(2.0F, 10.0F)
-            .sound(SoundType.METAL)
+            .sound(SoundType.STONE)
             .lightLevel(state -> state.getValue(TEMPERATURE) > 0 ? 8 : 0)
             .randomTicks()
             .noOcclusion()

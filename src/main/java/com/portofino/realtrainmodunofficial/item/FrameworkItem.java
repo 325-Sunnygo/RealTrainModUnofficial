@@ -67,6 +67,7 @@ public class FrameworkItem extends Item {
                 level.sendBlockUpdated(placePos, blockEntity.getBlockState(),
                     blockEntity.getBlockState(), 3);
             }
+            jp.ngt.rtm.RTMSoundTypes.playPlace(level, placePos, net.minecraft.world.level.block.SoundType.STONE);
             if (!player.getAbilities().instabuild) {
                 context.getItemInHand().shrink(1);
             }

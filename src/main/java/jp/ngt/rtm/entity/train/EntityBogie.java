@@ -282,14 +282,16 @@ public class EntityBogie extends Entity {
     protected void onChangeRail(TileEntityLargeRailCore newRail) {
         // newrail count first fromcount
         this.reverbSound = newRail != null && newRail.isReberbSound();
-        this.jointIndex = 0;
-        // input (up reference)
-        this.playJointSound();
+        EntityTrainBase train = this.getTrain();
+        if (train != null && !train.getConfig().muteJointSound) {
+            this.jointIndex = 0;
+            this.playJointSound();
+        }
     }
 
     /** ( sound_Joint ) */
-    private static final String JOINT_SOUND = "rtm:train/joint";
-    private static final String JOINT_SOUND_REVERB = "rtm:train/joint_reverb";
+    private static final String JOINT_SOUND = "rtm:train.joint";
+    private static final String JOINT_SOUND_REVERB = "rtm:train.joint_reverb";
 
     /** playJointSound: rail to distance */
     protected void playJointSound() {
@@ -319,7 +321,7 @@ public class EntityBogie extends Entity {
                 sound = this.reverbSound ? JOINT_SOUND_REVERB : JOINT_SOUND;
             }
             // : register
-            com.portofino.realtrainmodunofficial.network.TrainSoundPayload.broadcast(this,sound,1.0F,pitch,jp.ngt.rtm.RTMConfig.trainJointSoundRange);
+            jp.ngt.rtm.RTMCore.proxy.playSound(this, sound, 1.0F, pitch, jp.ngt.rtm.RTMConfig.trainJointSoundRange);
         }
 
         int size = cfg.jointDelay[bogieId].length;

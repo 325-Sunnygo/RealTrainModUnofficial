@@ -11,8 +11,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -121,7 +119,7 @@ public class MiniatureItem extends Item {
                 be.setPlacement(snapYaw(player.getYRot()), (byte) face.get3DDataValue());
             }
         }
-        level.playSound(null, target, SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
+        jp.ngt.rtm.RTMSoundTypes.playPlace(level, target, net.minecraft.world.level.block.SoundType.STONE);
         if (!player.isCreative()) {
             stack.shrink(1);
         }

@@ -121,6 +121,7 @@ public final class RealTrainModUnofficialClientModEvents {
 
 
         jp.apple.appleextended.client.AppleClient.registerRenderers(event);
+        event.registerBlockEntityRenderer(RealTrainModUnofficialBlockEntities.EFFECT.get(),com.portofino.realtrainmodunofficial.client.renderer.EffectRenderer::new);
         event.registerBlockEntityRenderer(RealTrainModUnofficialBlockEntities.MIRROR.get(),com.portofino.realtrainmodunofficial.client.mirror.MirrorBlockRenderer::new);
         // block (original RenderDecoration)
         event.registerBlockEntityRenderer(

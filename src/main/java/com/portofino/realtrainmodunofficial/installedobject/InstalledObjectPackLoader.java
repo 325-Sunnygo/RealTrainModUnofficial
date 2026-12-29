@@ -520,6 +520,7 @@ public final class InstalledObjectPackLoader {
                 1,
                 1
             );
+            def.setActivateSound(getString(obj, "sound_OnActivate"));
             if (category == InstalledObjectCategory.SIGNAL) {
                 // Legacy behavior.
                 JsonObject modelPartsFixture = getObject(obj, "modelPartsFixture");

@@ -16,17 +16,13 @@ import net.minecraft.server.packs.repository.PackSource;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.event.AddPackFindersEvent;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.Reader;
-import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
@@ -37,7 +33,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 public final class ExternalSoundPackBridge {
@@ -82,6 +77,8 @@ public final class ExternalSoundPackBridge {
             deleteDirectoryIfExists(GENERATED_PACK_ROOT);
             Files.createDirectories(GENERATED_PACK_ROOT);
             Map<String, JsonObject> mergedSoundDefs = new HashMap<>();
+            CATEGORIES.clear();
+            readBuiltInCategories();
             for (Path candidate : collectCandidatePacks()) {
                 try {
                     if (Files.isDirectory(candidate)) {
@@ -90,6 +87,7 @@ public final class ExternalSoundPackBridge {
                         collectFromArchive(candidate, mergedSoundDefs);
                     }
                 } catch (Exception e) {
+                    RealTrainModUnofficial.LOGGER.warn("Could not read sounds of {}", candidate.getFileName(), e);
                 }
             }
             writeMergedSoundsJson(mergedSoundDefs);
@@ -132,134 +130,158 @@ public final class ExternalSoundPackBridge {
         return new ArrayList<>(unique);
     }
 
-    private static boolean collectFromDirectory(Path packDir, Map<String, JsonObject> mergedSoundDefs) throws IOException {
-        String rootNamespace = namespaceFromPackName(packDir.getFileName().toString());
-        boolean copiedAny = false;
-        Path rootSoundsJson = packDir.resolve("sounds.json");
-        if (Files.isRegularFile(rootSoundsJson)) {
-            mergeSoundDefinitions(rootNamespace, Files.readString(rootSoundsJson), mergedSoundDefs);
-            copiedAny = true;
-        }
-        Path rootSoundsDir = packDir.resolve("sounds");
-        if (Files.isDirectory(rootSoundsDir)) {
-            try (var walk = Files.walk(rootSoundsDir)) {
-                for (Path source : walk.filter(Files::isRegularFile).toList()) {
-                    Path relative = rootSoundsDir.relativize(source);
-                    Path target = GENERATED_PACK_ROOT.resolve("assets").resolve(rootNamespace).resolve("sounds")
-                        .resolve(lowercasePath(relative));
-                    Files.createDirectories(target.getParent());
-                    Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
-                    registerCopiedSound(mergedSoundDefs, rootNamespace, relative);
-                    copiedAny = true;
-                }
-            }
-        }
-        Path assetsDir = packDir.resolve("assets");
-        if (!Files.isDirectory(assetsDir)) {
-            return copiedAny;
-        }
-        try (var namespaces = Files.list(assetsDir)) {
-            for (Path namespaceDir : namespaces.toList()) {
-                if (!Files.isDirectory(namespaceDir)) {
-                    continue;
-                }
-                String namespace = namespaceDir.getFileName().toString().toLowerCase(Locale.ROOT);
-                Path soundsJson = namespaceDir.resolve("sounds.json");
-                if (Files.isRegularFile(soundsJson)) {
-                    mergeSoundDefinitions(namespace, Files.readString(soundsJson), mergedSoundDefs);
-                    copiedAny = true;
-                }
-                Path soundsDir = namespaceDir.resolve("sounds");
-                if (Files.isDirectory(soundsDir)) {
-                    try (var walk = Files.walk(soundsDir)) {
-                        for (Path source : walk.filter(Files::isRegularFile).toList()) {
-                            Path relative = soundsDir.relativize(source);
-                            Path target = GENERATED_PACK_ROOT.resolve("assets").resolve(namespace).resolve("sounds")
-                                .resolve(lowercasePath(relative));
-                            Files.createDirectories(target.getParent());
-                            Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
-                            registerCopiedSound(mergedSoundDefs, namespace, relative);
-                            copiedAny = true;
-                        }
-                    }
-                }
-            }
-        }
-        return copiedAny;
+    /** パック 1 つ分。開いたままにするファイルは無い。 */
+    private interface PackFile {
+        byte[] read() throws IOException;
     }
 
-    private static boolean collectFromArchive(Path archive, Map<String, JsonObject> mergedSoundDefs) throws IOException {
-        boolean copiedAny = false;
-        String rootNamespace = namespaceFromPackName(archive.getFileName().toString());
-        try (ZipFile zipFile = new ZipFile(archive.toFile())) {
-            var entries = zipFile.entries();
-            while (entries.hasMoreElements()) {
-                ZipEntry entry = entries.nextElement();
-                if (entry.isDirectory()) {
+    private static void collectFromDirectory(Path packDir, Map<String, JsonObject> mergedSoundDefs) throws IOException {
+        Map<String, PackFile> files = new java.util.LinkedHashMap<>();
+        try (var walk = Files.walk(packDir)) {
+            for (Path source : walk.filter(Files::isRegularFile).toList()) {
+                files.put(normalize(packDir.relativize(source).toString()), () -> Files.readAllBytes(source));
+            }
+        }
+        collect(files, namespaceFromPackName(packDir.getFileName().toString()), false, mergedSoundDefs);
+    }
+
+    private static void collectFromArchive(Path archive, Map<String, JsonObject> mergedSoundDefs) throws IOException {
+        try {
+            collectFromArchive(archive, StandardCharsets.UTF_8, mergedSoundDefs);
+        } catch (java.util.zip.ZipException | IllegalArgumentException e) {
+            // 日本語のファイル名を含む zip
+            collectFromArchive(archive, java.nio.charset.Charset.forName("MS932"), mergedSoundDefs);
+        }
+    }
+
+    private static void collectFromArchive(Path archive, java.nio.charset.Charset charset,
+                                           Map<String, JsonObject> mergedSoundDefs) throws IOException {
+        try (ZipFile zip = new ZipFile(archive.toFile(), charset)) {
+            Map<String, PackFile> files = new java.util.LinkedHashMap<>();
+            zip.stream().filter(entry -> !entry.isDirectory()).forEach(entry -> files.put(normalize(entry.getName()), () -> {
+                try (InputStream input = zip.getInputStream(entry)) {
+                    return input.readAllBytes();
+                }
+            }));
+            collect(files, namespaceFromPackName(archive.getFileName().toString()),
+                    archive.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar"), mergedSoundDefs);
+        }
+    }
+
+    /**
+     * 本家 RTMResourceHandler と同じく、assets/ドメイン/ の下のどこにあっても sounds.json を読む
+     * (sounds/sounds.json に置いているパックが多い)。鳴らせるのは sounds.json に書かれた音だけ。
+     */
+    private static void collect(Map<String, PackFile> files, String rootNamespace, boolean modJar,
+                                Map<String, JsonObject> mergedSoundDefs) throws IOException {
+        Map<String, Set<String>> copied = new HashMap<>();
+        Map<String, String> byName = new HashMap<>();
+        List<Map.Entry<String, String>> definitions = new ArrayList<>();
+        for (Map.Entry<String, PackFile> file : files.entrySet()) {
+            String path = file.getKey();
+            String lower = path.toLowerCase(Locale.ROOT);
+            int assets = lower.startsWith("assets/") ? 0 : lower.indexOf("/assets/") + 1;
+            String namespace;
+            String inner;
+            if (assets > 0 || lower.startsWith("assets/")) {
+                int start = assets + "assets/".length();
+                int end = path.indexOf('/', start);
+                if (end < 0) {
                     continue;
                 }
-                String normalized = normalize(entry.getName());
-                String lower = normalized.toLowerCase(Locale.ROOT);
-                if (lower.equals("sounds.json")) {
-                    try (InputStream input = zipFile.getInputStream(entry)) {
-                        mergeSoundDefinitions(rootNamespace, readUtf8(input), mergedSoundDefs);
-                        copiedAny = true;
-                    }
-                    continue;
-                }
-                if (lower.startsWith("sounds/")) {
-                    String[] parts = normalized.split("/");
-                    Path target = GENERATED_PACK_ROOT.resolve("assets").resolve(rootNamespace).resolve("sounds");
-                    for (int i = 1; i < parts.length; i++) {
-                        target = target.resolve(parts[i].toLowerCase(Locale.ROOT));
-                    }
-                    Files.createDirectories(target.getParent());
-                    try (InputStream input = zipFile.getInputStream(entry)) {
-                        Files.write(target, input.readAllBytes(), StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
-                    }
-                    registerCopiedSound(mergedSoundDefs, rootNamespace, Path.of(String.join("/", java.util.Arrays.copyOfRange(parts, 1, parts.length))));
-                    copiedAny = true;
-                    continue;
-                }
-                if (!lower.startsWith("assets/")) {
-                    continue;
-                }
-                String[] parts = normalized.split("/");
-                if (parts.length < 3) {
-                    continue;
-                }
-                // name required(MC name only)
-                String namespace = parts[1].toLowerCase(Locale.ROOT);
-                if (lower.equals("assets/" + namespace + "/sounds.json")) {
-                    try (InputStream input = zipFile.getInputStream(entry)) {
-                        mergeSoundDefinitions(namespace, readUtf8(input), mergedSoundDefs);
-                        copiedAny = true;
-                    }
-                    continue;
-                }
-                if (parts.length >= 4 && "sounds".equalsIgnoreCase(parts[2])) {
-                    Path target = GENERATED_PACK_ROOT.resolve("assets").resolve(namespace).resolve("sounds");
-                    for (int i = 3; i < parts.length; i++) {
-                        target = target.resolve(sanitizeSoundPath(parts[i]));
-                    }
-                    Files.createDirectories(target.getParent());
-                    try (InputStream input = zipFile.getInputStream(entry)) {
-                        Files.write(target, input.readAllBytes(), StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
-                    }
-                    registerCopiedSound(mergedSoundDefs, namespace, Path.of(String.join("/", java.util.Arrays.copyOfRange(parts, 3, parts.length))));
-                    copiedAny = true;
+                namespace = sanitizeSoundPath(path.substring(start, end));
+                inner = path.substring(end + 1);
+            } else {
+                namespace = rootNamespace;
+                inner = path;
+            }
+            // jar はほかの mod のことが多い。本家と同じく sound_ で始まるドメインだけ扱う
+            if (modJar && !namespace.startsWith("sound_")) {
+                continue;
+            }
+            String innerLower = inner.toLowerCase(Locale.ROOT);
+            if (innerLower.equals("sounds.json") || innerLower.endsWith("/sounds.json")) {
+                definitions.add(Map.entry(namespace, path));
+            } else if (innerLower.endsWith(".ogg")) {
+                byName.put(sanitizeSoundPath(inner.substring(inner.lastIndexOf('/') + 1)), path);
+                if (innerLower.startsWith("sounds/")) {
+                    String sound = sanitizeSoundPath(inner.substring("sounds/".length()));
+                    write(namespace, sound, file.getValue());
+                    copied.computeIfAbsent(namespace, ignored -> new java.util.HashSet<>()).add(sound);
                 }
             }
         }
-        return copiedAny;
+        for (Map.Entry<String, String> definition : definitions) {
+            String namespace = definition.getKey();
+            JsonObject events = mergeSoundDefinitions(namespace,
+                    com.portofino.realtrainmodunofficial.util.PackTextDecoder.decodeJson(files.get(definition.getValue()).read()),
+                    mergedSoundDefs);
+            // 本家 RTMResourceManager はファイル名だけで探すので、フォルダが違っていても鳴る
+            Set<String> present = copied.computeIfAbsent(namespace, ignored -> new java.util.HashSet<>());
+            for (String sound : ownSounds(namespace, events)) {
+                String source = present.contains(sound) ? null : byName.get(sound.substring(sound.lastIndexOf('/') + 1));
+                if (source != null) {
+                    write(namespace, sound, files.get(source));
+                    present.add(sound);
+                }
+            }
+        }
     }
 
-    private static Path lowercasePath(Path path) {
-        Path lowered = Path.of("");
-        for (Path part : path) {
-            lowered = lowered.resolve(sanitizeSoundPath(part.toString()));
+    private static List<String> ownSounds(String namespace, JsonObject events) {
+        List<String> result = new ArrayList<>();
+        for (Map.Entry<String, JsonElement> event : events.entrySet()) {
+            if (event.getValue().isJsonObject() && event.getValue().getAsJsonObject().get("sounds") instanceof JsonArray sounds) {
+                for (JsonElement sound : sounds) {
+                    JsonElement name = sound.isJsonObject() ? sound.getAsJsonObject().get("name") : sound;
+                    if (name != null && name.isJsonPrimitive() && name.getAsString().startsWith(namespace + ":")) {
+                        result.add(name.getAsString().substring(namespace.length() + 1) + ".ogg");
+                    }
+                }
+            }
         }
-        return lowered;
+        return result;
+    }
+
+    private static void write(String namespace, String sound, PackFile source) throws IOException {
+        Path target = GENERATED_PACK_ROOT.resolve("assets").resolve(namespace).resolve("sounds").resolve(sound).normalize();
+        if (!target.startsWith(GENERATED_PACK_ROOT)) {
+            return;
+        }
+        Files.createDirectories(target.getParent());
+        Files.write(target, source.read());
+    }
+
+    /** 1.7.10 は音量の区分を sounds.json の category で決める。無ければ master。 */
+    private static final Map<String, net.minecraft.sounds.SoundSource> CATEGORIES =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static net.minecraft.sounds.SoundSource categoryOf(net.minecraft.resources.ResourceLocation sound) {
+        return CATEGORIES.getOrDefault(sound.toString(), net.minecraft.sounds.SoundSource.MASTER);
+    }
+
+    private static void readCategories(String namespace, JsonObject events) {
+        for (Map.Entry<String, JsonElement> event : events.entrySet()) {
+            if (event.getValue().isJsonObject() && event.getValue().getAsJsonObject().get("category") instanceof
+                    com.google.gson.JsonPrimitive category) {
+                for (net.minecraft.sounds.SoundSource source : net.minecraft.sounds.SoundSource.values()) {
+                    if (source.getName().equals(category.getAsString())) {
+                        CATEGORIES.put(namespace + ":" + event.getKey(), source);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void readBuiltInCategories() {
+        try (InputStream input = ExternalSoundPackBridge.class.getResourceAsStream("/assets/rtm/sounds.json")) {
+            if (input != null) {
+                readCategories("rtm", JsonParser.parseString(
+                        new String(input.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject());
+            }
+        } catch (IOException | RuntimeException e) {
+            RealTrainModUnofficial.LOGGER.warn("Could not read the bundled sounds.json", e);
+        }
     }
 
     /** ResourceLocation path ( ) safe */
@@ -281,54 +303,22 @@ public final class ExternalSoundPackBridge {
         return sb.toString();
     }
 
-    private static void registerCopiedSound(Map<String, JsonObject> mergedSoundDefs, String namespace, Path relativePath) {
-        if (relativePath == null) {
-            return;
+    private static JsonObject mergeSoundDefinitions(String namespace, String jsonText, Map<String, JsonObject> mergedSoundDefs) {
+        JsonObject events = new JsonObject();
+        try {
+            JsonElement parsed = JsonParser.parseString(jsonText);
+            if (parsed.isJsonObject()) {
+                for (Map.Entry<String, JsonElement> entry : parsed.getAsJsonObject().entrySet()) {
+                    events.add(sanitizeSoundPath(entry.getKey()), normalizeSoundEvent(namespace, entry.getValue()));
+                }
+            }
+        } catch (RuntimeException e) {
+            RealTrainModUnofficial.LOGGER.warn("Could not read sounds.json of {}", namespace, e);
         }
-        String soundPath = sanitizeSoundPath(normalize(relativePath.toString()));
-        if (!soundPath.endsWith(".ogg")) {
-            return;
-        }
-        soundPath = soundPath.substring(0, soundPath.length() - ".ogg".length());
-        if (soundPath.isBlank()) {
-            return;
-        }
-        String eventKey = soundPath.replace('/', '.');
         JsonObject target = mergedSoundDefs.computeIfAbsent(namespace, ignored -> new JsonObject());
-        if (target.has(eventKey)) {
-            return;
-        }
-        JsonObject event = new JsonObject();
-        JsonArray sounds = new JsonArray();
-        sounds.add(soundReferenceWithRange(namespace + ":" + soundPath));
-        event.add("sounds", sounds);
-        target.add(eventKey, event);
-    }
-
-    /** distance (block) 45 block */
-    private static final int LEGACY_ATTENUATION_DISTANCE = 45;
-
-    /** "ns:path" reference attenuation_distance object … */
-    private static JsonObject soundReferenceWithRange(String name) {
-        JsonObject sound = new JsonObject();
-        sound.addProperty("name", name);
-        sound.addProperty("attenuation_distance", LEGACY_ATTENUATION_DISTANCE);
-        return sound;
-    }
-
-    private static void mergeSoundDefinitions(String namespace, String jsonText, Map<String, JsonObject> mergedSoundDefs) {
-        try (Reader reader = new StringReader(jsonText)) {
-            JsonElement parsed = JsonParser.parseReader(reader);
-            if (!parsed.isJsonObject()) {
-                return;
-            }
-            JsonObject target = mergedSoundDefs.computeIfAbsent(namespace, ignored -> new JsonObject());
-            JsonObject source = parsed.getAsJsonObject();
-            for (Map.Entry<String, JsonElement> entry : source.entrySet()) {
-                target.add(sanitizeSoundPath(entry.getKey()), normalizeSoundEvent(namespace, entry.getValue()));
-            }
-        } catch (Exception e) {
-        }
+        events.entrySet().forEach(entry -> target.add(entry.getKey(), entry.getValue()));
+        readCategories(namespace, events);
+        return events;
     }
 
     private static JsonElement normalizeSoundEvent(String namespace, JsonElement element) {
@@ -362,8 +352,7 @@ public final class ExternalSoundPackBridge {
             return soundEntry;
         }
         if (soundEntry.isJsonPrimitive() && soundEntry.getAsJsonPrimitive().isString()) {
-            // stringreference object convert distance 45
-            return soundReferenceWithRange(namespacedSoundPath(namespace, soundEntry.getAsString()));
+            return new com.google.gson.JsonPrimitive(namespacedSoundPath(namespace, soundEntry.getAsString()));
         }
         if (!soundEntry.isJsonObject()) {
             return soundEntry.deepCopy();
@@ -373,7 +362,6 @@ public final class ExternalSoundPackBridge {
         if (name != null && name.isJsonPrimitive() && name.getAsJsonPrimitive().isString()) {
             copy.addProperty("name", namespacedSoundPath(namespace, name.getAsString()));
         }
-        copy.addProperty("attenuation_distance", LEGACY_ATTENUATION_DISTANCE);
         return copy;
     }
 
@@ -454,12 +442,6 @@ public final class ExternalSoundPackBridge {
     private static boolean isSupportedArchive(Path path) {
         String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
         return name.endsWith(".zip") || name.endsWith(".jar");
-    }
-
-    private static String readUtf8(InputStream input) throws IOException {
-        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        input.transferTo(buffer);
-        return buffer.toString(StandardCharsets.UTF_8);
     }
 
     private static void deleteDirectoryIfExists(Path root) throws IOException {

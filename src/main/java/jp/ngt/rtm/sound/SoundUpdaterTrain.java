@@ -1,430 +1,111 @@
 package jp.ngt.rtm.sound;
 
-import jp.ngt.ngtlib.io.ScriptUtil;
-import jp.ngt.rtm.RTMConfig;
+import jp.ngt.rtm.entity.train.EntityBogie;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.entity.train.util.EnumNotch;
-import jp.ngt.rtm.modelpack.cfg.TrainConfig;
-import jp.ngt.rtm.modelpack.modelset.ModelSetBase;
+import jp.ngt.rtm.entity.train.util.Formation;
 import jp.ngt.rtm.modelpack.modelset.ModelSetVehicleBaseClient;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.Entity;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+/** 本家 jp.ngt.rtm.sound.SoundUpdaterTrain */
+public class SoundUpdaterTrain extends SoundUpdaterVehicle {
+    private final EntityTrainBase theTrain;
 
-/** jp.ngt.rtm.sound.SoundUpdaterVehicle + SoundUp */
-public class SoundUpdaterTrain {
-    private final Entity train;
+    /** {警報, ベル} */
+    private final MovingSoundEntity[] atsSound = new MovingSoundEntity[2];
+    private int currentSignal;
 
-    protected boolean silent;
-    protected ResourceLocation prevSoundResource;
-    protected MovingSoundVehicle prevSound;
-    protected final List<MovingSoundVehicle> playingSounds = new ArrayList<>();
-    protected Map<Integer, Object> dataMap;
-
-    /** {sound1, bell} */
-    public final MovingSoundEntity[] atsSound = new MovingSoundEntity[2];
-    private int currentAtsSignal;
-    private String atsModelName;
-
-    /** block/tick → km/h (1 block = 1m, 20tick = 1s → 3.6… */
-    public static final float SPEED_TO_KMH = 72.0F;
-
-    public SoundUpdaterTrain(Entity train) {
-        this.train = train;
+    public SoundUpdaterTrain(EntityTrainBase train) {
+        super(train);
+        this.theTrain = train;
     }
 
-    public SoundUpdaterTrain(Object soundHandler, Entity train) {
+    public SoundUpdaterTrain(Object soundHandler, EntityTrainBase train) {
         this(train);
     }
 
-    private static ResourceLocation normalize(ResourceLocation sound) {
-        return sound == null ? null
-                : com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager
-                .resolveLegacySoundId(sound.toString());
-    }
-
-    private static net.minecraft.client.sounds.SoundManager soundManager() {
-        return Minecraft.getInstance().getSoundManager();
-    }
-
-    private String cachedModelName;
-    private ModelSetVehicleBaseClient<?> cachedModelSet;
-
-    private ModelSetVehicleBaseClient<?> cachedModelSet() {
-        String name = (this.train instanceof EntityTrainBase t) ? t.getModelName() : null;
-        if (name != null && name.equals(this.cachedModelName) && this.cachedModelSet != null) {
-            return this.cachedModelSet;
-        }
-        this.cachedModelName = name;
-        this.cachedModelSet = this.modelSet();
-        return this.cachedModelSet;
-    }
-
-    /** SoundUpdaterVehicle.update (本家 RTM 準拠・軽量キャッシュ版) */
+    @Override
     public void update() {
-        if (this.train == null || !this.train.level().isClientSide()) {
-            return;
-        }
-        if (this.train.isRemoved()) {
-            this.stopAllSounds();
-            return;
-        }
-        ModelSetVehicleBaseClient<?> modelSet = this.cachedModelSet();
-        this.updateAts(modelSet);
-
-        if (modelSet != null && modelSet.se != null) {
-            this.stopAutomaticSound();
-            ScriptUtil.doScriptIgnoreError(modelSet.se, "onUpdate", this);
+        EntityBogie bogie = this.theTrain.getBogie(this.theTrain.getTrainDirection());
+        if (bogie == null) {
             return;
         }
 
-        ResourceLocation newSound = this.getSound(modelSet);
-        if (newSound == null || !newSound.equals(this.prevSoundResource)) {
-            this.stopAutomaticSound();
-            this.prevSoundResource = newSound;
-            this.silent = true;
-        }
-        if (this.silent && this.prevSoundResource != null
-                && (this.prevSound == null || !soundManager().isActive(this.prevSound))) {
-            MovingSoundVehicle sound = createMovingSound(this.train, this.prevSoundResource,
-                    true, this.changePitch());
-            soundManager().play(sound);
-            this.prevSound = sound;
-            this.silent = false;
-        }
-    }
-
-    /** SoundUpdaterTrain.update ATS / */
-    public void updateAts() {
-        this.updateAts(this.cachedModelSet());
-    }
-
-    private void updateAts(ModelSetVehicleBaseClient<?> modelSet) {
-        if (this.train == null || !this.train.level().isClientSide() || modelSet == null) {
-            return;
-        }
-        int signal = this.signalOf(this.train);
-        if (this.isControlCar(this.train) && Math.abs(speedOf(this.train)) > 0.0F) {
-            switch (signal) {
-                case 1 -> {
-                    if (this.currentAtsSignal != 1) {
-                        stopAlarm(0);
-                        stopAlarm(1);
-                        ResourceLocation chime = normalize(modelSet.sound_ATSChime);
-                        ResourceLocation bell = normalize(modelSet.sound_ATSBell);
-                        if (chime != null) {
-                            this.atsSound[0] = new MovingSoundEntity(atsSource(), chime, true);
-                            soundManager().play(this.atsSound[0]);
-                        }
-                        if (bell != null) {
-                            this.atsSound[1] = new MovingSoundEntity(atsSource(), bell, true);
-                            soundManager().play(this.atsSound[1]);
-                        }
-                        this.currentAtsSignal = 1;
-                    }
+        int signal = this.theTrain.getSignal();
+        if (this.theTrain.isControlCar() && Math.abs(this.theTrain.getSpeed()) > 0.0F) {
+            if (signal == 1 && this.currentSignal != 1) {
+                this.stopAts(0);
+                this.stopAts(1);
+                ModelSetVehicleBaseClient<?> modelSet = this.modelSet();
+                if (modelSet != null) {
+                    this.atsSound[0] = new MovingSoundEntity(bogie, modelSet.sound_ATSChime, true);
+                    soundManager().play(this.atsSound[0]);
+                    this.atsSound[1] = new MovingSoundEntity(bogie, modelSet.sound_ATSBell, true);
+                    soundManager().play(this.atsSound[1]);
                 }
-                case -1 -> {
-                    if (this.currentAtsSignal != -1) {
-                        stopAlarm(1);
-                        this.currentAtsSignal = -1;
-                    }
-                }
-                default -> {
-                }
+                this.currentSignal = 1;
+            } else if (signal == -1 && this.currentSignal != -1) {
+                this.stopAts(1);
+                this.currentSignal = -1;
             }
-        } else if (signal != -1 && this.currentAtsSignal != 0) {
-            stopAlarm(0);
-            stopAlarm(1);
-            this.currentAtsSignal = 0;
+        } else if (signal != -1 && this.currentSignal != 0) {
+            this.stopAts(0);
+            this.stopAts(1);
+            this.currentSignal = 0;
         }
+
+        super.update();
     }
 
-    private void stopAlarm(int index) {
+    private void stopAts(int index) {
         if (this.atsSound[index] != null) {
             this.atsSound[index].stop();
-            this.atsSound[index] = null;
         }
     }
 
-    /** ATS position bogie */
-    private Entity atsSource() {
-        if (this.train instanceof EntityTrainBase t) {
-            var bogie = t.getBogie(t.getTrainDirection());
-            if (bogie != null) {
-                return bogie;
+    @Override
+    protected ResourceLocation getSound(ModelSetVehicleBaseClient<?> modelset) {
+        float speed = Math.abs(this.theTrain.getSpeed());
+        if (speed > 0) {
+            float acceleration = EnumNotch.getAcceleration(this.getNotch(), speed);
+            if (speed < this.theTrain.getConfig().maxSpeed[0]) {
+                return acceleration > 0.0F ? modelset.sound_S_A : modelset.sound_D_S;
             }
+            return acceleration > 0.0F ? modelset.sound_Acceleration : modelset.sound_Deceleration;
         }
-        return this.train;
+        return modelset.sound_Stop;
     }
 
-    protected MovingSoundVehicle createMovingSound(Entity vehicle, ResourceLocation sound,
-                                                    boolean repeat, boolean changePitch) {
-        if (vehicle instanceof EntityTrainBase) {
-            return new MovingSoundTrain(vehicle, sound, repeat, changePitch);
-        }
-        return new MovingSoundVehicle(vehicle, sound, repeat, changePitch);
-    }
-
-    /** SoundUpdaterTrain.getSound */
-    protected ResourceLocation getSound(ModelSetVehicleBaseClient<?> modelSet) {
-        if (modelSet == null) {
-            return null;
-        }
-        TrainConfig cfg = this.trainConfig();
-        float speed = Math.abs(speedOf(this.train));
-        if (speed <= 0.0F) {
-            return normalize(modelSet.sound_Stop);
-        }
-        if (cfg != null && cfg.maxSpeed != null && cfg.maxSpeed.length > 0) {
-            float acceleration = EnumNotch.getAcceleration(notchOf(this.train), speed);
-            if (speed < cfg.maxSpeed[0]) {
-                return normalize(acceleration > 0.0F ? modelSet.sound_S_A : modelSet.sound_D_S);
-            }
-            return normalize(acceleration > 0.0F ? modelSet.sound_Acceleration : modelSet.sound_Deceleration);
-        }
-        return normalize(speed > 0.0F ? modelSet.sound_Acceleration : modelSet.sound_Stop);
-    }
-
-    /** SoundUpdaterTrain.changePitch */
+    @Override
     protected boolean changePitch() {
-        TrainConfig cfg = this.trainConfig();
-        if (cfg == null || cfg.maxSpeed == null || cfg.maxSpeed.length == 0) {
-            return false;
-        }
-        return Math.abs(speedOf(this.train)) >= cfg.maxSpeed[0];
+        float speed = Math.abs(this.theTrain.getSpeed());
+        return speed > 0 && speed >= this.theTrain.getConfig().maxSpeed[0];
     }
 
-    private void stopAutomaticSound() {
-        if (this.prevSound != null) {
-            this.prevSound.stop();
-            this.prevSound = null;
-        }
-        this.silent = true;
-    }
-
-    public Entity getEntity() {
-        return this.train;
-    }
-
-    /** SoundUpdaterVehicle.getSpeed (km/h) */
+    @Override
     public float getSpeed() {
-        return Math.abs(speedOf(this.train)) * SPEED_TO_KMH;
+        return Math.abs(this.theTrain.getSpeed()) * 72.0F;
     }
 
-    /** SoundUpdaterTrain.getMaxSpeed (km/h) */
     public float getMaxSpeed() {
-        TrainConfig cfg = this.trainConfig();
-        if (cfg == null || cfg.maxSpeed == null || cfg.maxSpeed.length == 0) {
-            return 0.0F;
-        }
-        return cfg.maxSpeed[cfg.maxSpeed.length - 1] * SPEED_TO_KMH;
+        float[] maxSpeed = this.theTrain.getConfig().maxSpeed;
+        return maxSpeed[maxSpeed.length - 1] * 72.0F;
     }
 
-    /** SoundUpdaterTrain.getNotch: formation */
     public int getNotch() {
-        return notchOf(this.train);
+        Formation formation = this.theTrain.getFormation();
+        return formation == null ? this.theTrain.isControlCar() ? this.theTrain.getNotch() : 0 : formation.getNotch();
     }
 
-    /** SoundUpdaterTrain.getState */
     public byte getState(int id) {
-        if (this.train instanceof EntityTrainBase t) {
-            return (byte) t.getTrainStateData(id);
-        }
-        return 0;
+        return (byte) this.theTrain.getTrainStateData(id);
     }
 
     public boolean isComplessorActive() {
-        if (this.train instanceof EntityTrainBase t) {
-            return t.complessorActive;
-        }
-        return false;
+        return this.theTrain.complessorActive;
     }
 
     public int complessorCount() {
-        if (this.train instanceof EntityTrainBase t) {
-            return t.brakeAirCount - EntityTrainBase.MIN_AIR_COUNT;
-        }
-        return 0;
-    }
-
-    public boolean isCompressorActive() {
-        return this.isComplessorActive();
-    }
-
-    public int compressorCount() {
-        return this.complessorCount();
-    }
-
-    /** SoundUpdaterVehicle.playSound: register / */
-    public void playSound(String domain, String path, float volume, float pitch) {
-        this.playSound(domain, path, volume, pitch, true);
-    }
-
-    public void playSound(String domain, String path, float volume, float pitch, boolean repeat) {
-        if (this.train == null || !this.train.level().isClientSide() || path == null || path.isBlank()) {
-            return;
-        }
-        String resolvedDomain = domain == null || domain.isBlank() ? "minecraft"
-                : com.portofino.realtrainmodunofficial.client.sound.ExternalSoundPackBridge
-                .sanitizeSoundPath(domain);
-        ResourceLocation resource = ResourceLocation.fromNamespaceAndPath(
-                resolvedDomain, normalizePath(path));
-
-        // Legacy behavior.
-        if (!repeat) {
-            // Legacy behavior.
-            MovingSoundVehicle once = new MovingSoundVehicle(
-                    this.train, resource, false, false, RTMConfig.trainRunningSoundRange);
-            once.setVolume(volume);
-            once.setPitch(pitch);
-            this.playingSounds.removeIf(MovingSoundEntity::isStopped);
-            this.playingSounds.add(once);
-            soundManager().play(once);
-            return;
-        }
-        MovingSoundVehicle sound = this.getPlayingSound(domain, path);
-        boolean flag = sound == null;
-        if (flag) {
-            sound = new MovingSoundVehicle(
-                    this.train, resource, true, false, RTMConfig.trainRunningSoundRange);
-        }
-        sound.setVolume(volume);
-        sound.setPitch(pitch);
-        if (flag) {
-            soundManager().play(sound);
-            this.playingSounds.add(sound);
-        }
-    }
-
-    private static String normalizePath(String path) {
-        String value = com.portofino.realtrainmodunofficial.client.sound.ExternalSoundPackBridge
-                .sanitizeSoundPath(path == null ? "" : path.replace('\\', '/'));
-        if (value.startsWith("sounds/")) {
-            value = value.substring("sounds/".length());
-        } else if (value.startsWith("sound/")) {
-            value = value.substring("sound/".length());
-        }
-        if (value.endsWith(".ogg")) {
-            value = value.substring(0, value.length() - 4);
-        }
-        if (value.indexOf('/') >= 0) {
-            value = value.replace('/', '.');
-        }
-        return value;
-    }
-
-    public void stopSound(String domain, String path) {
-        MovingSoundVehicle playing = this.getPlayingSound(domain, path);
-        if (playing != null) {
-            playing.stop();
-            this.playingSounds.remove(playing);
-        }
-    }
-
-    public void stopAllSounds() {
-        this.playingSounds.forEach(MovingSoundEntity::stop);
-        this.playingSounds.clear();
-        this.stopAutomaticSound();
-    }
-
-    private MovingSoundVehicle getPlayingSound(String domain, String path) {
-        String normalized = normalizePath(path == null ? "" : path);
-        for (MovingSoundVehicle sound : this.playingSounds) {
-            if (sound.isStopped()) {
-                continue;
-            }
-            ResourceLocation resource = sound.getLocation();
-            String resolvedDomain = domain == null || domain.isBlank() ? "minecraft"
-                    : com.portofino.realtrainmodunofficial.client.sound.ExternalSoundPackBridge
-                    .sanitizeSoundPath(domain);
-            if (resource.getNamespace().equals(resolvedDomain)
-                    && resource.getPath().equals(normalized)) {
-                return sound;
-            }
-        }
-        return null;
-    }
-
-    /** SoundUpdaterVehicle.getData / setData */
-    public Object getData(int id) {
-        if (this.dataMap == null) {
-            this.dataMap = new HashMap<>();
-        }
-        return this.dataMap.getOrDefault(id, 0);
-    }
-
-    public void setData(int id, Object value) {
-        if (this.dataMap == null) {
-            this.dataMap = new HashMap<>();
-        }
-        this.dataMap.put(id, value);
-    }
-
-    public boolean inTunnel() {
-        if (this.train == null) {
-            return false;
-        }
-        int x = net.minecraft.util.Mth.floor(this.train.getX());
-        int y = net.minecraft.util.Mth.floor(this.train.getY());
-        int z = net.minecraft.util.Mth.floor(this.train.getZ());
-        return !this.train.level().canSeeSky(new net.minecraft.core.BlockPos(x + 1, y, z + 1))
-                && !this.train.level().canSeeSky(new net.minecraft.core.BlockPos(x - 1, y, z + 1))
-                && !this.train.level().canSeeSky(new net.minecraft.core.BlockPos(x + 1, y, z - 1))
-                && !this.train.level().canSeeSky(new net.minecraft.core.BlockPos(x - 1, y, z - 1));
-    }
-
-    public void onModelChanged() {
-        this.stopAllSounds();
-    }
-
-    // ---- common ----
-
-    static float speedOf(Entity entity) {
-        if (entity instanceof EntityTrainBase t) {
-            return t.getSpeed();
-        }
-        return 0.0F;
-    }
-
-    static int notchOf(Entity entity) {
-        if (entity instanceof EntityTrainBase t) {
-            var formation = t.getFormation();
-            return formation != null ? formation.getNotch() : (t.isControlCar() ? t.getNotch() : 0);
-        }
-        return 0;
-    }
-
-    static boolean isControlCar(Entity entity) {
-        if (entity instanceof EntityTrainBase t) {
-            return t.isControlCar();
-        }
-        return true;
-    }
-
-    static int signalOf(Entity entity) {
-        if (entity instanceof EntityTrainBase t) {
-            return t.getSignal();
-        }
-        return 0;
-    }
-
-    static TrainConfig configOf(Entity entity) {
-        Object set = entity instanceof EntityTrainBase t ? t.getModelSet() : null;
-        return set instanceof ModelSetBase<?> base && base.getConfig() instanceof TrainConfig cfg ? cfg : null;
-    }
-
-    private ModelSetVehicleBaseClient<?> modelSet() {
-        Object set = this.train instanceof EntityTrainBase t ? t.getModelSet() : null;
-        return set instanceof ModelSetVehicleBaseClient<?> client ? client : null;
-    }
-
-    private TrainConfig trainConfig() {
-        return configOf(this.train);
+        return this.theTrain.brakeAirCount - EntityTrainBase.MIN_AIR_COUNT;
     }
 }

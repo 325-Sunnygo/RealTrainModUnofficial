@@ -143,7 +143,7 @@ public class BlockFurnaceFire extends BlockLiquidBase {
                     (level.random.nextFloat() - level.random.nextFloat()) * 0.2F,
                     0.2D,
                     (level.random.nextFloat() - level.random.nextFloat()) * 0.2F);
-                entity.playSound(SoundEvents.GENERIC_BURN, 0.4F,
+                entity.playSound(SoundEvents.GENERIC_EXTINGUISH_FIRE, 0.4F,
                     2.0F + level.random.nextFloat() * 0.4F);
             }
         }
@@ -191,7 +191,7 @@ public class BlockFurnaceFire extends BlockLiquidBase {
                 level.addParticle(ParticleTypes.POOF, d5, pos.getY() + 1.0D, d7, 0.0D, 0.0D, 0.0D);
                 if (random.nextInt(200) == 0) {
                     level.playLocalSound(pos.getX(), pos.getY(), pos.getZ(),
-                        SoundEvents.FURNACE_FIRE_CRACKLE, SoundSource.BLOCKS,
+                        SoundEvents.LAVA_AMBIENT, SoundSource.BLOCKS,
                         0.2F + random.nextFloat() * 0.2F, 0.9F + random.nextFloat() * 0.15F, false);
                 }
             }

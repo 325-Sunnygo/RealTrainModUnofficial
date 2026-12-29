@@ -74,31 +74,31 @@
   "train.lever": {
     "category": "master",
     "sounds": [
-      "train/lever"
+      "rtm:train/lever"
     ]
   },
   "train.cp_fin": {
     "category": "master",
     "sounds": [
-      "train/cp_fin"
+      "rtm:train/cp_fin"
     ]
   },
   "train.rtm_tetsudoushouka": {
     "category": "master",
     "sounds": [
-      "train/rtm_tetsudoushouka"
+      "rtm:train/rtm_tetsudoushouka"
     ]
   },
   "train.rtm_223_kankurapid": {
     "category": "master",
     "sounds": [
-      "train/rtm_223_kankurapid"
+      "rtm:train/rtm_223_kankurapid"
     ]
   },
   "train.rtm_223_release": {
     "category": "master",
     "sounds": [
-      "train/rtm_223_release"
+      "rtm:train/rtm_223_release"
     ]
   },
   "train.rtm_dc40r_stn": {
@@ -284,25 +284,25 @@
   "train.223_air": {
     "category": "master",
     "sounds": [
-      "train/223_air"
+      "rtm:train/223_air"
     ]
   },
   "train.braker_w": {
     "category": "master",
     "sounds": [
-      "train/braker_w"
+      "rtm:train/braker_w"
     ]
   },
   "train.o220_release": {
     "category": "master",
     "sounds": [
-      "train/o220_release"
+      "rtm:train/o220_release"
     ]
   },
   "train.door": {
     "category": "master",
     "sounds": [
-      "train/door"
+      "rtm:train/door"
     ]
   },
   "train.ats": {
@@ -353,7 +353,7 @@
   "block.metal": {
     "category": "master",
     "sounds": [
-      "block/metal"
+      "rtm:block/metal"
     ]
   },
   "block.toryanse": {

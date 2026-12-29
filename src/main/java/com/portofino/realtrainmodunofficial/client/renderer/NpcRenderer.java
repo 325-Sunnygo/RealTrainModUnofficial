@@ -59,6 +59,7 @@ public class NpcRenderer extends EntityRenderer<EntityNPC> {
         }
         poseStack.popPose();
 
+        MuzzleFlashRenderer.onNpcRendered(entity);
         super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
     }
 

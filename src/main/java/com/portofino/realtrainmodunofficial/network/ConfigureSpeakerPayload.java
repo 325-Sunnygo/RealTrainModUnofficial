@@ -2,38 +2,24 @@ package com.portofino.realtrainmodunofficial.network;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
-import com.portofino.realtrainmodunofficial.installedobject.SpeakerSoundConfig;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import java.util.Arrays;
-
-/** client → server GUI from setsend */
-public record ConfigureSpeakerPayload(BlockPos pos, int soundSlot, String soundName, int range)
-        implements CustomPacketPayload {
-
+/** GuiSpeaker で選んだ音をサーバーへ送る */
+public record ConfigureSpeakerPayload(BlockPos pos, int index, String sound) implements CustomPacketPayload {
     public static final Type<ConfigureSpeakerPayload> TYPE = new Type<>(
-        ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "configure_speaker")
-    );
+        ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "configure_speaker"));
 
     public static final StreamCodec<ByteBuf, ConfigureSpeakerPayload> STREAM_CODEC = StreamCodec.composite(
-        BlockPos.STREAM_CODEC,
-        ConfigureSpeakerPayload::pos,
-        ByteBufCodecs.INT,
-        ConfigureSpeakerPayload::soundSlot,
-        ByteBufCodecs.STRING_UTF8,
-        ConfigureSpeakerPayload::soundName,
-        ByteBufCodecs.INT,
-        ConfigureSpeakerPayload::range,
-        ConfigureSpeakerPayload::new
-    );
+        BlockPos.STREAM_CODEC, ConfigureSpeakerPayload::pos,
+        ByteBufCodecs.INT, ConfigureSpeakerPayload::index,
+        ByteBufCodecs.STRING_UTF8, ConfigureSpeakerPayload::sound,
+        ConfigureSpeakerPayload::new);
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -42,29 +28,13 @@ public record ConfigureSpeakerPayload(BlockPos pos, int soundSlot, String soundN
 
     public static void handleOnServer(ConfigureSpeakerPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer player)) {
-                return;
-            }
-            if (payload.soundSlot() >= 1 && payload.soundSlot() <= SpeakerSoundConfig.MAX_SOUND_ID) {
-                // Legacy behavior.
-                if (player.level().getBlockEntity(payload.pos()) instanceof InstalledObjectBlockEntity speakerBe
-                        && speakerBe.isSpeaker()) {
-                    speakerBe.setSpeakerSound(payload.soundSlot(), payload.soundName());
-                } else {
-                    SpeakerSoundConfig.setSound(payload.soundSlot(), payload.soundName(), true);
-                    String[] snapshot = SpeakerSoundConfig.snapshot();
-                    SyncSpeakerSoundsPayload sync = new SyncSpeakerSoundsPayload(Arrays.asList(snapshot));
-                    if (player.getServer() != null) {
-                        for (ServerPlayer p : player.getServer().getPlayerList().getPlayers()) {
-                            PacketDistributor.sendToPlayer(p, sync);
-                        }
-                    }
-                }
-            }
-            if (payload.range() >= 1
-                && player.level().getBlockEntity(payload.pos()) instanceof InstalledObjectBlockEntity be
-                && be.isSpeaker()) {
-                be.setSpeakerRange(payload.range());
+            var player = context.player();
+            if (payload.index() >= 1 && payload.index() <= 64
+                    && player.level().isLoaded(payload.pos())
+                    && player.distanceToSqr(payload.pos().getCenter()) <= 4096.0D
+                    && player.level().getBlockEntity(payload.pos()) instanceof InstalledObjectBlockEntity speaker
+                    && speaker.isSpeaker()) {
+                speaker.setSpeakerSound(payload.index(), payload.sound());
             }
         });
     }

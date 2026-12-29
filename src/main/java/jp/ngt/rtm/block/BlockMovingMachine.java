@@ -31,7 +31,7 @@ public class BlockMovingMachine extends BaseEntityBlock {
         super(Properties.of()
             .mapColor(MapColor.METAL)
             .strength(2.0F, 10.0F)
-            .sound(SoundType.METAL)
+            .sound(SoundType.STONE)
             .requiresCorrectToolForDrops());
         this.generator = generator;
     }

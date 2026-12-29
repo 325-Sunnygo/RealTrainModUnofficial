@@ -70,12 +70,15 @@ public final class CargoPackLoader {
             name, name, packName, CargoDefinition.Kind.FIREARM,
             model, tex, getString(obj, "buttonTexture"), getBoolean(obj, "doCulling", true),
             0.0F, 0.0F, 0.0F,
-            getVec(obj, "muzzlePos"), getVec(obj, "playerPos"),
+            getVecOrNull(obj, "muzzlePos"), getVecOrNull(obj, "playerPos"),
             getFloatArray(obj, "yaw"), getFloatArray(obj, "pitch"),
             getString(obj, "bulletType"));
         def.setFirearmParts(getPartsPos(obj, "modelPartsN"), getPartsPos(obj, "modelPartsY"),
-            getPartsPos(obj, "modelPartsX"), getPartsPos(obj, "modelPartsBarrel"),
-            (int) getFloat(obj, "magazineSize", 1.0F));
+            getPartsPos(obj, "modelPartsX"), getPartsPos(obj, "modelPartsBarrel"));
+        def.setFirearmObjects(java.util.stream.Stream.of("modelPartsN", "modelPartsY", "modelPartsX", "modelPartsBarrel")
+            .map(key -> getPartsObjects(obj, key)).toList());
+        def.setFirearmMotion(getFloat(obj, "rotationSpeedY", 0.0F), getFloat(obj, "rotationSpeedX", 0.0F),
+            getFloat(obj, "recoil", 0.0F), getBoolean(obj, "fpvMode", false));
         return def;
     }
 
@@ -160,6 +163,27 @@ public final class CargoPackLoader {
             return Vec3.ZERO;
         }
         return getVec(obj.getAsJsonObject(key), "pos");
+    }
+
+    private static java.util.List<String> getPartsObjects(JsonObject obj, String key) {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        if (obj.has(key) && obj.get(key).isJsonObject()) {
+            JsonObject parts = obj.getAsJsonObject(key);
+            if (parts.has("objects") && parts.get("objects").isJsonArray()) {
+                for (var element : parts.getAsJsonArray("objects")) {
+                    if (element.isJsonPrimitive()) {
+                        names.add(element.getAsString());
+                    }
+                }
+            }
+        }
+        return names;
+    }
+
+    /** 3 要素そろっていなければ null (既定値を使わせる) */
+    private static Vec3 getVecOrNull(JsonObject obj, String key) {
+        float[] a = getFloatArray(obj, key);
+        return a == null || a.length != 3 ? null : new Vec3(a[0], a[1], a[2]);
     }
 
     private static Vec3 getVec(JsonObject obj, String key) {

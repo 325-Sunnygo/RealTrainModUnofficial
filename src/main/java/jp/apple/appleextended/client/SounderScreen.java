@@ -1,6 +1,5 @@
 package jp.apple.appleextended.client;
 
-import com.portofino.realtrainmodunofficial.client.sound.LegacyScriptSoundManager;
 import jp.apple.appleextended.SounderBlockEntity;
 import jp.apple.appleextended.SounderPayload;
 import net.minecraft.client.gui.GuiGraphics;
@@ -64,7 +63,7 @@ final class SounderScreen extends RtmScreen {
     }
 
     private void test(String name) {
-        LegacyScriptSoundManager.playLegacyId(this.minecraft.player, name, 1.0F, 1.0F, false, true);
+        jp.ngt.rtm.RTMCore.proxy.playSound(this.minecraft.player, name, 1.0F, 1.0F);
     }
 
     private void send() {

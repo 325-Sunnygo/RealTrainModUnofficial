@@ -39,7 +39,6 @@ public class RtmuFabricClientInit implements ClientModInitializer {
         // レンダラー登録・キーマッピング・クライアント初期化。順番は NeoForge と同じにする。
         RtmuFabricInit.MOD_BUS.post(new EntityRenderersEvent.RegisterRenderers());
         RtmuFabricInit.MOD_BUS.post(new net.neoforged.neoforge.client.event.RegisterMenuScreensEvent());
-        WorldRenderEvents.START.register(ctx -> NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.client.event.RenderFrameEvent.Pre()));
         registerKeyMappings();
 
         // ブロック/アイテムの色 (マーカーの赤・青など)。シムが直接 Fabric へ登録するので post だけ。
@@ -166,7 +165,7 @@ public class RtmuFabricClientInit implements ClientModInitializer {
                 continue;
             }
             String path = id.getPath();
-            if (path.contains("marker") || path.equals("iron_pillar")) {
+            if (path.contains("marker") || path.equals("iron_pillar") || path.equals("effect")) {
                 putLayer(block, net.minecraft.client.renderer.RenderType.cutout());
             } else if (path.equals("furnace_fire") || path.equals("exhaust_gas")) {
                 putLayer(block, net.minecraft.client.renderer.RenderType.translucent());
