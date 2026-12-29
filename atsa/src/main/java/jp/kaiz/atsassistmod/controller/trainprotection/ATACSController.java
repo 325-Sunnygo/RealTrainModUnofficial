@@ -218,11 +218,10 @@ public class ATACSController extends TrainProtection {
                 int y1 = Mth.floor(Math.max(bogie0.getY(), bogie1.getY()));
                 int z1 = Mth.floor(Math.max(bogie0.getZ(), bogie1.getZ()));
 
-                RailProperty rp = tempRail.getProperty();
-
                 //踏んでいるレールが自編成のものなら除外 (本家のまま)
-                if (Arrays.stream(tempRail.getAllRailMaps())
-                        .map(railMap -> railMap.getRailBlockList(rp))
+                TileEntityLargeRailCore rail = tempRail;
+                if (Arrays.stream(rail.getAllRailMaps())
+                        .map(railMap -> this.railBlocks(railMap, rail.getProperty()))
                         .flatMap(List::stream)
                         .noneMatch(pos -> pos[0] >= x0 && pos[0] <= x1
                                 && pos[1] >= y0 - 2 && pos[1] <= y1 + 1
@@ -238,6 +237,18 @@ public class ATACSController extends TrainProtection {
             distance = distance + tempMap.getLength();
         }
         return distance - train.getConfig().trainDistance;
+    }
+
+    private static final int MAX_CACHED_RAILS = 64;
+
+    /** RailMap は作り直されるまで不変。equals は始点しか見ないので同一性で引く。 */
+    private final java.util.Map<RailMap, List<int[]>> railBlocks = new java.util.IdentityHashMap<>();
+
+    private List<int[]> railBlocks(RailMap railMap, RailProperty property) {
+        if (this.railBlocks.size() > MAX_CACHED_RAILS) {
+            this.railBlocks.clear();
+        }
+        return this.railBlocks.computeIfAbsent(railMap, map -> map.getRailBlockList(property));
     }
 
     private double getPattern(double distance) {

@@ -67,6 +67,20 @@ public final class InteriorLighting {
         colorB = 1.0F;
     }
 
+    static float[] positions() {
+        return positions;
+    }
+
+    /** シェーダーで計算できる灯数か (超える場合だけ CPU 計算)。 */
+    public static boolean fitsShader() {
+        return positions == null || positions.length <= InteriorLightUniforms.MAX_LIGHTS * 3;
+    }
+
+    /** 車体の通常パスを GPU メッシュで描く間だけ true。 */
+    public static void useShader(boolean value) {
+        InteriorLightUniforms.enable(value);
+    }
+
     public static float red() {
         return colorR;
     }

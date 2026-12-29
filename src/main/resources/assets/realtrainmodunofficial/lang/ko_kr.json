@@ -83,14 +83,6 @@
   "message.train.deconcatenation": "연결을 해제했습니다",
   "message.rail.obstacle": "레일 부설 경로에 장애물이 있습니다%s",
   "message.rail.switch_type": "마커 종류를 전환했습니다",
-  "SignalControllerMod.gui.signalType.signal2a": "2현시 A",
-  "SignalControllerMod.gui.signalType.signal2b": "2현시 B",
-  "SignalControllerMod.gui.signalType.signal3": "3현시",
-  "SignalControllerMod.gui.signalType.signal4a": "4현시 A",
-  "SignalControllerMod.gui.signalType.signal4b": "4현시 B",
-  "SignalControllerMod.gui.signalType.signal5a": "5현시 A",
-  "SignalControllerMod.gui.signalType.signal5b": "5현시 B",
-  "SignalControllerMod.gui.signalType.signal6": "6현시",
   "key.categories.realtrainmodunofficial": "RealTrainMod Unofficial",
   "key.realtrainmodunofficial.open_control": "운전 조작 열기",
   "rtm.horn": "경적",
@@ -186,9 +178,5 @@
   "gui.npc.can_not_sell": "물건이 부족합니다",
   "gui.npc.have_money": "소지금",
   "usage.realtrainmodunofficial.connector_in": "부착된 블록으로 신호 입력",
-  "usage.realtrainmodunofficial.connector_out": "부착된 블록에서 신호 출력",
-  "block.realtrainmodunofficial.signal_controller": "신호 제어기",
-  "item.realtrainmodunofficial.signal_controller": "신호 제어기",
-  "item.realtrainmodunofficial.pos_setting_tool_0": "좌표 설정 도구 (Next Signal)",
-  "item.realtrainmodunofficial.pos_setting_tool_1": "좌표 설정 도구 (Display Pos)"
+  "usage.realtrainmodunofficial.connector_out": "부착된 블록에서 신호 출력"
 }

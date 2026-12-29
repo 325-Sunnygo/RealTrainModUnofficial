@@ -5,7 +5,6 @@ import com.portofino.realtrainmodunofficial.network.PainterSettingsPayload;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
@@ -13,7 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** set (neo mcte) MCTE GuiPainter */
-public class PainterSettingsScreen extends Screen {
+public class PainterSettingsScreen extends RtmScreen {
 
     private final InteractionHand hand;
     private final ItemStack stack;
@@ -95,7 +94,6 @@ public class PainterSettingsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        renderBackground(g, mouseX, mouseY, partialTick);
         super.render(g, mouseX, mouseY, partialTick);
         int hw = this.width / 2;
         g.drawCenteredString(this.font, this.title, hw, 20, 0xFFFFFF);
@@ -111,10 +109,5 @@ public class PainterSettingsScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

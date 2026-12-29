@@ -7,13 +7,12 @@ import jp.ngt.rtm.entity.npc.MenuEntry;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
 /** NPC GuiSalesperson */
-public class NpcTradeScreen extends Screen {
+public class NpcTradeScreen extends RtmScreen {
 
     private static final int ROWS = 7;
 
@@ -195,10 +194,5 @@ public class NpcTradeScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

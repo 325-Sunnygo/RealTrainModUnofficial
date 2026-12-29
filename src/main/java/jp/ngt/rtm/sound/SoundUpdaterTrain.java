@@ -53,25 +53,37 @@ public class SoundUpdaterTrain {
         return Minecraft.getInstance().getSoundManager();
     }
 
-    /** SoundUpdaterVehicle.update */
+    private String cachedModelName;
+    private ModelSetVehicleBaseClient<?> cachedModelSet;
+
+    private ModelSetVehicleBaseClient<?> cachedModelSet() {
+        String name = (this.train instanceof EntityTrainBase t) ? t.getModelName() : null;
+        if (name != null && name.equals(this.cachedModelName) && this.cachedModelSet != null) {
+            return this.cachedModelSet;
+        }
+        this.cachedModelName = name;
+        this.cachedModelSet = this.modelSet();
+        return this.cachedModelSet;
+    }
+
+    /** SoundUpdaterVehicle.update (本家 RTM 準拠・軽量キャッシュ版) */
     public void update() {
         if (this.train == null || !this.train.level().isClientSide()) {
             return;
         }
-        this.updateAts();
+        if (this.train.isRemoved()) {
+            this.stopAllSounds();
+            return;
+        }
+        ModelSetVehicleBaseClient<?> modelSet = this.cachedModelSet();
+        this.updateAts(modelSet);
 
-        ModelSetVehicleBaseClient<?> modelSet = this.modelSet();
         if (modelSet != null && modelSet.se != null) {
-            // fromscript old
             this.stopAutomaticSound();
             ScriptUtil.doScriptIgnoreError(modelSet.se, "onUpdate", this);
             return;
         }
 
-        if (this.train.isRemoved()) {
-            this.stopAutomaticSound();
-            return;
-        }
         ResourceLocation newSound = this.getSound(modelSet);
         if (newSound == null || !newSound.equals(this.prevSoundResource)) {
             this.stopAutomaticSound();
@@ -90,11 +102,11 @@ public class SoundUpdaterTrain {
 
     /** SoundUpdaterTrain.update ATS / */
     public void updateAts() {
-        if (this.train == null || !this.train.level().isClientSide()) {
-            return;
-        }
-        ModelSetVehicleBaseClient<?> modelSet = this.modelSet();
-        if (modelSet == null) {
+        this.updateAts(this.cachedModelSet());
+    }
+
+    private void updateAts(ModelSetVehicleBaseClient<?> modelSet) {
+        if (this.train == null || !this.train.level().isClientSide() || modelSet == null) {
             return;
         }
         int signal = this.signalOf(this.train);
@@ -252,16 +264,6 @@ public class SoundUpdaterTrain {
     /** SoundUpdaterVehicle.playSound: register / */
     public void playSound(String domain, String path, float volume, float pitch) {
         this.playSound(domain, path, volume, pitch, true);
-    }
-
-        /** ★GraalJS compatibility: Double→float convert double add */
-    public void playSound(String domain, String path, double volume, double pitch, boolean repeat) {
-        this.playSound(domain, path, (float) volume, (float) pitch, repeat);
-    }
-
-    /** ★GraalJS compatibility */
-    public void playSound(String domain, String path, double volume, double pitch) {
-        this.playSound(domain, path, (float) volume, (float) pitch, true);
     }
 
     public void playSound(String domain, String path, float volume, float pitch, boolean repeat) {

@@ -177,6 +177,9 @@ public final class GLRecorder {
         this.pendingPartsRef = null;
         cmd.state = state;
         this.contentHash = 31 * this.contentHash + cmdKey(cmd);
+        if (state != null && !this.brightnessSet) {
+            this.ambientBrightness = true;
+        }
         switch (op) {
             case RENDER_PARTS, RENDER_GROUPS, DRAW_MODEL_GROUP, RENDER_BLOCK, RENDER_ITEM, RENDER_GUI_ITEM, DRAW_TEXT -> this.geometry = true;
             case DRAW_TESS -> {
@@ -198,6 +201,9 @@ public final class GLRecorder {
         this.tess = false;
         this.viewDependent = false;
         this.lightSignature = 0L;
+        this.scriptBrightness = false;
+        this.ambientBrightness = false;
+        this.brightnessSet = false;
         this.pendingPartsRef = null;
     }
 
@@ -285,16 +291,76 @@ public final class GLRecorder {
         return this.lightSignature;
     }
 
+    /** スクリプトが自分で決めた明るさ。ワールドから引き直すことはできない。 */
+    private boolean scriptBrightness;
+    /** 明るさ指定より前に形状がある = 呼び出し側の明るさで描かれる。 */
+    private boolean ambientBrightness;
+    private boolean brightnessSet;
+
+    public interface BrightnessSampler {
+        int sample(double x, double y, double z);
+    }
+
+    public boolean hasScriptBrightness() {
+        return this.scriptBrightness;
+    }
+
+    public boolean usesAmbientBrightness() {
+        return this.ambientBrightness;
+    }
+
+    /** ワールド座標から引いた明るさ。座標を残し、明るさの変化だけなら #resampleBrightness で更新できる。 */
+    public void sampledBrightness(int packedLight, double x, double y, double z) {
+        this.brightnessSet = true;
+        this.addCmd(Op.BRIGHTNESS, packedLight, 0, 0, 0, null, new double[]{x, y, z});
+    }
+
+    /** @return 1 つでも変わったら true */
+    public boolean resampleBrightness(BrightnessSampler sampler) {
+        boolean changed = false;
+        for (int i = 0; i < this.size; i++) {
+            Cmd cmd = this.cmds.get(i);
+            if (cmd.op == Op.BRIGHTNESS && cmd.payload instanceof double[] at) {
+                int light = sampler.sample(at[0], at[1], at[2]);
+                if (light != (int) cmd.a) {
+                    cmd.a = light;
+                    changed = true;
+                }
+            }
+        }
+        return changed;
+    }
+
     public void brightness(int packedLight) {
+        this.scriptBrightness = true;
+        this.brightnessSet = packedLight >= 0;
         this.lightSignature = this.lightSignature * 31L + packedLight;
         this.addCmd(Op.BRIGHTNESS, packedLight, 0, 0, 0, null);
     }
 
     public void renderParts(String objName) {
-        // play Set generate renderNamedGroups IdentityHashMa…
-        java.util.Set<String> names = java.util.Set.of(
-                objName.trim().toLowerCase(java.util.Locale.ROOT));
+        // 描画側は名前集合の同一性で結合メッシュを引くので、同じ名前には常に同じ集合を渡す。
+        java.util.Set<String> names = SINGLE_NAMES.computeIfAbsent(objName,
+                n -> java.util.Set.of(n.trim().toLowerCase(java.util.Locale.ROOT)));
         this.addCmd(Op.RENDER_PARTS, 0, 0, 0, 0, objName, names);
+    }
+
+    private static final java.util.Map<String, java.util.Set<String>> SINGLE_NAMES =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<java.util.Set<String>, java.util.Set<String>> SHARED_NAMES =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** 中身が同じ集合を 1 つのインスタンスにそろえる。 */
+    public static java.util.Set<String> sharedNames(java.util.Set<String> names) {
+        java.util.Set<String> shared = SHARED_NAMES.get(names);
+        if (shared == null) {
+            java.util.Set<String> copy = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(names));
+            shared = SHARED_NAMES.putIfAbsent(copy, copy);
+            if (shared == null) {
+                shared = copy;
+            }
+        }
+        return shared;
     }
 
     /** group Set rendering (defaultrail for) */
@@ -398,6 +464,9 @@ public final class GLRecorder {
         if (payload instanceof java.util.Set<?> set) {
             // ★Set.hashCode
             return setKey(set);
+        }
+        if (payload instanceof double[] da) {
+            return java.util.Arrays.hashCode(da);
         }
         if (payload instanceof float[] fa) {
             return java.util.Arrays.hashCode(fa);

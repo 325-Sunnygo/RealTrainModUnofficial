@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /** jp.ngt.rtm.electric.EntityElectricalWiring 1 */
 public abstract class EntityElectricalWiring extends EntityInstalledObject implements IProvideElectricity {
@@ -217,10 +218,43 @@ public abstract class EntityElectricalWiring extends EntityInstalledObject imple
         if (level == null || pos == null) {
             return null;
         }
-        java.util.List<EntityElectricalWiring> found = level.getEntitiesOfClass(
-                EntityElectricalWiring.class,
-                new net.minecraft.world.phys.AABB(pos).inflate(0.5D));
-        return found.isEmpty() ? null : found.get(0);
+        Set<EntityElectricalWiring> loaded;
+        synchronized (LOADED) {
+            loaded = LOADED.get(level);
+        }
+        if (loaded == null || loaded.isEmpty()) {
+            return null;
+        }
+        net.minecraft.world.phys.AABB area = new net.minecraft.world.phys.AABB(pos).inflate(0.5D);
+        for (EntityElectricalWiring entity : loaded) {
+            if (!entity.isRemoved() && area.intersects(entity.getBoundingBox())) {
+                return entity;
+            }
+        }
+        return null;
+    }
+
+    /** 架線の端点は毎フレーム引かれるので、エンティティ全体からの範囲検索はしない。 */
+    private static final java.util.Map<Level, Set<EntityElectricalWiring>> LOADED = new java.util.WeakHashMap<>();
+
+    @Override
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
+        synchronized (LOADED) {
+            LOADED.computeIfAbsent(this.level(), k -> java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()))
+                .add(this);
+        }
+    }
+
+    @Override
+    public void onRemovedFromLevel() {
+        super.onRemovedFromLevel();
+        synchronized (LOADED) {
+            Set<EntityElectricalWiring> loaded = LOADED.get(this.level());
+            if (loaded != null) {
+                loaded.remove(this);
+            }
+        }
     }
 
     /** EntityElectricalWiring.interactFirst: item */

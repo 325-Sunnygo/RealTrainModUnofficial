@@ -42,36 +42,25 @@ public class InstalledObjectEntityRenderer<T extends jp.ngt.rtm.entity.EntityIns
             if (wireDef == null) {
                 continue;
             }
-            Vec3 toWorld;
-            if (connection.type == jp.ngt.rtm.electric.Connection.ConnectionType.TO_PLAYER) {
-                toWorld = InstalledObjectBlockEntityRenderer.localPlayerHandPos();
-            } else {
-                net.minecraft.core.BlockPos target =
-                        new net.minecraft.core.BlockPos(connection.x, connection.y, connection.z);
-                jp.ngt.rtm.entity.EntityElectricalWiring other =
-                        jp.ngt.rtm.entity.EntityElectricalWiring.find(wiring.level(), target);
-                if (other != null) {
-                    toWorld = new Vec3(other.getPreciseRenderPosX(),
-                            other.getPreciseRenderPosY(), other.getPreciseRenderPosZ());
-                } else {
-                    toWorld = InstalledObjectBlockEntityRenderer.resolveWireAttachPoint(
-                            wiring.level(), target);
-                    if (toWorld == null) {
-                        toWorld = Vec3.atCenterOf(target);
-                    }
-                }
+            net.minecraft.core.BlockPos target =
+                    connection.type == jp.ngt.rtm.electric.Connection.ConnectionType.TO_PLAYER
+                    ? null : new net.minecraft.core.BlockPos(connection.x, connection.y, connection.z);
+            Vec3 toWorld = target == null
+                    ? InstalledObjectBlockEntityRenderer.playerHandPos(connection.getPlayer(wiring.level()), partialTick)
+                    : InstalledObjectBlockEntityRenderer.resolveWireAttachPoint(wiring.level(), target);
+            if (toWorld == null && target != null) {
+                toWorld = Vec3.atCenterOf(target);
             }
             if (toWorld == null) {
                 continue;
             }
             MqoModelLoader.MqoModel model = InstalledObjectBlockEntityRenderer.hasRenderableWireModel(wireDef)
-                    ? MqoModelLoader.loadModelFromPack(wireDef.getPackName(), wireDef.getModelFile(),
-                        wireDef.getTextureOverrides(), wireDef.getScriptPath(), wireDef.isSmoothing())
+                    ? MqoModelLoader.loadModelForObject(wireDef)
                     : null;
             var wire = com.portofino.realtrainmodunofficial.client.render.WireScriptRenderers.get(wireDef);
             if (wire != null) {
                 // poseStack entityposition
-                wire.render(wiring, Vec3.ZERO, toWorld.subtract(entityPos), partialTick,
+                wire.render(wiring, connection, target, Vec3.ZERO, toWorld.subtract(entityPos), partialTick,
                         poseStack, buffer, packedLight, packedOverlay, model);
             }
         }
@@ -112,8 +101,7 @@ public class InstalledObjectEntityRenderer<T extends jp.ngt.rtm.entity.EntityIns
                        MultiBufferSource buffer, int packedLight) {
         InstalledObjectDefinition def = InstalledObjectRegistry.getById(entity.getModelId());
         if (def != null && def.getModelFile() != null && !def.getModelFile().isBlank()) {
-            MqoModelLoader.MqoModel model = MqoModelLoader.loadModelFromPack(
-                def.getPackName(), def.getModelFile(), def.getTextureOverrides(), null, def.isSmoothing());
+            MqoModelLoader.MqoModel model = MqoModelLoader.loadModelForObject(def);
             if (model != null) {
                 poseStack.pushPose();
                 // Legacy behavior.

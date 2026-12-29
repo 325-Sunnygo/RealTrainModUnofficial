@@ -1,23 +1,11 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
-import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import com.portofino.realtrainmodunofficial.client.PackButtonTextureCache;
-import com.portofino.realtrainmodunofficial.client.renderer.BogieRenderer;
-import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectRegistry;
-import com.portofino.realtrainmodunofficial.rail.RailRegistry;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
-import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
@@ -28,14 +16,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /** 本家 RTM (KaizPatchX GuiSelectModel) と同じ挙動のモデル選択画面。 */
 @OnlyIn(Dist.CLIENT)
-public class ModelSelectScreen extends Screen {
+public class ModelSelectScreen extends RtmScreen {
     /** 選択結果。旧呼び出し互換のため (modelId, dataMapValue) のコンストラクタも… */
     public record SelectionResult(String modelId, String dataMapValue, String customName, int color,boolean autoSplit) {
         public SelectionResult(String modelId,String dataMapValue,String customName,int color) {this(modelId,dataMapValue,customName,color,true);}
@@ -44,9 +29,26 @@ public class ModelSelectScreen extends Screen {
         }
     }
 
-    public record ModelInfo(String id, String displayName, String packName, String buttonTexture, String category) {
-        public ModelInfo(String id, String displayName, String packName, String buttonTexture) {
-            this(id, displayName, packName, buttonTexture, "");
+    /** 一覧の 1 項目。definition はプレビューに使うモデル定義。 */
+    public record ModelInfo(String id, String displayName, String buttonTexture, String tags, Object definition) {
+        public static ModelInfo of(VehicleDefinition d) {
+            return new ModelInfo(d.getId(), d.getDisplayName(), d.getButtonTexture(), d.getTags(), d);
+        }
+
+        public static ModelInfo of(com.portofino.realtrainmodunofficial.rail.RailDefinition d) {
+            return new ModelInfo(d.getId(), d.getDisplayName(), d.getButtonTexture(), d.getTags(), d);
+        }
+
+        public static ModelInfo of(com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition d) {
+            return new ModelInfo(d.getId(), d.getDisplayName(), d.getButtonTexture(), d.getTags(), d);
+        }
+
+        public static ModelInfo of(com.portofino.realtrainmodunofficial.cargo.CargoDefinition d) {
+            return new ModelInfo(d.getId(), d.getDisplayName(), d.getButtonTexture(), d.getTags(), d);
+        }
+
+        public static ModelInfo of(com.portofino.realtrainmodunofficial.npc.NpcDefinition d) {
+            return new ModelInfo(d.getId(), d.getId(), d.getButtonTexture(), d.getTags(), d);
         }
     }
 
@@ -82,18 +84,10 @@ public class ModelSelectScreen extends Screen {
     private EditBox dataMapField;
     private String lastSearch = "";
 
-    /** 右上入力群の左端 x (init で確定)。ホイール判定などに使う。 */
-    private int clusterLeftX;
-
     private Boolean railAutoSplit;
     public ModelSelectScreen withRailOptions(boolean enabled) {railAutoSplit=enabled;return this;}
-    /** 複数選択モード (電車/気動車アイテム)。プレビューは廃止済みで、
-     *  常に複数モデルをクリック順に選べる。完了するとカンマ区切りで返る (編成アイテム)。 */
-    private boolean multiSelect = false;
-    private final java.util.LinkedHashSet<String> multiSelectedIds = new java.util.LinkedHashSet<>();
-    public ModelSelectScreen withMultiSelect(boolean enabled) {multiSelect=enabled;return this;}
-    private boolean isMultiActive() {return multiSelect;}
     private boolean draggingScrollbar = false;
+    private final ModelPreview preview = new ModelPreview();
 
     /** 選択画面を開いている間は F1 相当で HUD を隠す。閉じたら戻す退避値。 */
     private boolean prevHideGui;
@@ -111,13 +105,7 @@ public class ModelSelectScreen extends Screen {
                              String initialSelectedId, String initialDataMapValue,
                              String initialName, int initialColor) {
         super(title);
-        // 本家どおり名前順ソート (カテゴリを名前より優先)
-        this.allModels = models.stream()
-            .sorted(Comparator
-                .comparing((ModelInfo i) -> safe(i.category()), String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(i -> safe(i.displayName()), String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(i -> safe(i.id()), String.CASE_INSENSITIVE_ORDER))
-            .toList();
+        this.allModels = models.stream().sorted(Comparator.comparing(i -> safe(i.displayName()))).toList();
         this.onSelected = onSelected;
         this.initialSelectedId = initialSelectedId;
         this.initialDataMapValue = initialDataMapValue == null ? "" : initialDataMapValue;
@@ -130,10 +118,8 @@ public class ModelSelectScreen extends Screen {
     // ---- レイアウト ----
     /** 本家: スクロールバーのクリック域は右端 16px (width-16 〜 width)。 */
     private int scrollbarX() { return width - SCROLLBAR_W; }
-    private int listRight() { return LIST_LEFT + BTN_W; }
     /** 本家 resetModelList: i0 = height/2 - 16 (=BTN_H/2)。 */
     private int centerY() { return height / 2 - BTN_H / 2; }
-
 
     @Override
     protected void init() {
@@ -142,7 +128,6 @@ public class ModelSelectScreen extends Screen {
         if (minecraft != null) minecraft.options.hideGui = true;
 
         // 本家 initGui の座標そのまま: nameField (width-205, 5, 120x…
-        this.clusterLeftX = width - 205;
         nameField = addBox(width - 205, 5, 120, "Custom Name", initialName);
         searchField = addBox(width - 80, 5, 60, "Search", "");
         dataMapField = addBox(width - 205, 30, 100, "DataMap", initialDataMapValue);
@@ -150,27 +135,6 @@ public class ModelSelectScreen extends Screen {
 
         if(railAutoSplit!=null)addRenderableWidget(net.minecraft.client.gui.components.Checkbox.builder(Component.literal("Disable Auto Split"),font)
             .pos(width-205,55).selected(!railAutoSplit).onValueChange((box,disabled)->railAutoSplit=!disabled).build());
-        // 複数選択はチェックボックス無しで常時有効 (電車/気動車アイテムのみ on)。
-        // 前回の複数選択 (カンマ区切り) を復元する。
-        if (multiSelect && initialSelectedId != null && !initialSelectedId.isBlank()) {
-            multiSelectedIds.clear();
-            // カンマ区切り (前回の複数選択) / 単一 id のどちらも復元する
-            for (String id : initialSelectedId.split(",")) {
-                if (!id.isBlank()) multiSelectedIds.add(id.trim());
-            }
-        }
-
-        // 完了・キャンセルは画面下・中央 (真ん中)。一覧側は下マージンを空けて重なりを避ける。
-        int bw = Math.min(100, Math.max(70, width / 5));
-        int bh = 20, bgap = 8;
-        int totalW = bw * 2 + bgap;
-        int bx = (width - totalW) / 2;
-        int by = height - bh - 2;   // もう少し下げる
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onDone())
-            .bounds(bx, by, bw, bh).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
-            .bounds(bx + bw + bgap, by, bw, bh).build());
-
         // 再オープン時は現在のモデルを選択済みに (これは正しい既定選択)。
         this.selectedId = initialSelectedId;
         rebuildFiltered();
@@ -187,13 +151,12 @@ public class ModelSelectScreen extends Screen {
 
     /** 検索でフィルタし、選択中を中央スクロール位置へ合わせる。 */
     private void rebuildFiltered() {
-        String kw = searchField == null ? "" : searchField.getValue().trim().toLowerCase(Locale.ROOT);
+        String kw = searchField == null ? "" : searchField.getValue().toLowerCase(Locale.ROOT);
         List<ModelInfo> list = new ArrayList<>();
         for (ModelInfo m : allModels) {
             if (kw.isEmpty()
                 || safe(m.displayName()).toLowerCase(Locale.ROOT).contains(kw)
-                || safe(m.id()).toLowerCase(Locale.ROOT).contains(kw)
-                || safe(m.category()).toLowerCase(Locale.ROOT).contains(kw)) {
+                || safe(m.tags()).toLowerCase(Locale.ROOT).contains(kw)) {
                 list.add(m);
             }
         }
@@ -213,19 +176,21 @@ public class ModelSelectScreen extends Screen {
         // 本家 drawDefaultBackground と同じ暗いグラデーションを一番下に一度だけ敷く。
         g.fillGradient(0, 0, width, height, 0xC0101010, 0xD0101010);
 
-        // タイトルは影付きで、明るい空を背景にしても読めるように。
-        g.drawString(font, getTitle(), LIST_LEFT, 8, 0xFFFFFF, true);
-
-        // 一覧 (中央寄せスクロール)。可視範囲だけ描く。下部は完了/キャンセルの帯を空ける。
+        // 見えている項目だけを描く
         int cy = centerY();
-        int listBottom = height - 30;
-        for (int i = 0; i < filtered.size(); i++) {
-            int y = cy + BTN_H * (i - currentScroll);
-            if (y <= -BTN_H || y >= listBottom) continue;
+        int first = firstVisible();
+        int last = Math.min(filtered.size() - 1, currentScroll + (height - cy) / BTN_H);
+        ModelInfo hovered = null;
+        for (int i = first; i <= last; i++) {
             ModelInfo info = filtered.get(i);
-            boolean isSel = isMultiActive() ? multiSelectedIds.contains(info.id()) : info.id().equals(selectedId);
-            drawItem(g, info, LIST_LEFT, y, isSel, mouseX, mouseY);
+            int y = cy + BTN_H * (i - currentScroll);
+            boolean over = mouseX >= LIST_LEFT && mouseX < LIST_LEFT + BTN_W && mouseY >= y && mouseY < y + BTN_H;
+            if (over) {
+                hovered = info;
+            }
+            drawItem(g, info, LIST_LEFT, y, info.id().equals(selectedId), over);
         }
+        preview.render(g, hovered == null ? null : hovered.definition());
 
         drawScrollbar(g);
 
@@ -235,10 +200,6 @@ public class ModelSelectScreen extends Screen {
             g.fill(width - 40, 30, width - 20, 50, 0xFF000000 | (c & 0xFFFFFF));
         }
 
-        VehicleDefinition loadingDefinition=VehicleRegistry.getById(selectedId);
-        if(com.portofino.realtrainmodunofficial.client.render.VehicleScriptRenderers.isLoading(loadingDefinition))
-            g.drawString(font,Component.literal("スクリプトを読み込み中…"),width-205,82,0xAAAAAA);
-
         super.render(g, mouseX, mouseY, pt);
 
         if (filtered.isEmpty()) {
@@ -247,29 +208,25 @@ public class ModelSelectScreen extends Screen {
         }
     }
 
+    private int firstVisible() {
+        return Math.max(0, currentScroll - centerY() / BTN_H - 1);
+    }
 
-    private void drawItem(GuiGraphics g, ModelInfo m, int left, int top, boolean selected, int mouseX, int mouseY) {
-        boolean hovered = mouseX >= left && mouseX < left + BTN_W && mouseY >= top && mouseY < top + BTN_H;
-        // ぼやけ対策: buttonTexture を「GUIサイズ × guiScale」へニアレスト焼き…
-        int scale = Math.max(1, (int) Math.round(
-            net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale()));
-        net.minecraft.resources.ResourceLocation crisp =
-            PackButtonTextureCache.getCrisp(m.packName(), m.buttonTexture(), BTN_W * scale, BTN_H * scale);
-        if (crisp != null) {
-            int tw = BTN_W * scale;
-            int th = BTN_H * scale;
-            g.blit(crisp, left, top, BTN_W, BTN_H, 0.0F, 0.0F, tw, th, tw, th);
+    /** 本家 renderSelectButton: ボタン画像の左上 160×32 (256 基準) と、選択・カーソルの青い重ね。 */
+    private void drawItem(GuiGraphics g, ModelInfo m, int left, int top, boolean selected, boolean hovered) {
+        PackButtonTextureCache.ButtonTextureInfo texture = PackButtonTextureCache.request(m.buttonTexture());
+        if (texture != null) {
+            g.blit(texture.location(), left, top, BTN_W, BTN_H, 0.0F, 0.0F, BTN_W, BTN_H, 256, 256);
         } else {
-            String name = safe(m.displayName()).isBlank() ? m.id() : m.displayName();
-            g.drawString(font, name, left + 4, top + (BTN_H - 8) / 2, 0xFFFFFFFF, false);
+            g.fill(left, top, left + BTN_W, top + BTN_H, 0x60000000);
+            g.drawString(font, font.plainSubstrByWidth(safe(m.displayName()), BTN_W - 8), left + 4, top + (BTN_H - 8) / 2, 0xFFFFFFFF, false);
         }
-        // 本家 renderButtonOverlay: button_blue の (0,32)-(160…
         if (selected || hovered) {
-            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-            g.setColor(1.0F, 1.0F, 1.0F, selected ? 0.5F : 0.2F);
-            g.blit(BUTTON_BLUE, left, top, BTN_W, BTN_H, 0.0F, 32.0F, 160, 32, 512, 512);
+            RenderSystem.enableBlend();
+            g.setColor(1.0F, 1.0F, 1.0F, 0.5F);
+            g.blit(BUTTON_BLUE, left, top, BTN_W, BTN_H, 0.0F, hovered ? 0.0F : 32.0F, BTN_W, BTN_H, 256, 256);
             g.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+            RenderSystem.disableBlend();
         }
     }
 
@@ -299,14 +256,8 @@ public class ModelSelectScreen extends Screen {
     // ---- 入力 ----
     private int itemIndexAt(double mx, double my) {
         if (mx < LIST_LEFT || mx >= LIST_LEFT + BTN_W) return -1;
-        int cy = centerY();
-        int listBottom = height - 30;
-        for (int i = 0; i < filtered.size(); i++) {
-            int y = cy + BTN_H * (i - currentScroll);
-            if (y >= listBottom) break;
-            if (my >= y && my < y + BTN_H) return i;
-        }
-        return -1;
+        int index = currentScroll + Mth.floor((my - centerY()) / BTN_H);
+        return index >= 0 && index < filtered.size() ? index : -1;
     }
 
     @Override
@@ -321,16 +272,10 @@ public class ModelSelectScreen extends Screen {
             }
             int idx = itemIndexAt(mx, my);
             if (idx >= 0) {
-                if (isMultiActive()) {
-                    // 複数選択モード: クリックでトグル (クリック順に保持)
-                    String id = filtered.get(idx).id();
-                    if (!multiSelectedIds.add(id)) {
-                        multiSelectedIds.remove(id);
-                    }
-                } else {
-                    selectedId = filtered.get(idx).id();   // クリックした時だけ選択する
-                }
-                setFocused(null);
+                // 本家: 押した項目でそのまま決定する
+                selectedId = filtered.get(idx).id();
+                playClick();
+                onDone();
                 return true;
             }
         }
@@ -353,6 +298,11 @@ public class ModelSelectScreen extends Screen {
         return super.mouseReleased(mx, my, button);
     }
 
+    private void playClick() {
+        Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+            net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    }
+
     /** 本家: i1 = floor(mouseY * (size+1) / (height-16))。 */
     private int scrollbarValue(double my) {
         double y = my < 8 ? 8 : (my >= height ? height : my);
@@ -362,7 +312,7 @@ public class ModelSelectScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         // 一覧側 (入力群より左) はホイールでスクロール。
-        if (!filtered.isEmpty() && mx < clusterLeftX) {
+        if (!filtered.isEmpty()) {
             scrollTo(currentScroll - (int) Math.signum(sy));
             return true;
         }
@@ -383,7 +333,6 @@ public class ModelSelectScreen extends Screen {
             case GLFW.GLFW_KEY_PAGE_DOWN -> { scrollTo(currentScroll + Math.max(1, (height - 16) / BTN_H)); return true; }
             case GLFW.GLFW_KEY_UP -> { scrollTo(currentScroll - 1); return true; }
             case GLFW.GLFW_KEY_DOWN -> { scrollTo(currentScroll + 1); return true; }
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> { onDone(); return true; }
             default -> { }
         }
         return super.keyPressed(key, scan, mods);
@@ -442,22 +391,13 @@ public class ModelSelectScreen extends Screen {
     }
 
     private void onDone() {
-        String finalId = selectedId;
-        if (isMultiActive()) {
-            if (!multiSelectedIds.isEmpty()) {
-                finalId = String.join(",", multiSelectedIds);
-            } else if (selectedId == null) {
-                onClose();
-                return;
-            }
-            // 空でなければ選択中単一 id をそのまま使う
-        } else if (selectedId == null || filtered.isEmpty()) {
+        if (selectedId == null) {
             onClose();
             return;
         }
         int color = parseColor(colorField.getValue(), initialColor);
         onSelected.accept(new SelectionResult(
-            finalId,
+            selectedId,
             dataMapField == null ? "" : dataMapField.getValue(),
             nameField == null ? "" : nameField.getValue(),
             color,railAutoSplit==null || railAutoSplit));
@@ -477,7 +417,6 @@ public class ModelSelectScreen extends Screen {
         }
     }
 
-
     @Override
     public void removed() {
         // 画面を閉じたら HUD 表示 / ミニマップを元に戻す。
@@ -487,9 +426,4 @@ public class ModelSelectScreen extends Screen {
 
     @Override
     public boolean isPauseScreen() { return false; }
-
-    /** 1.21 のメニューぼかしを無効化 (本家 1.7.10 の GUI にぼかしは無い)。 */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
-    }
 }

@@ -285,7 +285,6 @@ public final class MqoReader {
     }
 
     private static int indexOfSub(String t, int start, int end, String sub) {
-        int idx = t.indexOf(sub, start);
-        return idx >= 0 && idx + sub.length() <= end ? idx : -1;
+        return t.indexOf(sub, start, end);
     }
 }

@@ -215,7 +215,12 @@ public final class RailGroupData {
     }
 
     public static RailGroup findRailGroup(String uuid) {
-        return railGroupList.stream().filter(rg -> rg.uuid.equals(uuid)).findFirst().orElse(null);
+        for (RailGroup railGroup : railGroupList) {
+            if (railGroup.uuid.equals(uuid)) {
+                return railGroup;
+            }
+        }
+        return null;
     }
 
     public static RailGroupFolder findFolder(String uuid) {
@@ -493,15 +498,19 @@ public final class RailGroupData {
         if (server == null) {
             return;
         }
-        tickCount++;
-        if (tickCount >= 20) {
+        // CopyOnWriteArrayList の走査とロック確認は、対象がある時だけ行う。
+        if (++tickCount >= 20) {
             tickCount = 0;
             for (RailGroup rg : railGroupList) {
                 try {
                     update(rg);
-                } catch (Exception ignored) {
+                } catch (RuntimeException e) {
+                    org.webctc.WebCTCCore.LOGGER.debug("Rail group update failed: {}", rg.uuid, e);
                 }
             }
+        }
+        if (lockList.isEmpty()) {
+            return;
         }
         for (RailGroup rg : railGroupList) {
             //releaseFlag 付きロックは列車が到達したら解放 (本家 RailGroup.tick)

@@ -1,0 +1,31 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="See original SignalControllerMod by masa300"
+
+[[mods]]
+modId="signalcontrollermod"
+version="1.21.1-1.0.0"
+displayName="RTMU-SignalControllerMod_1.21.1"
+authors="masa300"
+description='''SignalControllerMod (Unofficial 1.21.1 port, add-on for RTMU)'''
+
+[[dependencies.signalcontrollermod]]
+    modId="neoforge"
+    type="required"
+    versionRange="[21.1.0,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.signalcontrollermod]]
+    modId="minecraft"
+    type="required"
+    versionRange="[1.21.1]"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.signalcontrollermod]]
+    modId="realtrainmodunofficial"
+    type="required"
+    versionRange="[1.0,)"
+    ordering="AFTER"
+    side="BOTH"

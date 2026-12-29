@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.sun.net.httpserver.HttpExchange;
 import net.minecraft.server.MinecraftServer;
 import org.webctc.HttpUtil;
+import org.webctc.HttpUtil.Reply;
 
 import java.io.IOException;
 
@@ -18,81 +19,72 @@ public final class TeConRouter {
     }
 
     public static void handle(HttpExchange exchange, String path, MinecraftServer server) throws IOException {
-        if (server == null) {
-            HttpUtil.sendJson(exchange, 503, "{\"error\":\"server not ready\"}");
-            return;
-        }
         String method = HttpUtil.method(exchange);
         String rest = path.substring("/api/tecons".length()).replaceAll("^/+|/+$", "");
+        JsonObject body = method.equals("GET") ? null : HttpUtil.readJsonObject(exchange);
+        HttpUtil.send(exchange, HttpUtil.onServer(server, () -> route(method, rest, body)));
+    }
 
+    /** サーバースレッドで実行される。 */
+    private static Reply route(String method, String rest, JsonObject body) {
         if (rest.isEmpty()) {
             switch (method) {
-                case "GET" -> HttpUtil.sendJson(exchange, 200, TeConData.listJson());
+                case "GET" -> { return Reply.ok(TeConData.listJson()); }
                 case "POST" -> {
                     JsonObject teCon = TeConData.create();
                     TeConData.markDirty();
-                    HttpUtil.sendJson(exchange, 200, TeConData.toJson(teCon));
+                    return Reply.ok(TeConData.toJson(teCon));
                 }
-                default -> HttpUtil.sendJson(exchange, 405, "{\"error\":\"method not allowed\"}");
+                default -> { return Reply.error(405, "method not allowed"); }
             }
-            return;
         }
 
         String uuid = rest.contains("/") ? rest.substring(0, rest.indexOf('/')) : rest;
         String sub = rest.contains("/") ? rest.substring(rest.indexOf('/') + 1) : "";
         JsonObject teCon = TeConData.teConList.get(uuid);
         if (teCon == null) {
-            HttpUtil.sendJson(exchange, 404, "{\"error\":\"not found\"}");
-            return;
+            return Reply.error(404, "not found");
         }
 
         if (sub.equals("runtime")) {
-            HttpUtil.sendJson(exchange, 200, TeConRuntimeManager.runtimeStateJson(teCon));
-            return;
+            return Reply.ok(TeConRuntimeManager.runtimeStateJson(teCon));
         }
 
         if (sub.equals("operate")) {
             if (!"POST".equals(method)) {
-                HttpUtil.sendJson(exchange, 405, "{\"error\":\"method not allowed\"}");
-                return;
+                return Reply.error(405, "method not allowed");
             }
-            JsonObject request = HttpUtil.readJsonObject(exchange);
+            JsonObject request = body;
             if (request == null || !request.has("leverId") || !request.has("side")
                     || !request.has("actionType")) {
-                HttpUtil.sendJson(exchange, 400, "{\"error\":\"bad body\"}");
-                return;
+                return Reply.error(400, "bad body");
             }
             String leverId = request.get("leverId").getAsString();
             String side = request.get("side").getAsString();
             String routeId = request.has("routeId") && !request.get("routeId").isJsonNull()
                     ? request.get("routeId").getAsString() : null;
             String actionType = request.get("actionType").getAsString();
-            //予約/RS 出力はワールドに触るのでサーバースレッドで実行 (本家はサーバー内 Ktor)
-            String response = server.submit(() ->
-                    TeConRuntimeManager.operate(teCon, leverId, side, routeId, actionType)).join();
-            boolean ok = response.startsWith("{\"ok\":true");
-            HttpUtil.sendJson(exchange, ok ? 200 : 409, response);
-            return;
+            String response = TeConRuntimeManager.operate(teCon, leverId, side, routeId, actionType);
+            return new Reply(response.startsWith("{\"ok\":true") ? 200 : 409, response);
         }
 
         switch (method) {
-            case "GET" -> HttpUtil.sendJson(exchange, 200, TeConData.toJson(teCon));
+            case "GET" -> { return Reply.ok(TeConData.toJson(teCon)); }
             case "PUT" -> {
-                JsonObject updated = HttpUtil.readJsonObject(exchange);
+                JsonObject updated = body;
                 if (updated == null) {
-                    HttpUtil.sendJson(exchange, 400, "{\"error\":\"bad body\"}");
-                    return;
+                    return Reply.error(400, "bad body");
                 }
                 TeConData.updateBy(teCon, updated);
                 TeConData.markDirty();
-                HttpUtil.sendJson(exchange, 200, TeConData.toJson(teCon));
+                return Reply.ok(TeConData.toJson(teCon));
             }
             case "DELETE" -> {
                 TeConData.delete(uuid);
                 TeConData.markDirty();
-                HttpUtil.sendJson(exchange, 200, "{\"ok\":true}");
+                return Reply.ok("{\"ok\":true}");
             }
-            default -> HttpUtil.sendJson(exchange, 405, "{\"error\":\"method not allowed\"}");
+            default -> { return Reply.error(405, "method not allowed"); }
         }
     }
 }

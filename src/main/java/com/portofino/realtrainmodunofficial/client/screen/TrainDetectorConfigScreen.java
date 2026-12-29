@@ -5,13 +5,12 @@ import com.portofino.realtrainmodunofficial.network.ConfigureDetectorPayload;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** train set right */
-public class TrainDetectorConfigScreen extends Screen {
+public class TrainDetectorConfigScreen extends RtmScreen {
     private final InstalledObjectBlockEntity blockEntity;
 
     private EditBox fieldX;
@@ -127,10 +126,5 @@ public class TrainDetectorConfigScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

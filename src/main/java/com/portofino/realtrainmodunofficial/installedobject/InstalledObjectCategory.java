@@ -39,5 +39,7 @@ public enum InstalledObjectCategory {
     /** Flag. */
     FLAG,
     /** Mechanism. */
-    MECHANISM
+    MECHANISM,
+    /** Transponder. */
+    TRANSPONDER
 }

@@ -48,6 +48,7 @@ public class WorldCompat {
         }
         WorldCompat cached = CACHE.get(level);
         if (cached != null) {
+            cached.field_73008_k = level.getSkyDarken();
             return cached;
         }
         WorldCompat created = new WorldCompat(level);
@@ -57,10 +58,13 @@ public class WorldCompat {
 
     /** 1.7.10 SRG: isRemote */
     public final boolean field_72995_K;
+    /** 1.7.10 SRG: skylightSubtracted */
+    public int field_73008_k;
 
     public WorldCompat(Level level) {
         this.level = level;
         this.field_72995_K = level.isClientSide;
+        this.field_73008_k = level.getSkyDarken();
         this.field_73011_w=new ProviderCompat(level);
         this.field_72988_C=level instanceof net.minecraft.server.level.ServerLevel server?new MapStorageCompat(server):null;
     }
@@ -70,13 +74,17 @@ public class WorldCompat {
         return this.level;
     }
 
-    /** getCelestialAngle */
+    /** 1.7.10 SRG: getCelestialAngleRadians (0..2π) */
     public float func_72929_e(float partialTick) {
-        return this.level.getTimeOfDay(partialTick);
+        return this.level.getSunAngle(partialTick);
     }
 
     public float getCelestialAngle(float partialTick) {
-        return this.func_72929_e(partialTick);
+        return this.level.getTimeOfDay(partialTick);
+    }
+
+    public float getCelestialAngleRadians(float partialTick) {
+        return this.level.getSunAngle(partialTick);
     }
 
     /** 1.12 SRG: getLightFor(EnumSkyBlock, BlockPos) */
@@ -84,9 +92,22 @@ public class WorldCompat {
         return this.getLight(skyBlock, pos);
     }
 
-    /** 1.7.10 SRG: getSavedLightValue(EnumSkyBlock, x, y… */
+    /** 1.7.10 SRG: getSavedLightValue(EnumSkyBlock, x, y, z) */
     public int func_72972_b(Object skyBlock, int x, int y, int z) {
         return this.getLight(skyBlock, new BlockPos(x, y, z));
+    }
+
+    /** 1.7.10 SRG: double 座標をそのまま渡す JS スクリプト互換 */
+    public int func_72972_b(Object skyBlock, double x, double y, double z) {
+        return this.getLight(skyBlock, BlockPos.containing(x, y, z));
+    }
+
+    public int getSavedLightValue(Object skyBlock, int x, int y, int z) {
+        return this.func_72972_b(skyBlock, x, y, z);
+    }
+
+    public int getSavedLightValue(Object skyBlock, double x, double y, double z) {
+        return this.func_72972_b(skyBlock, x, y, z);
     }
 
     private int getLight(Object skyBlock, Object pos) {

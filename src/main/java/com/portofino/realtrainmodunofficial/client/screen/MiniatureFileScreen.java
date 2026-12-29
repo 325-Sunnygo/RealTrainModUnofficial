@@ -6,7 +6,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -17,7 +16,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /** NGTO file / write (neo mcte) */
-public class MiniatureFileScreen extends Screen {
+public class MiniatureFileScreen extends RtmScreen {
 
     private final MiniatureSettingsScreen parent;
     private final boolean exporting;
@@ -151,10 +150,5 @@ public class MiniatureFileScreen extends Screen {
         public Component getNarration() {
             return Component.literal(file.name());
         }
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

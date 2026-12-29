@@ -93,6 +93,7 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 configurations {
     runtimeClasspath.extendsFrom localRuntime
     jsRuntime
+    embeddedScriptEngine
 }
 
 dependencies {
@@ -103,12 +104,10 @@ dependencies {
     // And its provides the option to then use net.minecraft as the group, and one of; client, server or joined as the module name, plus the game version as version.
     // For all intends and purposes: You can treat this dependency as if it is a normal library you would use.
     implementation "net.neoforged:neoforge:${neo_version}"
-    // スクリプトエンジンは本家 RTM/NGTLib と同一の標準 Nashorn (org.openjdk.nashorn) 一本。
-    // GraalJS は本家挙動と食い違い・JAR肥大化のため撤去。-Drtmu.scriptEngine=graal で
-    // 外部提供の GraalJS を明示利用可能（デフォルトは Nashorn）。
-    // NeoForge 21.1 は nashorn-core 15.4 を platform ライブラリとして同梱しており、
-    // mod jar に Nashorn を入れなくても JVM (JPMS module path) から ScriptEngine として見える。
-    compileOnly "org.openjdk.nashorn:nashorn-core:15.4"
+    // スクリプトエンジン。NeoForge も同じ名前のモジュールを持っていて二重に置くと起動しないため、
+    // パッケージ名とモジュール名を変えた独立の jar にして jar-in-jar で同梱する。
+    compileOnly "org.openjdk.nashorn:nashorn-core:${nashorn_version}"
+    embeddedScriptEngine("org.openjdk.nashorn:nashorn-core:${nashorn_version}") { transitive = false }
 
     // jackson-databind: neoforge 21.1.x の公式配布に含まれないため mod jar に同梱する
     jsRuntime "com.fasterxml.jackson.core:jackson-databind:2.15.2"
@@ -189,6 +188,82 @@ tasks.named('shadowJar', com.github.jengelman.gradle.plugins.shadow.tasks.Shadow
     exclude 'META-INF/versions/**/com/fasterxml/**'
     exclude 'org/objectweb/**'
 }
+// Nashorn は実行時に自分の JPMS モジュールを作るので、mod の jar に混ぜず独立した jar のままにする。
+// Nashorn は生成するコードの型名を文字列で持っているので、クラス・文字列・資源・モジュール定義の全てを書き換える。
+def scriptEngineJar = tasks.register('scriptEngineJar') {
+    def original = project.files(project.configurations.embeddedScriptEngine)
+    def output = layout.buildDirectory.file("generated/jarjar/rtmu-nashorn-${nashorn_version}.jar")
+    inputs.files(original)
+    outputs.file(output)
+    doLast {
+        def rename = { String s ->
+            s.replace('org/openjdk/nashorn', 'com/portofino/rtmu/nashorn').replace('org.openjdk.nashorn', 'com.portofino.rtmu.nashorn')
+        }
+        def remapper = new org.objectweb.asm.commons.Remapper() {
+            String map(String name) { rename(name) }
+            String mapPackageName(String name) { rename(name) }
+            String mapModuleName(String name) { name == 'org.openjdk.nashorn' ? 'rtmu.nashorn' : name }
+            Object mapValue(Object value) { value instanceof String ? rename(value) : super.mapValue(value) }
+        }
+        def manifest = new java.util.jar.Manifest()
+        manifest.mainAttributes.putValue('Manifest-Version', '1.0')
+        manifest.mainAttributes.putValue('FMLModType', 'GAMELIBRARY')
+        def target = output.get().asFile
+        target.parentFile.mkdirs()
+        new java.util.jar.JarOutputStream(new FileOutputStream(target), manifest).withCloseable { out ->
+            new java.util.zip.ZipFile(original.singleFile).withCloseable { zip ->
+                zip.entries().findAll { !it.directory && it.name != 'META-INF/MANIFEST.MF' && it.name != 'META-INF/INDEX.LIST' }.each { entry ->
+                    byte[] bytes = zip.getInputStream(entry).withCloseable { it.readAllBytes() }
+                    if (entry.name.endsWith('.class')) {
+                        def writer = new org.objectweb.asm.ClassWriter(0)
+                        new org.objectweb.asm.ClassReader(bytes).accept(new org.objectweb.asm.commons.ClassRemapper(writer, remapper), 0)
+                        bytes = writer.toByteArray()
+                    } else {
+                        bytes = rename(new String(bytes, 'ISO-8859-1')).getBytes('ISO-8859-1')
+                    }
+                    def renamed = new java.util.zip.ZipEntry(rename(entry.name))
+                    renamed.time = 0L
+                    out.putNextEntry(renamed)
+                    out.write(bytes)
+                    out.closeEntry()
+                }
+            }
+        }
+    }
+}
+def scriptEngineMetadata = tasks.register('scriptEngineMetadata') {
+    def version = nashorn_version
+    def output = layout.buildDirectory.file('generated/jarjar/metadata.json')
+    inputs.property('version', version)
+    outputs.file(output)
+    doLast {
+        output.get().asFile.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([jars: [[
+            identifier: [group: 'com.portofino.rtmu', artifact: 'rtmu-nashorn'],
+            version   : [range: "[${version},)", artifactVersion: version],
+            path      : "META-INF/jarjar/rtmu-nashorn-${version}.jar",
+            isObfuscated: false]]]))
+    }
+}
+// shadow は入力の中の jar を展開してしまうため、出来上がった jar に後から足す。
+tasks.named('shadowJar').configure {
+    def engine = project.files(project.tasks.named("scriptEngineJar"))
+    def metadata = project.files(project.tasks.named("scriptEngineMetadata"))
+    relocate 'org.openjdk.nashorn', 'com.portofino.rtmu.nashorn'
+    dependsOn metadata, engine
+    inputs.files(engine).withPropertyName('scriptEngine')
+    inputs.files(metadata).withPropertyName('scriptEngineMetadata')
+    doLast { task ->
+        def target = URI.create('jar:' + task.archiveFile.get().asFile.toURI())
+        java.nio.file.FileSystems.newFileSystem(target, [:]).withCloseable { fs ->
+            def directory = fs.getPath('META-INF/jarjar')
+            java.nio.file.Files.createDirectories(directory)
+            (engine + metadata).each { file ->
+                java.nio.file.Files.copy(file.toPath(), directory.resolve(file.name),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
+    }
+}
 tasks.named('assemble').configure { dependsOn tasks.named('shadowJar') }
 // A plain `jar` request must also produce the distributable, relocated JAR.
 tasks.named('jar').configure { finalizedBy tasks.named('shadowJar') }
@@ -210,6 +285,8 @@ tasks.register('verifyRelocatedDependencies') {
                 !names.contains('com/portofino/realtrainmodunofficial/trove/set/hash/TIntHashSet.class') ||
                 !names.contains('META-INF/services/com.portofino.realtrainmodunofficial.jackson.core.JsonFactory'))
                 throw new GradleException('Relocated classes or Jackson service descriptor missing')
+            if (!names.any { it.startsWith('META-INF/jarjar/rtmu-nashorn-') } || names.any { it.startsWith('org/openjdk/nashorn/') })
+                throw new GradleException('Embedded script engine missing or unpacked')
             task.logger.lifecycle('Verified relocated Jackson, Trove and ServiceLoader metadata')
         } finally { zip.close() }
     }

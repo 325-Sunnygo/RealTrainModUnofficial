@@ -164,6 +164,8 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
                 com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities
                     .BUMPING_POST_ENTITY.get(),
                 level);
+            case TRANSPONDER -> new jp.ngt.rtm.entity.EntityTransponder(
+                com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.TRANSPONDER.get(), level);
             default -> null;
         };
     }
@@ -325,6 +327,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         // train ATC up : original ItemInstalledObject.setEnti…
         boolean railMounted = category == InstalledObjectCategory.TRAIN_DETECTOR
                 || category == InstalledObjectCategory.BUMPING_POST
+                || category == InstalledObjectCategory.TRANSPONDER
                 || category == InstalledObjectCategory.ATC;
         RailSnap railSnap = railMounted
                 ? computeRailSnap(level, context.getClickedPos(), placePos, player)

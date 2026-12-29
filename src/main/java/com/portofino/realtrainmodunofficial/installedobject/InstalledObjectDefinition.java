@@ -23,9 +23,8 @@ public class InstalledObjectDefinition {
     private final float height;
     private final float depth;
     private final String signTexture;
-    private final String emissiveTexture;
     private final String runningSound;
-    private final Map<Integer, List<String>> signalLightGroups;
+    private final List<LightParts> signalLights;
     private final List<String> renderObjects;
     private final Vec3 scriptBodyPos;
     private final int signFrame;
@@ -83,15 +82,18 @@ public class InstalledObjectDefinition {
     /** SignalConfig.maxSignalLevel signal up */
     private int maxSignalLevel = -1;
 
+    /** 本家 ModelSetSignal.LightParts */
+    public record LightParts(int signalLevel, int interval, List<String> parts) {
+    }
+
     public int getMaxSignalLevel() {
         if (this.maxSignalLevel >= 0) {
             return this.maxSignalLevel;
         }
-        int max = 0;
-        for (Integer key : this.signalLightGroups.keySet()) {
-            if (key != null && key > max) {
-                max = key;
-            }
+        // 本家 ModelSetSignal: lights が無ければ 6
+        int max = this.signalLights.isEmpty() ? 6 : 0;
+        for (LightParts light : this.signalLights) {
+            max = Math.max(max, light.signalLevel());
         }
         this.maxSignalLevel = max;
         return max;
@@ -264,36 +266,36 @@ public class InstalledObjectDefinition {
                                      Vec3 modelOffset, float modelScale, boolean smoothing,
                                      float width, float height, float depth, String signTexture) {
         this(id, displayName, packName, category, modelFile, scriptPath, "", textureOverrides, modelOffset, modelScale,
-            smoothing, width, height, depth, signTexture, "", "", Map.of(), Vec3.ZERO, 1, 1);
+            smoothing, width, height, depth, signTexture, "", List.of(), Vec3.ZERO, 1, 1);
     }
 
     public InstalledObjectDefinition(String id, String displayName, String packName, InstalledObjectCategory category,
                                      String modelFile, String scriptPath, String buttonTexture, Map<String, String> textureOverrides,
                                      Vec3 modelOffset, float modelScale, boolean smoothing,
                                      float width, float height, float depth, String signTexture,
-                                     String emissiveTexture, String runningSound, Map<Integer, List<String>> signalLightGroups,
+                                     String runningSound, List<LightParts> signalLights,
                                      Vec3 scriptBodyPos) {
         this(id, displayName, packName, category, modelFile, scriptPath, buttonTexture, textureOverrides, modelOffset,
-            modelScale, smoothing, width, height, depth, signTexture, emissiveTexture, runningSound,
-            signalLightGroups, List.of(), scriptBodyPos, 1, 1);
+            modelScale, smoothing, width, height, depth, signTexture, runningSound,
+            signalLights, List.of(), scriptBodyPos, 1, 1);
     }
 
     public InstalledObjectDefinition(String id, String displayName, String packName, InstalledObjectCategory category,
                                      String modelFile, String scriptPath, String buttonTexture, Map<String, String> textureOverrides,
                                      Vec3 modelOffset, float modelScale, boolean smoothing,
                                      float width, float height, float depth, String signTexture,
-                                     String emissiveTexture, String runningSound, Map<Integer, List<String>> signalLightGroups,
+                                     String runningSound, List<LightParts> signalLights,
                                      Vec3 scriptBodyPos, int signFrame, int backTexture) {
         this(id, displayName, packName, category, modelFile, scriptPath, buttonTexture, textureOverrides, modelOffset,
-            modelScale, smoothing, width, height, depth, signTexture, emissiveTexture, runningSound,
-            signalLightGroups, List.of(), scriptBodyPos, signFrame, backTexture);
+            modelScale, smoothing, width, height, depth, signTexture, runningSound,
+            signalLights, List.of(), scriptBodyPos, signFrame, backTexture);
     }
 
     public InstalledObjectDefinition(String id, String displayName, String packName, InstalledObjectCategory category,
                                      String modelFile, String scriptPath, String buttonTexture, Map<String, String> textureOverrides,
                                      Vec3 modelOffset, float modelScale, boolean smoothing,
                                      float width, float height, float depth, String signTexture,
-                                     String emissiveTexture, String runningSound, Map<Integer, List<String>> signalLightGroups,
+                                     String runningSound, List<LightParts> signalLights,
                                      List<String> renderObjects, Vec3 scriptBodyPos, int signFrame, int backTexture) {
         this.id = id;
         this.displayName = displayName;
@@ -310,13 +312,23 @@ public class InstalledObjectDefinition {
         this.height = height <= 0.0F ? 1.0F : height;
         this.depth = depth <= 0.0F ? 0.125F : depth;
         this.signTexture = signTexture == null ? "" : signTexture;
-        this.emissiveTexture = emissiveTexture == null ? "" : emissiveTexture;
         this.runningSound = runningSound == null ? "" : runningSound;
-        this.signalLightGroups = signalLightGroups == null ? Map.of() : Map.copyOf(signalLightGroups);
+        this.signalLights = signalLights == null ? List.of() : List.copyOf(signalLights);
         this.renderObjects = renderObjects == null ? List.of() : List.copyOf(renderObjects);
         this.scriptBodyPos = scriptBodyPos == null ? Vec3.ZERO : scriptBodyPos;
         this.signFrame = Math.max(1, signFrame);
         this.backTexture = backTexture;
+    }
+
+    /** 本家 ResourceConfig.tags: 選択画面の検索語 */
+    private String tags = "";
+
+    public String getTags() {
+        return tags;
+    }
+
+    public void setTags(String tags) {
+        this.tags = tags == null ? "" : tags;
     }
 
     public String getId() {
@@ -379,16 +391,12 @@ public class InstalledObjectDefinition {
         return signTexture;
     }
 
-    public String getEmissiveTexture() {
-        return emissiveTexture;
-    }
-
     public String getRunningSound() {
         return runningSound;
     }
 
-    public Map<Integer, List<String>> getSignalLightGroups() {
-        return signalLightGroups;
+    public List<LightParts> getSignalLights() {
+        return signalLights;
     }
 
     public List<String> getRenderObjects() {

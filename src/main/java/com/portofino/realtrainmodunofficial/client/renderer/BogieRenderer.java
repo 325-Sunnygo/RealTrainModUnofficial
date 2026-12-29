@@ -10,14 +10,10 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.Locale;
-import java.util.Map;
-
 public class BogieRenderer {
     static final double BOGIE_VISUAL_LIFT = 0.24D;
     private static final double RTM_BOGIE_RENDER_LIFT = 1.1875D;
     private static final double WORLD_BOGIE_RENDER_LIFT = 0.02D;
-    private static final String DEFAULT_CLASS_BOGIE_MODEL = "ModelBogie_ft1.obj";
 
     public static void renderStandaloneBogie(PoseStack poseStack, VehicleDefinition.BogieDefinition bogieDef,
                                              VehicleDefinition parentDef, MultiBufferSource buffer, int packedLight,
@@ -77,6 +73,32 @@ public class BogieRenderer {
         );
     }
 
+    /** 本家 RenderBogie.renderBogie。rendererPath があれば台車自身を引数にスクリプトを実行する。 */
+    static void renderEntityBogie(PoseStack poseStack, jp.ngt.rtm.entity.train.EntityBogie bogie, int index,
+                                  VehicleDefinition.BogieDefinition bogieDef, VehicleDefinition parentDef,
+                                  MultiBufferSource buffer, int packedLight,
+                                  float yaw, float pitch, float roll, float partialTicks) {
+        MqoModel model = loadBogieModel(bogieDef, parentDef);
+        if (model == null) {
+            return;
+        }
+        poseStack.pushPose();
+        try {
+            poseStack.translate(0.0D, WORLD_BOGIE_RENDER_LIFT, 0.0D);
+            poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
+            poseStack.mulPose(Axis.XP.rotationDegrees(-pitch));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(roll));
+            var scripted = com.portofino.realtrainmodunofficial.client.render.VehicleScriptRenderers
+                .getBogie(parentDef, index, bogieDef);
+            if (scripted == null || !scripted.render(bogie, partialTicks, poseStack, buffer, packedLight,
+                    net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, model)) {
+                MqoModelLoader.renderModel(model, poseStack, buffer, packedLight);
+            }
+        } finally {
+            poseStack.popPose();
+        }
+    }
+
     private static void renderBogieModel(PoseStack poseStack, VehicleDefinition.BogieDefinition bogieDef,
                                          VehicleDefinition parentDef, MultiBufferSource buffer, int packedLight,
                                          float yaw, float pitch, float partialTicks,
@@ -110,38 +132,7 @@ public class BogieRenderer {
             return null;
         }
 
-        String modelFile = bogieDef.modelFile();
-        if (isDummyBogieModel(modelFile)) {
-            return null;
-        }
-        Map<String, String> textureOverrides = bogieDef.textureOverrides();
-        // Legacy behavior.
-        if (modelFile.toLowerCase(Locale.ROOT).endsWith(".class")
-                && !com.portofino.realtrainmodunofficial.client.model.ClassModelGeometry.isSupported(modelFile)) {
-            modelFile = DEFAULT_CLASS_BOGIE_MODEL;
-            if (textureOverrides == null || textureOverrides.isEmpty()) {
-                textureOverrides = Map.of("default", "textures/train/bogie.png");
-            }
-        }
-
-        // ★ original RenderBogie isDummy display …
-        return MqoModelLoader.loadModelForVehiclePart(parentDef, modelFile, textureOverrides, bogieDef.scriptPath());
-    }
-
-    public static boolean isDummyBogieModel(String modelFile) {
-        if (modelFile == null) {
-            return true;
-        }
-        String normalized = modelFile.replace('\\', '/').trim().toLowerCase(Locale.ROOT);
-        int slash = normalized.lastIndexOf('/');
-        String leaf = slash >= 0 ? normalized.substring(slash + 1) : normalized;
-        int dot = leaf.lastIndexOf('.');
-        String stem = dot > 0 ? leaf.substring(0, dot) : leaf;
-        return stem.equals("air")
-            || stem.equals("none")
-            || stem.equals("null")
-            || stem.equals("dummy")
-            || stem.equals("empty")
-            || stem.equals("transparent");
+        return MqoModelLoader.loadModelForVehiclePart(parentDef, bogieDef.modelFile(),
+            bogieDef.textureOverrides(), bogieDef.scriptPath());
     }
 }

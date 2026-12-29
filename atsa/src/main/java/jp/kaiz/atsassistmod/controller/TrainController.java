@@ -86,6 +86,9 @@ public class TrainController {
     }
 
     public void addSpeedOrder(SpeedOrder speedOrder) {
+        if (this == NULL) {
+            return; // 共有インスタンス。更新されないので溜まり続けてしまう
+        }
         this.speedOrderList.add(speedOrder);
     }
 

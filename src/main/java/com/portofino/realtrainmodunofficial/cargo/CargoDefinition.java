@@ -65,6 +65,17 @@ public class CargoDefinition {
         this.bulletType = bulletType == null ? "" : bulletType;
     }
 
+    /** 本家 ResourceConfig.tags: 選択画面の検索語 */
+    private String tags = "";
+
+    public String getTags() {
+        return tags;
+    }
+
+    public void setTags(String tags) {
+        this.tags = tags == null ? "" : tags;
+    }
+
     public String getId() { return id; }
     public String getDisplayName() { return displayName; }
     public String getPackName() { return packName; }

@@ -7,6 +7,24 @@ import net.minecraft.world.level.BlockGetter;
 
 public final class BlockScaffold {
 
+    private static BlockGetter unwrapWorld(Object world) {
+        if (world instanceof BlockGetter bg) return bg;
+        if (world instanceof jp.ngt.mccompat.WorldCompat wc) return wc.getLevel();
+        return null;
+    }
+
+    public static byte getConnectionType(Object world, int x, int y, int z, Object tile) {
+        return getConnectionType(unwrapWorld(world), x, y, z, tile);
+    }
+
+    public static byte getConnectionType(Object world, int x, int y, int z, int dir) {
+        return getConnectionType(unwrapWorld(world), x, y, z, dir);
+    }
+
+    public static byte getConnectionType(Object world, int x, int y, int z) {
+        return getConnectionType(unwrapWorld(world), x, y, z);
+    }
+
     public static byte getConnectionType(BlockGetter level, int x, int y, int z, Object tile) {
         if (tile instanceof InstalledObjectBlockEntity be && be.getCategory() == InstalledObjectCategory.STAIR) {
             return getConnectionType(level, x, y, z, be.getDir());
@@ -19,7 +37,8 @@ public final class BlockScaffold {
         BlockPos pos = new BlockPos(x, y, z);
         InstalledObjectCategory category = categoryAt(level, pos);
         if (category == InstalledObjectCategory.SCAFFOLD) {
-            return (byte) (dirAt(level, pos) == 0 ? 1 : 2);
+            int d2 = dirAt(level, pos);
+            return (byte) ((d2 == 0 || d2 == 2) ? 1 : 2);
         }
         if (category == InstalledObjectCategory.STAIR || categoryAt(level, pos.below()) == InstalledObjectCategory.STAIR) {
             return 3;

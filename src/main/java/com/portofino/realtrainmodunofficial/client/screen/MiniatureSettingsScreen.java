@@ -6,7 +6,6 @@ import jp.ngt.ngtlib.block.NGTObject;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -16,7 +15,7 @@ import net.minecraft.world.item.component.CustomData;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** set (neo mcte) */
-public class MiniatureSettingsScreen extends Screen {
+public class MiniatureSettingsScreen extends RtmScreen {
 
     private final InteractionHand hand;
     private final ItemStack stack;
@@ -130,7 +129,6 @@ public class MiniatureSettingsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        renderBackground(g, mouseX, mouseY, partialTick);
         super.render(g, mouseX, mouseY, partialTick);
 
         int hw = this.width / 2;
@@ -188,10 +186,5 @@ public class MiniatureSettingsScreen extends Screen {
     private static CompoundTag tagOf(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         return data != null ? data.copyTag() : new CompoundTag();
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

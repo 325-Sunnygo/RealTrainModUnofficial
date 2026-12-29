@@ -123,24 +123,21 @@ public class TrainItem extends Item {
         String serverSel = com.portofino.realtrainmodunofficial.vehicle.ServerVehicleSelection.get(player.getUUID());
         String selectedId = (itemSel == null || itemSel.isBlank()) ? serverSel : itemSel;
 
-        VehicleDefinition def = VehicleRegistry.getById(selectedId);
-        if (def == null || !accepts(def)) {
-            // (serverSel ) = server possible …
+        // 複数選択 (カンマ区切り: "id1,id2,...") および単一選択の両方に対応 (AE 編成アイテム方式)
+        java.util.List<VehicleDefinition> defs = resolveSelectedDefinitions(selectedId);
+        if (defs.isEmpty()) {
             if (serverSel != null && !serverSel.isBlank()
-                    && com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(serverSel) == null) {
+                    && resolveSelectedDefinitions(serverSel).isEmpty()) {
                 RealTrainModUnofficial.LOGGER.warn(
-                    "[RTMU] selected train '{}' not found in registry; placing default", serverSel);
+                    "[RTMU] selected train '{}' not found in registry", serverSel);
             }
-            // ★ vehicle register ( etc. model) …
-            def = null;
-        }
-        if (def == null) {
             if (!level.isClientSide) {
                 player.displayClientMessage(
                     Component.translatable("message.realtrainmodunofficial.train.no_model_selected"), true);
             }
             return InteractionResult.FAIL;
         }
+        VehicleDefinition def = defs.get(0);
         // Legacy behavior.
         BlockPos cp = context.getClickedPos();
         RailMap rm0 = jp.ngt.rtm.rail.TileEntityLargeRailBase.getRailMapFromCoordinates(
@@ -169,6 +166,37 @@ public class TrainItem extends Item {
             }
         }
 
+        String dataMap = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedDataMap(stack);
+        String customName = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedCustomName(stack);
+        int selectedColor = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedColor(stack);
+        placeFormation(level, player, rm0, cp, defs.stream().map(car -> new Car(car, false)).toList(), train -> {
+            if (dataMap != null && !dataMap.isBlank()) {
+                train.getResourceState().setArg(dataMap, true);
+            }
+            if (customName != null && !customName.isBlank()) {
+                train.getResourceState().setName(customName);
+            }
+            train.getResourceState().color = selectedColor;
+        });
+
+        if (!player.getAbilities().instabuild) {
+            stack.shrink(1);
+            com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.clearSelection(stack);
+            com.portofino.realtrainmodunofficial.vehicle.ServerVehicleSelection.set(player.getUUID(), "");
+        }
+
+        // RTMU original item …
+        player.getCooldowns().addCooldown(this, SPAWN_COOLDOWN_TICKS);
+        return InteractionResult.sidedSuccess(false);
+    }
+
+    /** 編成の 1 両。reversed は進行方向に対して後ろ向き。 */
+    public record Car(VehicleDefinition definition, boolean reversed) {
+    }
+
+    /** 押した位置から後ろへ、レールに沿って並べて 1 つの編成にする。 */
+    public static void placeFormation(Level level, Player player, RailMap rm0, BlockPos cp, java.util.List<Car> cars,
+                                      java.util.function.Consumer<jp.ngt.rtm.entity.train.EntityTrain> setup) {
         int i0 = rm0.getNearlestPoint(128, cp.getX() + 0.5D, cp.getZ() + 0.5D);
         float yw0 = Mth.wrapDegrees(rm0.getRailYaw(128, i0));
         // Legacy behavior.
@@ -179,39 +207,100 @@ public class TrainItem extends Item {
         double posY = rm0.getRailHeight(128, i0) + jp.ngt.rtm.entity.train.EntityTrainBase.TRAIN_HEIGHT;
         double posZ = rm0.getRailPos(128, i0)[0];
 
-        jp.ngt.rtm.entity.train.EntityTrain train =
-                new jp.ngt.rtm.entity.train.EntityTrain(jp.ngt.rtm.entity.RTMEntities.TRAIN.get(), level);
-        // Legacy behavior.
-        train.moveTo(posX, posY, posZ, yaw, pitch);
+        // AE 編成アイテム方式: 選択された全車両をレールに沿って連続配置し、1つの編成として連結
+        double curX = posX;
+        double curY = posY;
+        double curZ = posZ;
+        float curYaw = yaw;
+        float curPitch = pitch;
+        jp.ngt.rtm.entity.train.EntityTrain prevTrain = null;
+        float prevHalfLen = 0.0F;
 
-        // item set State (DataMap / name / color) entity
-        String dataMap = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedDataMap(stack);
-        if (dataMap != null && !dataMap.isBlank()) {
-            // DataMap.setArg original getArg "key=(Type)value,...…
-            train.getResourceState().setArg(dataMap, true);
-        }
-        String customName = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedCustomName(stack);
-        if (customName != null && !customName.isBlank()) {
-            train.getResourceState().setName(customName);
-        }
-        train.getResourceState().color =
-                com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedColor(stack);
+        for (int idx = 0; idx < cars.size(); idx++) {
+            VehicleDefinition carDef = cars.get(idx).definition();
+            boolean reversed = cars.get(idx).reversed();
+            float curHalfLen = jp.ngt.rtm.modelpack.cfg.TrainConfigAdapter.get(carDef.getId()).trainDistance;
+            if (curHalfLen <= 0.1F) {
+                curHalfLen = 10.125F;
+            }
+            if (idx > 0) {
+                // 前の車両の後方へ (prevHalfLen + curHalfLen) だけ 1m 刻みでレールを辿って正確にスナップ配置
+                double remaining = prevHalfLen + curHalfLen;
+                double traceX = curX;
+                double traceY = curY;
+                double traceZ = curZ;
+                float traceYaw = curYaw;
+                float tracePitch = curPitch;
+                boolean onRail = true;
 
-        train.setModelName(def.getId());
-        train.spawnTrain(level);
-        // Legacy behavior.
-        train.onModelChanged();
-        // Legacy behavior.
-        if (!player.getAbilities().instabuild) {
-            stack.shrink(1);
-        }
-        // ★ unregister item return ( )
-        com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.clearSelection(stack);
-        com.portofino.realtrainmodunofficial.vehicle.ServerVehicleSelection.set(player.getUUID(), "");
+                while (remaining > 1.0E-3) {
+                    double d = Math.min(1.0D, remaining);
+                    // RTM の yaw = atan2(dx, dz) → 前方 (+sin, +cos)、後方 (-sin, -cos)
+                    double rad = Math.toRadians(traceYaw);
+                    double candX = traceX - Math.sin(rad) * d;
+                    double candZ = traceZ - Math.cos(rad) * d;
+                    RailMap nextRm = jp.ngt.rtm.rail.TileEntityLargeRailBase.getRailMapFromCoordinates(
+                            level, player, candX, traceY, candZ);
+                    if (nextRm == null) {
+                        onRail = false;
+                        break;
+                    }
+                    // 1 点の間隔が数 cm になる細かさで吸着させる (粗いと車間がずれる)
+                    int split = Math.max(128, Mth.ceil(nextRm.getLength() * 32.0D));
+                    int ni = nextRm.getNearlestPoint(split, candX, candZ);
+                    float nyw = Mth.wrapDegrees(nextRm.getRailYaw(split, ni));
+                    float nyaw = jp.ngt.rtm.entity.train.EntityBogie.fixBogieYaw(traceYaw, nyw);
+                    float npitch = jp.ngt.rtm.entity.train.EntityBogie.fixBogiePitch(nextRm.getRailPitch(split, ni), nyw, nyaw);
+                    traceX = nextRm.getRailPos(split, ni)[1];
+                    traceY = nextRm.getRailHeight(split, ni) + jp.ngt.rtm.entity.train.EntityTrainBase.TRAIN_HEIGHT;
+                    traceZ = nextRm.getRailPos(split, ni)[0];
+                    traceYaw = nyaw;
+                    tracePitch = npitch;
+                    remaining -= d;
+                }
+                if (!onRail) {
+                    break;
+                }
+                curX = traceX;
+                curY = traceY;
+                curZ = traceZ;
+                curYaw = traceYaw;
+                curPitch = tracePitch;
+            }
 
-        // RTMU original item …
-        player.getCooldowns().addCooldown(this, SPAWN_COOLDOWN_TICKS);
-        return InteractionResult.sidedSuccess(false);
+            jp.ngt.rtm.entity.train.EntityTrain train =
+                    new jp.ngt.rtm.entity.train.EntityTrain(jp.ngt.rtm.entity.RTMEntities.TRAIN.get(), level);
+            train.moveTo(curX, curY, curZ, reversed ? Mth.wrapDegrees(curYaw + 180.0F) : curYaw, reversed ? -curPitch : curPitch);
+            setup.accept(train);
+            train.setModelName(carDef.getId());
+            train.spawnTrain(level);
+            train.onModelChanged();
+
+            if (prevTrain != null && prevTrain.getFormation() != null && train.getFormation() != null) {
+                // 前の車両の後ろ側と、この車両の前側 (逆向きの車両は前後が入れ替わる)
+                prevTrain.getFormation().connectTrain(prevTrain, train, cars.get(idx - 1).reversed() ? 0 : 1,
+                    reversed ? 1 : 0, train.getFormation());
+            }
+            prevTrain = train;
+            prevHalfLen = curHalfLen;
+        }
+    }
+
+    private java.util.List<VehicleDefinition> resolveSelectedDefinitions(String selectedId) {
+        java.util.List<VehicleDefinition> result = new java.util.ArrayList<>();
+        if (selectedId == null || selectedId.isBlank()) {
+            return result;
+        }
+        String[] parts = selectedId.split(",");
+        for (String raw : parts) {
+            String id = raw == null ? "" : raw.trim();
+            if (id.isEmpty()) continue;
+            VehicleDefinition d = VehicleRegistry.getById(id);
+            if (d != null && (parts.length > 1 || accepts(d))) {
+                result.add(d);
+            }
+        }
+        return result;
     }
 
     @Override
@@ -235,9 +324,16 @@ public class TrainItem extends Item {
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         String selectedId = stack.get(RealTrainModUnofficialComponents.SELECTED_MODEL_ID.get());
         if (selectedId != null && !selectedId.isBlank()) {
-            VehicleDefinition def = VehicleRegistry.getById(selectedId);
-            String name = def != null ? def.getDisplayName() : selectedId;
-            tooltip.add(Component.translatable("tooltip.realtrainmodunofficial.model.selected", name));
+            String[] parts = selectedId.split(",");
+            if (parts.length > 1) {
+                VehicleDefinition first = VehicleRegistry.getById(parts[0].trim());
+                String firstName = first != null ? first.getDisplayName() : parts[0].trim();
+                tooltip.add(Component.literal("編成 (" + parts.length + "両): " + firstName + " ..."));
+            } else {
+                VehicleDefinition def = VehicleRegistry.getById(selectedId.trim());
+                String name = def != null ? def.getDisplayName() : selectedId.trim();
+                tooltip.add(Component.translatable("tooltip.realtrainmodunofficial.model.selected", name));
+            }
         } else {
             tooltip.add(Component.translatable("tooltip.realtrainmodunofficial.model.none"));
         }

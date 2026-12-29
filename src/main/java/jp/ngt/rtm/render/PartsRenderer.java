@@ -63,8 +63,8 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
     public int currentMatId;
     public int currentPass;
 
-    /** render script exception ★ model transparent */
-    private boolean scriptFailed;
+    /** 直近の実行で render が例外を出したパス (ビット) */
+    private int failedPasses;
 
     public PartsRenderer(String... par1) {
     }
@@ -77,8 +77,10 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         // ★ : render function only modelrendering otherwise exception
         // log renderingprocessing (script to )
         try {
+            this.failedPasses &= ~(1 << pass);
             jp.ngt.ngtlib.io.ScriptUtil.doScriptFunction(this.script, "render", entity, pass, partialTick);
         } catch (Throwable t) {
+            this.failedPasses |= 1 << pass;
             Throwable cause = t.getCause() != null ? t.getCause() : t;
             if (cause instanceof NoSuchMethodException
                     && String.valueOf(cause.getMessage()).contains("render")) {
@@ -99,11 +101,9 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
     /** log for script */
     public String scriptName;
 
-    /** render failure flag down */
-    public boolean consumeScriptFailure() {
-        boolean failed = this.scriptFailed;
-        this.scriptFailed = false;
-        return failed;
+    /** 直近の実行で、このパスの render が例外で止まったか */
+    public boolean failedInPass(int pass) {
+        return (this.failedPasses & 1 << pass) != 0;
     }
 
     public void setScript(ScriptEngine se) {
@@ -192,9 +192,7 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         if (script == null || script.isBlank()) {
             return null;
         }
-        ScriptEngine se = jp.ngt.ngtlib.io.ScriptUtil.doScript(
-                com.portofino.realtrainmodunofficial.script.PackScriptSource.PRELUDE
-                        + com.portofino.realtrainmodunofficial.script.PackScriptSource.prepare(script, String.valueOf(resource)));
+        ScriptEngine se = jp.ngt.ngtlib.io.ScriptUtil.doScript(script, String.valueOf(resource));
         return getRendererWithScript(se, args);
     }
 
@@ -211,8 +209,12 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
                         return PartsRenderer.class;
                     }
                 });
-        PartsRenderer renderer = (PartsRenderer) clazz
-                .getConstructor(String[].class).newInstance((Object) args);
+        PartsRenderer renderer;
+        try {
+            renderer = (PartsRenderer) clazz.getConstructor(String[].class).newInstance((Object) args);
+        } catch (NoSuchMethodException e) {
+            renderer = (PartsRenderer) clazz.getDeclaredConstructor().newInstance();
+        }
         renderer.setScript(se);
         if (se != null) {
             se.put("renderer", renderer);
@@ -322,6 +324,8 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
     }
 
     public void setData(int id, Object value) {
+        // 呼ばれた回数で進むカウンターに使われるので、毎フレーム実行の対象にする。
+        markTimeAccessed();
         this.dataMap.put(id, value);
     }
 
@@ -454,11 +458,22 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
 
     /** world.getLightBrightnessForSkyBlocks */
     public int getBrightness(Object world, double x, double y, double z) {
-        if (world instanceof Level level) {
+        Level level = world instanceof Level l ? l
+                : world instanceof jp.ngt.mccompat.WorldCompat wc ? wc.getLevel() : null;
+        if (level != null) {
             BlockPos pos = new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z));
             return net.minecraft.client.renderer.LevelRenderer.getLightColor(level, pos);
         }
         return 0xF000F0;
+    }
+
+    /** マウスピック互換: パーツが現在ヒットしているか */
+    public boolean isPicked(Object entity, Parts parts) {
+        return this.hittedParts != null && entity != null && parts != null && this.hittedParts.get(entity) == parts;
+    }
+
+    public Parts getPickedParts(Object entity) {
+        return (this.hittedParts == null || entity == null) ? null : this.hittedParts.get(entity);
     }
 
     public void setBrightness(int packedLight) {
@@ -549,8 +564,6 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
             && jp.ngt.ngtlib.io.NGTFileLoader.findAsset(path) != null;
     }
 
-
-
     /** originalTileEntityPartsRenderer.getMetadatacompatibility */
     public int getMetadata(Object tile) {
         if (tile instanceof BlockEntity be && be.getLevel() != null) {
@@ -577,34 +590,4 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         parts.render(this);
         r.pop();
     }
-
-
-    // ---- ★GraalJS compatibility (Nashorn Double→float convert GraalJS ) ----
-
-    /** GraalJS for: Double argument axis string/ */
-    public void rotate(double angle, Object axis, double x, double y, double z) {
-        char c = String.valueOf(axis).charAt(0);
-        this.rotate((float) angle, c, (float) x, (float) y, (float) z);
-    }
-
-    /** GraalJS for */
-    public void rotateAndRender(Parts parts, double x, double y, double z,
-                                double rotationX, double rotationY, double rotationZ) {
-        this.rotateAndRender(parts, (float) x, (float) y, (float) z,
-                (float) rotationX, (float) rotationY, (float) rotationZ);
-    }
-
-
-
-    // ==== ★GraalJS compatibility (tools/generate_graaljs_overloads.py generate) ====
-    /** ★GraalJS compatibility (generate) */
-    public void rotate(double angle, String axis, double x, double y, double z) {
-    this.rotate((float) angle, String.valueOf(axis).charAt(0), (float) x, (float) y, (float) z);
-    }
-
-    /** ★GraalJS compatibility (generate) */
-    public void renderLightEffect(Object normal, double[] pos, double rL, double rS, double length, double color, double type, boolean reverse) {
-    this.renderLightEffect(normal, pos, (float) rL, (float) rS, (float) length, (int) color, (int) type, reverse);
-    }
-
 }

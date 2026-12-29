@@ -30,11 +30,6 @@ public class RealTrainModUnofficialBlocks {
             net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()
                 .strength(1.5F).sound(net.minecraft.world.level.block.SoundType.STONE)));
 
-    /** SignalControllerMod (masa300) : signal ( signal … */
-    public static final DeferredBlock<jp.masa.signalcontrollermod.SignalController> SIGNAL_CONTROLLER
-        = BLOCKS.register("signal_controller", () -> new jp.masa.signalcontrollermod.SignalController(
-            net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()));
-
     // ───── original RTM_ block (RTMBlock.init same ) ───…
 
     /** steel_material: block */

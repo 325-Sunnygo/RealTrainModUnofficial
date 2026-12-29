@@ -19,6 +19,9 @@ public final class RealTrainModUnofficialNetwork {
         registrar.playToServer(TrainControlPayload.TYPE, TrainControlPayload.STREAM_CODEC, TrainControlPayload::handleOnServer);
         registrar.playToServer(DataMapClientSyncPayload.TYPE, DataMapClientSyncPayload.STREAM_CODEC, DataMapClientSyncPayload::handleOnServer);
         registrar.playToServer(SetBlockDataMapPayload.TYPE, SetBlockDataMapPayload.STREAM_CODEC, SetBlockDataMapPayload::handleOnServer);
+        registrar.playBidirectional(SetEntityDataMapPayload.TYPE, SetEntityDataMapPayload.STREAM_CODEC,
+            new net.neoforged.neoforge.network.handling.DirectionalPayloadHandler<>(
+                SetEntityDataMapPayload::handleOnClient, SetEntityDataMapPayload::handleOnServer));
         // Remaster set ( legacy_marker maintain)
         registrar.playToServer(DecorationRegisterPayload.TYPE, DecorationRegisterPayload.STREAM_CODEC, DecorationRegisterPayload::handleOnServer);
         registrar.playToServer(NpcTradePayload.TYPE, NpcTradePayload.STREAM_CODEC, NpcTradePayload::handleOnServer);
@@ -58,8 +61,5 @@ public final class RealTrainModUnofficialNetwork {
             CargoModelPayload::handleOnServer);
         registrar.playToServer(StationNamePayload.TYPE, StationNamePayload.STREAM_CODEC,
             StationNamePayload::handleOnServer);
-        // SignalControllerMod (masa300) : set GUI → serverreflect
-        registrar.playToServer(SignalControllerPayload.TYPE, SignalControllerPayload.STREAM_CODEC,
-            SignalControllerPayload::handleOnServer);
     }
 }

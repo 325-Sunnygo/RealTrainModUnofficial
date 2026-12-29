@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class CrossingGateSoundManager {
-    private static final ResourceLocation CROSSING_SOUND_ID = ResourceLocation.fromNamespaceAndPath("rtm", "block.crossing_gate");
+    private static final ResourceLocation CROSSING_SOUND_ID = ResourceLocation.fromNamespaceAndPath("rtm", "block.rtm_crossinggate0");
     private static final Map<String, LoopingCrossingSound> ACTIVE = new ConcurrentHashMap<>();
     /** crossing distance(block) /stop (= … */
     private static double maximumDistance() { return jp.ngt.rtm.RTMConfig.crossingGateSoundRange; }
@@ -139,10 +139,6 @@ public final class CrossingGateSoundManager {
         }
         if (normalized.startsWith("sounds/")) {
             normalized = normalized.substring("sounds/".length());
-        }
-        String lowered = normalized.toLowerCase(java.util.Locale.ROOT);
-        if (lowered.contains("rtm_crossinggate") || lowered.contains("crossinggate0") || lowered.contains("crossinggate1")) {
-            return CROSSING_SOUND_ID;
         }
         try {
             // (hi03 Train Melodies ) generate same …

@@ -60,14 +60,6 @@ public final class ClientHooksClient {
         ClientItemHelper.openInstalledObjectSelectScreen(player, stack, category);
     }
 
-    /** SignalControllerMod (masa300) : set GUI */
-    public static void openSignalControllerScreen(Object controller) {
-        if (controller instanceof jp.masa.signalcontrollermod.TileEntitySignalController te) {
-            Minecraft.getInstance().setScreen(
-                new com.portofino.realtrainmodunofficial.client.screen.SignalControllerScreen(te));
-        }
-    }
-
     /** GuiChangeOffset: right → GUI */
     public static void openChangeOffsetScreen(Object blockEntity) {
         if (blockEntity instanceof InstalledObjectBlockEntity be) {
@@ -104,7 +96,41 @@ public final class ClientHooksClient {
             return;
         }
         mc.setScreen(new com.portofino.realtrainmodunofficial.client.screen.MachineConfigScreen(
-            pos, def.getCustomForm(), be.copyScriptData()));
+            def.getCustomForm(), be.copyScriptData(),
+            values -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                new com.portofino.realtrainmodunofficial.network.SetBlockDataMapPayload(pos, values))));
+    }
+
+    public static void openAppleScreen(Object blockEntity) {
+        jp.apple.appleextended.client.AppleClient.openScreen((net.minecraft.world.level.block.entity.BlockEntity) blockEntity);
+    }
+
+    public static void openTrainModelSelectScreen(Object blockEntity) {
+        jp.apple.appleextended.client.AppleClient.openTrainModelSelect((net.minecraft.world.level.block.entity.BlockEntity) blockEntity);
+    }
+
+    public static void playAttachedTrainSound(Object train, String sound, boolean loop) {
+        jp.apple.appleextended.client.AppleClient.playAttached((net.minecraft.world.entity.Entity) train, sound, loop);
+    }
+
+    /** レール上の設置物 (エンティティ) の DataForm GUI */
+    public static void openEntityConfigScreen(Object target) {
+        if (!(target instanceof jp.ngt.rtm.entity.EntityInstalledObject entity)) {
+            return;
+        }
+        var def = com.portofino.realtrainmodunofficial.installedobject.InstalledObjectRegistry.getById(entity.getModelId());
+        if (def == null || def.getCustomForm() == null) {
+            return;
+        }
+        entity.getModelSet();
+        java.util.Map<String, String> values = new java.util.HashMap<>();
+        for (var field : def.getCustomForm().fields()) {
+            values.put(field.key(), entity.getResourceState().getDataMap().getValueText(field.key()));
+        }
+        Minecraft.getInstance().setScreen(new com.portofino.realtrainmodunofficial.client.screen.MachineConfigScreen(
+            def.getCustomForm(), values,
+            edited -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                new com.portofino.realtrainmodunofficial.network.SetEntityDataMapPayload(entity.getId(), edited))));
     }
 
     public static void openSpeakerScreen(BlockPos pos) {

@@ -66,12 +66,6 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     private Formation formation;
 
     private float trainSpeed;
-    /** speed (tick ) */
-    private float appliedAccel;
-    /** speedup (tick speed ) small */
-    private static final float BRAKE_JERK = 0.00018F;
-    /** speedup up */
-    private static final float POWER_JERK = 0.00026F;
     /** notch x -18 */
     public int brakeCount = 72;
     public int brakeAirCount = MAX_AIR_COUNT;
@@ -467,8 +461,6 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     /** script load 1 flag ( vehicle tick ) */
     private boolean attemptedSoundScriptLoad;
 
-
-
     @Override
     public void tick() {
         super.tick();
@@ -526,8 +518,6 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         // Legacy behavior: use the same executer flow for parity
         this.scriptExecuter.updateScript(engine, this);
     }
-
-
 
     /** server: DataMap flag=1 write (ATSA HUD info ) … */
     /** client → server script flag=1 value vehicle reflect */
@@ -757,8 +747,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         int notch = this.getNotch();
 
         float speed = this.trainSpeed;
-        // stop (brakeCount) 1.0=
-        float brakeReleaseFactor = 1.0F;
+        boolean isBrakeDisabled = true;
 
         // processing, all vehicle
         if (notch < 0) {
@@ -774,7 +763,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         } else {
             if (this.brakeCount > 0) {
                 if (speed <= 0.0F) {
-                    brakeReleaseFactor = 1.0F - this.getBrakeRatio();
+                    isBrakeDisabled = false;
                 }
                 this.brakeCount -= 2;
             } else if (this.brakeCount < 0) {
@@ -784,29 +773,18 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
 
         // speedprocessing, only
         if (this.isControlCar()) {
-            if (!this.level().isClientSide) {
+            if (isBrakeDisabled && !this.level().isClientSide) {
                 TrainConfig cfg = this.getConfig();
-                float targetAccel = TrainSpeedManager.getAcceleration(this, notch, Math.abs(speed), cfg)
-                        * brakeReleaseFactor;
+                float acceleration = TrainSpeedManager.getAcceleration(this, notch, Math.abs(speed), cfg);
                 TrainState dir = this.getTrainState(10);
                 if ((dir == TrainState.Direction_Back && speed > 0) || (dir == TrainState.Direction_Front && speed < 0)) {
-                    targetAccel = Math.abs(targetAccel);
+                    acceleration = Math.abs(acceleration);
                 }
                 if (dir == TrainState.Direction_Back) {
-                    targetAccel *= -1;
+                    acceleration *= -1;
                 }
 
-                // : speed up
-                float maxJerk = notch < 0 ? BRAKE_JERK : POWER_JERK;
-                this.appliedAccel += Mth.clamp(targetAccel - this.appliedAccel, -maxJerk, maxJerk);
-                float prevSpeed = speed;
-                speed += this.appliedAccel;
-                // 0 stop ( )
-                if (notch < 0 && prevSpeed != 0.0F
-                        && Math.signum(speed) != Math.signum(prevSpeed)) {
-                    speed = 0.0F;
-                    this.appliedAccel = 0.0F;
-                }
+                speed += acceleration;
 
                 if (notch >= 0)// ブレーキ解
                 {
@@ -1093,6 +1071,10 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
             int id1 = bogie.getBogieId();
             net.minecraft.world.item.ItemStack itemstack = player.getMainHandItem();
             if (!itemstack.isEmpty() && itemstack.getItem() instanceof com.portofino.realtrainmodunofficial.item.CrowbarItem) {
+                if (player.getCooldowns().isOnCooldown(itemstack.getItem())) {
+                    return InteractionResult.SUCCESS;
+                }
+                player.getCooldowns().addCooldown(itemstack.getItem(), 5);
                 if (id1 >= 0) {
                     if (this.getConnectedTrain(id1) == null) {
                         if (bogie.isActivated) {
@@ -1480,6 +1462,9 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     }
 
     public void setTrainStateData(int id, byte data) {
+        if (this.formation == null && this.level() != null) {
+            this.formation = FormationManager.getInstance(this.level().isClientSide).createNewFormation(this);
+        }
         if (this.formation != null) {
             this.formation.setTrainStateData(id, data, this);
         }
@@ -1511,6 +1496,22 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     /** setVehicleState int (script id call ) */
     public void setVehicleState(int stateTypeId, int data) {
         this.setTrainStateData(stateTypeId, (byte) data);
+    }
+
+    /** 1.7.10 Entity.setDead 互換 */
+    public void setDead() {
+        this.discard();
+    }
+
+    /** 1.7.10 Entity.addVelocity 互換 */
+    public void addVelocity(double x, double y, double z) {
+        this.setDeltaMovement(this.getDeltaMovement().add(x, y, z));
+        this.hasImpulse = true;
+    }
+
+    /** 1.7.10 Entity.setVelocity 互換 */
+    public void setVelocity(double x, double y, double z) {
+        this.setDeltaMovement(x, y, z);
     }
 
     /** EntityVehicleBase.syncVehicleState: client */
@@ -1580,7 +1581,10 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
 
     /** originalsetSignal2: State_Signal directly */
     public void setSignal2(int par1) {
-        this.setTrainStateData(TrainStateType.State_Signal.id, (byte) par1);
+        if (par1 == -1) {
+            this.atsCount = 0;
+        }
+        this.setByteToDataWatcher(TrainStateType.State_Signal.id, (byte) par1);
     }
 
     /** originalgetMountedYOffset */
@@ -1603,13 +1607,4 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         TrainConfig cfg = this.getConfig();
         return cfg != null ? cfg.getSubType() : "";
     }
-
-
-
-    // ==== ★GraalJS compatibility (tools/generate_graaljs_overloads.py generate) ====
-    /** ★GraalJS compatibility (generate) */
-    public float getCouplerYaw(double dir) {
-    return this.getCouplerYaw((int) dir);
-    }
-
 }

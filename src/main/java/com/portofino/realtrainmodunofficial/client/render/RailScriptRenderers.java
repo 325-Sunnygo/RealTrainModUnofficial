@@ -2,58 +2,355 @@ package com.portofino.realtrainmodunofficial.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
+import com.portofino.realtrainmodunofficial.client.ShaderCompat;
 import com.portofino.realtrainmodunofficial.client.model.MqoModelLoader;
 import com.portofino.realtrainmodunofficial.rail.RailDefinition;
 import com.portofino.realtrainmodunofficial.rail.RailPackLoader;
-import jp.ngt.ngtlib.io.ScriptUtil;
 import jp.ngt.ngtlib.io.NGTFileLoader;
+import jp.ngt.ngtlib.io.ScriptUtil;
 import jp.ngt.ngtlib.renderer.GLRecorder;
 import jp.ngt.ngtlib.renderer.model.Material;
 import jp.ngt.ngtlib.renderer.model.TextureSet;
 import jp.ngt.rtm.rail.TileEntityLargeRailCore;
-import jp.ngt.rtm.rail.TileEntityLargeRailSwitchCore;
 import jp.ngt.rtm.rail.util.RailMap;
 import jp.ngt.rtm.render.ModelObject;
 import jp.ngt.rtm.render.RailPartsRenderer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
-import org.joml.Vector3f;
+import net.minecraft.world.level.Level;
 
 import javax.script.ScriptEngine;
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Locale;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** railrendering (Phase 3 / railrendering ) */
+/**
+ * レール描画。本家 RailPartsRenderer と同じく、コア 1 個 × レール (本体・サブレール) ごとに
+ * 固定部分を 1 度だけ GPU に置き、動的部分 (renderRailDynamic) だけを毎フレーム実行する。
+ */
 public final class RailScriptRenderers {
 
-    /** script GL11 (mozilla_compat i… */
-    private static final String PRELUDE =
-            "var GL11 = Java.type('jp.ngt.ngtlib.renderer.GL11Facade');\n" +
-            "var GL12 = GL11;\n";
-
-    private static final Map<String, Scripted> CACHE = new ConcurrentHashMap<>();
-    private static final Scripted INVALID = new Scripted(null, null);
-
-    /** script rail for RailPartsRenderer (shouldRenderObj… */
+    private static final Map<String, Scripted> SCRIPTS = new ConcurrentHashMap<>();
+    private static final Scripted INVALID = new Scripted(null);
     private static final RailPartsRenderer PLAIN = new RailPartsRenderer();
-    private static final Map<BlockPos, GLRecorder> PLAIN_CACHE = new HashMap<>();
 
-    /** rail ( rail) cache key ( coordinates| rail ID) */
-    private static final Map<String, GLRecorder> SUB_CACHE = new ConcurrentHashMap<>();
+    private static final Map<BlockPos, RailState> STATES = new HashMap<>();
 
-    public static void invalidateAll() {CACHE.clear();PLAIN_CACHE.clear();SUB_CACHE.clear();LIGHT_SIGNATURES.clear();RailMeshCache.clear();}
+    /** 明るさを見直す間隔 (フレーム)。レールごとに位相をずらす。 */
+    private static final int LIGHT_INTERVAL = 30;
+    private static final int SWEEP_INTERVAL = 64;
+    private static final int RETRY_FRAMES = 200;
+    /** 1 フレームで構築に使う時間の上限。超えた分は次のフレームへ回す。 */
+    private static final long BUILD_BUDGET_NANOS = 4_000_000L;
+
+    private static int frame;
+    private static long buildNanos;
+    private static Level lastLevel;
+
     private RailScriptRenderers() {
     }
+
+    /** レールコア 1 個分。 */
+    private static final class RailState {
+        TileEntityLargeRailCore core;
+        final List<Part> parts = new ArrayList<>(1);
+        int lightFrame = Integer.MIN_VALUE;
+        boolean checkLight;
+
+        Part part(int index) {
+            while (this.parts.size() <= index) {
+                this.parts.add(new Part());
+            }
+            return this.parts.get(index);
+        }
+
+        void markStale() {
+            for (Part part : this.parts) {
+                part.stale = true;
+                part.retryFrame = Integer.MIN_VALUE;
+            }
+        }
+
+        void close() {
+            this.parts.forEach(Part::closeMesh);
+            this.parts.clear();
+        }
+    }
+
+    /** 本家 glLists[currentRailIndex] に当たる 1 本分。 */
+    private static final class Part {
+        RailDefinition definition;
+        MqoModelLoader.MqoModel model;
+        GLRecorder recorder;
+        List<MeshCapture.Section> mesh;
+        boolean stale = true;
+        boolean meshDirty = true;
+        int retryFrame = Integer.MIN_VALUE;
+        int bakedLight;
+        long scriptLight;
+        /** 動的部分 (分岐のトングなど) の記録 */
+        ScriptRecorder.Slot dynamic = new ScriptRecorder.Slot();
+
+        void closeMesh() {
+            if (this.mesh != null) {
+                this.mesh.forEach(MeshCapture.Section::close);
+                this.mesh = null;
+            }
+        }
+    }
+
+    public static void invalidateAll() {
+        SCRIPTS.clear();
+        clearRenderCaches();
+    }
+
+    public static void clearRenderCaches() {
+        STATES.values().forEach(RailState::close);
+        STATES.clear();
+    }
+
+    /** 線形が変わった時。今のメッシュは次の構築が済むまで描き続ける。 */
+    public static void invalidate(BlockPos pos) {
+        RailState state = STATES.get(pos);
+        if (state != null) {
+            state.markStale();
+        }
+    }
+
+    public static void beginFrame() {
+        frame++;
+        buildNanos = 0L;
+        Level level = Minecraft.getInstance().level;
+        if (level != lastLevel) {
+            clearRenderCaches();
+            lastLevel = level;
+        }
+        if (frame % SWEEP_INTERVAL == 0) {
+            STATES.values().removeIf(state -> {
+                if (state.core.isRemoved()) {
+                    state.close();
+                    return true;
+                }
+                return false;
+            });
+        }
+    }
+
+    /** コアの描画の最初に 1 回呼ぶ。 */
+    public static void beginCore(TileEntityLargeRailCore core) {
+        BlockPos pos = core.getBlockPos();
+        RailState state = STATES.computeIfAbsent(pos, k -> new RailState());
+        state.core = core;
+        if (core.shouldRerenderRail) {
+            core.shouldRerenderRail = false;
+            state.markStale();
+        }
+        state.checkLight = state.lightFrame == Integer.MIN_VALUE || frame - state.lightFrame >= LIGHT_INTERVAL;
+        if (state.checkLight) {
+            // 初回は位相を散らし、同じフレームに確認が集中しないようにする。
+            state.lightFrame = state.lightFrame == Integer.MIN_VALUE
+                ? frame - Math.floorMod(pos.hashCode(), LIGHT_INTERVAL) : frame;
+        }
+    }
+
+    /** @param index 0 = 本体、1.. = subRails (本家 currentRailIndex) */
+    public static void render(TileEntityLargeRailCore core, RailMap[] maps, int index, RailDefinition definition,
+                              MqoModelLoader.MqoModel model, float partialTick, PoseStack poseStack,
+                              MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        RailState state = STATES.get(core.getBlockPos());
+        if (state == null) {
+            return;
+        }
+        Part part = state.part(index);
+        if (part.definition != definition || part.model != model) {
+            part.closeMesh();
+            part.definition = definition;
+            part.model = model;
+            part.recorder = null;
+            part.dynamic = new ScriptRecorder.Slot();
+            part.stale = true;
+            part.retryFrame = Integer.MIN_VALUE;
+        }
+        Scripted scripted = get(definition);
+        RailPartsRenderer renderer = scripted == null ? PLAIN : scripted.renderer;
+
+        if (part.stale && frame >= part.retryFrame && buildNanos < BUILD_BUDGET_NANOS) {
+            long start = System.nanoTime();
+            recordStatic(core, maps, index, part, renderer, scripted != null, partialTick);
+            buildNanos += System.nanoTime() - start;
+        } else if (state.checkLight && part.recorder != null && !part.stale) {
+            refreshLight(core, maps, part);
+        }
+
+        if (part.recorder != null && part.recorder.hasGeometry()) {
+            drawStatic(part, poseStack, buffer, packedLight, packedOverlay);
+        }
+        if (scripted != null) {
+            drawDynamic(core, index, part, scripted, partialTick, poseStack, buffer, packedLight, packedOverlay);
+        }
+    }
+
+    private static void recordStatic(TileEntityLargeRailCore core, RailMap[] maps, int index, Part part,
+                                     RailPartsRenderer renderer, boolean scripted, float partialTick) {
+        GLRecorder recorder = new GLRecorder();
+        GLRecorder.activate(recorder);
+        try {
+            renderer.modelGroupNames = part.model.getOriginalGroupNames();
+            renderer.currentRailIndex = index;
+            if (scripted) {
+                renderer.renderRailStatic(core, 0.0D, 0.0D, 0.0D, partialTick, 0);
+            } else {
+                renderer.renderStaticParts(core, 0.0D, 0.0D, 0.0D);
+            }
+            part.recorder = recorder;
+            part.stale = false;
+            part.meshDirty = true;
+            part.scriptLight = recorder.hasScriptBrightness() ? lightAlong(core.getLevel(), maps) : 0L;
+        } catch (Throwable t) {
+            // 毎フレーム失敗し続けないよう間隔を空けて試す。
+            part.retryFrame = frame + RETRY_FRAMES;
+            logFailure(part.definition, core.getBlockPos(), "static", t);
+        } finally {
+            GLRecorder.deactivate();
+            renderer.currentRailIndex = 0;
+        }
+    }
+
+    /** 明るさだけが変わった時は線形計算もスクリプトもやり直さない。 */
+    private static void refreshLight(TileEntityLargeRailCore core, RailMap[] maps, Part part) {
+        Level level = core.getLevel();
+        if (part.recorder.resampleBrightness((x, y, z) -> RailPartsRenderer.sampleBrightness(level, x, y, z))) {
+            part.meshDirty = true;
+        }
+        if (part.recorder.hasScriptBrightness()) {
+            // スクリプト自身が明るさを読んで設定している物は、実行し直さないと更新できない。
+            long light = lightAlong(level, maps);
+            if (light != part.scriptLight) {
+                part.stale = true;
+            }
+        }
+    }
+
+    private static long lightAlong(Level level, RailMap[] maps) {
+        long hash = 1L;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (RailMap map : maps) {
+            if (map == null) {
+                continue;
+            }
+            int split = Mth.clamp((int) map.getLength(), 1, 256);
+            for (int i = 0; i <= split; i++) {
+                double[] point = map.getRailPos(split, i);
+                pos.set(Mth.floor(point[1]), Mth.floor(map.getRailHeight(split, i) + 0.25D), Mth.floor(point[0]));
+                hash = hash * 31L + LevelRenderer.getLightColor(level, pos);
+            }
+        }
+        return hash;
+    }
+
+    private static void drawStatic(Part part, PoseStack poseStack, MultiBufferSource buffer,
+                                   int packedLight, int packedOverlay) {
+        if (ShaderCompat.active()) {
+            replay(part.recorder, poseStack, buffer, packedLight, packedOverlay, part.model);
+            return;
+        }
+        boolean lightChanged = part.recorder.usesAmbientBrightness() && part.bakedLight != packedLight;
+        if ((part.mesh == null || part.meshDirty || lightChanged) && buildNanos < BUILD_BUDGET_NANOS) {
+            long start = System.nanoTime();
+            List<MeshCapture.Section> baked = bake(part, packedLight, packedOverlay);
+            part.closeMesh();
+            part.mesh = baked;
+            part.meshDirty = false;
+            part.bakedLight = packedLight;
+            buildNanos += System.nanoTime() - start;
+        }
+        if (part.mesh != null) {
+            for (MeshCapture.Section section : part.mesh) {
+                RailDrawQueue.enqueue(section.vbo(), section.renderType(), poseStack);
+            }
+        }
+    }
+
+    private static List<MeshCapture.Section> bake(Part part, int packedLight, int packedOverlay) {
+        MeshCapture.Source source = new MeshCapture.Source();
+        boolean previous = MqoModelLoader.captureMode;
+        MqoModelLoader.captureMode = true;
+        try {
+            replay(part.recorder, new PoseStack(), source, packedLight, packedOverlay, part.model);
+            return source.upload();
+        } catch (RuntimeException e) {
+            RealTrainModUnofficial.LOGGER.warn("Rail mesh bake failed for {}", part.definition.getId(), e);
+            return List.of();
+        } finally {
+            MqoModelLoader.captureMode = previous;
+        }
+    }
+
+    /** スクリプトは内容が変わる物だけ毎フレーム、止まっている分岐は 1 tick に 1 回だけ実行し、結果はメッシュにまとめる。 */
+    private static void drawDynamic(TileEntityLargeRailCore core, int index, Part part, Scripted scripted,
+                                    float partialTick, PoseStack poseStack, MultiBufferSource buffer,
+                                    int packedLight, int packedOverlay) {
+        RailPartsRenderer renderer = scripted.renderer;
+        if (!renderer.hasDynamicParts()) {
+            return;
+        }
+        BlockPos pos = core.getBlockPos();
+        GLRecorder recorder = ScriptRecorder.record(part.dynamic, ScriptRecorder.currentTick(), partialTick,
+            ScriptRecorder.isNearCamera(pos.getX(), pos.getY(), pos.getZ()), target -> {
+                GLRecorder.activate(target);
+                try {
+                    renderer.modelGroupNames = part.model.getOriginalGroupNames();
+                    renderer.currentRailIndex = index;
+                    renderer.renderRailDynamic(core, 0.0D, 0.0D, 0.0D, partialTick, 0);
+                    return true;
+                } catch (RuntimeException e) {
+                    logFailure(scripted.definition, pos, "dynamic", e);
+                    return false;
+                } finally {
+                    GLRecorder.deactivate();
+                    renderer.currentRailIndex = 0;
+                }
+            });
+        if (recorder == null || !recorder.hasGeometry()) {
+            return;
+        }
+        int key = 31 * GLRecorder.mixKey(recorder.contentKey()) + packedLight;
+        if (recorder.isViewDependent() || !ObjectMeshCache.draw(part, core, poseStack, key,
+                captured -> replay(recorder, new PoseStack(), captured, packedLight, packedOverlay, part.model))) {
+            replay(recorder, poseStack, buffer, packedLight, packedOverlay, part.model);
+        }
+    }
+
+    private static void replay(GLRecorder recorder, PoseStack poseStack, MultiBufferSource buffer,
+                               int packedLight, int packedOverlay, MqoModelLoader.MqoModel model) {
+        VehicleScriptRenderers.replay(recorder, poseStack, buffer, packedLight, packedOverlay, model, null, 0);
+    }
+
+    private static final java.util.Set<String> LOGGED = ConcurrentHashMap.newKeySet();
+
+    private static void logFailure(RailDefinition definition, BlockPos pos, String phase, Throwable t) {
+        String id = definition == null ? "?" : definition.getId();
+        if (LOGGED.size() < 256 && LOGGED.add(id + '|' + phase + '|' + t)) {
+            RealTrainModUnofficial.LOGGER.warn("Rail {} script failed for {} at {}", phase, id, pos, t);
+        }
+    }
+
+    // ---- スクリプト読み込み ----
 
     public static Scripted get(RailDefinition def) {
         if (def == null || def.getScriptPath() == null || def.getScriptPath().isBlank()) {
             return null;
         }
-        Scripted s = CACHE.computeIfAbsent(def.getId(), id -> create(def));
+        Scripted s = SCRIPTS.get(def.getId());
+        if (s == null) {
+            s = create(def);
+            SCRIPTS.put(def.getId(), s);
+        }
         return s == INVALID ? null : s;
     }
 
@@ -64,26 +361,20 @@ public final class RailScriptRenderers {
                 RealTrainModUnofficial.LOGGER.warn("Rail script not readable for {} ({})", def.getId(), def.getScriptPath());
                 return INVALID;
             }
-            // ★ //include decompress FQN remap common (PackScriptSou…
-            ScriptEngine se = ScriptUtil.doScript(PRELUDE + com.portofino.realtrainmodunofficial.script.PackScriptSource.prepare(source, def.getScriptPath()), def.getScriptPath());
-            Object rcName = se.get("renderClass");
-            if (rcName == null) {
+            source = com.portofino.realtrainmodunofficial.script.PackScriptSource.prepare(source, def.getScriptPath());
+            ScriptEngine se = ScriptUtil.doScript(source, def.getScriptPath());
+            if (se.get("renderClass") == null) {
                 RealTrainModUnofficial.LOGGER.warn("Rail script has no renderClass: {}", def.getId());
                 return INVALID;
             }
-            Class<?> rc = Class.forName(rcName.toString(), true, ScriptUtil.class.getClassLoader());
-            Object instance = rc.getDeclaredConstructor().newInstance();
-            if (!(instance instanceof RailPartsRenderer renderer)) {
-                // vehicle for outer (RailPartsRenderer only)
+            jp.ngt.rtm.render.PartsRenderer pr = jp.ngt.rtm.render.PartsRenderer.getRendererWithScript(se);
+            if (!(pr instanceof RailPartsRenderer renderer)) {
                 return INVALID;
             }
-            renderer.setScript(se);
             se.put("renderer", renderer);
             ModelObject modelObject = new ModelObject(new TextureSet[]{new TextureSet(new Material(null))});
-            byte[] bytes = NGTFileLoader.findAsset("models/" + def.getModelFile());
-            if (bytes == null) bytes = NGTFileLoader.findAsset(def.getModelFile());
-            modelObject.model = bytes == null ? new jp.ngt.ngtlib.renderer.model.PolygonModel()
-                    : jp.ngt.ngtlib.renderer.model.ModelLoader.parse(bytes, def.getModelFile());
+            boolean mayModify = ScriptModels.mayModify(source);
+            modelObject.model = ScriptModels.load(def.getModelFile(), jp.ngt.ngtlib.renderer.model.VecAccuracy.MEDIUM, mayModify);
             modelObject.setTextures(jp.ngt.ngtlib.renderer.model.LegacyTextureLayout.create(modelObject.model, def.getTextureOverrides()));
             // Legacy behavior.
             jp.ngt.rtm.modelpack.cfg.RailConfig railCfg = new jp.ngt.rtm.modelpack.cfg.RailConfig();
@@ -97,276 +388,29 @@ public final class RailScriptRenderers {
             railCfg.offset = new float[]{(float) offset.x, (float) offset.y, (float) offset.z};
             railCfg.init();
             renderer.init(new jp.ngt.rtm.modelpack.modelset.ModelSetRail(railCfg), modelObject);
-            return new Scripted(renderer, se);
+            if (mayModify) {
+                modelObject.model = ScriptModels.settle(modelObject.model, def.getModelFile(), jp.ngt.ngtlib.renderer.model.VecAccuracy.MEDIUM);
+            }
+            Scripted scripted = new Scripted(renderer);
+            scripted.definition = def;
+            return scripted;
         } catch (Throwable t) {
             RealTrainModUnofficial.LOGGER.warn("Failed to init rail script renderer for {}", def.getId(), t);
             return INVALID;
         }
     }
 
-    /** rail brightness previous from check */
-    private static final java.util.Map<BlockPos, Long> LIGHT_SIGNATURES = new java.util.concurrent.ConcurrentHashMap<>();
-
-    /** rail brightness previous from brightness (GLRecorder) mesh … */
-    /** renderingframenumber brightnesscheck every frame */
-    private static int frameCounter;
-    /** brightness interval (frame) */
-    private static final int LIGHT_PROBE_INTERVAL = 30;
-
-    /** world切替時に位置依存キャッシュをクリア */
-    public static void clearRenderCaches() {
-        PLAIN_CACHE.clear();
-        SUB_CACHE.clear();
-        LIGHT_SIGNATURES.clear();
-        for (Scripted s : CACHE.values()) {
-            if (s != null && s != INVALID) {
-                s.staticCache.clear();
-            }
-        }
-    }
-
-    /** rail 1 / call */
-    public static void invalidate(BlockPos pos) {
-        PLAIN_CACHE.remove(pos);
-        LIGHT_SIGNATURES.remove(pos);
-        for (Scripted s : CACHE.values()) {
-            if (s != null && s != INVALID) {
-                s.staticCache.remove(pos);
-            }
-        }
-        RailMeshCache.invalidate(pos);
-    }
-
-    /** frame 1 */
-    public static void beginFrame() {
-        frameCounter++;
-    }
-
-    private static boolean lightChanged(BlockPos pos, TileEntityLargeRailCore be, RailMap[] maps) {
-        // ★every frame 1 railup 9 LevelRen…
-        int slot = Math.floorMod(pos.hashCode(), LIGHT_PROBE_INTERVAL);
-        if (LIGHT_SIGNATURES.containsKey(pos)
-                && Math.floorMod(frameCounter, LIGHT_PROBE_INTERVAL) != slot) {
-            return false;
-        }
-        long signature = lightSignature(be, maps);
-        Long previous = LIGHT_SIGNATURES.put(pos, signature);
-        return previous == null || previous != signature;
-    }
-
-    /** railup interval from brightness ★ */
-    private static long lightSignature(TileEntityLargeRailCore be, RailMap[] maps) {
-        net.minecraft.world.level.Level level = be.getLevel();
-        if (level == null || maps == null) {
-            return 0L;
-        }
-        // 5点サンプリングで負荷軽減しつつ明るさ変化を検知
-        final int probes = 4;
-        long signature = 1L;
-        for (RailMap map : maps) {
-            if (map == null) {
-                signature = signature * 31L + 7L;   // null も状態の一部
-                continue;
-            }
-            // length = count (renderStaticParts count)
-            signature = signature * 31L + Math.round(map.getLength() * 64.0D);
-            for (int i = 0; i <= probes; i++) {
-                double[] p = map.getRailPos(probes, i);
-                double h = map.getRailHeight(probes, i);
-                // 1/64 block
-                signature = signature * 31L + Math.round(p[0] * 64.0D);
-                signature = signature * 31L + Math.round(p[1] * 64.0D);
-                signature = signature * 31L + Math.round(h * 64.0D);
-                net.minecraft.core.BlockPos sp = net.minecraft.core.BlockPos.containing(p[1], h + 0.25D, p[0]);
-                int light = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, sp);
-                if (light == 0) {
-                    light = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, sp.above());
-                }
-                signature = signature * 31L + light;
-            }
-        }
-        return signature;
-    }
-
-    /** script rail originaldefaultrendering ( rear path) */
-    public static boolean renderPlain(TileEntityLargeRailCore be, RailMap[] maps, PoseStack poseStack,
-                                      MultiBufferSource buffer, int packedLight, int packedOverlay,
-                                      MqoModelLoader.MqoModel model) {
-        if (be instanceof TileEntityLargeRailSwitchCore) {
-            return false;
-        }
-        BlockPos pos = be.getBlockPos();
-        GLRecorder rec = PLAIN_CACHE.get(pos);
-        boolean rebuilt = false;
-        // every frameupdate ( frame 1 )
-        boolean lightChanged = lightChanged(pos, be, maps);
-        if (rec == null || be.shouldRerenderRail || lightChanged) {
-            rec = new GLRecorder();
-            GLRecorder.activate(rec);
-            try {
-                PLAIN.modelGroupNames = model.getOriginalGroupNames();
-                PLAIN.renderStaticParts(be, 0.0D, 0.0D, 0.0D);
-            } catch (Throwable t) {
-                RealTrainModUnofficial.LOGGER.warn("Plain rail render failed at {}", pos, t);
-            } finally {
-                GLRecorder.deactivate();
-            }
-            PLAIN_CACHE.put(pos, rec);
-            be.shouldRerenderRail = false;
-            rebuilt = true;
-        }
-        if (RailMeshCache.draw(pos, rec, model, poseStack, packedLight, packedOverlay, rebuilt)) {
-            return true;
-        }
-        replay(rec, poseStack, buffer, packedLight, packedOverlay, model);
-        return true;
-    }
-
-    /** rail ( rail) 1 model+script */
-    public static void renderSubRail(TileEntityLargeRailCore be, RailMap[] maps, float partialTick,
-                                     PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay,
-                                     RailDefinition subDef, MqoModelLoader.MqoModel subModel, int railIndex) {
-        // ★ front TileEntityLargeRailSwitchCore …
-        if (subDef == null || subModel == null) {
-            return;
-        }
-        BlockPos pos = be.getBlockPos();
-        String key = pos.asLong() + "|" + subDef.getId();
-        GLRecorder rec = SUB_CACHE.get(key);
-        // flag shouldRerenderRail ( false…
-        if (rec == null || be.shouldRerenderRail) {
-            rec = new GLRecorder();
-            GLRecorder.activate(rec);
-            try {
-                Scripted sc = get(subDef);
-                if (sc != null) {
-                    sc.renderer.modelGroupNames = subModel.getOriginalGroupNames();
-                    // ★original RenderLargeRail rail i currentRailIndex =…
-                    sc.renderer.currentRailIndex = railIndex;
-                    sc.renderer.renderRailStatic(be, 0.0D, 0.0D, 0.0D, partialTick, 0);
-                    sc.renderer.renderRailDynamic(be, 0.0D, 0.0D, 0.0D, partialTick, 0);
-                } else {
-                    PLAIN.modelGroupNames = subModel.getOriginalGroupNames();
-                    PLAIN.renderStaticParts(be, 0.0D, 0.0D, 0.0D);
-                }
-            } catch (Throwable t) {
-                RealTrainModUnofficial.LOGGER.warn("Sub-rail render failed at {} ({})", pos, subDef.getId(), t);
-            } finally {
-                GLRecorder.deactivate();
-            }
-            SUB_CACHE.put(key, rec);
-        }
-        if (!rec.isEmpty()) {
-            replay(rec, poseStack, buffer, packedLight, packedOverlay, subModel);
-        }
-    }
-
     public static final class Scripted {
         private final RailPartsRenderer renderer;
-        private final ScriptEngine engine;
-        private final Map<BlockPos, GLRecorder> staticCache = new HashMap<>();
+        private RailDefinition definition;
 
-        Scripted(RailPartsRenderer renderer, ScriptEngine engine) {
+        Scripted(RailPartsRenderer renderer) {
             this.renderer = renderer;
-            this.engine = engine;
         }
 
         /** railscript group (shouldRenderObject) … */
         public RailPartsRenderer renderer() {
             return this.renderer;
         }
-
-        /** scriptrendering (renderRailStatic → internal renderStaticParts… */
-        public boolean render(TileEntityLargeRailCore be, RailMap[] maps, float partialTick, PoseStack poseStack,
-                              MultiBufferSource buffer, int packedLight, int packedOverlay,
-                              MqoModelLoader.MqoModel model) {
-            boolean isSwitch = be instanceof TileEntityLargeRailSwitchCore;
-            // ★ model (RTM rail )
-            BlockPos pos = be.getBlockPos();
-            GLRecorder rec = this.staticCache.get(pos);
-            // brightness (lightChanged reference)
-            boolean lightChanged = lightChanged(pos, be, maps);
-            boolean rebuilt = rec == null || be.shouldRerenderRail || lightChanged;
-            if (rebuilt) {
-                rec = new GLRecorder();
-                GLRecorder.activate(rec);
-                try {
-                    this.renderer.modelGroupNames = model.getOriginalGroupNames();
-                    if (isSwitch) {
-                        // ★ rendering 1 renderRailStatic renderer.rend…
-                        this.renderer.currentRailIndex = 0;
-                        this.renderer.renderRailStatic(be, 0.0D, 0.0D, 0.0D, partialTick, 0);
-                    } else {
-                        // rail 1 RailCoreBlockEntityRenderer …
-                        this.renderer.currentRailIndex = 0;
-                        this.renderer.renderRailStatic(be, 0.0D, 0.0D, 0.0D, partialTick, 0);
-                        // ★renderRailDynamic
-                    }
-                } catch (Throwable t) {
-                    if (loggedFailures.add(pos)) RealTrainModUnofficial.LOGGER.warn("Rail script render failed at {}", pos, t);
-                    this.staticCache.remove(pos);
-                    return true;
-                } finally {
-                    GLRecorder.deactivate();
-                    this.renderer.currentRailIndex = 0;
-                    this.renderer.renderMapOverride = null;
-                }
-                this.staticCache.put(pos, rec);
-                be.shouldRerenderRail = false;
-            }
-
-            // Reference RailPartsRenderer executes dynamic geom…
-            GLRecorder dyn = recordDynamic(be, model, partialTick, pos);
-            boolean staticDrew = rec.hasGeometry();
-            boolean dynDrew = dyn != null && dyn.hasGeometry();
-            if (staticDrew) {
-                // (rail ) rail 1 = 1 mesh GPU …
-                if (!RailMeshCache.draw(pos, rec, model, poseStack, packedLight, packedOverlay, rebuilt)) {
-                    replay(rec, poseStack, buffer, packedLight, packedOverlay, model);
-                }
-            }
-            if (dynDrew) {
-                replay(dyn, poseStack, buffer, packedLight, packedOverlay, model);
-            }
-            return true;
-        }
-
-        private final java.util.Set<BlockPos> loggedFailures = java.util.concurrent.ConcurrentHashMap.newKeySet();
-
-        /** renderRailDynamic */
-        private GLRecorder recordDynamic(TileEntityLargeRailCore be,
-                                         com.portofino.realtrainmodunofficial.client.model.MqoModelLoader.MqoModel model,
-                                         float partialTick, net.minecraft.core.BlockPos pos) {
-            // ★script renderRailDynamic
-            if (!jp.ngt.ngtlib.io.ScriptUtil.hasFunction(this.renderer.getScript(), "renderRailDynamic")) {
-                return null;
-            }
-            GLRecorder dyn = new GLRecorder();
-            GLRecorder.activate(dyn);
-            try {
-                this.renderer.modelGroupNames = model.getOriginalGroupNames();
-                this.renderer.renderRailDynamic(be, 0.0D, 0.0D, 0.0D, partialTick, 0);
-            } catch (Throwable t) {
-                if (loggedFailures.add(pos)) RealTrainModUnofficial.LOGGER.warn("Rail dynamic script failed at {}", pos, t);
-                return null;
-            } finally {
-                GLRecorder.deactivate();
-            }
-            return dyn;
-        }
-
-
-    }
-
-    /** RailMeshCache mesh play ( for MultiBuff… */
-    static void replayForCapture(GLRecorder rec, PoseStack poseStack, MultiBufferSource buffer,
-                                 int packedLight, int packedOverlay, MqoModelLoader.MqoModel model) {
-        replay(rec, poseStack, buffer, packedLight, packedOverlay, model);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static void replay(GLRecorder rec, PoseStack poseStack, MultiBufferSource buffer,
-                               int packedLight, int packedOverlay, MqoModelLoader.MqoModel model) {
-        VehicleScriptRenderers.replay(rec,poseStack,buffer,packedLight,packedOverlay,model,null,0);
     }
 }

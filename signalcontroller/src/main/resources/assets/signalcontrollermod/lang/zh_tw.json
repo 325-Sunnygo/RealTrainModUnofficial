@@ -1,0 +1,14 @@
+{
+  "SignalControllerMod.gui.signalType.signal2a": "二顯示 A",
+  "SignalControllerMod.gui.signalType.signal2b": "二顯示 B",
+  "SignalControllerMod.gui.signalType.signal3": "三顯示",
+  "SignalControllerMod.gui.signalType.signal4a": "四顯示 A",
+  "SignalControllerMod.gui.signalType.signal4b": "四顯示 B",
+  "SignalControllerMod.gui.signalType.signal5a": "五顯示 A",
+  "SignalControllerMod.gui.signalType.signal5b": "五顯示 B",
+  "SignalControllerMod.gui.signalType.signal6": "六顯示",
+  "block.signalcontrollermod.signal_controller": "號誌控制器",
+  "item.signalcontrollermod.signal_controller": "號誌控制器",
+  "item.signalcontrollermod.pos_setting_tool_0": "座標設定工具 (Next Signal)",
+  "item.signalcontrollermod.pos_setting_tool_1": "座標設定工具 (Display Pos)"
+}

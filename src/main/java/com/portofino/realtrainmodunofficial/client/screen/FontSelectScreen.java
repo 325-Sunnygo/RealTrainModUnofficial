@@ -14,7 +14,7 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 /** OS */
-public class FontSelectScreen extends Screen {
+public class FontSelectScreen extends RtmScreen {
     private static final int ROW_H = 14;
     private static final int LIST_TOP = 50;
 
@@ -147,10 +147,5 @@ public class FontSelectScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

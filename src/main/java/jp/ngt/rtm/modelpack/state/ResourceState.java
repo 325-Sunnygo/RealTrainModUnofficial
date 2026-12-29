@@ -42,12 +42,51 @@ public class ResourceState {
     }
 
     public net.minecraft.nbt.CompoundTag writeToNBT() {
-        return this.dataMap.writeToNBT();
+        net.minecraft.nbt.CompoundTag tag = this.dataMap.writeToNBT();
+        tag.putInt("Color", this.color);
+        if (this.customName != null && !this.customName.isEmpty()) {
+            tag.putString("CustomName", this.customName);
+        }
+        if (!this.exclusionParts.isEmpty()) {
+            net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+            for (String part : this.exclusionParts) {
+                list.add(net.minecraft.nbt.StringTag.valueOf(part));
+            }
+            tag.put("ExclusionParts", list);
+        }
+        return tag;
+    }
+
+    public void writeToNBT(Object nbtObj) {
+        net.minecraft.nbt.CompoundTag target = jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbtObj);
+        if (target != null) {
+            target.merge(this.writeToNBT());
+        }
     }
 
     public void readFromNBT(net.minecraft.nbt.CompoundTag tag) {
         if (tag != null && !tag.isEmpty()) {
             this.dataMap.readFromNBT(tag);
+            if (tag.contains("Color")) {
+                this.color = tag.getInt("Color");
+            }
+            if (tag.contains("CustomName")) {
+                this.customName = tag.getString("CustomName");
+            }
+            if (tag.contains("ExclusionParts", net.minecraft.nbt.Tag.TAG_LIST)) {
+                this.exclusionParts.clear();
+                net.minecraft.nbt.ListTag list = tag.getList("ExclusionParts", net.minecraft.nbt.Tag.TAG_STRING);
+                for (int i = 0; i < list.size(); i++) {
+                    this.exclusionParts.add(normalize(list.getString(i)));
+                }
+            }
+        }
+    }
+
+    public void readFromNBT(Object nbtObj) {
+        net.minecraft.nbt.CompoundTag tag = jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbtObj);
+        if (tag != null) {
+            this.readFromNBT(tag);
         }
     }
 

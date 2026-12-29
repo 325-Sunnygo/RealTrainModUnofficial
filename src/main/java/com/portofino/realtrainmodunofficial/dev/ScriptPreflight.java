@@ -82,11 +82,6 @@ public final class ScriptPreflight {
                 ScriptEngine se = ScriptUtil.createEngine();
                 se.put(ScriptEngine.FILENAME, rel);
                 se.eval(PackScriptSource.PRELUDE + prepared);
-                Object bindFails = se.get("__bindFails");
-                if (bindFails != null && !bindFails.toString().isBlank()) {
-                    bindWarn++;
-                    binds.add(rel + " -> " + bindFails);
-                }
             } catch (Throwable t) {
                 Throwable envCause = t;
                 while (envCause.getCause() != null && envCause.getCause() != envCause) {

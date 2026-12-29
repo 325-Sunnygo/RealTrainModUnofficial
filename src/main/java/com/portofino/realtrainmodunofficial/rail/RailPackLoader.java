@@ -281,8 +281,10 @@ public class RailPackLoader {
             } else if ((ballast & 1) == 0) {
                 ++ballast;
             }
-            OrderedPackTasks.publish(new RailDefinition(id, displayName, packName, packName, modelFile, scriptPath,
-                buttonTexture, tex, offset, scale, ballast, ballastBlockId, ballastSets), LOADED::add);
+            RailDefinition definition = new RailDefinition(id, displayName, packName, packName, modelFile, scriptPath,
+                buttonTexture, tex, offset, scale, ballast, ballastBlockId, ballastSets);
+            definition.setTags(obj.has("tags") && obj.get("tags").isJsonPrimitive() ? obj.get("tags").getAsString() : "");
+            OrderedPackTasks.publish(definition, LOADED::add);
         } catch (Exception e) {
             RealTrainModUnofficial.LOGGER.warn("Failed to parse rail json in {}: {}", packName, e.getMessage());
         }
@@ -537,23 +539,15 @@ public class RailPackLoader {
         // ★同梱パック (mod jar) は resolvePackPath が null を返す。
         Path packPath = resolvePackPath(definition.getPackName());
         String scriptPath = normalize(definition.getScriptPath());
-        String scriptFileName = scriptPath.contains("/")
-            ? scriptPath.substring(scriptPath.lastIndexOf('/') + 1).toLowerCase()
-            : scriptPath.toLowerCase();
-        if (packPath != null) {
-        try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(Files.newInputStream(packPath))) {
-            ZipEntry entry;
-            while ((entry = zip.getNextEntry()) != null) {
-                String name = normalize(entry.getName());
-                if (name.equalsIgnoreCase(scriptPath) || name.toLowerCase().endsWith("/" + scriptFileName)
-                        || name.toLowerCase().equals(scriptFileName)) {
-                    return PackTextDecoder.readText(zip);
+        if (packPath != null && Files.isRegularFile(packPath)) {
+            try {
+                String own = com.portofino.realtrainmodunofficial.util.PackScripts.read(packPath, scriptPath);
+                if (own != null) {
+                    return own;
                 }
-                zip.closeEntry();
+            } catch (IOException e) {
+                RealTrainModUnofficial.LOGGER.warn("Failed to read script {} from pack {}", definition.getScriptPath(), definition.getPackName(), e);
             }
-        } catch (Exception e) {
-            RealTrainModUnofficial.LOGGER.warn("Failed to read script {} from pack {}", definition.getScriptPath(), definition.getPackName(), e);
-        }
         }
         // 自パックに無い: 前提/ベーススクリプトパックを横断する資産索引 (NGTFileLoader)…
         try {

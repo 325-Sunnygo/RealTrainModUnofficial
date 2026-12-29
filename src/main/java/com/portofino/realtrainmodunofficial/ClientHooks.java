@@ -93,11 +93,6 @@ public final class ClientHooks {
         invokeClient("openInstalledObjectSelectScreen", new Class<?>[]{Player.class, ItemStack.class, InstalledObjectCategory.class}, player, stack, category);
     }
 
-    /** Open signal controller settings. */
-    public static void openSignalControllerScreen(Object controller) {
-        invokeClient("openSignalControllerScreen", new Class<?>[]{Object.class}, controller);
-    }
-
     /** Open train model selection. */
     public static void openEntityModelSelectScreen(Object vehicle) {
         invokeClient("openEntityModelSelectScreen", new Class<?>[]{Object.class}, vehicle);
@@ -121,6 +116,23 @@ public final class ClientHooks {
     /** Open machine DataMap editor. */
     public static void openMachineConfigScreen(BlockPos pos) {
         invokeClient("openMachineConfigScreen", new Class<?>[]{BlockPos.class}, pos);
+    }
+
+    /** AppleExtended のブロックの設定画面 */
+    public static void openAppleScreen(Object blockEntity) {
+        invokeClient("openAppleScreen", new Class<?>[]{Object.class}, blockEntity);
+    }
+
+    public static void openTrainModelSelectScreen(Object blockEntity) {
+        invokeClient("openTrainModelSelectScreen", new Class<?>[]{Object.class}, blockEntity);
+    }
+
+    public static void playAttachedTrainSound(Object train, String sound, boolean loop) {
+        invokeClient("playAttachedTrainSound", new Class<?>[]{Object.class, String.class, boolean.class}, train, sound, loop);
+    }
+
+    public static void openEntityConfigScreen(Object entity) {
+        invokeClient("openEntityConfigScreen", new Class<?>[]{Object.class}, entity);
     }
 
     public static void openSpeakerScreen(BlockPos pos) {
@@ -192,7 +204,8 @@ public final class ClientHooks {
         try {
             java.lang.reflect.Method method = resolveClientMethod(methodName, parameterTypes);
             method.invoke(null, args);
-        } catch (Exception e) {
+        } catch (ReflectiveOperationException e) {
+            RealTrainModUnofficial.LOGGER.warn("Client hook {} failed", methodName, e);
         }
     }
 

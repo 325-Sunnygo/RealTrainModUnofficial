@@ -94,8 +94,7 @@ public final class LegacyRuntimeRegression {
         SoundScriptExecutor sound = new SoundScriptExecutor(null);
         equal(true, sound instanceof jp.ngt.rtm.sound.SoundUpdaterTrain);
         equal(0.0F, sound.getSpeed());
-        engine.put("tileType", jp.ngt.rtm.block.tileentity.TileEntityScaffold.TYPE);
-        equal(false, engine.eval("null instanceof tileType"));
+        equal(false, engine.eval("null instanceof Packages.jp.ngt.rtm.block.tileentity.TileEntityScaffold"));
         String originalText = "var message='x.seatRotation x.func_74737_b()'; /* x.seatRotation */";
         equal(originalText, PackScriptSource.prepare(originalText, "regression.js", path -> null));
         engine.eval(PackScriptSource.PRELUDE + PackScriptSource.prepare("var RL=Java.type('net.minecraft.util.ResourceLocation'); var resource=new RL('test:sample');", "regression.js", path -> null));

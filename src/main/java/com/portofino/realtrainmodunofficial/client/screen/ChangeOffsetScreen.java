@@ -5,12 +5,11 @@ import com.portofino.realtrainmodunofficial.network.ChangeOffsetPayload;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** GuiChangeOffset 1.21.1 right */
-public class ChangeOffsetScreen extends Screen {
+public class ChangeOffsetScreen extends RtmScreen {
     private final InstalledObjectBlockEntity blockEntity;
     private EditBox fieldOffsetX;
     private EditBox fieldOffsetY;
@@ -89,10 +88,5 @@ public class ChangeOffsetScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

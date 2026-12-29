@@ -6,14 +6,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** movement set GuiMovingMachine ( ) */
-public class MovingMachineScreen extends Screen {
+public class MovingMachineScreen extends RtmScreen {
     private final BlockPos pos;
     private final int[] init = new int[6];
     private float initSpeed = 0.0625F;
@@ -124,10 +123,5 @@ public class MovingMachineScreen extends Screen {
         mc.setScreen(new MovingMachineScreen(pos,
             new int[]{tile.width, tile.height, tile.depth, tile.offsetX, tile.offsetY, tile.offsetZ},
             tile.speed, tile.guideVisibility, generator, tile.vehicleType));
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

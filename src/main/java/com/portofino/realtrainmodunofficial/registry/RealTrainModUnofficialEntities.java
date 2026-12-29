@@ -43,6 +43,15 @@ public class RealTrainModUnofficialEntities {
                 .build("train_detector_entity")
         );
 
+    public static final Supplier<EntityType<jp.ngt.rtm.entity.EntityTransponder>> TRANSPONDER = ENTITY_TYPES.register(
+        "transponder",
+        () -> EntityType.Builder.of(jp.ngt.rtm.entity.EntityTransponder::new, MobCategory.MISC)
+            .sized(1.0f, 0.0625f)
+            .clientTrackingRange(10)
+            .updateInterval(1)
+            .build("transponder")
+    );
+
     public static final Supplier<EntityType<jp.ngt.rtm.entity.EntityBumpingPost>> BUMPING_POST_ENTITY =
         ENTITY_TYPES.register(
             "bumping_post_entity",

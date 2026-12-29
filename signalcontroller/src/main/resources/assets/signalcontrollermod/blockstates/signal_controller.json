@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "signalcontrollermod:block/signal_controller" }
+  }
+}

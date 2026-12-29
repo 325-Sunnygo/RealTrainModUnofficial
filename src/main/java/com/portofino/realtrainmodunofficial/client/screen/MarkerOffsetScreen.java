@@ -6,12 +6,11 @@ import jp.ngt.rtm.rail.util.RailPosition;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** position ( mode position right ) */
-public class MarkerOffsetScreen extends Screen {
+public class MarkerOffsetScreen extends RtmScreen {
 
     /** range (1/16 block ) block 1 to */
     private static final float LIMIT = 16.0F;
@@ -130,10 +129,5 @@ public class MarkerOffsetScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

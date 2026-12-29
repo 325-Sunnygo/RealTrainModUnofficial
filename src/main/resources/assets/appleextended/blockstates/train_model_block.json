@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "appleextended:block/train_model_block"
+    }
+  }
+}

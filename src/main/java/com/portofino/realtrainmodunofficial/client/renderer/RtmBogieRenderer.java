@@ -1,7 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
 import jp.ngt.ngtlib.math.Vec3;
@@ -47,8 +46,7 @@ public class RtmBogieRenderer extends EntityRenderer<EntityBogie> {
             return;
         }
         VehicleDefinition.BogieDefinition bogieDef = def.getBogies().get(index);
-        if (bogieDef == null || bogieDef.modelFile() == null || bogieDef.modelFile().isBlank()
-                || BogieRenderer.isDummyBogieModel(bogieDef.modelFile())) {
+        if (bogieDef == null || bogieDef.modelFile() == null || bogieDef.modelFile().isBlank()) {
             return;
         }
         // ★ (/9600 ) rendering
@@ -74,14 +72,11 @@ public class RtmBogieRenderer extends EntityRenderer<EntityBogie> {
             poseStack.translate(targetX - bogieFX, targetY - bogieFY, targetZ - bogieFZ);
 
             float roll = Mth.lerp(partialTicks, bogie.prevRotationRoll, bogie.rotationRoll);
-            if (Math.abs(roll) > 0.001F) {
-                poseStack.mulPose(Axis.ZP.rotationDegrees(roll));
-            }
-
             float yaw = Mth.rotLerp(partialTicks, bogie.yRotO, bogie.getYRot());
             float pitch = Mth.lerp(partialTicks, bogie.xRotO, bogie.getXRot());
-            // renderWorldBogie yaw(Y)/-pitch(X)/scale apply
-            BogieRenderer.renderWorldBogie(poseStack, bogieDef, def, buffer, packedLight, yaw, pitch, partialTicks);
+            // 本家 RenderBogie と同じ yaw → pitch → roll の順
+            BogieRenderer.renderEntityBogie(poseStack, bogie, index, bogieDef, def, buffer, packedLight,
+                yaw, pitch, roll, partialTicks);
         } finally {
             poseStack.popPose();
         }

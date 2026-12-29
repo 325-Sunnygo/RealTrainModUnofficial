@@ -7,8 +7,8 @@ import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 
 /** jp.ngt.rtm.render.VehiclePartsRenderer */
 public class VehiclePartsRenderer extends EntityPartsRenderer {
-    /** bogie case false */
-    private boolean isvehicle;
+    /** bogie case false (デフォルトは車両 true) */
+    private boolean isvehicle = true;
 
     public VehiclePartsRenderer(String... par1) {
         super(par1);
@@ -55,38 +55,46 @@ public class VehiclePartsRenderer extends EntityPartsRenderer {
     }
 
     public float getDoorMovementR(Object entity) {
-        if (!(entity instanceof EntityVehicleBase<?> v) || !this.isvehicle) {
+        if (!(entity instanceof EntityVehicleBase<?> v)) {
             return 0.0F;
         }
         return (float) v.doorMoveR / (float) EntityVehicleBase.MAX_DOOR_MOVE;
     }
 
     public float getDoorMovementL(Object entity) {
-        if (!(entity instanceof EntityVehicleBase<?> v) || !this.isvehicle) {
+        if (!(entity instanceof EntityVehicleBase<?> v)) {
             return 0.0F;
         }
         return (float) v.doorMoveL / (float) EntityVehicleBase.MAX_DOOR_MOVE;
     }
 
+    public int getDoorMoveR(Object entity) {
+        return entity instanceof EntityVehicleBase<?> v ? v.doorMoveR : 0;
+    }
+
+    public int getDoorMoveL(Object entity) {
+        return entity instanceof EntityVehicleBase<?> v ? v.doorMoveL : 0;
+    }
+
+    /** 本家 RTM 互換: 転換クロスシート等の座席回転率 (-1.0F ~ 1.0F) */
+    public float getSeatRotation(Object entity) {
+        if (entity instanceof EntityTrainBase train) {
+            return (float) train.seatRotation / (float) EntityTrainBase.MAX_SEAT_ROTATION;
+        }
+        return 0.0F;
+    }
+
     public float getPantographMovementFront(Object entity) {
-        if (!(entity instanceof EntityVehicleBase<?> v) || !this.isvehicle) {
+        if (!(entity instanceof EntityVehicleBase<?> v)) {
             return 0.0F;
         }
         return (float) v.pantograph_F / (float) EntityVehicleBase.MAX_PANTOGRAPH_MOVE;
     }
 
     public float getPantographMovementBack(Object entity) {
-        if (!(entity instanceof EntityVehicleBase<?> v) || !this.isvehicle) {
+        if (!(entity instanceof EntityVehicleBase<?> v)) {
             return 0.0F;
         }
         return (float) v.pantograph_B / (float) EntityVehicleBase.MAX_PANTOGRAPH_MOVE;
     }
-
-
-    // ==== ★GraalJS compatibility (tools/generate_graaljs_overloads.py generate) ====
-    /** ★GraalJS compatibility (generate) */
-    public void render(Object t, double pass, double partialTick) {
-    this.render(t, (int) pass, (float) partialTick);
-    }
-
 }

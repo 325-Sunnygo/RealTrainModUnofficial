@@ -99,6 +99,11 @@ public class RailPartsRenderer extends PartsRenderer {
         }
     }
 
+    /** 毎フレームの描画 (renderRailDynamic) を持つか */
+    public boolean hasDynamicParts() {
+        return ScriptUtil.hasFunction(this.script, "renderRailDynamic");
+    }
+
     /** object rendering ( ) */
     public boolean shouldRenderObject(TileEntityLargeRailCore tile, String objName, double len, double pos) {
         if (this.script == null) {
@@ -127,13 +132,12 @@ public class RailPartsRenderer extends PartsRenderer {
         }
         double[] origPos = rm.getRailPos(max, 0);
         double origHeight = rm.getRailHeight(max, 0);
-        // Legacy behavior.
-        // core block + railPositions[0] position (posX - blockX)
-        // SRB3 freePos RP rp[0]≠
-        // rendering blockPos (BlockEntityRenderer pose) worldcoordinates
-        // world - blockPos (original +origin rear from different)
-        float moveX = (float) (origPos[1] - tileEntity.getBlockPos().getX());
-        float moveZ = (float) (origPos[0] - tileEntity.getBlockPos().getZ());
+        // 呼び出し側 (スクリプト) が先にレール全体の始点へ移動しているので、始点からの差分だけを足す。
+        double[] origin = this.getRailWorldRenderOrigin(tileEntity);
+        float moveX = (float) (origPos[1] - origin[0]);
+        float moveZ = (float) (origPos[0] - origin[1]);
+        net.minecraft.world.level.Level level = tileEntity.getLevel();
+        int brightnessY = tileEntity.getBlockPos().getY();
 
         for (int i = startIndex; i <= endIndex; i++) {
             double[] p1 = rm.getRailPos(max, i);
@@ -143,6 +147,8 @@ public class RailPartsRenderer extends PartsRenderer {
             float z0 = moveZ + (float) (p1[0] - origPos[0]);
             float yaw = rm.getRailRotation(max, i);
             float pitch = rm.getRailPitch(max, i);
+            this.setBrightness(this.getBrightness(level, net.minecraft.util.Mth.floor(p1[1]), brightnessY,
+                net.minecraft.util.Mth.floor(p1[0])));
             rec.push();
             rec.translate(x0, y0, z0);
             rec.rotate(yaw, 0.0F, 1.0F, 0.0F);
@@ -179,12 +185,17 @@ public class RailPartsRenderer extends PartsRenderer {
         return light;
     }
 
+    public static int sampleBrightness(net.minecraft.world.level.Level level, double x, double y, double z) {
+        return sampleBrightness(level, new net.minecraft.core.BlockPos.MutableBlockPos(), x, y, z);
+    }
+
     /** RailPartsRendererBase.createRailPos */
-    public static float[][] createRailPos(TileEntityLargeRailCore tile) {
+    public float[][] createRailPos(TileEntityLargeRailCore tile) {
         jp.ngt.rtm.rail.util.RailMap[] rms = tile.getAllRailMaps();
         if (rms == null || rms.length == 0) {
             return null;
         }
+        double[] origin = this.getRailWorldRenderOrigin(tile);
         java.util.List<float[]> list = new java.util.ArrayList<>();
         for (jp.ngt.rtm.rail.util.RailMap rm : rms) {
             if (rm == null) {
@@ -194,9 +205,8 @@ public class RailPartsRenderer extends PartsRenderer {
             if(max<1) continue;
             double[] stPoint = rm.getRailPos(max, 0);
             double startH = rm.getStartRP().posY;
-            // rendering blockPos
-            float moveX = (float) (stPoint[1] - tile.getBlockPos().getX());
-            float moveZ = (float) (stPoint[0] - tile.getBlockPos().getZ());
+            float moveX = (float) (stPoint[1] - origin[0]);
+            float moveZ = (float) (stPoint[0] - origin[1]);
             for (int i = 0; i <= LegacyRailSampling.lastIndex(max,tile.getRailRenderEndOffset()); ++i) {
                 double[] cur = rm.getRailPos(max, i);
                 list.add(new float[]{
@@ -330,13 +340,14 @@ public class RailPartsRenderer extends PartsRenderer {
                 float relY = (float) (y + h - origin.getY() - 0.0625D);
                 float relZ = (float) (z + p1[0] - origin.getZ());
 
-                rec.brightness(sampleBrightness(level, mutablePos, origin.getX() + relX, origin.getY() + relY, origin.getZ() + relZ));
+                double lightX = origin.getX() + relX, lightY = origin.getY() + relY, lightZ = origin.getZ() + relZ;
+                rec.sampledBrightness(sampleBrightness(level, mutablePos, lightX, lightY, lightZ), lightX, lightY, lightZ);
                 rec.push();
                 rec.translate(relX, relY, relZ);
                 rec.rotate(yaw, 0.0F, 1.0F, 0.0F);
                 rec.rotate(-pitch, 1.0F, 0.0F, 0.0F);
                 rec.rotate(roll, 0.0F, 0.0F, 1.0F);
-                rec.renderGroups(allowed);
+                rec.renderGroups(jp.ngt.ngtlib.renderer.GLRecorder.sharedNames(allowed));
                 rec.pop();
             }
         }

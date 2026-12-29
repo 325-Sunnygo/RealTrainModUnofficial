@@ -5,14 +5,13 @@ import jp.ngt.rtm.block.tileentity.TileEntityStation;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** station jp.ngt.rtm.gui.GuiStation */
-public class StationCoreScreen extends Screen {
+public class StationCoreScreen extends RtmScreen {
     private final BlockPos pos;
     private final String initialName;
     private EditBox stationName;
@@ -64,10 +63,5 @@ public class StationCoreScreen extends Screen {
         String name = mc.level.getBlockEntity(pos) instanceof TileEntityStation station
             ? station.getStationName() : "";
         mc.setScreen(new StationCoreScreen(pos, name));
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

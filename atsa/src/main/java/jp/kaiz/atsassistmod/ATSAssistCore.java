@@ -115,6 +115,9 @@ public class ATSAssistCore {
         NeoForge.EVENT_BUS.addListener(
                 net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class,
                 TrainControllerManager::onServerTick);
+        NeoForge.EVENT_BUS.addListener(
+                net.neoforged.neoforge.event.server.ServerStoppedEvent.class,
+                TrainControllerManager::onServerStopped);
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, this::registerCommands);
         LOGGER.info("RTMU-ATSAssistMod loaded (original ATSAssistMod by Kaiz_JP)");
     }

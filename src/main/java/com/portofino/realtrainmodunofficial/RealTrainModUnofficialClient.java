@@ -18,8 +18,6 @@ public class RealTrainModUnofficialClient {
 
     @SubscribeEvent
     static void onClientSetup(FMLClientSetupEvent event) {
-        // client set
-        com.portofino.realtrainmodunofficial.script.TrainScriptSystem.getInstance().initialize();
         com.portofino.realtrainmodunofficial.client.SodiumCompat.report();
         // KaizPatchX processing (ModelPackManager) due tomodel
         jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.clearModelSetCache();

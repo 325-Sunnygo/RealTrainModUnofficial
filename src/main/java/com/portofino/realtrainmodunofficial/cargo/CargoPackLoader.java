@@ -34,14 +34,19 @@ public final class CargoPackLoader {
     /** file true false */
     public static synchronized boolean tryParse(JsonObject obj, String lowerFile, String packName) {
         if (lowerFile.startsWith("modelcontainer_")) {
-            OrderedPackTasks.publish(parseContainer(obj, lowerFile, packName), LOADED::add);
+            OrderedPackTasks.publish(withTags(parseContainer(obj, lowerFile, packName), obj), LOADED::add);
             return true;
         }
         if (lowerFile.startsWith("modelfirearm_")) {
-            OrderedPackTasks.publish(parseFirearm(obj, lowerFile, packName), LOADED::add);
+            OrderedPackTasks.publish(withTags(parseFirearm(obj, lowerFile, packName), obj), LOADED::add);
             return true;
         }
         return false;
+    }
+
+    private static CargoDefinition withTags(CargoDefinition definition, JsonObject obj) {
+        definition.setTags(getString(obj, "tags"));
+        return definition;
     }
 
     private static CargoDefinition parseContainer(JsonObject obj, String lowerFile, String packName) {

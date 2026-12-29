@@ -5,13 +5,12 @@ import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
 /** (ModelVehicle) (customButtons) */
-public class CarControlScreen extends Screen {
+public class CarControlScreen extends RtmScreen {
     private final CarEntity car;
 
     public CarControlScreen(CarEntity car) {

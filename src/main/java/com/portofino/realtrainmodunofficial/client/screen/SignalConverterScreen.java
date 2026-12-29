@@ -7,14 +7,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** signalconvert set jp.ngt.rtm.gui.GuiSignalConverter */
-public class SignalConverterScreen extends Screen {
+public class SignalConverterScreen extends RtmScreen {
     private final BlockPos pos;
     private final SignalConverterType type;
     private final int[] initial;
@@ -156,10 +155,5 @@ public class SignalConverterScreen extends Screen {
         }
         mc.setScreen(new SignalConverterScreen(pos, type,
             converter.getSignalLevel(), converter.getComparator().id));
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

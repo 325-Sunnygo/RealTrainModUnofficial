@@ -15,7 +15,6 @@ import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
 import com.portofino.realtrainmodunofficial.rail.RailDefinition;
 import com.portofino.realtrainmodunofficial.rail.RailPackLoader;
-import com.portofino.realtrainmodunofficial.script.TrainScriptSystem;
 import com.portofino.realtrainmodunofficial.util.PackTextDecoder;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
@@ -88,8 +87,6 @@ public final class MqoModelLoader {
     private static volatile List<Path> sharedPackCandidates;
     private static ResourceLocation fallbackWhite;
     private static int bakedFilterLogCount = 0;
-    private static volatile long shaderPipelineCacheUntilMillis;
-    private static volatile boolean shaderPipelineCacheValue;
     private static final ResourceSearchResult MISSING_RESOURCE = new ResourceSearchResult(null, null, "__missing__");
 
     private static void logModelLoadDetail(String phase, String pattern, Object... args) {
@@ -102,12 +99,40 @@ public final class MqoModelLoader {
         return merged;
     }
 
-    public static void invalidateModels() {MODEL_CACHE.clear();FAILED_MODEL_KEYS.clear();SOUND_SCRIPT_SOURCE_CACHE.clear();TEXTURE_INFO_CACHE.clear();SCRIPT_TEXTURE_CACHE.clear();RESOURCE_SEARCH_CACHE.clear();sharedPackCandidates=null;}
+    public static void invalidateModels() {LOOKUPS.clear();MODEL_CACHE.clear();FAILED_MODEL_KEYS.clear();SOUND_SCRIPT_SOURCE_CACHE.clear();TEXTURE_INFO_CACHE.clear();SCRIPT_TEXTURE_CACHE.clear();RESOURCE_SEARCH_CACHE.clear();sharedPackCandidates=null;}
     private MqoModelLoader() {
     }
 
+    /** 定義 → モデル。毎フレームの文字列キー組み立てと Map 全体のハッシュ計算を避ける。 */
+    private static final class Lookup {
+        MqoModel model;
+        long refreshAt;
+    }
+
+    private static final Map<Object, Lookup> LOOKUPS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    /** 本来のキャッシュに「使用中」を伝える間隔。長くすると使用中のモデルが追い出される。 */
+    private static final long LOOKUP_REFRESH_NANOS = 1_000_000_000L;
+
+    private static MqoModel lookup(Object definition, java.util.function.Supplier<MqoModel> loader) {
+        Lookup found = LOOKUPS.computeIfAbsent(definition, k -> new Lookup());
+        long now = System.nanoTime();
+        if (found.model == null || now - found.refreshAt >= 0L) {
+            found.model = loader.get();
+            found.refreshAt = now + LOOKUP_REFRESH_NANOS;
+        }
+        return found.model;
+    }
+
+    public static MqoModel loadModelForObject(com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition def) {
+        return lookup(def, () -> loadModelFromPack(def.getPackName(), def.getModelFile(),
+            def.getTextureOverrides(), def.getScriptPath(), def.isSmoothing()));
+    }
+
     public static MqoModel loadModelForRail(RailDefinition def) {
-        if (def == null) return null;
+        return def == null ? null : lookup(def, () -> findModelForRail(def));
+    }
+
+    private static MqoModel findModelForRail(RailDefinition def) {
         String key = "r|" + def.getPackName() + "|" + def.getModelFile() + "|" + def.getTextureOverrides().hashCode();
         if (FAILED_MODEL_KEYS.contains(key)) {
             return null;
@@ -130,24 +155,21 @@ public final class MqoModelLoader {
     }
 
 
-    private static final Map<VehicleDefinition, MqoModel> VEHICLE_MODEL_FAST_CACHE =
-        java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-
     public static MqoModel loadModelForVehicle(VehicleDefinition def) {
         if (def == null) {
             LOGGER.warn("loadModelForVehicle: def is null");
             return null;
         }
-        MqoModel fastCached = VEHICLE_MODEL_FAST_CACHE.get(def);
-        if (fastCached != null) {
-            return fastCached;
-        }
+        return lookup(def, () -> findModelForVehicle(def));
+    }
+
+    private static MqoModel findModelForVehicle(VehicleDefinition def) {
         Path packPath = RailPackLoader.resolvePackPath(def.getPackName());
         if (packPath == null) {
             LOGGER.warn("loadModelForVehicle: packPath is null for pack {}", def.getPackName());
             return null;
         }
-        String scriptPath = resolveVehicleRenderScriptPath(packPath, def);
+        String scriptPath = normalizeScriptPath(def.getScriptPath());
         String soundScriptPath = def.getSoundScriptPath() != null ? def.getSoundScriptPath() : "";
         // legacy script init trainName/modelName …
         String key = "v|" + def.getId() + "|" + def.getPackName() + "|" + def.getModelFile() + "|" + def.getTextureOverrides().hashCode() + "|" + scriptPath.hashCode() + "|" + soundScriptPath.hashCode() + "|accuracy="+def.getModelAccuracy()+"|smooth="+def.isSmoothing();
@@ -156,14 +178,12 @@ public final class MqoModelLoader {
         }
         MqoModel cached = getCachedModel(key);
         if (cached != null) {
-            VEHICLE_MODEL_FAST_CACHE.put(def, cached);
             return cached;
         }
         MqoModel model = loadInternal(packPath, def.getModelFile(), def.getTextureOverrides(), def.isSmoothing(), def.getModelScale(),def.getModelAccuracy());
         if (model != null) {
             attachScriptModelGraph(model, def.getModelFile(),def.getModelAccuracy());
             cacheModel(key, model);
-            VEHICLE_MODEL_FAST_CACHE.put(def, model);
         } else {
             LOGGER.warn("loadModelForVehicle: model is null");
             FAILED_MODEL_KEYS.add(key);
@@ -197,77 +217,6 @@ public final class MqoModelLoader {
         return model;
     }
 
-    private static String resolveVehicleRenderScriptPath(Path packPath, VehicleDefinition def) {
-        if (def == null) {
-            return "";
-        }
-        String explicit = normalizeScriptPath(def.getScriptPath());
-        if (!explicit.isBlank()) {
-            return explicit;
-        }
-        String inferred = inferVehicleRenderScriptPath(packPath, def.getId(), def.getModelFile());
-        if (!inferred.isBlank()) {
-            return inferred;
-        }
-        return "";
-    }
-
-    private static String inferVehicleRenderScriptPath(Path packPath, String vehicleId, String modelFile) {
-        if (packPath == null || !Files.exists(packPath)) {
-            return "";
-        }
-        LinkedHashSet<String> candidates = new LinkedHashSet<>();
-        for (String token : List.of(vehicleId, modelFile)) {
-            String family = inferVehicleScriptFamily(token);
-            if (family.isBlank()) {
-                continue;
-            }
-            candidates.add("assets/minecraft/scripts/render_" + family + ".js");
-            candidates.add("scripts/render_" + family + ".js");
-            candidates.add("assets/minecraft/scripts/" + family + ".js");
-            candidates.add("scripts/" + family + ".js");
-        }
-        for (String candidate : candidates) {
-            try {
-                if (Files.isDirectory(packPath)) {
-                    Path file = resolveFilePathInPack(packPath, candidate);
-                    if (file != null && Files.exists(file)) {
-                        return candidate;
-                    }
-                } else {
-                    try (ZipFile zip = new ZipFile(packPath.toFile())) {
-                        if (findEntry(zip, candidate) != null) {
-                            return candidate;
-                        }
-                    }
-                }
-            } catch (IOException ignored) {
-            }
-        }
-        return "";
-    }
-
-    private static String inferVehicleScriptFamily(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return "";
-        }
-        String base = raw.replace('\\', '/');
-        int slash = base.lastIndexOf('/');
-        if (slash >= 0) {
-            base = base.substring(slash + 1);
-        }
-        int dot = base.lastIndexOf('.');
-        if (dot > 0) {
-            base = base.substring(0, dot);
-        }
-        base = base.toLowerCase(Locale.ROOT);
-        if (base.startsWith("modeltrain_")) {
-            base = base.substring("modeltrain_".length());
-        }
-        base = base.replaceFirst("_(?:mc|mcp\\d+|p\\d+)$", "");
-        return base;
-    }
-
     public static ScriptEngine loadServerScriptForVehicle(VehicleDefinition def) {
         if (def == null || !def.hasServerScript()) {
             return null;
@@ -285,7 +234,7 @@ public final class MqoModelLoader {
         if (scriptSource == null || scriptSource.isBlank()) {
             return null;
         }
-        return TrainScriptSystem.loadStandaloneScript(scriptPath, scriptSource, def.getId());
+        return jp.ngt.ngtlib.io.ScriptUtil.doServerScript(scriptSource, scriptPath);
     }
 
     public static ScriptEngine loadSoundScriptForVehicle(VehicleDefinition def) {
@@ -305,7 +254,7 @@ public final class MqoModelLoader {
         if (scriptSource == null || scriptSource.isBlank()) {
             return null;
         }
-        return TrainScriptSystem.loadStandaloneScript(scriptPath, scriptSource, def.getId());
+        return jp.ngt.ngtlib.io.ScriptUtil.doScript(scriptSource, scriptPath);
     }
 
     public static MqoModel loadModelForVehiclePart(VehicleDefinition def, String modelFile, Map<String, String> textureOverrides) {
@@ -314,6 +263,10 @@ public final class MqoModelLoader {
 
     public static MqoModel loadModelForVehiclePart(VehicleDefinition def, String modelFile, Map<String, String> textureOverrides, String scriptPath) {
         if (def == null || modelFile == null || modelFile.isBlank()) return null;
+        return findModelForVehiclePart(def, modelFile, textureOverrides, scriptPath);
+    }
+
+    private static MqoModel findModelForVehiclePart(VehicleDefinition def, String modelFile, Map<String, String> textureOverrides, String scriptPath) {
         Map<String, String> tex = textureOverrides == null ? Map.of() : textureOverrides;
         String script = scriptPath == null ? "" : scriptPath;
         String key = "vp|" + def.getPackName() + "|" + modelFile + "|" + tex.hashCode() + "|accuracy="+def.getModelAccuracy()+"|smooth="+def.isSmoothing()+"|" + script.hashCode();
@@ -324,8 +277,6 @@ public final class MqoModelLoader {
         Path packPath = RailPackLoader.resolvePackPath(def.getPackName());
         MqoModel model = loadInternal(packPath, modelFile, tex, def.isSmoothing(),1F,def.getModelAccuracy());
         if (model != null) {
-            if (!script.isBlank()) {
-            }
             cacheModel(key, model);
         }
         return model;
@@ -1719,7 +1670,7 @@ public final class MqoModelLoader {
         if (source == null || source.isBlank()) {
             return null;
         }
-        return TrainScriptSystem.loadStandaloneScript(scriptPath, source, modelName);
+        return jp.ngt.ngtlib.io.ScriptUtil.doScript(source, scriptPath);
     }
 
     private static String loadStandaloneScriptSource(Path packPath, String scriptPath) {
@@ -2236,22 +2187,6 @@ public final class MqoModelLoader {
         return false;
     }
 
-    private static boolean isLegacyTransparentGroupName(String lowerGroupName) {
-        if (lowerGroupName == null || lowerGroupName.isBlank()) {
-            return false;
-        }
-        return lowerGroupName.equals("alpha")
-            || lowerGroupName.equals("a")
-            || lowerGroupName.startsWith("alpha_")
-            || lowerGroupName.contains("glass")
-            || lowerGroupName.contains("window")
-            || lowerGroupName.contains("wind")
-            || lowerGroupName.contains("trans")
-            || lowerGroupName.contains("light")
-            || lowerGroupName.contains("lamp")
-            || lowerGroupName.contains("marker");
-    }
-
     private static boolean isWindowsAbsolutePath(String path) {
         if (path == null || path.length() < 2) return false;
         char c = path.charAt(0);
@@ -2259,7 +2194,6 @@ public final class MqoModelLoader {
     }
 
     /** vertexconvert CPU constant */
-    private static final boolean PIN_CPU_TRANSFORM = false;
 
     /** rendering vehicle doCulling script (VehicleScriptRenderers… */
     public static boolean shouldCullModelFaces(Object rawEntity) {
@@ -2795,6 +2729,11 @@ public final class MqoModelLoader {
     public interface GroupTransform {
         void apply(PoseStack poseStack, String groupName);
         default int drawOrder(String groupName) { return 0; }
+        /**
+         * 描画順・対象グループ・可動グループが同じ間ずっと同一のオブジェクト。
+         * 返すと並べ替えとメッシュ結合の結果が使い回される。毎回変わるなら null。
+         */
+        default Object planKey() { return null; }
         /** convert group push/pop check */
         default boolean mayModify(String groupName) {
             return true;
@@ -3361,7 +3300,6 @@ public final class MqoModelLoader {
 
         // down (down ) for Y XZrange delaycalculate cache
         private boolean voxelModel;
-        private volatile float[] bodyCapRect; // {minX, minZ, maxX, maxZ, bottomY}
         /** PolygonModel.sizeBox {minX,minY,minZ,maxX,m */
         private volatile float[] sizeBox;
 
@@ -3393,7 +3331,6 @@ public final class MqoModelLoader {
             this.sizeBox = box;
             return box;
         }
-        private volatile boolean bodyCapComputed;
         private final boolean hasTranslucent;
         private final boolean hasOpaque;
         private final int translucentCount;
@@ -3403,6 +3340,8 @@ public final class MqoModelLoader {
         private final boolean hasEmissive;
         private final Set<String> originalGroupNames;
         private final int[] uniqueMaterialIds;
+        private final Set<String> allGroupNames;
+        private final Map<String, Set<String>> singleNames = new HashMap<>();
 
         public MqoModel(List<Batch> batches, List<ResourceLocation> materialTextures) {
             // ★ original : original ModelObject.renderWithTexture …
@@ -3411,6 +3350,7 @@ public final class MqoModelLoader {
                 .thenComparingInt(b -> b.order));
             this.batches = batches;
             this.batchesByNormalizedGroup = buildBatchIndex(batches);
+            this.allGroupNames = this.batchesByNormalizedGroup.keySet();
             this.scriptModel = new ScriptModel(materialTextures);
 
             boolean t = false, o = false, ll = false, lo = false, em = false;
@@ -3463,120 +3403,22 @@ public final class MqoModelLoader {
             return null;
         }
 
+        /** 材質の通常テクスチャ */
+        public ResourceLocation textureFor(int matId) {
+            for (Batch batch : this.batches) {
+                if (batch.materialId == matId) {
+                    return batch.texture;
+                }
+            }
+            return null;
+        }
+
         /** texture for (VehicleScriptRenderers material ) */
         public java.util.List<Batch> batchesView() { return this.batches; }
 
         /** ( front ) group list railscript shouldRenderObject … */
         public java.util.Set<String> getOriginalGroupNames() {
             return this.originalGroupNames;
-        }
-
-        /** bogie wheel ( )group down AABBcalculate fromexclude */
-        private static boolean isUnderTruckGroup(String lowerGroupName) {
-            if (lowerGroupName == null || lowerGroupName.isBlank()) return true;
-            return lowerGroupName.contains("bogie") || lowerGroupName.contains("truck")
-                || lowerGroupName.contains("daisya") || lowerGroupName.contains("台車")
-                || lowerGroupName.contains("wheel") || lowerGroupName.contains("sharin")
-                || lowerGroupName.contains("車輪") || lowerGroupName.contains("pant")
-                || lowerGroupName.contains("パンタ") || lowerGroupName.contains("rod")
-                || lowerGroupName.contains("axle") || lowerGroupName.contains("spring")
-                || lowerGroupName.contains("coupler") || lowerGroupName.contains("連結")
-                || lowerGroupName.contains("brake");
-        }
-
-        /** {minX,minZ,maxX,maxZ,bottomY} delaycalculate */
-        private float[] getBodyCapRect() {
-            if (bodyCapComputed) return bodyCapRect;
-            synchronized (this) {
-                if (!bodyCapComputed) {
-                    bodyCapRect = computeBodyCapRect();
-                    bodyCapComputed = true;
-                }
-            }
-            return bodyCapRect;
-        }
-
-        private float[] computeBodyCapRect() {
-            float minX = Float.MAX_VALUE, minZ = Float.MAX_VALUE, minY = Float.MAX_VALUE;
-            float maxX = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
-            boolean any = false;
-            for (Batch b : batches) {
-                if (b == null || b.data == null || b.vertexCount <= 0) continue;
-                if (isUnderTruckGroup(b.groupNameLower)) continue;
-                for (int i = 0; i < b.vertexCount; i++) {
-                    int o = i * 8;
-                    float x = b.data[o], y = b.data[o + 1], z = b.data[o + 2];
-                    if (x < minX) minX = x; if (x > maxX) maxX = x;
-                    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
-                    if (y < minY) minY = y;
-                    any = true;
-                }
-            }
-            if (!any || maxX <= minX || maxZ <= minZ) return null;
-            // width inner (outer prevent)
-            float insetX = (maxX - minX) * 0.02F;
-            float insetZ = (maxZ - minZ) * 0.02F;
-            return new float[]{minX + insetX, minZ + insetZ, maxX - insetX, maxZ - insetZ, minY};
-        }
-
-        /** */
-        private void renderBodyBottomCap(PoseStack poseStack, float lightFactor) {
-            float[] r = getBodyCapRect();
-            if (r == null) return;
-            float minX = r[0], minZ = r[1], maxX = r[2], maxZ = r[3], y = r[4];
-            Matrix4f mat = poseStack.last().pose();
-            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-            RenderSystem.setShaderTexture(0, getCapWhiteTexture());
-            // down lightFactor brightness
-            float g = 0.16F * lightFactor;
-            RenderSystem.setShaderColor(g, g, g, 1.0F);
-            RenderSystem.enableCull();
-            RenderSystem.disableBlend();
-            RenderSystem.depthMask(true);
-            BufferBuilder b = Tesselator.getInstance().begin(
-                VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            // 2 ( front OK) from
-            capVertex(b, mat, minX, y, minZ); capVertex(b, mat, maxX, y, minZ);
-            capVertex(b, mat, maxX, y, maxZ); capVertex(b, mat, minX, y, maxZ);
-            capVertex(b, mat, minX, y, maxZ); capVertex(b, mat, maxX, y, maxZ);
-            capVertex(b, mat, maxX, y, minZ); capVertex(b, mat, minX, y, minZ);
-            BufferUploader.drawWithShader(b.buildOrThrow());
-        }
-
-        private static void capVertex(BufferBuilder b, Matrix4f mat, float x, float y, float z) {
-            float tx = mat.m00()*x + mat.m10()*y + mat.m20()*z + mat.m30();
-            float ty = mat.m01()*x + mat.m11()*y + mat.m21()*z + mat.m31();
-            float tz = mat.m02()*x + mat.m12()*y + mat.m22()*z + mat.m32();
-            b.addVertex(tx, ty, tz).setUv(0.5F, 0.5F).setColor(255, 255, 255, 255);
-        }
-
-        /** down MultiBufferSource ( enabled ) */
-        private void renderBodyBottomCapBuffered(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay) {
-            float[] r = getBodyCapRect();
-            if (r == null) return;
-            float minX = r[0], minZ = r[1], maxX = r[2], maxZ = r[3], y = r[4];
-            PoseStack.Pose pose = poseStack.last();
-            Matrix4f mat = pose.pose();
-            VertexConsumer vc = buffer.getBuffer(RenderType.entitySolid(getCapWhiteTexture()));
-            int gray = 0x29; // 暗めグレー(41) アルベド。シェーダのライティングで陰影が付く。
-            capVertexBuf(vc, mat, minX, y, minZ, gray, packedLight, overlay, 0, -1, 0);
-            capVertexBuf(vc, mat, maxX, y, minZ, gray, packedLight, overlay, 0, -1, 0);
-            capVertexBuf(vc, mat, maxX, y, maxZ, gray, packedLight, overlay, 0, -1, 0);
-            capVertexBuf(vc, mat, minX, y, maxZ, gray, packedLight, overlay, 0, -1, 0);
-            capVertexBuf(vc, mat, minX, y, maxZ, gray, packedLight, overlay, 0, 1, 0);
-            capVertexBuf(vc, mat, maxX, y, maxZ, gray, packedLight, overlay, 0, 1, 0);
-            capVertexBuf(vc, mat, maxX, y, minZ, gray, packedLight, overlay, 0, 1, 0);
-            capVertexBuf(vc, mat, minX, y, minZ, gray, packedLight, overlay, 0, 1, 0);
-        }
-
-        private static void capVertexBuf(VertexConsumer vc, Matrix4f mat, float x, float y, float z,
-                                          int gray, int packedLight, int overlay, float nx, float ny, float nz) {
-            VertexWriter.addVertex(vc, mat, x, y, z)
-                .setColor(gray, gray, gray, 255)
-                .setUv(0.5F, 0.5F)
-                .setOverlay(overlay)
-                .setLight(packedLight)
-                .setNormal(nx, ny, nz);
         }
 
         long estimateMemoryBytes() {
@@ -3606,39 +3448,8 @@ public final class MqoModelLoader {
             return groupName == null ? "" : groupName.trim().toLowerCase(Locale.ROOT);
         }
 
-        private ScriptEngine scriptEngine;
-        private TrainScriptSystem.ScriptModelRenderer scriptRenderer;
-        private Boolean hasLegacyRenderFunction;
-        private boolean legacyScriptDisabled;
-        private int legacyScriptFailureCount;
-        private final boolean[] observedLegacyPassActivity = new boolean[LEGACY_SCRIPT_PASS_COUNT];
-        private int legacyPassObservationMask;
-        // pass last from callcount
-        private final int[] passSinceRecheck = new int[LEGACY_SCRIPT_PASS_COUNT];
-        private static final int PASS_RECHECK_INTERVAL = 40;  // 約1秒で再観測
-
-        public void setScriptEngine(ScriptEngine engine, TrainScriptSystem.ScriptModelRenderer renderer) {
-            this.scriptEngine = engine;
-            this.scriptRenderer = renderer;
-            this.hasLegacyRenderFunction = null;
-            this.legacyScriptDisabled = false;
-            this.legacyScriptFailureCount = 0;
-            this.legacyPassObservationMask = 0;
-            java.util.Arrays.fill(this.observedLegacyPassActivity, false);
-        }
-
-        public void setScriptEngine(Object engine) {
-            if (engine instanceof ScriptEngine scriptEngine) {
-                setScriptEngine(scriptEngine, null);
-            }
-        }
-
-        public ScriptEngine getScriptEngine() {
-            return scriptEngine;
-        }
-
         public boolean hasRenderScript() {
-            return scriptEngine != null;
+            return false;
         }
 
         public ScriptModel getScriptModel() {
@@ -3752,34 +3563,10 @@ public final class MqoModelLoader {
             return immutable;
         }
 
-        /** MQO wheel forbogie rendering preventcheck */
-        public boolean hasOwnWheelGroups() {
-            for (Batch batch : batches) {
-                String g = batch.groupNameLower;
-                if (g == null) continue;
-                if (g.startsWith("wheel") || g.contains("動輪") || g.contains("車輪")) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         /** model front bogie .ngtz vehicle bogie bogieM_F … */
         /** model (.ngto/.ngtz) */
         public boolean isVoxelModel() {
             return this.voxelModel;
-        }
-
-        public boolean hasOwnBogieGroups() {
-            for (Batch batch : batches) {
-                String g = batch.groupNameLower;
-                if (g == null) continue;
-                if (g.contains("bogie") || g.contains("daisya") || g.contains("daisha")
-                        || g.contains("sharin") || g.contains("台車")) {
-                    return true;
-                }
-            }
-            return false;
         }
 
         /** modelinner group ( : trim + toLowerCase) return */
@@ -3818,78 +3605,162 @@ public final class MqoModelLoader {
         }
 
         public void renderNamedGroups(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay,
-                                      boolean translucent, Set<String> normalizedGroupNames,
-                                      TrainScriptSystem.ScriptModelRenderer scriptRenderer) {
-            renderNamedGroups(poseStack, buffer, packedLight, overlay, translucent, normalizedGroupNames,
-                scriptRenderer, null);
+                                      boolean translucent, Set<String> normalizedGroupNames) {
+            renderNamedGroups(poseStack, buffer, packedLight, overlay, translucent, normalizedGroupNames, null);
         }
 
         /** RTM script ( exclude ) */
         public void renderNamedGroups(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay,
                                       boolean translucent, Set<String> normalizedGroupNames,
-                                      TrainScriptSystem.ScriptModelRenderer scriptRenderer,
                                       Set<String> excludedGroups) {
             if (normalizedGroupNames == null || normalizedGroupNames.isEmpty()) {
                 return;
             }
-            List<Batch> ordered = renderListCache.get(normalizedGroupNames);
+            List<Batch> ordered = this.renderListCache.get(normalizedGroupNames);
             if (ordered == null) {
                 Set<Batch> selected = new LinkedHashSet<>();
                 for (String name : normalizedGroupNames) {
-                    List<Batch> batches = batchesByNormalizedGroup.get(name);
-                    if (batches != null && !batches.isEmpty()) {
-                        selected.addAll(batches);
+                    List<Batch> named = this.batchesByNormalizedGroup.get(name);
+                    if (named != null) {
+                        selected.addAll(named);
                     }
                 }
-                if (selected.isEmpty()) {
-                    ordered = java.util.Collections.emptyList();
-                } else {
-                    ordered = new ArrayList<>(selected);
-                    ordered.sort(java.util.Comparator.comparingInt(batch -> batch.order));
-                }
-                renderListCache.put(normalizedGroupNames, ordered);
+                ordered = new ArrayList<>(selected);
+                // 本家 renderWithTexture と同じく材質が外側のループ。
+                ordered.sort(java.util.Comparator.<Batch>comparingInt(b -> b.materialId)
+                    .thenComparingInt(b -> b.order));
+                this.renderListCache.put(normalizedGroupNames, ordered);
             }
             if (ordered.isEmpty()) {
                 return;
             }
-            // ★emissivepath opaque _light0 group pass0
-            java.util.Set<String> covered = lightCoveredGroups;
-            if (covered != null && !translucent) {
-                List<Batch> filtered = null;
-                for (int i = 0; i < ordered.size(); i++) {
-                    Batch b = ordered.get(i);
-                    if (covered.contains(b.normalizedKey()) && b.isLight0FullyOpaque()) {
-                        if (filtered == null) {
-                            filtered = new ArrayList<>(ordered.subList(0, i));
-                        }
-                    } else if (filtered != null) {
-                        filtered.add(b);
-                    }
-                }
-                if (filtered != null) {
-                    if (filtered.isEmpty()) {
-                        return;
-                    }
-                    ordered = filtered;
-                }
+            if (!translucent && lightCoveredGroups != null) {
+                ordered = this.withoutLightCovered(ordered, lightCoveredGroups);
             }
-            Object entity = scriptRenderer != null ? scriptRenderer.getCurrentEntity() : null;
-            // door_* exclude ignore ( )
+            // ドアは除外対象にしない (スライドで開閉するため常に描く)
             GroupPredicate exclusionFilter = (excludedGroups == null || excludedGroups.isEmpty())
                 ? null
                 : groupName -> {
-                    String g = groupName == null ? "" : groupName.trim().toLowerCase(Locale.ROOT);
-                    if (g.startsWith("door")) {
-                        return true; // ドアは除外せず常に描く (スライドで開閉、開閉アニメを対称に)
-                    }
-                    return !excludedGroups.contains(g);
+                    String g = normalizeBatchGroupName(groupName);
+                    return g.startsWith("door") || !excludedGroups.contains(g);
                 };
             renderSelectedBatches(ordered, poseStack, buffer, packedLight, overlay, translucent,
-                exclusionFilter, null, scriptRenderer, entity);
+                exclusionFilter, null, null);
         }
 
-        // Set→sort Batch cache every frame sort
+        /** 発光パスが不透明テクスチャで描き直すグループを通常パスから外す。結果は条件が変わるまで使い回す。 */
+        private List<Batch> withoutLightCovered(List<Batch> ordered, Set<String> covered) {
+            CoveredList cached = this.coveredListCache.get(ordered);
+            if (cached == null || !cached.covered().equals(covered)) {
+                List<Batch> kept = new ArrayList<>(ordered.size());
+                for (Batch b : ordered) {
+                    if (!covered.contains(b.normalizedKey()) || !b.isLight0FullyOpaque()) {
+                        kept.add(b);
+                    }
+                }
+                if (cached != null) {
+                    this.forgetRuns(cached.kept());
+                }
+                cached = new CoveredList(Set.copyOf(covered), kept.size() == ordered.size() ? ordered : kept);
+                this.coveredListCache.put(ordered, cached);
+            }
+            return cached.kept();
+        }
+
+        private record CoveredList(Set<String> covered, List<Batch> kept) {}
+
+        /** 以下の identity キャッシュのキーは、Parts / GLRecorder が使い回す名前集合だけ。 */
         private final java.util.IdentityHashMap<Set<String>, List<Batch>> renderListCache = new java.util.IdentityHashMap<>();
+        private final java.util.IdentityHashMap<List<Batch>, CoveredList> coveredListCache = new java.util.IdentityHashMap<>();
+        private final java.util.IdentityHashMap<List<Batch>, Run[][]> bodyRuns = new java.util.IdentityHashMap<>();
+        private final java.util.IdentityHashMap<Object, Run[][]> plannedBodyRuns = new java.util.IdentityHashMap<>();
+        private final java.util.IdentityHashMap<Set<String>, Run[][]> emissiveRuns = new java.util.IdentityHashMap<>();
+        private final java.util.IdentityHashMap<Object, Set<String>> plannedEmissiveNames = new java.util.IdentityHashMap<>();
+
+        private void forgetRuns(List<Batch> list) {
+            if (list == this.batches || this.renderListCache.containsValue(list)) {
+                return;
+            }
+            Run[][] old = this.bodyRuns.remove(list);
+            if (old != null) {
+                closeRuns(old);
+            }
+        }
+
+        private static void closeRuns(Run[][] passes) {
+            for (Run[] runs : passes) {
+                if (runs != null) {
+                    for (Run run : runs) {
+                        run.mesh.close();
+                    }
+                }
+            }
+        }
+
+        private static boolean gpuMeshUsable(int overlay) {
+            return !captureMode
+                && overlay == net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY
+                && !com.portofino.realtrainmodunofficial.client.ShaderCompat.active();
+        }
+
+        private static boolean drawnInPass(Batch batch, boolean translucent) {
+            return translucent ? batch.translucent : !(batch.translucent && batch.baseAlpha < 0.999F);
+        }
+
+        private static List<Batch> orderForTransform(List<Batch> source, GroupTransform transform) {
+            if (transform == null) {
+                return source;
+            }
+            List<Batch> sorted = new ArrayList<>(source);
+            sorted.sort(java.util.Comparator.<Batch>comparingInt(b -> b.materialId)
+                .thenComparingInt(b -> transform.drawOrder(b.groupName)).thenComparingInt(b -> b.order));
+            return sorted;
+        }
+
+        /** 描画順を変えずに、隣り合う同一材質を 1 メッシュへまとめる。 */
+        private Run[] bodyRunsFor(List<Batch> source, boolean translucent, GroupPredicate filter, GroupTransform transform) {
+            Object plan = transform == null ? null : transform.planKey();
+            Run[][] passes = null;
+            if (transform == null && filter == null) {
+                passes = this.bodyRuns.computeIfAbsent(source, k -> new Run[2][]);
+            } else if (plan != null && source == this.batches) {
+                passes = this.plannedBodyRuns.computeIfAbsent(plan, k -> new Run[2][]);
+            }
+            int pass = translucent ? 1 : 0;
+            if (passes != null && passes[pass] != null) {
+                return passes[pass];
+            }
+            List<Run> runs = new ArrayList<>();
+            List<Batch> open = new ArrayList<>();
+            for (Batch batch : orderForTransform(source, transform)) {
+                if (batch.vertexCount <= 0 || !drawnInPass(batch, translucent)
+                        || (filter != null && !filter.shouldRender(batch.groupName))) {
+                    continue;
+                }
+                boolean moves = transform != null && transform.mayModify(batch.groupName);
+                if (passes == null) {
+                    runs.add(batch.singleRun(translucent, moves));
+                    continue;
+                }
+                if (!open.isEmpty() && (moves || !open.get(0).sameBodyMaterial(batch))) {
+                    runs.add(new Run(open, translucent, false));
+                    open = new ArrayList<>();
+                }
+                if (moves) {
+                    runs.add(new Run(List.of(batch), translucent, true));
+                } else {
+                    open.add(batch);
+                }
+            }
+            if (!open.isEmpty()) {
+                runs.add(new Run(open, translucent, false));
+            }
+            Run[] result = runs.toArray(new Run[0]);
+            if (passes != null) {
+                passes[pass] = result;
+            }
+            return result;
+        }
 
 
         /** originalLIGHTpath legacyPass 2= inner /3=front /4= */
@@ -3911,140 +3782,90 @@ public final class MqoModelLoader {
             int light = isLightON ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : packedLight;
             float alpha = legacyPass > 2 ? 0.8F : 1.0F;
             boolean cullFaces = shouldCullModelFaces(null);
-            float[] normalOut = new float[3];
-            for (int materialId : this.uniqueMaterialIds) {
-            for (String name : normalizedGroupNames) {
-                List<Batch> groupBatches = batchesByNormalizedGroup.get(name);
-                if (groupBatches == null || groupBatches.isEmpty()) {
-                    continue;
-                }
-                // convert (group push/pop)
-                String rawGroupName = groupBatches.get(0).groupName;
-                boolean willTransform = groupTransform != null && groupTransform.mayModify(rawGroupName);
-                if (willTransform) {
+            boolean gpu = gpuMeshUsable(overlay);
+            float[] tint = new float[4];
+            for (Run run : this.emissiveRunsFor(normalizedGroupNames, legacyPass, groupTransform)) {
+                if (run.transformed) {
                     poseStack.pushPose();
-                    groupTransform.apply(poseStack, rawGroupName);
+                    groupTransform.apply(poseStack, run.head.groupName);
                 }
                 try {
-                PoseStack.Pose pose = poseStack.last();
-                Matrix4f mat = pose.pose();
-                Matrix3f norm = pose.normal();
-                for (Batch batch : groupBatches) {
-                    if (batch.materialId != materialId) continue;
-                    // ★original ModelObject.renderWithTexture (1.12.2 jp/ngt/…
-                    if (!batch.lightOptionDeclared) {
-                        continue;
-                    }
-                    ResourceLocation tex;
-                    if (batch.noSubTextures) {
-                        // Legacy behavior.
-                        tex = batch.texture;
-                    } else {
-                        // Legacy behavior.
-                        tex = batch.emissiveTextureForPass(legacyPass);
-                        if (tex == null) {
-                            // Light ***_light*.png (JRCT_K…
+                    ResourceLocation tex = run.head.lightTexture(legacyPass);
+                    if (gpu) {
+                        RenderType type = com.portofino.realtrainmodunofficial.client.render.LegacyRenderTypes
+                            .modelLight(tex, isLightON, cullFaces, VertexFormat.Mode.TRIANGLES);
+                        com.portofino.realtrainmodunofficial.client.render.LegacyColorBuffer
+                            .modulate(buffer, 1.0F, 1.0F, 1.0F, alpha, tint);
+                        if (run.mesh.draw(run, type, poseStack, light, tint[0], tint[1], tint[2], tint[3])) {
                             continue;
                         }
                     }
-                    boolean quads = !LegacyIrisGeometry.useTriangles(com.portofino.realtrainmodunofficial.client.ShaderCompat.active(), batch.hasVaryingNormals());
-                    RenderType emissiveType = com.portofino.realtrainmodunofficial.client.render.LegacyRenderTypes
-                            .modelLight(tex,isLightON,cullFaces, quads ? VertexFormat.Mode.QUADS : VertexFormat.Mode.TRIANGLES);
-                    if (!PIN_CPU_TRANSFORM
-                            && !com.portofino.realtrainmodunofficial.client.ShaderCompat.isShaderPackInUse()
-                            && drawBatchWithEntityVbo(batch, emissiveType, poseStack, light, false, 1.0F, 1.0F, 1.0F, alpha)) {
-                        continue;
+                    for (Batch batch : run.parts) {
+                        boolean quads = !LegacyIrisGeometry.useTriangles(
+                            com.portofino.realtrainmodunofficial.client.ShaderCompat.active(), batch.hasVaryingNormals());
+                        RenderType type = com.portofino.realtrainmodunofficial.client.render.LegacyRenderTypes
+                            .modelLight(tex, isLightON, cullFaces, quads ? VertexFormat.Mode.QUADS : VertexFormat.Mode.TRIANGLES);
+                        emitBatch(batch, buffer, type, !quads, poseStack, light, overlay,
+                            255, 255, 255, (int) (alpha * 255.0F), false);
                     }
-                    VertexConsumer vc = com.portofino.realtrainmodunofficial.client.render.LegacyShaderAttributes.wrap(buffer.getBuffer(emissiveType));
-                    int[] indices=batch.triangleIndices();
-                    for(int submitted=0;submitted<(quads?batch.vertexCount:indices.length);submitted++) {
-                        int i=quads?submitted:indices[submitted];
-                        int o = i * 8;
-                        float x = batch.data[o], y = batch.data[o + 1], z = batch.data[o + 2];
-                        float nx = batch.data[o + 3], ny = batch.data[o + 4], nz = batch.data[o + 5];
-                        float u = batch.data[o + 6], v = batch.data[o + 7];
-                        // All body passes submit identical coordinates with…
-                        float tnx = norm.m00() * nx + norm.m10() * ny + norm.m20() * nz;
-                        float tny = norm.m01() * nx + norm.m11() * ny + norm.m21() * nz;
-                        float tnz = norm.m02() * nx + norm.m12() * ny + norm.m22() * nz;
-                        normalizeNormal(tnx, tny, tnz, normalOut);
-                        VertexWriter.addVertex(vc, mat, x, y, z)
-                            .setColor(1.0F, 1.0F, 1.0F, alpha)
-                            .setUv(u, v)
-                            .setOverlay(overlay)
-                            .setLight(light)
-                            .setNormal(normalOut[0], normalOut[1], normalOut[2]);
-                    }
-                }
                 } finally {
-                    if (willTransform) {
+                    if (run.transformed) {
                         poseStack.popPose();
                     }
                 }
             }
-            }
         }
 
-        /** (0..1) */
-        private static float glowDarkness(int packedLight) {
-            float skyMul = 1.0F;
-            net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
-            if (level != null) {
-                skyMul = 1.0F - Math.min(11, level.getSkyDarken()) / 11.0F;
+        /** 材質 → グループの順 (本家 renderWithTexture)。Light 指定とそのパスのテクスチャがある物だけ残す。 */
+        private Run[] emissiveRunsFor(Set<String> names, int legacyPass, GroupTransform transform) {
+            boolean cacheable = transform == null || transform.planKey() != null;
+            Run[][] passes = cacheable
+                ? this.emissiveRuns.computeIfAbsent(names, k -> new Run[LEGACY_SCRIPT_PASS_COUNT][]) : null;
+            if (passes != null && legacyPass < passes.length && passes[legacyPass] != null) {
+                return passes[legacyPass];
             }
-            int block = net.minecraft.client.renderer.LightTexture.block(packedLight);
-            int sky = net.minecraft.client.renderer.LightTexture.sky(packedLight);
-            float ambient = Math.max(block, sky * skyMul) / 15.0F;
-            float d = 1.0F - Math.min(1.0F, ambient);
-            return d * d;
-        }
-
-        /** up prevent */
-        private static final float GLOW_MAX_EXPAND = 0.35F;
-
-        /** emissive ( ) */
-        private static void emitGlowShell(VertexConsumer vc, Matrix4f mat, Matrix3f norm, Batch batch,
-                                          float scale, float lift, float alpha, int overlay, float[] normalOut) {
-            for (int q = 0; q + 3 < batch.vertexCount; q += 4) {
-                int base = q * 8;
-                float cx = 0.0F, cy = 0.0F, cz = 0.0F;
-                for (int i = 0; i < 4; i++) {
-                    int o = base + i * 8;
-                    cx += batch.data[o];
-                    cy += batch.data[o + 1];
-                    cz += batch.data[o + 2];
+            List<Run> runs = new ArrayList<>();
+            for (int materialId : this.uniqueMaterialIds) {
+                List<Batch> open = new ArrayList<>();
+                for (String name : names) {
+                    List<Batch> group = this.batchesByNormalizedGroup.get(name);
+                    if (group == null) {
+                        continue;
+                    }
+                    for (Batch batch : group) {
+                        if (batch.materialId != materialId || !batch.lightOptionDeclared || batch.vertexCount <= 0
+                                || batch.lightTexture(legacyPass) == null) {
+                            continue;
+                        }
+                        if (transform != null && transform.mayModify(batch.groupName)) {
+                            if (!open.isEmpty()) {
+                                runs.add(new Run(open, false, false));
+                                open = new ArrayList<>();
+                            }
+                            runs.add(passes == null ? batch.singleRun(false, true) : new Run(List.of(batch), false, true));
+                            continue;
+                        }
+                        if (passes == null) {
+                            runs.add(batch.singleRun(false, false));
+                            continue;
+                        }
+                        if (!open.isEmpty() && !open.get(0).lightTexture(legacyPass).equals(batch.lightTexture(legacyPass))) {
+                            runs.add(new Run(open, false, false));
+                            open = new ArrayList<>();
+                        }
+                        open.add(batch);
+                    }
                 }
-                cx *= 0.25F;
-                cy *= 0.25F;
-                cz *= 0.25F;
-                for (int i = 0; i < 4; i++) {
-                    int o = base + i * 8;
-                    float dx = batch.data[o] - cx;
-                    float dy = batch.data[o + 1] - cy;
-                    float dz = batch.data[o + 2] - cz;
-                    float dist = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-                    // up small ( emissive prevent)
-                    float grow = Math.min(dist * (scale - 1.0F), GLOW_MAX_EXPAND);
-                    float factor = dist > 1.0E-4F ? (dist + grow) / dist : 1.0F;
-                    float nx = batch.data[o + 3], ny = batch.data[o + 4], nz = batch.data[o + 5];
-                    float inv = (float) (1.0D / Math.sqrt(Math.max(1.0E-8F, nx * nx + ny * ny + nz * nz)));
-                    float x = cx + dx * factor + nx * inv * lift;
-                    float y = cy + dy * factor + ny * inv * lift;
-                    float z = cz + dz * factor + nz * inv * lift;
-                    float tnx = norm.m00() * nx + norm.m10() * ny + norm.m20() * nz;
-                    float tny = norm.m01() * nx + norm.m11() * ny + norm.m21() * nz;
-                    float tnz = norm.m02() * nx + norm.m12() * ny + norm.m22() * nz;
-                    normalizeNormal(tnx, tny, tnz, normalOut);
-                    VertexWriter.addVertex(vc, mat, x, y, z)
-                        .setColor(1.0F, 1.0F, 1.0F, alpha)
-                        .setUv(batch.data[o + 6], batch.data[o + 7])
-                        .setOverlay(overlay)
-                        .setLight(net.minecraft.client.renderer.LightTexture.FULL_BRIGHT)
-                        .setNormal(normalOut[0], normalOut[1], normalOut[2]);
+                if (!open.isEmpty()) {
+                    runs.add(new Run(open, false, false));
                 }
             }
+            Run[] result = runs.toArray(new Run[0]);
+            if (passes != null && legacyPass < passes.length) {
+                passes[legacyPass] = result;
+            }
+            return result;
         }
-
 
         /** model emissive (Light) material 1 */
         /** Light option ( modelObj.light) */
@@ -4069,17 +3890,30 @@ public final class MqoModelLoader {
             if (legacyPass < 2 || batchesByNormalizedGroup.isEmpty()) {
                 return;
             }
-            Set<String> names;
-            if (groupFilter == null) {
-                names = batchesByNormalizedGroup.keySet();
-            } else {
-                names = new LinkedHashSet<>();
+            Object plan = groupTransform == null ? null : groupTransform.planKey();
+            if (groupFilter != null && plan == null) {
+                // 毎回変わるフィルタは名前集合をキャッシュキーにできないので、残すグループを都度描く。
                 for (Map.Entry<String, List<Batch>> e : batchesByNormalizedGroup.entrySet()) {
-                    List<Batch> list = e.getValue();
-                    if (!list.isEmpty() && groupFilter.shouldRender(list.get(0).groupName)) {
-                        names.add(e.getKey());
+                    if (e.getValue().get(0).lightOptionDeclared && groupFilter.shouldRender(e.getValue().get(0).groupName)) {
+                        renderNamedGroupsEmissive(poseStack, buffer, packedLight, overlay,
+                            this.singleNames.computeIfAbsent(e.getKey(), Set::of), legacyPass, groupTransform);
                     }
                 }
+                return;
+            }
+            Set<String> names;
+            if (plan == null) {
+                names = this.allGroupNames;
+            } else {
+                names = this.plannedEmissiveNames.computeIfAbsent(plan, k -> {
+                    Set<String> kept = new LinkedHashSet<>();
+                    for (Map.Entry<String, List<Batch>> e : batchesByNormalizedGroup.entrySet()) {
+                        if (groupFilter == null || groupFilter.shouldRender(e.getValue().get(0).groupName)) {
+                            kept.add(e.getKey());
+                        }
+                    }
+                    return kept;
+                });
             }
             renderNamedGroupsEmissive(poseStack, buffer, packedLight, overlay, names, legacyPass, groupTransform);
         }
@@ -4087,343 +3921,176 @@ public final class MqoModelLoader {
         /** model GPU VBO all (cache ) */
         public void closeGpuResources() {
             if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
-                for (Batch b : batches) {
-                    b.closeVbosNow();
-                }
+                this.closeMeshes();
             } else {
-                com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(() -> {
-                    for (Batch b : batches) {
-                        b.closeVbosNow();
-                    }
-                });
+                com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(this::closeMeshes);
             }
         }
 
-        private Boolean cachedHasLightGroups;
-
-        /** (name light include)group */
-        static boolean isLightGroupName(String lowerGroupName) {
-            return lowerGroupName != null && lowerGroupName.contains("light");
-        }
-
-        /** group true LIGHTpath */
-        public boolean hasScriptLightGroups() {
-            Boolean c = cachedHasLightGroups;
-            if (c == null) {
-                boolean found = false;
-                for (Batch b : batches) {
-                    if (isLightGroupName(b.groupNameLower)) {
-                        found = true;
-                        break;
-                    }
-                }
-                c = found;
-                cachedHasLightGroups = c;
-            }
-            return c;
-        }
-
-        /** opaque ( ) */
-
-
-
-        private boolean executeScript(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay, int pass, Object entity) {
-            if (scriptEngine == null || legacyScriptDisabled) {
-                return false;
-            }
-            try {
-                if (scriptRenderer != null) {
-                    scriptRenderer.setRenderContext(poseStack, buffer, packedLight, overlay, pass, entity);
-                }
-                // ★ (GLRecorder) script glRotatef/glTra…
-                jp.ngt.ngtlib.renderer.GL11Facade.setFallbackPose(poseStack);
-                // RTM script model.renderPart("...") rendering
-                if (scriptModel != null && scriptRenderer != null) {
-                    scriptModel.setActiveRenderer(scriptRenderer);
-                }
-                if (scriptRenderer != null) {
-                    // renderLightEffectS rendering
-                    TrainScriptSystem.ScriptModelRenderer.setActiveLightTarget(scriptRenderer);
-                    // ActionParts ID for list
-                    com.portofino.realtrainmodunofficial.client.ActionPartsPicker
-                        .record(entity, null, scriptRenderer);
-                }
-                // ★ color vertex replay …
-                boolean pickCapture = false;
-                if (pickCapture) {
-                    com.portofino.realtrainmodunofficial.client.render.ActionPartsPickBuffer.begin(scriptRenderer);
-                }
-                try {
-                // ★script execute count RTMU (script )
-                if (scriptEngine instanceof ScriptEngine engine) {
-                    int renderedBatchesBefore = scriptRenderer != null ? scriptRenderer.getRenderedBatchCount() : 0;
-                    // RTM script entity.getBogie(n) / entity.field_7…
-                    Object scriptEntity = scriptRenderer != null ? scriptRenderer.scriptEntityFor(entity) : entity;
-                    engine.put("poseStack", null);
-                    engine.put("pass", pass);
-                    engine.put("entity", scriptEntity);
-                    engine.put("executer", scriptEntity);
-                    engine.put("executor", scriptEntity);
-                    if (hasLegacyRenderFunction == null) {
-                        Object renderType = engine.eval("typeof render");
-                        hasLegacyRenderFunction = "function".equals(renderType)
-                            || (renderType != null && "function".equals(renderType.toString()));
-                    }
-                    if (Boolean.TRUE.equals(hasLegacyRenderFunction)) {
-                        boolean rendered;
-                        if (engine instanceof Invocable invocable) {
-                            try {
-                                invocable.invokeFunction("render", scriptEntity, pass, null);
-                                rendered = scriptRenderer == null || scriptRenderer.getRenderedBatchCount() > renderedBatchesBefore;
-                                if (scriptRenderer != null) scriptRenderer.endRecording(rendered);
-                                noteLegacyPassActivity(pass, rendered);
-                                return rendered;
-                            } catch (NoSuchMethodException ignored) {
-                            }
-                        }
-                        engine.eval("render(entity, pass, null);");
-                        rendered = scriptRenderer == null || scriptRenderer.getRenderedBatchCount() > renderedBatchesBefore;
-                        if (scriptRenderer != null) scriptRenderer.endRecording(rendered);
-                        noteLegacyPassActivity(pass, rendered);
-                        return rendered;
-                    }
-                }
-                } finally {
-                    if (pickCapture) {
-                        int pickedId = com.portofino.realtrainmodunofficial.client.render.ActionPartsPickBuffer.finish();
-                        com.portofino.realtrainmodunofficial.client.ActionPartsPicker.setHoveredId(entity, pickedId);
-                    }
-                }
-            } catch (Exception e) {
-                if (scriptRenderer != null) scriptRenderer.endRecording(false);
-                // ★ : script disabled path
-                legacyScriptFailureCount++;
-                if (legacyScriptFailureCount >= 3) {
-                    LOGGER.warn(
-                        "Legacy model script failed on pass {} (retrying, no fallback).",
-                        pass, e);
-                } else {
-                    LOGGER.warn(
-                        "Legacy model script failed on pass {} ({}/3 before disabling).",
-                        pass, legacyScriptFailureCount, e);
-                }
-            } finally {
-                jp.ngt.ngtlib.renderer.GL11Facade.clearFallbackPose();
-                if (scriptRenderer != null) {
-                    // script pushMatrix/popMatrix end ma…
-                    scriptRenderer.restoreMatrixDepth(0);
-                    scriptRenderer.clearRenderContext();
-                }
-            }
-            return false;
-        }
-
-        private void noteLegacyPassActivity(int pass, boolean rendered) {
-            if (pass < 0 || pass >= LEGACY_SCRIPT_PASS_COUNT) {
-                return;
-            }
-            legacyPassObservationMask |= 1 << pass;
-            if (rendered) {
-                observedLegacyPassActivity[pass] = true;
+        private void closeMeshes() {
+            this.bodyRuns.values().forEach(MqoModel::closeRuns);
+            this.plannedBodyRuns.values().forEach(MqoModel::closeRuns);
+            this.emissiveRuns.values().forEach(MqoModel::closeRuns);
+            for (Batch b : this.batches) {
+                b.closeMeshes();
             }
         }
-
 
         private void renderInternal(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay,
                                     boolean translucent, GroupPredicate groupFilter, GroupTransform groupTransform,
-                                    TrainScriptSystem.ScriptModelRenderer scriptRenderer, Object entity) {
+                                    Object entity) {
             Object renderEntity = entity != null ? entity
                     : com.portofino.realtrainmodunofficial.client.DeferredTranslucentRenderer.currentVehicle();
-            if (translucent && scriptEngine == null
+            if (translucent
                     && renderEntity instanceof jp.ngt.rtm.entity.train.EntityTrainBase
                     && com.portofino.realtrainmodunofficial.client.render.VehicleScriptRenderers.deferBakedAlpha(
                         poseStack, (savedPose, target) -> renderSelectedBatches(this.batches, savedPose, target,
-                            packedLight, overlay, true, groupFilter, groupTransform, scriptRenderer, renderEntity))) return;
-            renderSelectedBatches(this.batches, poseStack, buffer, packedLight, overlay, translucent, groupFilter, groupTransform, scriptRenderer, entity);
-        }
-
-        private void renderSelectedBatches(List<Batch> selectedBatches, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay,
-                                           boolean translucent, TrainScriptSystem.ScriptModelRenderer scriptRenderer, Object entity) {
-            renderSelectedBatches(selectedBatches, poseStack, buffer, packedLight, overlay, translucent, null, null, scriptRenderer, entity);
+                            packedLight, overlay, true, groupFilter, groupTransform, renderEntity))) return;
+            renderSelectedBatches(this.batches, poseStack, buffer, packedLight, overlay, translucent, groupFilter, groupTransform, entity);
         }
 
         private void renderSelectedBatches(List<Batch> selectedBatches, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay,
                                            boolean translucent, GroupPredicate groupFilter, GroupTransform groupTransform,
-                                           TrainScriptSystem.ScriptModelRenderer scriptRenderer, Object entity) {
-            // ★ front directly GL (fullbright) shadow mod …
-            if (scriptEngine == null && groupTransform != null) {
-                selectedBatches = new ArrayList<>(selectedBatches);
-                selectedBatches.sort(java.util.Comparator.<Batch>comparingInt(b -> b.materialId)
-                        .thenComparingInt(b -> groupTransform.drawOrder(b.groupName)).thenComparingInt(b -> b.order));
-            }
-            // keep value set skip
-            int gr = scriptRenderer != null ? scriptRenderer.getColorRed255()   : 255;
-            int gg = scriptRenderer != null ? scriptRenderer.getColorGreen255() : 255;
-            int gb = scriptRenderer != null ? scriptRenderer.getColorBlue255()  : 255;
-            int ga = scriptRenderer != null ? scriptRenderer.applyAlpha255(255) : 255;
-            int lastBlendMode = -1; // 0=disabled, 1=blend(depthMask=false), 2=cutout(de…
-            int lastCullMode = -1;  // 0=両面(cull無効), 1=片面(cull有効)。batch ごとに切替。
+                                           Object entity) {
             boolean useCull = shouldCullModelFaces(entity);
-            for (Batch batch : selectedBatches) {
-                if (groupFilter != null && !groupFilter.shouldRender(batch.groupName)) {
+            boolean interior = com.portofino.realtrainmodunofficial.client.render.InteriorLighting.isActive();
+            if (gpuMeshUsable(overlay)
+                    && (!interior || com.portofino.realtrainmodunofficial.client.render.InteriorLighting.fitsShader())) {
+                float[] tint = new float[4];
+                for (Run run : this.bodyRunsFor(selectedBatches, translucent, groupFilter, groupTransform)) {
+                    if (run.transformed) {
+                        poseStack.pushPose();
+                        groupTransform.apply(poseStack, run.head.groupName);
+                    }
+                    try {
+                        if (!drawRun(run, poseStack, buffer, packedLight, translucent, useCull, entity, interior, tint)) {
+                            for (Batch batch : run.parts) {
+                                emitBody(batch, poseStack, buffer, packedLight, overlay, translucent, useCull, entity);
+                            }
+                        }
+                    } finally {
+                        if (run.transformed) {
+                            poseStack.popPose();
+                        }
+                    }
+                }
+                return;
+            }
+            for (Batch batch : orderForTransform(selectedBatches, groupTransform)) {
+                if (batch.vertexCount <= 0 || !drawnInPass(batch, translucent)
+                        || (groupFilter != null && !groupFilter.shouldRender(batch.groupName))) {
                     continue;
                 }
-                int scriptPassNow = scriptRenderer != null ? scriptRenderer.getCurrentPass() : 0;
-                if (translucent && !batch.translucent && scriptPassNow < 2) continue;
-                // Legacy behavior.
-                boolean colAlphaGlass = batch.translucent && batch.baseAlpha < 0.999F;
-                if (!translucent && scriptPassNow < 2 && colAlphaGlass) {
-                    continue;
-                }
-                if (scriptRenderer != null) {
-                    scriptRenderer.currentMatId = batch.materialId;
-                    scriptRenderer.onBatchRendered();
-                }
-                boolean willTransform = groupTransform != null && groupTransform.mayModify(batch.groupName);
-                if (willTransform) {
+                boolean moves = groupTransform != null && groupTransform.mayModify(batch.groupName);
+                if (moves) {
                     poseStack.pushPose();
+                    groupTransform.apply(poseStack, batch.groupName);
                 }
                 try {
-                    if (willTransform) {
-                        groupTransform.apply(poseStack, batch.groupName);
-                    }
-
-                    int scriptPass = scriptRenderer != null ? scriptRenderer.getCurrentPass() : 0;
-                    boolean scriptTexture = scriptRenderer != null && scriptRenderer.getBoundTexture() != null;
-                    ResourceLocation emissiveTexture = !scriptTexture && scriptPass >= 2 ? batch.emissiveTextureForPass(scriptPass) : null;
-                    if (scriptPass >= 2 && !scriptTexture && emissiveTexture == null) {
-                        continue;
-                    }
-                    String lowerGroupName = batch.groupNameLower;
-                    // KaizPatchX 1.7.10 RenderVehicleBase.doRender …
-                    ResourceLocation texture = scriptTexture
-                        ? scriptRenderer.getBoundTexture()
-                        : (emissiveTexture != null ? emissiveTexture
-                            : batch.texture);
-
-                    float depthBias = 0.0F;
-                    boolean needsBlend = translucent || scriptPassNow >= 2;
-
-                    int scriptRed   = scriptRenderer != null ? scriptRenderer.getColorRed255()   : 255;
-                    int scriptGreen = scriptRenderer != null ? scriptRenderer.getColorGreen255() : 255;
-                    int scriptBlue  = scriptRenderer != null ? scriptRenderer.getColorBlue255()  : 255;
-                    int scriptAlpha = scriptRenderer != null ? scriptRenderer.applyAlpha255(255) : 255;
-                    // material col opaque ( a<1 translucent )
-                    if (batch.baseAlpha < 0.999F) {
-                        scriptAlpha = Math.round(scriptAlpha * batch.baseAlpha);
-                    }
-                    // material col RGB (color )
-                    if (batch.baseColorR < 0.999F || batch.baseColorG < 0.999F || batch.baseColorB < 0.999F) {
-                        scriptRed   = Math.round(scriptRed   * batch.baseColorR);
-                        scriptGreen = Math.round(scriptGreen * batch.baseColorG);
-                        scriptBlue  = Math.round(scriptBlue  * batch.baseColorB);
-                    }
-
-                    // Lightmap-aware path: block entities (rails, insta…
-                    boolean cullThisBatch = useCull;
-                    // vehicle pass1 Forge depthMask(false) inheritance
-                    RenderType renderType;
-                    // Legacy behavior.
-                    boolean useTriangles = LegacyIrisGeometry.useTriangles(com.portofino.realtrainmodunofficial.client.ShaderCompat.active(), batch.hasVaryingNormals());
-                    if (needsBlend) {
-                        // ★translucent ( )
-                        renderType = com.portofino.realtrainmodunofficial.client.render.RtmuRenderTypes
-                                .legacyAlphaBlend(texture, cullThisBatch);
-                    } else if (useTriangles) {
-                        renderType = cullThisBatch
-                            ? com.portofino.realtrainmodunofficial.client.render.RtmuRenderTypes.entityCutoutTriangles(texture)
-                            : com.portofino.realtrainmodunofficial.client.render.RtmuRenderTypes.entityCutoutNoCullTriangles(texture);
-                    } else {
-                        renderType = cullThisBatch ? RenderType.entityCutout(texture)
-                            : RenderType.entityCutoutNoCull(texture);
-                    }
-                    Object renderEntity=entity!=null?entity:com.portofino.realtrainmodunofficial.client.DeferredTranslucentRenderer.currentVehicle();
-                    if(scriptPassNow<2 && renderEntity instanceof jp.ngt.rtm.entity.train.EntityTrainBase) {
-                        renderType=com.portofino.realtrainmodunofficial.client.render.LegacyRenderTypes.vehicle(
-                                renderType,texture,needsBlend,cullThisBatch,true,useTriangles?VertexFormat.Mode.TRIANGLES:VertexFormat.Mode.QUADS,com.portofino.realtrainmodunofficial.client.render.LegacyColorBuffer.alpha(buffer,scriptAlpha)/255F);
-                    } else {
-                        renderType=com.portofino.realtrainmodunofficial.client.render.LegacyRenderTypes.select(
-                                renderType,texture,needsBlend,cullThisBatch,true,useTriangles?VertexFormat.Mode.TRIANGLES:VertexFormat.Mode.QUADS);
-                    }
-                    // VBOfast (F8 VBO )
-                    if (!PIN_CPU_TRANSFORM
-                            && !captureMode
-                            && scriptPassNow < 2
-                            && groupTransform == null
-                            && depthBias == 0.0F
-                            && overlay == net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY
-                            && (scriptRenderer == null || !scriptRenderer.hasUvWindow())
-                            && !com.portofino.realtrainmodunofficial.client.render.InteriorLighting.isActive()
-                            && !com.portofino.realtrainmodunofficial.client.ShaderCompat.isShaderPackInUse()
-                            && drawBatchWithEntityVbo(batch, renderType, poseStack, packedLight, needsBlend,
-                                scriptRed / 255.0F, scriptGreen / 255.0F, scriptBlue / 255.0F,
-                                com.portofino.realtrainmodunofficial.client.render.LegacyColorBuffer.alpha(buffer, scriptAlpha) / 255.0F)) {
-                        continue;
-                    }
-                    MultiBufferSource targetBuffer = buffer;
-                    // ★pass1 front optimize …
-                    float[] vData = batch.data;
-                    float[] vBias = batch.biasNormals;
-                    int vCount = batch.vertexCount;
-                    if (vCount <= 0) {
-                        continue;
-                    }
-                    VertexConsumer consumer = com.portofino.realtrainmodunofficial.client.render.LegacyShaderAttributes.wrap(targetBuffer.getBuffer(renderType));
-                    PoseStack.Pose pose = poseStack.last();
-                    Matrix4f mat = pose.pose();
-                    Matrix3f norm = pose.normal();
-                    float[] normalOut = new float[3];
-                    int[] triangleIndices = batch.triangleIndices();
-                    for (int submitted=0;submitted<(useTriangles?triangleIndices.length:batch.vertexCount);submitted++) {
-                        int i=useTriangles?triangleIndices[submitted]:submitted;
-                        int o = i * 8;
-                        float x = vData[o], y = vData[o + 1], z = vData[o + 2];
-                        float nx = vData[o + 3], ny = vData[o + 4], nz = vData[o + 5];
-                        float u = vData[o + 6], v = vData[o + 7];
-                        if (depthBias != 0.0F) {
-                            // biasNormals ( position )
-                            float bnx = nx, bny = ny, bnz = nz;
-                            if (vBias != null) {
-                                int bo = i * 3;
-                                bnx = vBias[bo]; bny = vBias[bo + 1]; bnz = vBias[bo + 2];
-                            }
-                            float il = (float)(1.0D / Math.sqrt(Math.max(1.0E-8F, bnx*bnx + bny*bny + bnz*bnz)));
-                            x += bnx*il*depthBias; y += bny*il*depthBias; z += bnz*il*depthBias;
-                        }
-                        if (scriptRenderer != null) {
-                            u = scriptRenderer.mapU(u, batch.minU, batch.maxU);
-                            v = scriptRenderer.mapV(v, batch.minV, batch.maxV);
-                        }
-                        float tnx = norm.m00()*nx + norm.m10()*ny + norm.m20()*nz;
-                        float tny = norm.m01()*nx + norm.m11()*ny + norm.m21()*nz;
-                        float tnz = norm.m02()*nx + norm.m12()*ny + norm.m22()*nz;
-                        normalizeNormal(tnx, tny, tnz, normalOut);
-                        // vertex Vector3f avoid(GC ) original enableCustomLighting…
-                        int vr = scriptRed;
-                        int vg = scriptGreen;
-                        int vb = scriptBlue;
-                        if (com.portofino.realtrainmodunofficial.client.render.InteriorLighting.isActive()) {
-                            float f = com.portofino.realtrainmodunofficial.client.render
-                                .InteriorLighting.factor(x, y, z, nx, ny, nz);
-                            vr = Math.min(255, Math.round(vr * f
-                                * com.portofino.realtrainmodunofficial.client.render.InteriorLighting.red()));
-                            vg = Math.min(255, Math.round(vg * f
-                                * com.portofino.realtrainmodunofficial.client.render.InteriorLighting.green()));
-                            vb = Math.min(255, Math.round(vb * f
-                                * com.portofino.realtrainmodunofficial.client.render.InteriorLighting.blue()));
-                        }
-                        VertexWriter.addVertex(consumer, mat, x, y, z)
-                            .setColor(vr, vg, vb, scriptAlpha)
-                            .setUv(u, v)
-                            .setOverlay(overlay)
-                            .setLight(packedLight)
-                            .setNormal(normalOut[0], normalOut[1], normalOut[2]);
-                    }
+                    emitBody(batch, poseStack, buffer, packedLight, overlay, translucent, useCull, entity);
                 } finally {
-                    if (willTransform) {
+                    if (moves) {
                         poseStack.popPose();
                     }
                 }
+            }
+        }
+
+        private static boolean drawRun(Run run, PoseStack poseStack, MultiBufferSource buffer, int packedLight,
+                                       boolean translucent, boolean cull, Object entity, boolean interior, float[] tint) {
+            Batch head = run.head;
+            com.portofino.realtrainmodunofficial.client.render.LegacyColorBuffer.modulate(buffer,
+                head.baseColorR, head.baseColorG, head.baseColorB, head.baseAlpha, tint);
+            if (interior && (tint[0] != 1.0F || tint[1] != 1.0F || tint[2] != 1.0F)) {
+                // 灯具の色は頂点色として 1.0 で飽和する。着色材質では掛ける順が変わるため CPU 側で計算する。
+                return false;
+            }
+            RenderType type = vehicleOwner(entity)
+                ? bodyRenderType(head, buffer, translucent, cull, true, entity)
+                : com.portofino.realtrainmodunofficial.client.render.LegacyRenderTypes.mesh(head.texture, translucent, cull);
+            com.portofino.realtrainmodunofficial.client.render.InteriorLighting.useShader(interior);
+            try {
+                return run.mesh.draw(run, type, poseStack, packedLight, tint[0], tint[1], tint[2], tint[3]);
+            } finally {
+                com.portofino.realtrainmodunofficial.client.render.InteriorLighting.useShader(false);
+            }
+        }
+
+        private static boolean vehicleOwner(Object entity) {
+            Object owner = entity != null ? entity
+                : com.portofino.realtrainmodunofficial.client.DeferredTranslucentRenderer.currentVehicle();
+            return owner instanceof jp.ngt.rtm.entity.train.EntityTrainBase;
+        }
+
+        private static RenderType bodyRenderType(Batch batch, MultiBufferSource buffer, boolean translucent,
+                                                 boolean cull, boolean triangles, Object entity) {
+            ResourceLocation texture = batch.texture;
+            RenderType type;
+            if (translucent) {
+                type = com.portofino.realtrainmodunofficial.client.render.RtmuRenderTypes.legacyAlphaBlend(texture, cull);
+            } else if (triangles) {
+                type = cull
+                    ? com.portofino.realtrainmodunofficial.client.render.RtmuRenderTypes.entityCutoutTriangles(texture)
+                    : com.portofino.realtrainmodunofficial.client.render.RtmuRenderTypes.entityCutoutNoCullTriangles(texture);
+            } else {
+                type = cull ? RenderType.entityCutout(texture) : RenderType.entityCutoutNoCull(texture);
+            }
+            VertexFormat.Mode mode = triangles ? VertexFormat.Mode.TRIANGLES : VertexFormat.Mode.QUADS;
+            if (vehicleOwner(entity)) {
+                int alpha = com.portofino.realtrainmodunofficial.client.render.LegacyColorBuffer
+                    .alpha(buffer, Math.round(255.0F * batch.baseAlpha));
+                return com.portofino.realtrainmodunofficial.client.render.LegacyRenderTypes.vehicle(
+                    type, texture, translucent, cull, true, mode, alpha / 255.0F);
+            }
+            return com.portofino.realtrainmodunofficial.client.render.LegacyRenderTypes.select(
+                type, texture, translucent, cull,
+                com.portofino.realtrainmodunofficial.client.render.LegacyRenderTypes.writesDepth(translucent), mode);
+        }
+
+        private static void emitBody(Batch batch, PoseStack poseStack, MultiBufferSource buffer, int packedLight,
+                                     int overlay, boolean translucent, boolean cull, Object entity) {
+            boolean triangles = LegacyIrisGeometry.useTriangles(
+                com.portofino.realtrainmodunofficial.client.ShaderCompat.active(), batch.hasVaryingNormals());
+            emitBatch(batch, buffer, bodyRenderType(batch, buffer, translucent, cull, triangles, entity), triangles,
+                poseStack, packedLight, overlay,
+                Math.round(255.0F * batch.baseColorR), Math.round(255.0F * batch.baseColorG),
+                Math.round(255.0F * batch.baseColorB), Math.round(255.0F * batch.baseAlpha),
+                com.portofino.realtrainmodunofficial.client.render.InteriorLighting.isActive());
+        }
+
+        /** 頂点を直接流す経路。影 mod 使用中・メッシュ焼き込み中・オーバーレイ付きの時だけ通る。 */
+        private static void emitBatch(Batch batch, MultiBufferSource buffer, RenderType type, boolean triangles,
+                                      PoseStack poseStack, int light, int overlay,
+                                      int red, int green, int blue, int alpha, boolean interior) {
+            VertexConsumer consumer = com.portofino.realtrainmodunofficial.client.render.LegacyShaderAttributes
+                .wrap(buffer.getBuffer(type));
+            Matrix4f mat = poseStack.last().pose();
+            Matrix3f norm = poseStack.last().normal();
+            float[] data = batch.data;
+            float[] normal = new float[3];
+            int[] indices = triangles ? batch.triangleIndices() : null;
+            int count = triangles ? indices.length : batch.vertexCount;
+            for (int submitted = 0; submitted < count; submitted++) {
+                int o = (triangles ? indices[submitted] : submitted) * 8;
+                float x = data[o], y = data[o + 1], z = data[o + 2];
+                float nx = data[o + 3], ny = data[o + 4], nz = data[o + 5];
+                normalizeNormal(
+                    norm.m00() * nx + norm.m10() * ny + norm.m20() * nz,
+                    norm.m01() * nx + norm.m11() * ny + norm.m21() * nz,
+                    norm.m02() * nx + norm.m12() * ny + norm.m22() * nz, normal);
+                int r = red, g = green, b = blue;
+                if (interior) {
+                    float f = com.portofino.realtrainmodunofficial.client.render.InteriorLighting.factor(x, y, z, nx, ny, nz);
+                    r = Math.min(255, Math.round(r * f * com.portofino.realtrainmodunofficial.client.render.InteriorLighting.red()));
+                    g = Math.min(255, Math.round(g * f * com.portofino.realtrainmodunofficial.client.render.InteriorLighting.green()));
+                    b = Math.min(255, Math.round(b * f * com.portofino.realtrainmodunofficial.client.render.InteriorLighting.blue()));
+                }
+                VertexWriter.addVertex(consumer, mat, x, y, z)
+                    .setColor(r, g, b, alpha)
+                    .setUv(data[o + 6], data[o + 7])
+                    .setOverlay(overlay)
+                    .setLight(light)
+                    .setNormal(normal[0], normal[1], normal[2]);
             }
         }
 
@@ -4433,89 +4100,7 @@ public final class MqoModelLoader {
 
         public void renderPreferScript(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay,
                                        GroupPredicate groupFilter, GroupTransform groupTransform, Object entity) {
-            // script baked 1 (2 rendering)
-            boolean hasScript = scriptEngine != null;
-            // opaque rear translucent deferTranslucent scriptrenderingdedicated
-            boolean deferTrans = scriptRenderer != null;
-            try {
-                if (scriptRenderer != null) {
-                    scriptRenderer.resetRenderStatistics();
-                }
-                if (deferTrans) {
-                    scriptRenderer.setDeferTranslucent(true);
-                }
-                if (hasScript) {
-                    // script render pass(0/1/2/3) call rendering prevent
-                    for (int pass = 0; pass < LEGACY_SCRIPT_PASS_COUNT; pass++) {
-                        // ★path RTMU (script )
-                        if (pass >= 2 && !shouldRenderEmissivePass(entity, pass)) continue;
-                        // ★pass1 AlphaBlend (original ModelObject.rende…
-                        if (pass == 1 && !hasTranslucentBatches()
-                                && !(scriptRenderer != null && scriptRenderer.hasAlphaPassContent())) {
-                            continue;
-                        }
-                        poseStack.pushPose();
-                        boolean emissivePass = pass >= 2 && (pass > 2 || !(entity instanceof jp.ngt.rtm.entity.vehicle.EntityVehicleBase));
-                        int passLight = emissivePass ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : packedLight;
-                        jp.ngt.ngtlib.renderer.GLRecorder activeRec = jp.ngt.ngtlib.renderer.GLRecorder.active();
-                        if (emissivePass && activeRec != null) activeRec.brightness(0xF000F0);
-                        try {
-                            executeScript(poseStack, buffer, passLight, overlay, pass, entity);
-                        } finally {
-                            if (emissivePass && activeRec != null) activeRec.brightness(-1);
-                            try { poseStack.popPose(); } catch (Throwable ignored) {}
-                        }
-                    }
-                }
-                // baked render filter (scriptedOpaqueGroups …
-                GroupPredicate opaqueFilter = groupFilter;
-                GroupPredicate translucentFilter = groupFilter;
-                if (hasScript && scriptRenderer != null && bakedFilterLogCount < 3) {
-                    bakedFilterLogCount++;
-                }
-                if (hasScript && scriptRenderer != null && scriptRenderer.hasScriptRenderedGroups()) {
-                    opaqueFilter = groupName ->
-                        (groupFilter == null || groupFilter.shouldRender(groupName))
-                            && scriptRenderer.shouldRenderBakedGroup(groupName, false);
-                    translucentFilter = groupName ->
-                        (groupFilter == null || groupFilter.shouldRender(groupName))
-                            && scriptRenderer.shouldRenderBakedGroup(groupName, true);
-                }
-                // bakedfront currentPass 0 return(emissivecheck apply )
-                if (scriptRenderer != null) {
-                    scriptRenderer.clearRenderContext();
-                }
-                // pass0 material (hasOpaqueBatches )
-                if (hasOpaqueBatches() || hasTranslucentBatches()) {
-                    renderInternal(poseStack, buffer, packedLight, overlay, false, opaqueFilter, groupTransform, scriptRenderer, entity);
-                }
-                if (hasTranslucentBatches() || (scriptRenderer != null && scriptRenderer.hasAlphaPassContent())) {
-                    renderInternal(poseStack, buffer, packedLight, overlay, true, translucentFilter, groupTransform, scriptRenderer, entity);
-                }
-                // script vehicle emissivepath ( inner /front / )
-                if (!hasScript && hasEmissiveBatches()) {
-                    for (int pass = 2; pass < LEGACY_SCRIPT_PASS_COUNT; pass++) {
-                        if (!shouldRenderEmissivePass(entity, pass)) {
-                            continue;
-                        }
-                        int emissiveLight = (pass > 2 || !(entity instanceof jp.ngt.rtm.entity.vehicle.EntityVehicleBase))
-                                ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : packedLight;
-                        renderAllGroupsEmissive(poseStack, buffer, emissiveLight, overlay, pass, opaqueFilter, groupTransform);
-                    }
-                }
-                // opaque(script + baked)renderingrear translucent last rendering
-                if (deferTrans) {
-                    scriptRenderer.flushDeferredTranslucent(poseStack, buffer);
-                    scriptRenderer.setDeferTranslucent(false);
-                }
-            } finally {
-                if (deferTrans) {
-                    scriptRenderer.setDeferTranslucent(false);
-                }
-                if (scriptRenderer != null) {
-                    scriptRenderer.clearRenderContext();
-                }
-            }
+            render(poseStack, buffer, packedLight, overlay, groupFilter, groupTransform, entity);
         }
 
         public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay, GroupPredicate groupFilter) {
@@ -4528,74 +4113,21 @@ public final class MqoModelLoader {
 
         public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay,
                            GroupPredicate groupFilter, GroupTransform groupTransform, Object entity) {
-            boolean hasScript = scriptEngine != null;
-            boolean scriptRendered = false;
-            boolean deferTrans = true;
-            try {
-                if (scriptRenderer != null) {
-                    scriptRenderer.resetRenderStatistics();
-                }
-                if (deferTrans && scriptRenderer != null) {
-                    scriptRenderer.setDeferTranslucent(true);
-                }
-                if (hasScript) {
-                    for (int pass = 0; pass < LEGACY_SCRIPT_PASS_COUNT; pass++) {
-                        // emissivepath RTMU skip ( script ) inner /front /…
-                        if (pass >= 2 && !shouldRenderEmissivePass(entity, pass)) continue;
-                        // script poseStack (rotate/translate push…
-                        poseStack.pushPose();
-                        boolean emissivePass = pass >= 2 && (pass > 2 || !(entity instanceof jp.ngt.rtm.entity.vehicle.EntityVehicleBase));
-                        int passLight = emissivePass ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : packedLight;
-                        jp.ngt.ngtlib.renderer.GLRecorder activeRec = jp.ngt.ngtlib.renderer.GLRecorder.active();
-                        if (emissivePass && activeRec != null) activeRec.brightness(0xF000F0);
-                        try {
-                            scriptRendered |= executeScript(poseStack, buffer, passLight, overlay, pass, entity);
-                        } finally {
-                            if (emissivePass && activeRec != null) activeRec.brightness(-1);
-                            try { poseStack.popPose(); } catch (Throwable ignored) {}
-                        }
-                    }
-                }
-            } finally {
-                if (scriptRenderer != null) {
-                    scriptRenderer.clearRenderContext();
-                }
-            }
-            GroupPredicate opaqueFilter = groupFilter;
-            GroupPredicate translucentFilter = groupFilter;
-            // baked render filter applystate visible
-            if (hasScript && scriptRenderer != null && bakedFilterLogCount < 3) {
-                bakedFilterLogCount++;
-            }
-            if (hasScript && scriptRenderer != null && scriptRenderer.hasScriptRenderedGroups()) {
-                opaqueFilter = groupName ->
-                    (groupFilter == null || groupFilter.shouldRender(groupName))
-                        && scriptRenderer.shouldRenderBakedGroup(groupName, false);
-                translucentFilter = groupName ->
-                    (groupFilter == null || groupFilter.shouldRender(groupName))
-                        && scriptRenderer.shouldRenderBakedGroup(groupName, true);
-            }
-            // Legacy behavior.
             if (hasOpaqueBatches() || hasTranslucentBatches()) {
-                renderInternal(poseStack, buffer, packedLight, overlay, false, opaqueFilter, groupTransform, scriptRenderer, entity);
+                renderInternal(poseStack, buffer, packedLight, overlay, false, groupFilter, groupTransform, entity);
             }
-            if (hasTranslucentBatches() || (scriptRenderer != null && scriptRenderer.hasAlphaPassContent())) {
-                renderInternal(poseStack, buffer, packedLight, overlay, true, translucentFilter, groupTransform, scriptRenderer, entity);
+            if (hasTranslucentBatches()) {
+                renderInternal(poseStack, buffer, packedLight, overlay, true, groupFilter, groupTransform, entity);
             }
-            // script vehicle emissivepath ( inner /front / )
-            if (!hasScript && hasEmissiveBatches()) {
+            if (hasEmissiveBatches()) {
                 for (int pass = 2; pass < LEGACY_SCRIPT_PASS_COUNT; pass++) {
                     if (!shouldRenderEmissivePass(entity, pass)) {
                         continue;
                     }
                     int emissiveLight = (pass > 2 || !(entity instanceof jp.ngt.rtm.entity.vehicle.EntityVehicleBase))
                             ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : packedLight;
-                    renderAllGroupsEmissive(poseStack, buffer, emissiveLight, overlay, pass, opaqueFilter, groupTransform);
+                    renderAllGroupsEmissive(poseStack, buffer, emissiveLight, overlay, pass, groupFilter, groupTransform);
                 }
-            }
-            if (deferTrans && scriptRenderer != null) {
-                scriptRenderer.flushDeferredTranslucent(poseStack, buffer);
-                scriptRenderer.setDeferTranslucent(false);
             }
         }
 
@@ -4644,160 +4176,6 @@ public final class MqoModelLoader {
             }
         }
 
-        static java.lang.reflect.Field shaderLightDirsField;
-        static boolean shaderLightDirsFailed;
-
-        /** VBO due to rendering true=VBO rendering */
-        private static final Matrix4f VBO_MV_SCRATCH = new Matrix4f();
-
-        private static boolean drawBatchWithEntityVbo(Batch batch, RenderType renderType,
-                                                      PoseStack poseStack, int packedLight, boolean pass1,
-                                                      float r, float g, float b, float a) {
-            com.mojang.blaze3d.vertex.VertexBuffer vbo = pass1
-                ? batch.getOrBuildPass1EntityVbo(packedLight)
-                : batch.getOrBuildEntityVbo(packedLight);
-            if (vbo == null || vbo.isInvalid()) {
-                return false;
-            }
-            Matrix4f poseMat = poseStack.last().pose();
-            int props = poseMat.properties();
-            boolean isIdentity = (props & org.joml.Matrix4fc.PROPERTY_IDENTITY) != 0;
-            boolean rotateLights = !isIdentity && (props & org.joml.Matrix4fc.PROPERTY_TRANSLATION) == 0;
-            org.joml.Vector3f origL0 = null;
-            org.joml.Vector3f origL1 = null;
-            if (rotateLights) {
-                java.lang.reflect.Field field = shaderLightDirsField;
-                if (field == null) {
-                    if (shaderLightDirsFailed) {
-                        return false;
-                    }
-                    try {
-                        field = RenderSystem.class.getDeclaredField("shaderLightDirections");
-                        field.setAccessible(true);
-                        shaderLightDirsField = field;
-                    } catch (Throwable t) {
-                        shaderLightDirsFailed = true;
-                        return false;
-                    }
-                }
-                try {
-                    Object dirsObj = field.get(null);
-                    if (!(dirsObj instanceof org.joml.Vector3f[] dirs)
-                        || dirs.length < 2 || dirs[0] == null || dirs[1] == null) {
-                        return false;
-                    }
-                    origL0 = new org.joml.Vector3f(dirs[0]);
-                    origL1 = new org.joml.Vector3f(dirs[1]);
-                    org.joml.Matrix3f invRot = new org.joml.Matrix3f(poseStack.last().normal()).transpose();
-                    RenderSystem.setShaderLights(
-                        invRot.transform(new org.joml.Vector3f(origL0)),
-                        invRot.transform(new org.joml.Vector3f(origL1)));
-                } catch (Throwable t) {
-                    return false;
-                }
-            }
-            boolean tinted = r < 0.999F || g < 0.999F || b < 0.999F || a < 0.999F;
-            try {
-                if (tinted) {
-                    RenderSystem.setShaderColor(r, g, b, a);
-                }
-                renderType.setupRenderState();
-                try {
-                    net.minecraft.client.renderer.ShaderInstance shader = RenderSystem.getShader();
-                    if (shader == null) {
-                        return false;
-                    }
-                    Matrix4f mv = isIdentity
-                        ? RenderSystem.getModelViewMatrix()
-                        : VBO_MV_SCRATCH.set(RenderSystem.getModelViewMatrix()).mul(poseMat);
-                    vbo.bind();
-                    vbo.drawWithShader(mv, RenderSystem.getProjectionMatrix(), shader);
-                    com.mojang.blaze3d.vertex.VertexBuffer.unbind();
-                    return true;
-                } finally {
-                    renderType.clearRenderState();
-                }
-            } catch (Throwable t) {
-                return false;
-            } finally {
-                if (tinted) {
-                    RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-                }
-                if (origL0 != null) {
-                    RenderSystem.setShaderLights(origL0, origL1);
-                }
-            }
-        }
-
-        /** mesh rendering true=rendering */
-        public static boolean drawMergedVbo(com.mojang.blaze3d.vertex.VertexBuffer vbo, RenderType renderType,
-                                            PoseStack poseStack) {
-            if (vbo == null || vbo.isInvalid()) {
-                return false;
-            }
-            java.lang.reflect.Field field = shaderLightDirsField;
-            if (field == null) {
-                if (shaderLightDirsFailed) {
-                    return false;
-                }
-                try {
-                    field = RenderSystem.class.getDeclaredField("shaderLightDirections");
-                    field.setAccessible(true);
-                    shaderLightDirsField = field;
-                } catch (Throwable t) {
-                    shaderLightDirsFailed = true;
-                    return false;
-                }
-            }
-            org.joml.Vector3f origL0 = null;
-            org.joml.Vector3f origL1 = null;
-            try {
-                Object dirsObj = field.get(null);
-                if (!(dirsObj instanceof org.joml.Vector3f[] dirs)
-                    || dirs.length < 2 || dirs[0] == null || dirs[1] == null) {
-                    return false;
-                }
-                origL0 = new org.joml.Vector3f(dirs[0]);
-                origL1 = new org.joml.Vector3f(dirs[1]);
-                org.joml.Matrix3f invRot = new org.joml.Matrix3f(poseStack.last().normal()).transpose();
-                RenderSystem.setShaderLights(
-                    invRot.transform(new org.joml.Vector3f(origL0)),
-                    invRot.transform(new org.joml.Vector3f(origL1)));
-                renderType.setupRenderState();
-                try {
-                    net.minecraft.client.renderer.ShaderInstance shader = RenderSystem.getShader();
-                    if (shader == null) {
-                        return false;
-                    }
-                    Matrix4f mv = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(poseStack.last().pose());
-                    vbo.bind();
-                    vbo.drawWithShader(mv, RenderSystem.getProjectionMatrix(), shader);
-                    com.mojang.blaze3d.vertex.VertexBuffer.unbind();
-                    return true;
-                } finally {
-                    renderType.clearRenderState();
-                }
-            } catch (Throwable t) {
-                return false;
-            } finally {
-                if (origL0 != null) {
-                    RenderSystem.setShaderLights(origL0, origL1);
-                }
-            }
-        }
-
-        private static void softenNormalForVanilla(float nx, float ny, float nz, float[] out) {
-            // up normal
-            out[0] = 0.0F;
-            out[1] = 1.0F;
-            out[2] = 0.0F;
-        }
-
-        private static int resolveVertexLight(Object entity, String lowerGroupName, int packedLight) {
-            return packedLight;
-        }
-
-
         private static void normalizeNormal(float nx, float ny, float nz, float[] out) {
             float lenSq = nx * nx + ny * ny + nz * nz;
             if (lenSq <= 1.0E-8F) {
@@ -4812,187 +4190,6 @@ public final class MqoModelLoader {
             out[2] = nz * invLen;
         }
 
-        private static boolean hasActiveShaderPipeline() {
-            long now = System.currentTimeMillis();
-            if (now < shaderPipelineCacheUntilMillis) {
-                return shaderPipelineCacheValue;
-            }
-            boolean active = false;
-            try {
-                Class<?> irisApiClass = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-                Object irisApi = irisApiClass.getMethod("getInstance").invoke(null);
-                Object inUse = irisApiClass.getMethod("isShaderPackInUse").invoke(irisApi);
-                if (inUse instanceof Boolean enabled) {
-                    active = enabled;
-                }
-            } catch (Throwable ignored) {
-            }
-            shaderPipelineCacheValue = active;
-            shaderPipelineCacheUntilMillis = now + 1000L;
-            return active;
-        }
-
-        private static boolean shouldRenderReflectionOverlay(Object entity, Batch batch, String lowerGroupName, boolean scriptTexture) {
-            return false;
-        }
-
-        private static boolean isGlassGroup(String lowerGroupName) {
-            return lowerGroupName.contains("glass")
-                || lowerGroupName.contains("window")
-                || lowerGroupName.contains("wind");
-        }
-
-        private static boolean isLightGroup(String lowerGroupName) {
-            return lowerGroupName.contains("light")
-                || lowerGroupName.contains("lamp")
-                || lowerGroupName.contains("marker");
-        }
-
-        private static boolean shouldUseGlassOnlyPass(Batch batch, String lowerGroupName) {
-            if (batch == null || lowerGroupName == null || !batch.translucent) {
-                return false;
-            }
-            // AlphaBlend
-            return lowerGroupName.equals("alpha")
-                || lowerGroupName.startsWith("alpha_")
-                || lowerGroupName.contains("glass")
-                || lowerGroupName.contains("window")
-                || lowerGroupName.contains("wind");
-        }
-
-
-
-        private static boolean isInteriorGroup(String lowerGroupName) {
-            return lowerGroupName.contains("seat")
-                || lowerGroupName.contains("chair")
-                || lowerGroupName.contains("bogie")
-                || lowerGroupName.contains("wheel")
-                || lowerGroupName.contains("pantograph")
-                || lowerGroupName.contains("under")
-                || lowerGroupName.contains("floor")
-                || lowerGroupName.contains("panel");
-        }
-
-        private static boolean isBodyGroup(String lowerGroupName) {
-            return !lowerGroupName.isBlank();
-        }
-
-        private static float getDepthBias(Batch batch, String lowerGroupName, boolean scriptTexture) {
-            // ★original vertex original RenderVehicleBase / ModelObjec…
-            return 0.0F;
-        }
-
-
-        private static boolean shouldForceLegacyAlphaCutout(Batch batch, String lowerGroupName, boolean scriptTexture) {
-            if (batch == null || scriptTexture || !batch.translucent) {
-                return false;
-            }
-            if (lowerGroupName.contains("mask") && !isLegacyDisplayGroup(lowerGroupName)) {
-                return true;
-            }
-            // key group ( )
-            if (isLegacyDisplayGroup(lowerGroupName) || isScriptDisplayGroup(lowerGroupName)) {
-                return false;
-            }
-            boolean hasTransparencyKeyword = isLegacyTransparentGroupName(lowerGroupName);
-            if (!hasTransparencyKeyword) {
-                return true;
-            }
-            return false;
-        }
-
-        private static boolean shouldForceDisplayCutout(Batch batch, String lowerGroupName, boolean scriptTexture) {
-            if (batch == null || scriptTexture || !batch.translucent) {
-                return false;
-            }
-            return isLegacyDisplayGroup(lowerGroupName) || isScriptDisplayGroup(lowerGroupName);
-        }
-
-        private static boolean shouldForceCabCutout(Batch batch, String lowerGroupName, boolean scriptTexture) {
-            if (batch == null || scriptTexture || !batch.translucent) {
-                return false;
-            }
-            return isCabControlGroup(lowerGroupName) || lowerGroupName.equals("cabpanel");
-        }
-
-        private static boolean shouldForceShaderSafeCutout(Object entity, Batch batch, String lowerGroupName, boolean scriptTexture) {
-            if (batch == null || scriptTexture || !batch.translucent || !hasActiveShaderPipeline()) {
-                return false;
-            }
-            if (!(entity instanceof jp.ngt.rtm.entity.train.EntityTrainBase) && !(entity instanceof InstalledObjectBlockEntity)) {
-                return false;
-            }
-            if (isGlassGroup(lowerGroupName) || isLegacyDisplayGroup(lowerGroupName)) {
-                return false;
-            }
-            return true;
-        }
-
-        private static boolean isLegacyDisplayGroup(String lowerGroupName) {
-            if (lowerGroupName == null || lowerGroupName.isBlank()) {
-                return false;
-            }
-            return lowerGroupName.equals("dest")
-                || lowerGroupName.equals("type")
-                || lowerGroupName.startsWith("dest") && lowerGroupName.length() > 4 && lowerGroupName.substring(4).chars().allMatch(Character::isDigit)
-                || lowerGroupName.startsWith("type") && lowerGroupName.length() > 4 && lowerGroupName.substring(4).chars().allMatch(Character::isDigit);
-        }
-
-        private static boolean isScriptDisplayGroup(String lowerGroupName) {
-            if (lowerGroupName == null || lowerGroupName.isBlank()) {
-                return false;
-            }
-            return lowerGroupName.equals("sign")
-                || lowerGroupName.startsWith("type_")
-                || lowerGroupName.matches("s_[td][ab]\\d+");
-        }
-
-        private static boolean isCabControlGroup(String lowerGroupName) {
-            if (lowerGroupName == null || lowerGroupName.isBlank()) {
-                return false;
-            }
-            return lowerGroupName.equals("f")
-                || lowerGroupName.equals("m")
-                || lowerGroupName.equals("b")
-                || lowerGroupName.equals("n")
-                || lowerGroupName.equals("eb")
-                || lowerGroupName.matches("b[1-7]")
-                || lowerGroupName.matches("p[1-5]");
-        }
-
-        private static int computeReflectionAlpha(Matrix4f pose, float nx, float ny, float nz, float x, float y, float z, boolean glass) {
-            float normalLenSq = nx * nx + ny * ny + nz * nz;
-            if (normalLenSq <= 1.0E-8F) {
-                return 0;
-            }
-            float normalInvLen = (float) (1.0D / Math.sqrt(normalLenSq));
-            nx *= normalInvLen;
-            ny *= normalInvLen;
-            nz *= normalInvLen;
-
-            float vx = pose.m00() * x + pose.m10() * y + pose.m20() * z + pose.m30();
-            float vy = pose.m01() * x + pose.m11() * y + pose.m21() * z + pose.m31();
-            float vz = pose.m02() * x + pose.m12() * y + pose.m22() * z + pose.m32();
-            float viewLenSq = vx * vx + vy * vy + vz * vz;
-            if (viewLenSq <= 1.0E-8F) {
-                return 0;
-            }
-            float viewInvLen = (float) (1.0D / Math.sqrt(viewLenSq));
-            vx = -vx * viewInvLen;
-            vy = -vy * viewInvLen;
-            vz = -vz * viewInvLen;
-
-            float fresnel = 1.0F - Math.max(0.0F, nx * vx + ny * vy + nz * vz);
-            fresnel *= fresnel;
-            fresnel *= fresnel;
-            float skyBias = Math.max(0.0F, ny) * 0.35F;
-            float strength = glass ? 0.20F : 0.06F;
-            float alpha = (fresnel * 0.8F + skyBias) * strength;
-            int maxAlpha = glass ? 52 : 24;
-            return Math.min(maxAlpha, Math.max(0, Math.round(alpha * 255.0F)));
-        }
-
-
     }
 
     public static void renderModel(MqoModel model, PoseStack poseStack, MultiBufferSource buffer, int packedLight, GroupPredicate groupFilter) {
@@ -5000,16 +4197,11 @@ public final class MqoModelLoader {
         model.render(poseStack, buffer, packedLight, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, groupFilter);
     }
 
-    public static void renderModelWithoutScript(MqoModel model, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay, boolean translucent, GroupPredicate groupFilter, TrainScriptSystem.ScriptModelRenderer renderer) {
-        if (model == null) return;
-        model.renderInternal(poseStack, buffer, packedLight, overlay, translucent, groupFilter, null, renderer, null);
-    }
-
     public static void renderModelWithoutScript(MqoModel model, PoseStack poseStack, MultiBufferSource buffer,
                                                 int packedLight, int overlay, boolean translucent,
                                                 GroupPredicate groupFilter, GroupTransform groupTransform, Object entity) {
         if (model == null) return;
-        model.renderInternal(poseStack, buffer, packedLight, overlay, translucent, groupFilter, groupTransform, model.scriptRenderer, entity);
+        model.renderInternal(poseStack, buffer, packedLight, overlay, translucent, groupFilter, groupTransform, entity);
         if (!translucent && (model.hasLightOption() || model.hasEmissiveBatches())
                 && !(entity instanceof jp.ngt.rtm.entity.vehicle.EntityVehicleBase)) {
             model.renderAllGroupsEmissive(poseStack, buffer, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
@@ -5148,12 +4340,68 @@ public final class MqoModelLoader {
             return emissiveTextures[index];
         }
 
-        /** forVBO biasvalue cache (4 light-level slots to prevent thrashing across cars) */
-        private static final int VBO_SLOTS = 4;
-        private final com.mojang.blaze3d.vertex.VertexBuffer[] entityVbos = new com.mojang.blaze3d.vertex.VertexBuffer[VBO_SLOTS];
-        private final int[] entityVboLights = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
-        private int entityVboNextSlot = 0;
-        private boolean entityVboFailed;
+        private Run[] singles;
+
+        /** 結合できない描画 (毎回変わるフィルタ等) 用。メッシュは可動・固定で共有する。 */
+        Run singleRun(boolean glass, boolean transformed) {
+            if (singles == null) {
+                singles = new Run[4];
+            }
+            int index = (glass ? 2 : 0) + (transformed ? 1 : 0);
+            if (singles[index] == null) {
+                Run sibling = singles[index ^ 1];
+                singles[index] = new Run(List.of(this), glass, transformed,
+                    sibling != null ? sibling.mesh : new com.portofino.realtrainmodunofficial.client.render.StaticMesh());
+            }
+            return singles[index];
+        }
+
+        void closeMeshes() {
+            if (singles != null) {
+                for (Run run : singles) {
+                    if (run != null) {
+                        run.mesh.close();
+                    }
+                }
+            }
+        }
+
+        boolean sameBodyMaterial(Batch other) {
+            return materialId == other.materialId && translucent == other.translucent
+                && java.util.Objects.equals(texture, other.texture)
+                && baseAlpha == other.baseAlpha && baseColorR == other.baseColorR
+                && baseColorG == other.baseColorG && baseColorB == other.baseColorB;
+        }
+
+        /** Light 材質が指定パスで使うテクスチャ。サブテクスチャ無しの材質は通常テクスチャのまま光る。 */
+        ResourceLocation lightTexture(int pass) {
+            return noSubTextures ? texture : emissiveTextureForPass(pass);
+        }
+
+        void emit(boolean glass, com.portofino.realtrainmodunofficial.client.render.StaticMesh.Writer out) {
+            float[] source = glass ? pass1Data() : data;
+            if (source == data) {
+                for (int index : triangleIndices()) {
+                    emitVertex(out, source, index);
+                }
+                return;
+            }
+            for (int q = 0, n = pass1VertexCount(); q + 3 < n; q += 4) {
+                emitVertex(out, source, q);
+                emitVertex(out, source, q + 1);
+                emitVertex(out, source, q + 2);
+                emitVertex(out, source, q);
+                emitVertex(out, source, q + 2);
+                emitVertex(out, source, q + 3);
+            }
+        }
+
+        private static void emitVertex(com.portofino.realtrainmodunofficial.client.render.StaticMesh.Writer out,
+                                       float[] source, int index) {
+            int o = index * 8;
+            out.vertex(source[o], source[o + 1], source[o + 2], source[o + 6], source[o + 7],
+                source[o + 3], source[o + 4], source[o + 5]);
+        }
 
         /** pass1 vertex (delaygenerate) */
         private float[] pass1Data;
@@ -5244,118 +4492,34 @@ public final class MqoModelLoader {
             return v < 0 ? 0 : Math.min(v, PASS1_MASK_RES - 1);
         }
 
-        private final com.mojang.blaze3d.vertex.VertexBuffer[] pass1Vbos = new com.mojang.blaze3d.vertex.VertexBuffer[VBO_SLOTS];
-        private final int[] pass1VboLights = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
-        private int pass1VboNextSlot = 0;
+    }
 
-        com.mojang.blaze3d.vertex.VertexBuffer getOrBuildEntityVbo(int packedLight) {
-            if (entityVboFailed || vertexCount <= 0) {
-                return null;
-            }
-            return getOrBuildVboSlot(packedLight, data, triangleIndices(), entityVbos, entityVboLights, false);
+    /** 同じ材質で続けて描く範囲。本家の「材質ごとの表示リスト」1 本に当たる。 */
+    private static final class Run implements com.portofino.realtrainmodunofficial.client.render.StaticMesh.Source {
+        final Batch head;
+        final List<Batch> parts;
+        final boolean transformed;
+        final com.portofino.realtrainmodunofficial.client.render.StaticMesh mesh;
+        private final boolean glass;
+
+        Run(List<Batch> parts, boolean glass, boolean transformed) {
+            this(parts, glass, transformed, new com.portofino.realtrainmodunofficial.client.render.StaticMesh());
         }
 
-        com.mojang.blaze3d.vertex.VertexBuffer getOrBuildPass1EntityVbo(int packedLight) {
-            if (entityVboFailed) {
-                return null;
-            }
-            float[] p1Data = pass1Data();
-            int p1Count = pass1VertexCount();
-            if (p1Data == null || p1Count <= 0) {
-                return null;
-            }
-            if (p1Data == data) {
-                return getOrBuildEntityVbo(packedLight);
-            }
-            int[] indices = new int[(p1Count / 4) * 6];
-            for (int q = 0, w = 0; q + 3 < p1Count; q += 4) {
-                indices[w++] = q;
-                indices[w++] = q + 1;
-                indices[w++] = q + 2;
-                indices[w++] = q;
-                indices[w++] = q + 2;
-                indices[w++] = q + 3;
-            }
-            return getOrBuildVboSlot(packedLight, p1Data, indices, pass1Vbos, pass1VboLights, true);
+        Run(List<Batch> parts, boolean glass, boolean transformed,
+            com.portofino.realtrainmodunofficial.client.render.StaticMesh mesh) {
+            this.head = parts.get(0);
+            this.parts = parts;
+            this.glass = glass;
+            this.transformed = transformed;
+            this.mesh = mesh;
         }
 
-        private com.mojang.blaze3d.vertex.VertexBuffer getOrBuildVboSlot(
-                int packedLight, float[] srcData, int[] indices,
-                com.mojang.blaze3d.vertex.VertexBuffer[] vbos, int[] lights, boolean pass1Slot) {
-            for (int s = 0; s < VBO_SLOTS; s++) {
-                com.mojang.blaze3d.vertex.VertexBuffer existing = vbos[s];
-                if (existing != null && lights[s] == packedLight && !existing.isInvalid()) {
-                    return existing;
-                }
+        @Override
+        public void emit(com.portofino.realtrainmodunofficial.client.render.StaticMesh.Writer writer) {
+            for (Batch batch : this.parts) {
+                batch.emit(this.glass, writer);
             }
-            try {
-                com.mojang.blaze3d.vertex.BufferBuilder bb = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
-                    com.mojang.blaze3d.vertex.VertexFormat.Mode.TRIANGLES,
-                    com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY);
-                for (int i : indices) {
-                    int o = i * 8;
-                    bb.addVertex(srcData[o], srcData[o + 1], srcData[o + 2])
-                        .setColor(255, 255, 255, 255)
-                        .setUv(srcData[o + 6], srcData[o + 7])
-                        .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)
-                        .setLight(packedLight)
-                        .setNormal(srcData[o + 3], srcData[o + 4], srcData[o + 5]);
-                }
-                com.mojang.blaze3d.vertex.MeshData mesh = bb.build();
-                if (mesh == null) {
-                    return null;
-                }
-                int slot = -1;
-                for (int s = 0; s < VBO_SLOTS; s++) {
-                    if (vbos[s] == null || vbos[s].isInvalid()) {
-                        slot = s;
-                        break;
-                    }
-                }
-                if (slot < 0) {
-                    if (pass1Slot) {
-                        slot = pass1VboNextSlot;
-                        pass1VboNextSlot = (pass1VboNextSlot + 1) % VBO_SLOTS;
-                    } else {
-                        slot = entityVboNextSlot;
-                        entityVboNextSlot = (entityVboNextSlot + 1) % VBO_SLOTS;
-                    }
-                }
-                com.mojang.blaze3d.vertex.VertexBuffer vbo = vbos[slot];
-                if (vbo == null || vbo.isInvalid()) {
-                    vbo = new com.mojang.blaze3d.vertex.VertexBuffer(
-                        com.mojang.blaze3d.vertex.VertexBuffer.Usage.STATIC);
-                    vbos[slot] = vbo;
-                }
-                vbo.bind();
-                vbo.upload(mesh);
-                com.mojang.blaze3d.vertex.VertexBuffer.unbind();
-                lights[slot] = packedLight;
-                return vbo;
-            } catch (Throwable t) {
-                entityVboFailed = true;
-                return null;
-            }
-        }
-
-
-        /** GPU VBO (rendering call ) */
-        void closeVbosNow() {
-            for (int s = 0; s < VBO_SLOTS; s++) {
-                if (entityVbos[s] != null) {
-                    if (!entityVbos[s].isInvalid()) entityVbos[s].close();
-                    entityVbos[s] = null;
-                }
-                entityVboLights[s] = Integer.MIN_VALUE;
-                if (pass1Vbos[s] != null) {
-                    if (!pass1Vbos[s].isInvalid()) pass1Vbos[s].close();
-                    pass1Vbos[s] = null;
-                }
-                pass1VboLights[s] = Integer.MIN_VALUE;
-            }
-            entityVboNextSlot = 0;
-            pass1VboNextSlot = 0;
-            entityVboFailed = false;
         }
     }
 
@@ -5363,36 +4527,12 @@ public final class MqoModelLoader {
         public final ScriptMaterialTexture[] textures;
         /** jp.ngt.rtm.render.ModelObject.model model */
         public jp.ngt.ngtlib.renderer.model.PolygonModel model;
-        // renderer keep(script from rendering for)
-        private transient com.portofino.realtrainmodunofficial.script.TrainScriptSystem.ScriptModelRenderer activeRenderer;
 
         ScriptModel(List<ResourceLocation> materialTextures) {
             this.textures = new ScriptMaterialTexture[materialTextures.size()];
             for (int i = 0; i < materialTextures.size(); i++) {
                 this.textures[i] = new ScriptMaterialTexture(new ScriptMaterial(materialTextures.get(i)));
             }
-        }
-
-        public void setActiveRenderer(com.portofino.realtrainmodunofficial.script.TrainScriptSystem.ScriptModelRenderer renderer) {
-            this.activeRenderer = renderer;
-        }
-
-        // ---- RTM script for API ----
-        public void renderPart(String group) {
-            if (activeRenderer != null && group != null) activeRenderer.renderParts(group);
-        }
-        public void renderParts(Object groups) {
-            if (activeRenderer != null && groups != null) activeRenderer.renderParts(groups);
-        }
-        public void renderAll() {
-            // renderAll : string renderParts call specification
-            if (activeRenderer != null) activeRenderer.renderParts("*");
-        }
-        public void renderOnly(Object groups) {
-            if (activeRenderer != null && groups != null) activeRenderer.renderParts(groups);
-        }
-        public void render(Object groups) {
-            renderParts(groups);
         }
     }
 

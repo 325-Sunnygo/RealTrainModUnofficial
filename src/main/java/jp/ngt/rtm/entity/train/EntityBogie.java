@@ -675,6 +675,9 @@ public class EntityBogie extends Entity {
 
     @Override
     public net.minecraft.world.InteractionResult interact(Player player, net.minecraft.world.InteractionHand hand) {
+        if (hand != net.minecraft.world.InteractionHand.MAIN_HAND) {
+            return net.minecraft.world.InteractionResult.PASS;
+        }
         if (this.getTrain() != null) {
             return player.isShiftKeyDown()
                     ? this.getTrain().interact(player, hand)

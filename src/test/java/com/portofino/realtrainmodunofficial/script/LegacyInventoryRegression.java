@@ -46,11 +46,6 @@ public final class LegacyInventoryRegression {
         check(renderer.getStackSize(null)==0,"null stack count");
         var handler=new ItemStackHandler(2); handler.setStackInSlot(1,new ItemStack(Items.DIRT,12));
         check(renderer.getStackSize(renderer.getInventoryItem(handler,1))==12,"NeoForge item handler");
-        var alternate=new TrainScriptSystem.ScriptModelRenderer(null,"test");
-        alternate.beginRecording(123);
-        check(alternate.getStackSize(alternate.getInventoryItem(container,0))==37,"alternate renderer shares inventory behavior");
-        alternate.endRecording(true);
-        check(!alternate.tryReplayCachedScript(123),"inventory access prevents stale replay cache");
         var recorder=new GLRecorder(); GLRecorder.activate(recorder);
         try {
             renderer.renderItem(null,item);

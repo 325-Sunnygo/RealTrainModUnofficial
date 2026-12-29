@@ -43,29 +43,21 @@ import java.util.regex.Pattern;
 /** vehiclescriptrendering (Phase 3 vehicle ) */
 public final class VehicleScriptRenderers {
 
-    private static final String PRELUDE = com.portofino.realtrainmodunofficial.script.PackScriptSource.PRELUDE;
-
     private static final Map<String, Scripted> CACHE = new ConcurrentHashMap<>();
     private static final Scripted INVALID = new Scripted(null, null, null, "<invalid>");
 
     public static void invalidateAll() {
         CACHE.clear();
-        closeFlatGroupVbos(FLAT_GROUP_CACHE_SMOOTH);
-        closeFlatGroupVbos(FLAT_GROUP_CACHE_FLAT);
+        BOGIES.clear();
+        closeFlatGroups(FLAT_GROUP_CACHE_SMOOTH);
+        closeFlatGroups(FLAT_GROUP_CACHE_FLAT);
     }
 
-    private static void closeFlatGroupVbos(java.util.Map<PolygonModel, java.util.Map<String, FlatGroupEntry>> cache) {
-        for (var map : cache.values()) {
-            for (var entry : map.values()) {
-                if (entry.vbo != null && !entry.vbo.isInvalid()) {
-                    entry.vbo.close();
-                }
-                entry.vbo = null;
-                entry.vboLight = Integer.MIN_VALUE;
-            }
-        }
+    private static void closeFlatGroups(java.util.Map<PolygonModel, java.util.Map<String, FlatGroupEntry>> cache) {
+        cache.values().forEach(groups -> groups.values().forEach(entry -> entry.mesh.close()));
         cache.clear();
     }
+
     private VehicleScriptRenderers() {
     }
 
@@ -94,36 +86,82 @@ public final class VehicleScriptRenderers {
         return false;
     }
 
+    /** 台車定義 → レンダラー。スクリプトが無い・読めない台車は INVALID。 */
+    private static final Map<VehicleDefinition.BogieDefinition, Scripted> BOGIES = new java.util.IdentityHashMap<>();
+
+    /** 本家 ModelSetTrainClient.bogieModels[index] の rendererPath。 */
+    public static Scripted getBogie(VehicleDefinition def, int index, VehicleDefinition.BogieDefinition bogie) {
+        if (bogie.scriptPath() == null || bogie.scriptPath().isBlank()) {
+            return null;
+        }
+        Scripted scripted = BOGIES.get(bogie);
+        if (scripted == null) {
+            scripted = createBogie(def, index, bogie);
+            BOGIES.put(bogie, scripted);
+        }
+        return scripted == INVALID ? null : scripted;
+    }
+
+    private static Scripted createBogie(VehicleDefinition def, int index, VehicleDefinition.BogieDefinition bogie) {
+        String id = def.getId() + "#bogie" + index;
+        try {
+            String source = VehiclePackLoader.readScriptContent(def, bogie.scriptPath());
+            if (source == null || source.isBlank()) {
+                RealTrainModUnofficial.LOGGER.warn("Bogie script not readable: {} ({})", id, bogie.scriptPath());
+                return INVALID;
+            }
+            source = com.portofino.realtrainmodunofficial.script.PackScriptSource.prepare(source, bogie.scriptPath());
+            ScriptEngine se = ScriptUtil.doScript(source, bogie.scriptPath());
+            // 本家 ModelObject: 台車のレンダラーには "false" (車体ではない) を渡す
+            if (se.get("renderClass") == null
+                    || !(jp.ngt.rtm.render.PartsRenderer.getRendererWithScript(se, "false") instanceof VehiclePartsRenderer renderer)) {
+                return INVALID;
+            }
+            renderer.scriptName = id + " (" + bogie.scriptPath() + ")";
+            boolean mayModify = ScriptModels.mayModify(source);
+            ModelObject model = buildModelObject(bogie.modelFile(), def.getModelAccuracy(), bogie.textureOverrides(), mayModify);
+            renderer.init(jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getTrainModelSet(def.getId()), model);
+            if (mayModify) {
+                model.model = ScriptModels.settle(model.model, bogie.modelFile(), def.getModelAccuracy());
+            }
+            return new Scripted(renderer, se, model, id);
+        } catch (Exception e) {
+            RealTrainModUnofficial.LOGGER.warn("Failed to init bogie script renderer for {}", id, e);
+            return INVALID;
+        }
+    }
+
     private static Scripted create(VehicleDefinition def) {
         try {
             String source = VehiclePackLoader.readScriptContent(def);
             if (source == null || source.isBlank()) {
                 throw new IllegalArgumentException("Vehicle script not readable: " + def.getScriptPath());
             }
-            // KaizPatchX ModelObject: script evaluate renderClass…
-            String expanded = com.portofino.realtrainmodunofficial.script.PackScriptSource.prepare(source, def.getScriptPath());
-            ScriptEngine se = ScriptUtil.doScript(PRELUDE + expanded, def.getScriptPath());
-            Object rcName = se.get("renderClass");
-            if (rcName == null) {
+            // KaizPatchX ModelObject と同一経路: ScriptUtil.doScript + PartsRenderer.getRendererWithScript
+            source = com.portofino.realtrainmodunofficial.script.PackScriptSource.prepare(source, def.getScriptPath());
+            ScriptEngine se = ScriptUtil.doScript(source, def.getScriptPath());
+            if (se.get("renderClass") == null) {
                 RealTrainModUnofficial.LOGGER.warn("Vehicle script has no renderClass: {}", def.getId());
                 return INVALID;
             }
-            Class<?> rc = Class.forName(rcName.toString(), true, ScriptUtil.class.getClassLoader());
-            Object instance = newRenderer(rc);
-            if (!(instance instanceof VehiclePartsRenderer renderer)) {
-                RealTrainModUnofficial.LOGGER.warn("renderClass {} is not a VehiclePartsRenderer ({})", rcName, def.getId());
+            jp.ngt.rtm.render.PartsRenderer pr = jp.ngt.rtm.render.PartsRenderer.getRendererWithScript(se);
+            if (!(pr instanceof VehiclePartsRenderer renderer)) {
+                RealTrainModUnofficial.LOGGER.warn("renderClass {} is not a VehiclePartsRenderer ({})", se.get("renderClass"), def.getId());
                 return INVALID;
             }
-            renderer.setScript(se);
             renderer.scriptName = def.getId() + " (" + def.getScriptPath() + ")";
             se.put("renderer", renderer);
 
             RealTrainModUnofficial.LOGGER.info("[RTMU] vehicle script init: {} ({})", def.getId(), def.getScriptPath());
-            ModelObject modelObject = buildModelObject(def);
+            boolean mayModify = ScriptModels.mayModify(source);
+            ModelObject modelObject = buildModelObject(def.getModelFile(), def.getModelAccuracy(), def.getTextureOverrides(), mayModify);
             jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> modelSet = def.isCarType()
                     ? jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getVehicleModelSet(def.getId())
                     : jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getTrainModelSet(def.getId());
             renderer.init(modelSet, modelObject);
+            if (mayModify) {
+                modelObject.model = ScriptModels.settle(modelObject.model, def.getModelFile(), def.getModelAccuracy());
+            }
             RealTrainModUnofficial.LOGGER.info("[RTMU] vehicle script init done: {}", def.getId());
 
             return new Scripted(renderer, se, modelObject, def.getId());
@@ -269,34 +307,11 @@ public final class VehicleScriptRenderers {
     }
 
 
-    private static Object newRenderer(Class<?> rc) throws ReflectiveOperationException {
-        try {
-            return rc.getConstructor(String[].class).newInstance(new Object[]{new String[]{"true"}});
-        } catch (NoSuchMethodException e) {
-            return rc.getDeclaredConstructor().newInstance();
-        }
-    }
-
-    private static ModelObject buildModelObject(VehicleDefinition def) {
+    private static ModelObject buildModelObject(String modelFile, jp.ngt.ngtlib.renderer.model.VecAccuracy accuracy,
+                                                Map<String, String> textures, boolean mayModify) {
         ModelObject mo = new ModelObject(new TextureSet[0]);
-        // model (CustomAnimator setFacesFromParts …
-        try {
-            String modelFile = def.getModelFile();
-            if (modelFile != null && !modelFile.isBlank()) {
-                byte[] bytes = NGTFileLoader.findAsset("models/" + modelFile);
-                if (bytes == null) {
-                    bytes = NGTFileLoader.findAsset(modelFile);
-                }
-                if (bytes != null) {
-                    mo.model = ModelLoader.parse(bytes, modelFile,def.getModelAccuracy(),4);
-                }
-            }
-        } catch (Exception e) {
-        }
-        if (mo.model == null) {
-            mo.model = new PolygonModel();
-        }
-        mo.setTextures(jp.ngt.ngtlib.renderer.model.LegacyTextureLayout.create(mo.model, def.getTextureOverrides()));
+        mo.model = ScriptModels.load(modelFile, accuracy, mayModify);
+        mo.setTextures(jp.ngt.ngtlib.renderer.model.LegacyTextureLayout.create(mo.model, textures));
         return mo;
     }
 
@@ -308,27 +323,6 @@ public final class VehicleScriptRenderers {
         private final String defId;
         /** alreadylog failure failure type 1 (vehicle 1 ) */
         private final java.util.Set<String> loggedFailures = new java.util.HashSet<>();
-
-        // --- scriptrenderingresult cache -----------------------------…
-        private volatile int[] overlayMatIds;
-
-        /** 1 path ( path or emissivepath or material ) */
-        private static final class CachedPass {
-            final GLRecorder rec;
-            final int pass;
-            final Set<String> excluded;
-            // null = material tessellator (direction )
-            final ResourceLocation overlayTexture;
-            CachedPass(GLRecorder rec, int pass, Set<String> excluded) {
-                this(rec, pass, excluded, null);
-            }
-            CachedPass(GLRecorder rec, int pass, Set<String> excluded, ResourceLocation overlayTexture) {
-                this.rec = rec;
-                this.pass = pass;
-                this.excluded = excluded;
-                this.overlayTexture = overlayTexture;
-            }
-        }
 
         /** model texturepath ( ) bind check */
         private final java.util.Set<String> defaultTexPaths = new java.util.HashSet<>();
@@ -359,14 +353,16 @@ public final class VehicleScriptRenderers {
         public boolean render(Object entity, float partialTick, PoseStack poseStack,
                               MultiBufferSource buffer, int packedLight, int packedOverlay,
                               MqoModelLoader.MqoModel bodyModel) {
-            // (translucent) delaybuffer for detection rendering vehicle
+            // (translucent) delaybuffer for detection rendering vehicle (ネスト時も親の状態を復元)
+            Object prevVehicle = com.portofino.realtrainmodunofficial.client.DeferredTranslucentRenderer.currentVehicle();
+            java.util.Set<String> prevTexPaths = activeDefaultTexPaths;
             com.portofino.realtrainmodunofficial.client.DeferredTranslucentRenderer.setCurrentVehicle(entity);
             activeDefaultTexPaths = this.defaultTexPaths;
             try {
                 return renderDispatch(entity, partialTick, poseStack, buffer, packedLight, packedOverlay, bodyModel);
             } finally {
-                com.portofino.realtrainmodunofficial.client.DeferredTranslucentRenderer.setCurrentVehicle(null);
-                activeDefaultTexPaths = java.util.Set.of();
+                com.portofino.realtrainmodunofficial.client.DeferredTranslucentRenderer.setCurrentVehicle(prevVehicle);
+                activeDefaultTexPaths = prevTexPaths;
             }
         }
 
@@ -376,73 +372,34 @@ public final class VehicleScriptRenderers {
             // ★script execute count RTMU (script )
             return LocalSpaceBatch.run(poseStack, buffer,
                     (localPose, localBuffer) -> renderReal(entity, partialTick, localPose,
-                            localBuffer, packedLight, packedOverlay, bodyModel, null));
+                            localBuffer, packedLight, packedOverlay, bodyModel));
         }
 
-
-        private static boolean recordersIdentical(GLRecorder a, GLRecorder b) {
-            List<GLRecorder.Cmd> ca = a.getCommands();
-            List<GLRecorder.Cmd> cb = b.getCommands();
-            if (ca.size() != cb.size()) {
-                return false;
-            }
-            for (int i = 0; i < ca.size(); i++) {
-                GLRecorder.Cmd x = ca.get(i);
-                GLRecorder.Cmd y = cb.get(i);
-                if (x.op != y.op
-                        || Float.floatToIntBits(x.a) != Float.floatToIntBits(y.a)
-                        || Float.floatToIntBits(x.b) != Float.floatToIntBits(y.b)
-                        || Float.floatToIntBits(x.c) != Float.floatToIntBits(y.c)
-                        || Float.floatToIntBits(x.d) != Float.floatToIntBits(y.d)
-                        || !java.util.Objects.equals(x.name, y.name)
-                        || !java.util.Objects.equals(x.state, y.state)
-                        || !payloadIdentical(x.payload, y.payload)) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        private static boolean payloadIdentical(Object p, Object q) {
-            if (p == q) {
-                return true;
-            }
-            if (p == null || q == null) {
-                return false;
-            }
-            if (p instanceof GLRecorder.TessDraw tp) {
-                return q instanceof GLRecorder.TessDraw tq
-                        && tp.mode == tq.mode && java.util.Arrays.equals(tp.verts, tq.verts)
-                        && java.util.Arrays.equals(tp.normals,tq.normals) && tp.additive==tq.additive && tp.cullFront==tq.cullFront && tp.useCurrentColor==tq.useCurrentColor;
-            }
-            // Quaternionf / Set<String> / ResourceLocation / Bl…
-            return p.equals(q);
-        }
 
         private static final Matrix4f SELECTION_MV_SCRATCH = new Matrix4f();
 
         /** scriptrendering processing ( RenderVehicleBase.doRender same) */
         private boolean renderReal(Object entity, float partialTick, PoseStack poseStack,
                                    MultiBufferSource buffer, int packedLight, int packedOverlay,
-                                   MqoModelLoader.MqoModel bodyModel, List<CachedPass> sink) {
+                                   MqoModelLoader.MqoModel bodyModel) {
             var window=net.minecraft.client.Minecraft.getInstance().getWindow();
             SELECTION_MV_SCRATCH.set(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).mul(poseStack.last().pose());
             try(var selection=jp.ngt.ngtlib.renderer.LegacySelection.context(SELECTION_MV_SCRATCH,
                     com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix(),this.renderer.getPolygonModel(),
                     window==null?1:window.getWidth(),window==null?1:window.getHeight())) {
-                return renderRealWithSelection(entity,partialTick,poseStack,buffer,packedLight,packedOverlay,bodyModel,sink);
+                return renderRealWithSelection(entity,partialTick,poseStack,buffer,packedLight,packedOverlay,bodyModel);
             }
         }
 
         private boolean renderRealWithSelection(Object entity, float partialTick, PoseStack poseStack,
                                    MultiBufferSource buffer, int packedLight, int packedOverlay,
-                                   MqoModelLoader.MqoModel bodyModel, List<CachedPass> sink) {
+                                   MqoModelLoader.MqoModel bodyModel) {
             // ActionParts for: model → (original PICK path …
             com.portofino.realtrainmodunofficial.client.ActionPartsPicker.record(entity, null, this.renderer);
             // Legacy behavior.
             GLRecorder normal = record(entity, RenderPass.NORMAL.id, partialTick);
-            // ★ isEmpty hasGeometry check
-            if (normal == null || !normal.hasGeometry()) {
+            // 通常パスで何も描かないスクリプトも、発光・半透明パスは実行する。
+            if (normal == null || !normal.hasGeometry() && this.renderer.failedInPass(RenderPass.NORMAL.id)) {
                 return false;
             }
             PolygonModel graph = this.modelObject != null ? this.modelObject.model : null;
@@ -469,20 +426,21 @@ public final class VehicleScriptRenderers {
                 int pickedId = com.portofino.realtrainmodunofficial.client.render.ActionPartsPickBuffer.finish();
                 com.portofino.realtrainmodunofficial.client.ActionPartsPicker.setHoveredId(entity, pickedId);
             }
-            if (sink != null) {
-                // excluded entityinternal cache
-                sink.add(new CachedPass(normal, RenderPass.NORMAL.id, excluded == null ? null : Set.copyOf(excluded)));
-            }
             // lightweight optimization vehicle direction : (up NORMAL path) …
             renderMaterialOverlays(entity, partialTick, poseStack, buffer, packedLight, packedOverlay,
-                    bodyModel, sink, RenderPass.NORMAL.id);
+                    bodyModel, RenderPass.NORMAL.id);
             // ★emissivepath (2-4) translucentpath (1= )
-            flushBatch(buffer);
+            boolean hasLightPass = preLight0 != null && preLight0.hasGeometry();
+            if (hasLightPass) {
+                flushBatch(buffer);
+            }
             renderBodyLight(entity, partialTick, poseStack, buffer, packedLight, packedOverlay,
-                    bodyModel, graph, sink, preLight0);
-            flushBatch(buffer);
+                    bodyModel, graph, preLight0);
+            if (hasLightPass) {
+                flushBatch(buffer);
+            }
             // ★translucentpath (TRANSPARENT=1)
-            GLRecorder transparent = record(entity, RenderPass.TRANSPARENT.id, partialTick, true);
+            GLRecorder transparent = record(entity, RenderPass.TRANSPARENT.id, partialTick);
             if (transparent != null && transparent.hasGeometry()) {
                 // ★ rail (original Forge renderingpath 1 sameposition)
                 if (!enqueueTranslucent(transparent, poseStack, packedLight, packedOverlay, bodyModel, graph,
@@ -490,10 +448,6 @@ public final class VehicleScriptRenderers {
                     // worldrendering outer (model )
                     replay(transparent, poseStack, buffer, packedLight, packedOverlay, bodyModel, graph,
                             RenderPass.TRANSPARENT.id, excluded);
-                }
-                if (sink != null) {
-                    sink.add(new CachedPass(transparent, RenderPass.TRANSPARENT.id,
-                            excluded == null ? null : Set.copyOf(excluded)));
                 }
             }
             return true;
@@ -569,8 +523,16 @@ public final class VehicleScriptRenderers {
         /** RenderVehicleBase.renderBodyLight */
         private void renderBodyLight(Object entity, float partialTick, PoseStack poseStack,
                                      MultiBufferSource buffer, int packedLight, int packedOverlay,
-                                     MqoModelLoader.MqoModel bodyModel, PolygonModel graph, List<CachedPass> sink,
+                                     MqoModelLoader.MqoModel bodyModel, PolygonModel graph,
                                      GLRecorder preLight0) {
+            if (entity == null && bodyModel != null && bodyModel.hasLightOption()) {
+                // 本家 renderModelInGui: 発光は最初のライト画像だけ
+                GLRecorder light = record(null, RenderPass.LIGHT.id, partialTick);
+                if (light != null && light.hasGeometry()) {
+                    replay(light, poseStack, buffer, packedLight, packedOverlay, bodyModel, graph, RenderPass.LIGHT.id);
+                }
+                return;
+            }
             if (!(entity instanceof EntityTrainBase train)) {
                 return;
             }
@@ -606,147 +568,29 @@ public final class VehicleScriptRenderers {
                 }
                 // emissivepath same original pass0 → emissive → translucent order flushBa…
                 replay(rec, poseStack, buffer, packedLight, packedOverlay, bodyModel, graph, pass);
-                if (sink != null) {
-                    sink.add(new CachedPass(rec, pass, null));
-                }
                 // ★original renderWithTexture same path material
                 // script call (MatId path feature )
                 renderMaterialOverlays(entity, partialTick, poseStack, buffer, packedLight, packedOverlay,
-                        bodyModel, sink, pass);
+                        bodyModel, pass);
             }
         }
 
-        /** vehicle ? = speed0 / ( ) */
-        private static boolean isFullyStatic(Object entity) {
-            if (!(entity instanceof EntityTrainBase train)) {
-                return false;
-            }
-            if (train.getSpeed() != 0.0F) {
-                return false;
-            }
-            if (entity instanceof jp.ngt.rtm.entity.vehicle.EntityVehicleBase<?> v) {
-                if (!atEndpoint(v.doorMoveL, jp.ngt.rtm.entity.vehicle.EntityVehicleBase.MAX_DOOR_MOVE)
-                        || !atEndpoint(v.doorMoveR, jp.ngt.rtm.entity.vehicle.EntityVehicleBase.MAX_DOOR_MOVE)
-                        || !atEndpoint(v.pantograph_F, jp.ngt.rtm.entity.vehicle.EntityVehicleBase.MAX_PANTOGRAPH_MOVE)
-                        || !atEndpoint(v.pantograph_B, jp.ngt.rtm.entity.vehicle.EntityVehicleBase.MAX_PANTOGRAPH_MOVE)) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        private static boolean atEndpoint(int value, int max) {
-            return value <= 0 || value >= max;
-        }
-
-
-        /** renderingresult leftright vehiclestate */
-        private long signature(Object entity) {
-            EntityTrainBase train = (EntityTrainBase) entity;
-            long h = 1125899906842597L;
-            h = 31L * h + Float.floatToIntBits(train.wheelRotationR);
-            h = 31L * h + Float.floatToIntBits(train.wheelRotationL);
-            int dir = train.getTrainDirection();
-            h = 31L * h + dir;
-            h = 31L * h + train.getTrainStateData(TrainState.TrainStateType.State_Light.id);
-            h = 31L * h + train.getTrainStateData(TrainState.TrainStateType.State_Destination.id);
-            h = 31L * h + (train.getConnectedTrain(dir) == null ? 0 : 1);
-            h = 31L * h + (train.getConnectedTrain(1 - dir) == null ? 0 : 1);
-            if (entity instanceof jp.ngt.rtm.entity.vehicle.EntityVehicleBase<?> v) {
-                h = 31L * h + v.doorMoveL;
-                h = 31L * h + v.doorMoveR;
-                h = 31L * h + v.pantograph_F;
-                h = 31L * h + v.pantograph_B;
-            }
-            Set<String> ex = exclusionPartsOf(entity);
-            h = 31L * h + (ex == null ? 0 : ex.hashCode());
-            return h;
-        }
-
-        /** script render(entity, pass, partialTick) 1 path … */
-
-        // -------------------------------------------------…
-
-        /** 1 tick to vehicle rendering every frame Nashorn render… */
-        private static final int RECORD_QUANTA_PER_TICK = 4;
-
-        /** 1 = (path, material) */
-        private static final class RecordSlot {
-            final int key;
-            GLRecorder rec;
-            long quantum = Long.MIN_VALUE;
-            boolean failed;
-
-            RecordSlot(int key) {
-                this.key = key;
-            }
-        }
-
-        /** entity reference vehicle (no Integer boxing / HashMap overhead) */
-        private final java.util.WeakHashMap<Object, java.util.List<RecordSlot>> recordCache =
+        /** 描画対象 → (パス, 材質) ごとの記録 */
+        private final java.util.WeakHashMap<Object, java.util.Map<Integer, ScriptRecorder.Slot>> recordings =
             new java.util.WeakHashMap<>();
 
-        /** tick frameinnerposition value */
-        private static long recordQuantum(Object entity, float partialTick) {
-            long gameTime;
-            if (entity instanceof net.minecraft.world.entity.Entity e && e.level() != null) {
-                gameTime = e.level().getGameTime();
-            } else {
-                net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-                if (mc.level == null) {
-                    return Long.MIN_VALUE;
-                }
-                gameTime = mc.level.getGameTime();
-            }
-            if (isFullyStatic(entity)) {
-                return gameTime * RECORD_QUANTA_PER_TICK;
-            }
-            float clamped = partialTick < 0.0F ? 0.0F : (partialTick > 1.0F ? 1.0F : partialTick);
-            return gameTime * RECORD_QUANTA_PER_TICK + (long) (clamped * RECORD_QUANTA_PER_TICK);
-        }
-
-        /** front */
-        private GLRecorder recordCached(Object entity, int pass, int matId, float partialTick) {
-            long quantum = recordQuantum(entity, partialTick);
-            // entity (model ) / then
-            if (entity == null || quantum == Long.MIN_VALUE) {
-                return recordFresh(entity, pass, matId, partialTick, new GLRecorder());
-            }
-            java.util.List<RecordSlot> slots = this.recordCache.get(entity);
-            if (slots == null) {
-                slots = new java.util.ArrayList<>(4);
-                this.recordCache.put(entity, slots);
-            }
-            int key = (pass << 16) | (matId & 0xFFFF);
-            RecordSlot slot = null;
-            for (int i = 0, n = slots.size(); i < n; i++) {
-                RecordSlot candidate = slots.get(i);
-                if (candidate.key == key) {
-                    slot = candidate;
-                    break;
-                }
-            }
-            if (slot == null) {
-                slot = new RecordSlot(key);
-                slots.add(slot);
-            }
-            if (slot.quantum == quantum) {
-                // same : result same
-                return slot.failed ? null : slot.rec;
-            }
-            if (slot.rec == null) {
-                slot.rec = new GLRecorder();
-            }
-            GLRecorder result = recordFresh(entity, pass, matId, partialTick, slot.rec);
-            slot.quantum = quantum;
-            slot.failed = result == null;
-            return result;
+        private GLRecorder record(Object entity, int pass, int matId, float partialTick) {
+            ScriptRecorder.Body body = target -> recordFresh(entity, pass, matId, partialTick, target);
+            // entity が無いのは選択画面のプレビュー。1 tick に 1 回だけ実行する。
+            ScriptRecorder.Slot slot = this.recordings.computeIfAbsent(entity == null ? this.renderer : entity, k -> new java.util.HashMap<>())
+                .computeIfAbsent((pass << 16) | matId, k -> new ScriptRecorder.Slot());
+            return ScriptRecorder.record(slot, ScriptRecorder.currentTick(), partialTick,
+                entity instanceof net.minecraft.world.entity.Entity e && ScriptRecorder.isNearCamera(e.getX(), e.getY(), e.getZ()), body);
         }
 
         /** script target */
-        private GLRecorder recordFresh(Object entity, int pass, int matId, float partialTick,
+        private boolean recordFresh(Object entity, int pass, int matId, float partialTick,
                                        GLRecorder target) {
-            target.clear();
             target.state().baseline(jp.ngt.ngtlib.renderer.GL11Facade.GL_BLEND,pass!=0);
             target.state().alpha(pass==0?514:pass==1?513:516,pass<2?1.0F:0.1F);
             target.state().depthWrite(pass!=1);
@@ -764,7 +608,7 @@ public final class VehicleScriptRenderers {
                     RealTrainModUnofficial.LOGGER.warn("[RTMU] スクリプト描画に失敗: {} (pass={})",
                             this.defId, pass, t);
                 }
-                return null;
+                return false;
             } finally {
                 this.renderer.currentMatId = 0;
                 this.renderer.currentPass = 0;
@@ -772,16 +616,11 @@ public final class VehicleScriptRenderers {
             }
             // script (emissivepath vehicle …
             // ★ :
-            return target;
+            return true;
         }
 
         private GLRecorder record(Object entity, int pass, float partialTick) {
-            return record(entity, pass, partialTick, false);
-        }
-
-        /** framerear to vehicle ( front buffer dedicated … */
-        private GLRecorder record(Object entity, int pass, float partialTick, boolean fresh) {
-            return recordCached(entity, pass, 0, partialTick);
+            return record(entity, pass, 0, partialTick);
         }
 
         /** material tessellator (direction /speed /ATC/ / innerLED)
@@ -789,7 +628,7 @@ public final class VehicleScriptRenderers {
          * script call (500 MatId path feature ) */
         private void renderMaterialOverlays(Object entity, float partialTick, PoseStack poseStack,
                                             MultiBufferSource buffer, int packedLight, int packedOverlay,
-                                            MqoModelLoader.MqoModel bodyModel, List<CachedPass> sink,
+                                            MqoModelLoader.MqoModel bodyModel,
                                             int passOverride) {
             if (bodyModel == null) {
                 return;
@@ -801,33 +640,39 @@ public final class VehicleScriptRenderers {
             int matCount = sm.textures.length;
             int pass = passOverride;
 
-            int[] ids = this.overlayMatIds;
-            if (ids != null) {
-                // : matId execute
-                for (int matId : ids) {
-                    drawOneOverlay(entity, pass, partialTick, matId, bodyModel, sm, poseStack, buffer, packedLight, packedOverlay, sink);
-                }
-                return;
+            // 本家は全材質で毎回 render を呼ぶ。何も描かない材質は 1 tick に 1 つずつ順に試し、
+            // 後から表示される物 (方向幕・LED など) も拾う。
+            if (this.overlayMaterials == null) {
+                this.overlayMaterials = new java.util.BitSet(matCount);
+                this.overlayMaterials.set(1, matCount);
             }
-            // : material render tess rendering matId …
-            java.util.List<Integer> found = new ArrayList<>();
+            long tick = Math.max(0L, ScriptRecorder.currentTick());
+            int probe = 1 + (int) (tick % (matCount - 1));
             for (int matId = 1; matId < matCount; matId++) {
-                if (drawOneOverlay(entity, pass, partialTick, matId, bodyModel, sm, poseStack, buffer, packedLight, packedOverlay, sink)) {
-                    found.add(matId);
+                if (matId != probe && !this.overlayMaterials.get(matId)) {
+                    continue;
+                }
+                boolean drew = drawOneOverlay(entity, pass, partialTick, matId, bodyModel, sm,
+                    poseStack, buffer, packedLight, packedOverlay);
+                if (drew) {
+                    this.overlayMaterials.set(matId);
+                    this.overlayDrawnTick[matId & 63] = tick;
+                } else if (tick - this.overlayDrawnTick[matId & 63] > OVERLAY_IDLE_TICKS) {
+                    this.overlayMaterials.clear(matId);
                 }
             }
-            int[] arr = new int[found.size()];
-            for (int i = 0; i < found.size(); i++) {
-                arr[i] = found.get(i);
-            }
-            this.overlayMatIds = arr;
         }
+
+        /** 直近に tessellator 描画があった材質 */
+        private java.util.BitSet overlayMaterials;
+        private final long[] overlayDrawnTick = new long[64];
+        private static final long OVERLAY_IDLE_TICKS = 200L;
 
         /** 1 material tess rendering true */
         private boolean drawOneOverlay(Object entity, int pass, float partialTick, int matId,
                                        MqoModelLoader.MqoModel bodyModel, MqoModelLoader.ScriptModel sm, PoseStack poseStack,
-                                       MultiBufferSource buffer, int packedLight, int packedOverlay, List<CachedPass> sink) {
-            GLRecorder rec = recordMat(entity, pass, partialTick, matId);
+                                       MultiBufferSource buffer, int packedLight, int packedOverlay) {
+            GLRecorder rec = record(entity, pass, matId, partialTick);
             if (rec == null || !rec.hasTess()) {
                 return false;
             }
@@ -838,15 +683,7 @@ public final class VehicleScriptRenderers {
                 tex = materialTexture(sm, matId);
             }
             replayTessOnly(rec, poseStack, buffer, packedLight, packedOverlay, tex);
-            if (sink != null) {
-                sink.add(new CachedPass(rec, pass, null, tex));
-            }
             return true;
-        }
-
-        /** render matId 1 path (tessellator … */
-        private GLRecorder recordMat(Object entity, int pass, float partialTick, int matId) {
-            return recordCached(entity, pass, matId, partialTick);
         }
 
         /** material matId texture (MqoModel matId keep) */
@@ -1081,7 +918,7 @@ public final class VehicleScriptRenderers {
                             // Legacy behavior.
                             boolean translucentPass = legacyPass == RenderPass.TRANSPARENT.id;
                             model.renderNamedGroups(poseStack, LegacyColorBuffer.tint(buffer,colR,colG,colB,colA), light, packedOverlay, translucentPass,
-                                    (Set<String>) names, null, excluded);
+                                    (Set<String>) names, excluded);
                         }
                     }
                 }
@@ -1296,9 +1133,7 @@ public final class VehicleScriptRenderers {
         GroupObject group;
         float[] flat;
         long verifiedTick = Long.MIN_VALUE;
-        com.mojang.blaze3d.vertex.VertexBuffer vbo;
-        int vboLight = Integer.MIN_VALUE;
-        boolean vboFailed;
+        final StaticMesh mesh = new StaticMesh();
     }
 
     /** drawModelGroup for vertexcache (smoothing/flat separated, verified at most once per tick) */
@@ -1335,12 +1170,7 @@ public final class VehicleScriptRenderers {
         if (entry.group != group || !com.portofino.realtrainmodunofficial.client.model.LegacyModelGeometry.matches(group, smoothing, entry.flat)) {
             entry.group = group;
             entry.flat = buildFlatGroup(group, smoothing);
-            if (entry.vbo != null && !entry.vbo.isInvalid()) {
-                entry.vbo.close();
-            }
-            entry.vbo = null;
-            entry.vboLight = Integer.MIN_VALUE;
-            entry.vboFailed = false;
+            entry.mesh.close();
         }
         entry.verifiedTick = tick;
         return entry;
@@ -1391,9 +1221,22 @@ public final class VehicleScriptRenderers {
                 mode,LegacyColorBuffer.alpha(buffer,(int)(colA*255))/255F);
         }
         if (overlay == net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY
-                && !com.portofino.realtrainmodunofficial.client.ShaderCompat.isShaderPackInUse()
-                && drawFlatGroupWithVbo(entry, groupType, poseStack, light, colR, colG, colB, colA)) {
-            return;
+                && !com.portofino.realtrainmodunofficial.client.ShaderCompat.active()
+                && !MqoModelLoader.captureMode) {
+            float[] tint = new float[4];
+            LegacyColorBuffer.modulate(buffer, colR, colG, colB, colA, tint);
+            boolean vehicle = legacyPass < 2
+                && com.portofino.realtrainmodunofficial.client.DeferredTranslucentRenderer.currentVehicle() != null;
+            if (entry.mesh.draw(out -> {
+                        for (int index : cachedTriIndices(flat)) {
+                            int p = index * 8;
+                            out.vertex(flat[p], flat[p + 1], flat[p + 2], flat[p + 3], flat[p + 4],
+                                flat[p + 5], flat[p + 6], flat[p + 7]);
+                        }
+                    }, vehicle ? groupType : LegacyRenderTypes.mesh(tex, blend, cull),
+                    poseStack, light, tint[0], tint[1], tint[2], tint[3])) {
+                return;
+            }
         }
         VertexConsumer vc = LegacyShaderAttributes.wrap(buffer.getBuffer(groupType));
         PoseStack.Pose pose = poseStack.last();
@@ -1414,80 +1257,6 @@ public final class VehicleScriptRenderers {
         }
     }
 
-    private static final Matrix4f FLAT_VBO_MV_SCRATCH = new Matrix4f();
-
-    private static boolean drawFlatGroupWithVbo(FlatGroupEntry entry, RenderType renderType,
-                                                PoseStack poseStack, int light,
-                                                float r, float g, float b, float a) {
-        if (entry.vboFailed || entry.flat.length == 0) {
-            return false;
-        }
-        com.mojang.blaze3d.vertex.VertexBuffer vbo = entry.vbo;
-        if (vbo == null || entry.vboLight != light || vbo.isInvalid()) {
-            try {
-                int[] indices = cachedTriIndices(entry.flat);
-                com.mojang.blaze3d.vertex.BufferBuilder bb = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
-                    com.mojang.blaze3d.vertex.VertexFormat.Mode.TRIANGLES,
-                    com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY);
-                for (int idx : indices) {
-                    int p = idx * 8;
-                    bb.addVertex(entry.flat[p], entry.flat[p + 1], entry.flat[p + 2])
-                        .setColor(255, 255, 255, 255)
-                        .setUv(entry.flat[p + 3], entry.flat[p + 4])
-                        .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)
-                        .setLight(light)
-                        .setNormal(entry.flat[p + 5], entry.flat[p + 6], entry.flat[p + 7]);
-                }
-                com.mojang.blaze3d.vertex.MeshData mesh = bb.build();
-                if (mesh == null) {
-                    return false;
-                }
-                if (vbo == null || vbo.isInvalid()) {
-                    vbo = new com.mojang.blaze3d.vertex.VertexBuffer(
-                        com.mojang.blaze3d.vertex.VertexBuffer.Usage.STATIC);
-                    entry.vbo = vbo;
-                }
-                vbo.bind();
-                vbo.upload(mesh);
-                com.mojang.blaze3d.vertex.VertexBuffer.unbind();
-                entry.vboLight = light;
-            } catch (Throwable t) {
-                entry.vboFailed = true;
-                return false;
-            }
-        }
-        Matrix4f poseMat = poseStack.last().pose();
-        boolean isIdentity = (poseMat.properties() & org.joml.Matrix4fc.PROPERTY_IDENTITY) != 0;
-        boolean tinted = r < 0.999F || g < 0.999F || b < 0.999F || a < 0.999F;
-        try {
-            if (tinted) {
-                com.mojang.blaze3d.systems.RenderSystem.setShaderColor(r, g, b, a);
-            }
-            renderType.setupRenderState();
-            try {
-                net.minecraft.client.renderer.ShaderInstance shader = com.mojang.blaze3d.systems.RenderSystem.getShader();
-                if (shader == null) {
-                    return false;
-                }
-                Matrix4f mv = isIdentity
-                    ? com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()
-                    : FLAT_VBO_MV_SCRATCH.set(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).mul(poseMat);
-                vbo.bind();
-                vbo.drawWithShader(mv, com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix(), shader);
-                com.mojang.blaze3d.vertex.VertexBuffer.unbind();
-                return true;
-            } finally {
-                renderType.clearRenderState();
-            }
-        } catch (Throwable t) {
-            return false;
-        } finally {
-            if (tinted) {
-                com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            }
-        }
-    }
-
     /** flat array 1 vertex ( / from same ) */
     private static void emitVertex(VertexConsumer vc, Matrix4f mat, org.joml.Matrix3f nm,
                                    float[] flat, int p, int cr, int cg, int cb, int ca,
@@ -1504,15 +1273,5 @@ public final class VehicleScriptRenderers {
                 .setNormal(tnx, tny, tnz);
     }
 
-    private static Vector3f faceNormal(Face face, int[] idx) {
-        Vertex v0 = face.vertices[idx[0]];
-        Vertex v1 = face.vertices[idx[1]];
-        Vertex v2 = face.vertices[idx[2]];
-        float ax = v1.x - v0.x, ay = v1.y - v0.y, az = v1.z - v0.z;
-        float bx = v2.x - v0.x, by = v2.y - v0.y, bz = v2.z - v0.z;
-        Vector3f n = new Vector3f(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
-        // ★ ( up )
-        com.portofino.realtrainmodunofficial.client.model.FaceNormals.normalize(n);
-        return n;
-    }
+
 }

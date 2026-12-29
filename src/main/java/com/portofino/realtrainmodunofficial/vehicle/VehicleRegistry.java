@@ -5,7 +5,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Locale;
 
 public final class VehicleRegistry {
     private static final List<VehicleDefinition> DEFINITIONS = new ArrayList<>();
@@ -27,14 +26,14 @@ public final class VehicleRegistry {
             if (d == null) {
                 continue;
             }
-            unique.putIfAbsent(dedupeKey(d), d);
+            unique.put(d.getId(), d);
         }
         for (VehicleDefinition d : unique.values()) {
             DEFINITIONS.add(d);
-            BY_ID.putIfAbsent(d.getId(), d);
+            BY_ID.put(d.getId(), d);
         }
-        if (selectedIndex >= DEFINITIONS.size() || isHiddenDefault(getSelected())) {
-            selectedIndex = firstUsableIndex();
+        if (selectedIndex >= DEFINITIONS.size()) {
+            selectedIndex = 0;
         }
     }
 
@@ -48,46 +47,11 @@ public final class VehicleRegistry {
 
     public static VehicleDefinition getSelected() {
         if (DEFINITIONS.isEmpty()) return null;
-        if (selectedIndex < 0 || selectedIndex >= DEFINITIONS.size()) selectedIndex = firstUsableIndex();
+        if (selectedIndex < 0 || selectedIndex >= DEFINITIONS.size()) selectedIndex = 0;
         return DEFINITIONS.get(selectedIndex);
     }
 
     public static void setSelectedIndex(int i) {
         if (i >= 0 && i < DEFINITIONS.size()) selectedIndex = i;
-    }
-
-    private static int firstUsableIndex() {
-        for (int i = 0; i < DEFINITIONS.size(); i++) {
-            if (!isHiddenDefault(DEFINITIONS.get(i))) {
-                return i;
-            }
-        }
-        return 0;
-    }
-
-    private static boolean isHiddenDefault(VehicleDefinition definition) {
-        if (definition == null) {
-            return false;
-        }
-        String packName = safe(definition.getPackName());
-        String id = safe(definition.getId());
-        String displayName = safe(definition.getDisplayName());
-        return "basic_train".equalsIgnoreCase(packName)
-            || id.toLowerCase().contains("basic_train")
-            || displayName.toLowerCase().contains("basic_train");
-    }
-
-    private static String safe(String value) {
-        return value == null ? "" : value;
-    }
-
-    private static String dedupeKey(VehicleDefinition definition) {
-        String display = safe(definition.getDisplayName());
-        String button = safe(definition.getButtonTexture());
-        String model = safe(definition.getModelFile());
-        if (!display.isBlank() && !button.isBlank()) {
-            return (display + "|" + button).toLowerCase(Locale.ROOT);
-        }
-        return (display + "|" + model).toLowerCase(Locale.ROOT);
     }
 }

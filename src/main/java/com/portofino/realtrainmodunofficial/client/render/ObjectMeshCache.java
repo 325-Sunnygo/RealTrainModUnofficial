@@ -1,181 +1,109 @@
 package com.portofino.realtrainmodunofficial.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.portofino.realtrainmodunofficial.client.model.MqoModelLoader;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-/** object ( / /signal/crossing) cache */
+/**
+ * 設置物・架線の 1 個分を 1 メッシュにまとめる。
+ *
+ * <p>同じ見た目が続いた物だけを焼く。動いている間は焼かず、部品ごとのメッシュを
+ * 行列だけ変えて描く (本家の表示リスト呼び出しと同じ)。
+ */
 public final class ObjectMeshCache {
 
-    /** keep up old from VBO */
-    private static final int MAX_ENTRIES = 1024;
-    /** 1 vertexcount large CPU */
+    /** 踏切灯の点滅のように往復する状態の分だけ持つ。 */
+    private static final int STATES_PER_OBJECT = 8;
     private static final int MAX_VERTICES = 1 << 20;
-    /** 1 frame count up (rail Rail… */
     private static final int MAX_BAKES_PER_FRAME = 8;
-
-
-    private static int bakesThisFrame;
-    private static int frameCounter;
-
-    /** 1 keep count */
-    private static final int POSES_PER_ENTRY = 1024;
-
-    /** vertex model cache outer */
-    private static final int MAX_POSES_VERTICES = 16384;
-
-    /** frame inner */
-    private static final int DYNAMIC_AFTER = 4;
-    /** check rear to framecount */
-    private static final int DYNAMIC_RETRY_FRAMES = 200;
-
-    /** vertexcount */
-    private static int vertexCountOf(List<MeshCapture.Section> sections) {
-        int n = 0;
-        for (MeshCapture.Section s : sections) {
-            n += s.vertexCount();
-        }
-        return n;
-    }
+    private static final int SWEEP_INTERVAL = 64;
 
     private static final class Entry {
-        final Map<Integer, List<MeshCapture.Section>> poses =
-            new LinkedHashMap<>(8, 0.75F, true) {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<Integer, List<MeshCapture.Section>> eldest) {
-                    if (size() > POSES_PER_ENTRY) {
-                        for (MeshCapture.Section s : eldest.getValue()) {
-                            s.close();
-                        }
-                        return true;
-                    }
-                    return false;
-                }
-            };
-        /** mesh ( model) true cache */
-        boolean big;
-        /** inner count */
-        int churn;
-        /** check ( ) */
-        boolean dynamic;
-        /** check unregister frame */
-        int retryAtFrame;
+        final Object owner;
+        final Map<Integer, List<MeshCapture.Section>> states = new LinkedHashMap<>(8, 0.75F, true);
+        int candidate;
+        int candidateFrame = Integer.MIN_VALUE;
+        boolean rejected;
+
+        Entry(Object owner) {
+            this.owner = owner;
+        }
 
         void close() {
-            for (List<MeshCapture.Section> sections : poses.values()) {
-                for (MeshCapture.Section s : sections) {
-                    s.close();
-                }
-            }
-            poses.clear();
+            this.states.values().forEach(ObjectMeshCache::close);
+            this.states.clear();
         }
     }
 
-    /** te.glLists RTMU blockentity */
-    private static final Map<BlockEntity, Entry> CACHE =
-        new LinkedHashMap<>(64, 0.75F, true) {
-            @Override
-            protected boolean removeEldestEntry(Map.Entry<BlockEntity, Entry> eldest) {
-                if (size() > MAX_ENTRIES) {
-                    eldest.getValue().close();
-                    return true;
-                }
-                return false;
-            }
-        };
+    private static final Map<Object, Entry> CACHE = new HashMap<>();
+    private static int bakesThisFrame;
+    private static int frame;
+    private static net.minecraft.world.level.Level lastLevel;
 
     private ObjectMeshCache() {
     }
 
-    /** renderRailStatic same */
-    public static boolean draw(BlockEntity be, PoseStack poseStack, int key,
+    /**
+     * @param id    描画単位 (設置物なら BlockEntity 自身、架線なら接続)
+     * @param owner 取り除かれたらメッシュも捨てる対象
+     * @param key   見た目を決める全入力のハッシュ
+     * @return メッシュで描いたら true。false なら呼び出し側が直接描く。
+     */
+    public static boolean draw(Object id, Object owner, PoseStack poseStack, int key,
                                Consumer<MultiBufferSource> baker) {
-        if (be == null || poseStack == null || baker == null) {
-            return false;
-        }
-
-        // ★ in use VBO
         if (com.portofino.realtrainmodunofficial.client.ShaderCompat.active()) {
             return false;
         }
-
-        Entry entry = CACHE.computeIfAbsent(be, k -> new Entry());
-
-        // check : CPU return
-        if (entry.dynamic) {
-            if (frameCounter - entry.retryAtFrame < 0) {
+        Entry entry = CACHE.computeIfAbsent(id, k -> new Entry(owner));
+        List<MeshCapture.Section> sections = entry.states.get(key);
+        if (sections == null) {
+            if (entry.candidate != key || entry.candidateFrame == Integer.MIN_VALUE) {
+                entry.candidate = key;
+                entry.candidateFrame = frame;
+                entry.rejected = false;
                 return false;
             }
-            entry.dynamic = false;
-            entry.churn = 0;
-        }
-
-        // ★original : key same
-        List<MeshCapture.Section> sections = entry.poses.get(key);
-        if (sections == null || !isUsable(sections)) {
-            if (bakesThisFrame >= MAX_BAKES_PER_FRAME) {
+            if (entry.rejected || entry.candidateFrame == frame || bakesThisFrame >= MAX_BAKES_PER_FRAME) {
                 return false;
-            }
-            int poseCap = entry.big ? 1 : POSES_PER_ENTRY;
-            if (entry.poses.size() >= poseCap) {
-                if (++entry.churn >= DYNAMIC_AFTER) {
-                    entry.close();
-                    entry.dynamic = true;
-                    entry.retryAtFrame = frameCounter + DYNAMIC_RETRY_FRAMES;
-                    return false;
-                }
-            } else {
-                entry.churn = 0;
             }
             bakesThisFrame++;
-            List<MeshCapture.Section> baked = bake(baker);
-            if (baked == null) {
-                // (vertex / ) CPU
-                entry.dynamic = true;
-                entry.retryAtFrame = frameCounter + DYNAMIC_RETRY_FRAMES;
+            sections = bake(baker);
+            if (sections == null) {
+                entry.rejected = true;
                 return false;
             }
-            if (vertexCountOf(baked) > MAX_POSES_VERTICES) {
-                // model: cache 1
-                entry.close();
-                entry.big = true;
-            }
-            entry.poses.put(key, baked);
-            sections = baked;
-        } else {
-            entry.churn = 0;
-        }
-        // Legacy behavior.
-        boolean drewAny = false;
-        for (MeshCapture.Section s : sections) {
-            if (RailDrawQueue.enqueue(s.vbo(), s.renderType(), poseStack)) {
-                drewAny = true;
+            entry.states.put(key, sections);
+            if (entry.states.size() > STATES_PER_OBJECT) {
+                var eldest = entry.states.entrySet().iterator();
+                close(eldest.next().getValue());
+                eldest.remove();
             }
         }
-        return drewAny;
+        for (MeshCapture.Section section : sections) {
+            RailDrawQueue.enqueue(section.vbo(), section.renderType(), poseStack);
+        }
+        return true;
     }
 
-    /** 1 frame reset (renderingstart 1 ) */
     public static void beginFrame() {
         bakesThisFrame = 0;
-        frameCounter++;
-        // world BlockEntity reference front …
+        frame++;
         net.minecraft.world.level.Level level = net.minecraft.client.Minecraft.getInstance().level;
         if (level != lastLevel) {
             clear();
             lastLevel = level;
         }
-        // every frame
-        if ((frameCounter & 63) == 0) {
-            CACHE.entrySet().removeIf(e -> {
-                if (e.getKey().isRemoved()) {
-                    e.getValue().close();
+        if (frame % SWEEP_INTERVAL == 0) {
+            CACHE.values().removeIf(entry -> {
+                if (isRemoved(entry.owner)) {
+                    entry.close();
                     return true;
                 }
                 return false;
@@ -183,56 +111,37 @@ public final class ObjectMeshCache {
         }
     }
 
-    private static net.minecraft.world.level.Level lastLevel;
+    private static boolean isRemoved(Object owner) {
+        return owner instanceof BlockEntity block ? block.isRemoved()
+            : !(owner instanceof net.minecraft.world.entity.Entity entity) || entity.isRemoved();
+    }
 
-    /** call rendering RenderType VBO */
     private static List<MeshCapture.Section> bake(Consumer<MultiBufferSource> baker) {
         MeshCapture.Source source = new MeshCapture.Source();
-        // ★rail (RailMeshCache.bake) same
-        boolean prevCapture = com.portofino.realtrainmodunofficial.client.model.MqoModelLoader.captureMode;
-        com.portofino.realtrainmodunofficial.client.model.MqoModelLoader.captureMode = true;
+        boolean previous = MqoModelLoader.captureMode;
+        MqoModelLoader.captureMode = true;
         try {
             baker.accept(source);
-        } catch (Throwable t) {
-            com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
-                "Object mesh bake failed", t);
+            long vertices = source.totalVertices();
+            if (vertices <= 0L || vertices > MAX_VERTICES) {
+                return null;
+            }
+            List<MeshCapture.Section> sections = source.upload();
+            return sections.isEmpty() ? null : sections;
+        } catch (RuntimeException e) {
+            com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn("Object mesh bake failed", e);
             return null;
         } finally {
-            com.portofino.realtrainmodunofficial.client.model.MqoModelLoader.captureMode = prevCapture;
-        }
-        long vertices = source.totalVertices();
-        if (vertices <= 0L || vertices > MAX_VERTICES) {
-            return null;
-        }
-        List<MeshCapture.Section> sections = new ArrayList<>(source.upload());
-        return sections.isEmpty() ? null : sections;
-    }
-
-    private static boolean isUsable(List<MeshCapture.Section> sections) {
-        if (sections.isEmpty()) {
-            return false;
-        }
-        for (MeshCapture.Section s : sections) {
-            if (s.vbo() == null || s.vbo().isInvalid()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /** explicit ( /model ) */
-    public static void invalidate(BlockEntity be) {
-        Entry entry = CACHE.remove(be);
-        if (entry != null) {
-            entry.close();
+            MqoModelLoader.captureMode = previous;
         }
     }
 
-    /** etc. */
+    private static void close(List<MeshCapture.Section> sections) {
+        sections.forEach(MeshCapture.Section::close);
+    }
+
     public static void clear() {
-        for (Entry e : CACHE.values()) {
-            e.close();
-        }
+        CACHE.values().forEach(Entry::close);
         CACHE.clear();
     }
 }

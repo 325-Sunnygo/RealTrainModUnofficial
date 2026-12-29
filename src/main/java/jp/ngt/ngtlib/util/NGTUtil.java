@@ -22,9 +22,8 @@ public final class NGTUtil {
         return System.currentTimeMillis();
     }
 
-    public static net.minecraft.world.entity.player.Player getClientPlayer() {
-        Object player = invokeClientOnly("getClientPlayer");
-        return player instanceof net.minecraft.world.entity.player.Player p ? p : null;
+    public static Object getClientPlayer() {
+        return invokeClientOnly("getClientPlayer");
     }
 
     /** clientworld (Client Only, script for) */

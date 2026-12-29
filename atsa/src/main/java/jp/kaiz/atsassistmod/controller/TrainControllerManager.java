@@ -7,9 +7,7 @@ import jp.ngt.rtm.entity.train.util.FormationEntry;
 import jp.ngt.rtm.entity.train.util.FormationManager;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -41,39 +39,40 @@ public final class TrainControllerManager {
         return tc;
     }
 
-    /** サーバー tick (本家 onTick の移植)。 */
+    /** サーバー tick (本家 onTick の移植)。制御車が替わった・消えた編成の車上装置は外す。 */
     public static void onServerTick(ServerTickEvent.Post event) {
-        if (trackingTrainMap.isEmpty()) {
-            return;
+        trackingTrainMap.entrySet().removeIf(entry -> !update(entry.getKey(), entry.getValue()));
+    }
+
+    private static boolean update(long formationId, TrainController controller) {
+        Formation formation = FormationManager.getInstance().getFormation(formationId);
+        if (formation == null || formation.size() == 0) {
+            // 本家と同じく、編成が読み込まれていない間は状態を保持する。
+            return true;
         }
-        List<Long> delList = new ArrayList<>();
-        trackingTrainMap.forEach((fid, tcs) -> {
-            Formation formation = FormationManager.getInstance().getFormation(fid);
-            EntityTrainBase controlCar = null;
-            if (formation != null && formation.size() != 0) {
-                for (FormationEntry formationEntry : formation.entries) {
-                    if (formationEntry == null || formationEntry.train == null) {
-                        continue;
-                    }
-                    if (formationEntry.train.isControlCar()) {
-                        controlCar = formationEntry.train;
-                        if (controlCar.getId() == tcs.getSavedEntityID()) {
-                            try {
-                                tcs.onUpdate();
-                            } catch (Exception e) {
-                                jp.kaiz.atsassistmod.ATSAssistCore.LOGGER.debug("TrainController update failed", e);
-                            }
-                            break;
-                        } else {
-                            delList.add(fid);
-                        }
-                    }
+        EntityTrainBase controlCar = null;
+        for (FormationEntry entry : formation.entries) {
+            if (entry != null && entry.train != null && entry.train.isControlCar()) {
+                if (entry.train.getId() == controller.getSavedEntityID()) {
+                    controlCar = entry.train;
+                    break;
                 }
-                if (controlCar == null) {
-                    delList.add(fid);
-                }
+                return false;
             }
-        });
-        delList.forEach(trackingTrainMap::remove);
+        }
+        if (controlCar == null) {
+            return false;
+        }
+        try {
+            controller.onUpdate();
+        } catch (Exception e) {
+            jp.kaiz.atsassistmod.ATSAssistCore.LOGGER.debug("TrainController update failed", e);
+        }
+        return true;
+    }
+
+    /** 編成 ID はワールドごとの物なので、次のワールドへ持ち越さない。 */
+    public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
+        trackingTrainMap.clear();
     }
 }

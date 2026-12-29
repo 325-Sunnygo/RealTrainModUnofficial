@@ -1,0 +1,14 @@
+{
+  "SignalControllerMod.gui.signalType.signal2a": "2현시 A",
+  "SignalControllerMod.gui.signalType.signal2b": "2현시 B",
+  "SignalControllerMod.gui.signalType.signal3": "3현시",
+  "SignalControllerMod.gui.signalType.signal4a": "4현시 A",
+  "SignalControllerMod.gui.signalType.signal4b": "4현시 B",
+  "SignalControllerMod.gui.signalType.signal5a": "5현시 A",
+  "SignalControllerMod.gui.signalType.signal5b": "5현시 B",
+  "SignalControllerMod.gui.signalType.signal6": "6현시",
+  "block.signalcontrollermod.signal_controller": "신호 제어기",
+  "item.signalcontrollermod.signal_controller": "신호 제어기",
+  "item.signalcontrollermod.pos_setting_tool_0": "좌표 설정 도구 (Next Signal)",
+  "item.signalcontrollermod.pos_setting_tool_1": "좌표 설정 도구 (Display Pos)"
+}

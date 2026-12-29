@@ -98,6 +98,7 @@ public class RealTrainModUnofficial {
         output.accept(RealTrainModUnofficialItems.STAIR_ITEM.get());           // STAIR(21)
         output.accept(RealTrainModUnofficialItems.SCAFFOLD_ITEM.get());        // SCAFFOLD(22)
         output.accept(RealTrainModUnofficialItems.SPEAKER_ITEM.get());         // SPEAKER(23)
+        output.accept(RealTrainModUnofficialItems.TRANSPONDER_ITEM.get());     // TRANSPONDER(24)
         output.accept(RealTrainModUnofficialItems.MECHANISM_ITEM.get());       // MECHANISM(24)
 
         // itemtrain: 0= 1= 2= 3= 127=
@@ -133,7 +134,6 @@ public class RealTrainModUnofficial {
         // ===== original tabRTMTools ===== original money RTMU …
 
         // ===== + RTMU ( ) ===== RTM_ …
-        acceptNeoMcteTab(output);
     }
 
     /** RTMU RTM */
@@ -190,14 +190,6 @@ public class RealTrainModUnofficial {
             output::accept, RealTrainModUnofficialItems.BULLET_ITEM.get());
     }
 
-    /** Neo MCTE main fromcall */
-    private static void acceptNeoMcteTab(net.minecraft.world.item.CreativeModeTab.Output output) {
-        // SignalControllerMod (masa300) : signal positionset
-        output.accept(RealTrainModUnofficialItems.SIGNAL_CONTROLLER_ITEM.get());
-        output.accept(RealTrainModUnofficialItems.POS_SETTING_TOOL_0.get());
-        output.accept(RealTrainModUnofficialItems.POS_SETTING_TOOL_1.get());
-    }
-
     /**
      * Accept rail items — one entry per rail model+ballast combo (matches original RTM getSubItems behavior)
      */
@@ -248,6 +240,7 @@ public class RealTrainModUnofficial {
             event.register(com.portofino.realtrainmodunofficial.world.TrainChunkLoader.CONTROLLER));
 
         RealTrainModUnofficialBlocks.BLOCKS.register(modEventBus);
+        jp.apple.appleextended.AppleExtended.register(modEventBus);
         RealTrainModUnofficialMenus.MENUS.register(modEventBus);
         com.portofino.realtrainmodunofficial.recipe.RealTrainModUnofficialRecipes.RECIPE_TYPES.register(modEventBus);
         com.portofino.realtrainmodunofficial.recipe.RealTrainModUnofficialRecipes.RECIPE_SERIALIZERS.register(modEventBus);
@@ -291,7 +284,6 @@ public class RealTrainModUnofficial {
             com.portofino.realtrainmodunofficial.rail.RailPackLoader.load();
             com.portofino.realtrainmodunofficial.vehicle.VehiclePackLoader.load();
             com.portofino.realtrainmodunofficial.installedobject.InstalledObjectPackLoader.load();
-            com.portofino.realtrainmodunofficial.script.TrainScriptSystem.getInstance().initialize();
         });
     }
 

@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "arse:block/sound_remover"
+    }
+  }
+}

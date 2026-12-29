@@ -23,32 +23,23 @@ import java.util.Map;
 @EventBusSubscriber(modid = RealTrainModUnofficial.MODID, value = Dist.CLIENT)
 public final class RailDrawQueue {
 
-    /** 1 rendering reference frameinner ) */
-    private record Draw(VertexBuffer vbo, Matrix4f modelView, Matrix4f pose, Matrix3f normal) {
+    /** normal は回転が無ければ null */
+    private record Draw(VertexBuffer vbo, Matrix4f modelView, Matrix3f normal) {
     }
-
-    // ★ shadow mod front in use
 
     private static final Map<RenderType, List<Draw>> QUEUE = new LinkedHashMap<>();
 
     private RailDrawQueue() {
     }
 
-    /** rail 1 rendering */
-    public static boolean enqueue(VertexBuffer vbo, RenderType renderType, PoseStack poseStack) {
-        if (vbo == null || vbo.isInvalid() || renderType == null) {
-            return false;
+    public static void enqueue(VertexBuffer vbo, RenderType renderType, PoseStack poseStack) {
+        if (vbo == null || vbo.isInvalid()) {
+            return;
         }
         PoseStack.Pose pose = poseStack.last();
-        Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.pose());
-        // Iris ModelView pose
-        Matrix4f localPose = new Matrix4f(pose.pose());
-        // rail pose movement rotation
-        Matrix3f normalMatrix = pose.normal();
-        Matrix3f normal = isIdentity(normalMatrix) ? null : new Matrix3f(normalMatrix);
+        Matrix3f normal = isIdentity(pose.normal()) ? null : new Matrix3f(pose.normal());
         QUEUE.computeIfAbsent(renderType, t -> new ArrayList<>()).add(
-            new Draw(vbo, modelView, localPose, normal));
-        return true;
+            new Draw(vbo, new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.pose()), normal));
     }
 
     private static boolean isIdentity(Matrix3f m) {
@@ -67,9 +58,12 @@ public final class RailDrawQueue {
             int prevEpoch = com.portofino.realtrainmodunofficial.client.ShaderCompat.epoch();
             com.portofino.realtrainmodunofficial.client.ShaderCompat.refresh();
             if (com.portofino.realtrainmodunofficial.client.ShaderCompat.epoch() != prevEpoch) {
-                RailMeshCache.clear();
+                RailScriptRenderers.clearRenderCaches();
                 ObjectMeshCache.clear();
             }
+            // フレーム開始時のリセット処理をここに一本化
+            ObjectMeshCache.beginFrame();
+            RailScriptRenderers.beginFrame();
             VehicleScriptRenderers.beginLevelRender();
             return;
         }
@@ -81,85 +75,82 @@ public final class RailDrawQueue {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             return;
         }
-        // rail 1frameup every frame reset ( block …
-        RailMeshCache.beginFrame();
-        // same (ObjectMeshCache)
-        ObjectMeshCache.beginFrame();
-        RailScriptRenderers.beginFrame();
         flush();
 
     }
 
+    /** 材質ごとに状態設定は 1 回。2 本目からは行列と光源だけを差し替える (地形のセクション描画と同じ)。 */
     private static void flush() {
         if (QUEUE.isEmpty()) {
             return;
         }
-        Matrix4f projection = RenderSystem.getProjectionMatrix();
-        boolean shaderPack = com.portofino.realtrainmodunofficial.client.ShaderCompat.active();
-        Vector3f[] savedLights = null;
-        // VBO drawWithShader directly
-        net.minecraft.client.renderer.LightTexture lightTex =
+        net.minecraft.client.renderer.LightTexture lightTexture =
             net.minecraft.client.Minecraft.getInstance().gameRenderer.lightTexture();
-        lightTex.turnOnLightLayer();
+        lightTexture.turnOnLightLayer();
         try {
+            Vector3f[] lights = currentShaderLights();
             for (Map.Entry<RenderType, List<Draw>> entry : QUEUE.entrySet()) {
-                RenderType renderType = entry.getKey();
-                List<Draw> draws = entry.getValue();
-                if (draws.isEmpty()) {
-                    continue;
-                }
-                // ★ : set RenderType 1
-                renderType.setupRenderState();
+                RenderType type = entry.getKey();
+                type.setupRenderState();
                 try {
                     ShaderInstance shader = RenderSystem.getShader();
-                    if (shader == null) {
-                        continue;
+                    if (shader != null) {
+                        drawAll(type, shader, entry.getValue(), lights);
                     }
-                    for (Draw draw : draws) {
-                        if (draw.vbo().isInvalid()) {
-                            continue;
-                        }
-                        if (draw.normal() != null) {
-                            if (savedLights == null) {
-                                savedLights = currentShaderLights();
-                            }
-                            applyRotatedLights(savedLights, draw.normal());
-                        } else if (savedLights != null) {
-                            // front rail light source return
-                            RenderSystem.setShaderLights(savedLights[0], savedLights[1]);
-                            savedLights = null;
-                        }
-                        draw.vbo().bind();
-                        if (shaderPack) {
-                            // ★Iris drawWithShader(modelView, ...) shader…
-                            org.joml.Matrix4fStack mvStack = RenderSystem.getModelViewStack();
-                            mvStack.pushMatrix();
-                            mvStack.mul(draw.pose());
-                            RenderSystem.applyModelViewMatrix();
-                            try {
-                                draw.vbo().drawWithShader(
-                                    RenderSystem.getModelViewMatrix(), projection, shader);
-                            } finally {
-                                mvStack.popMatrix();
-                                RenderSystem.applyModelViewMatrix();
-                            }
-                        } else {
-                            draw.vbo().drawWithShader(draw.modelView(), projection, shader);
-                        }
-                    }
-                    VertexBuffer.unbind();
                 } finally {
-                    renderType.clearRenderState();
+                    type.clearRenderState();
                 }
             }
-        } catch (Throwable t) {
-            RealTrainModUnofficial.LOGGER.warn("Rail merged draw failed", t);
+        } catch (RuntimeException e) {
+            RealTrainModUnofficial.LOGGER.warn("Rail merged draw failed", e);
         } finally {
-            if (savedLights != null) {
-                RenderSystem.setShaderLights(savedLights[0], savedLights[1]);
-            }
-            lightTex.turnOffLightLayer();
+            lightTexture.turnOffLightLayer();
             QUEUE.clear();
+        }
+    }
+
+    private static void drawAll(RenderType type, ShaderInstance shader, List<Draw> draws, Vector3f[] lights) {
+        boolean applied = false;
+        boolean lightsRotated = false;
+        try {
+            for (Draw draw : draws) {
+                if (draw.vbo().isInvalid()) {
+                    continue;
+                }
+                if (!applied) {
+                    shader.setDefaultUniforms(type.mode(), draw.modelView(), RenderSystem.getProjectionMatrix(),
+                        net.minecraft.client.Minecraft.getInstance().getWindow());
+                    shader.apply();
+                    applied = true;
+                } else if (shader.MODEL_VIEW_MATRIX != null) {
+                    shader.MODEL_VIEW_MATRIX.set(draw.modelView());
+                    shader.MODEL_VIEW_MATRIX.upload();
+                }
+                if (lights != null && (draw.normal() != null || lightsRotated)) {
+                    uploadLights(shader, lights, draw.normal());
+                    lightsRotated = draw.normal() != null;
+                }
+                draw.vbo().bind();
+                draw.vbo().draw();
+            }
+        } finally {
+            VertexBuffer.unbind();
+            if (applied) {
+                shader.clear();
+            }
+        }
+    }
+
+    /** 法線はモデル空間のままなので、光源の方を逆回転させる。 */
+    private static void uploadLights(ShaderInstance shader, Vector3f[] lights, Matrix3f normal) {
+        Matrix3f inverse = normal == null ? new Matrix3f() : new Matrix3f(normal).transpose();
+        if (shader.LIGHT0_DIRECTION != null) {
+            shader.LIGHT0_DIRECTION.set(inverse.transform(new Vector3f(lights[0])));
+            shader.LIGHT0_DIRECTION.upload();
+        }
+        if (shader.LIGHT1_DIRECTION != null) {
+            shader.LIGHT1_DIRECTION.set(inverse.transform(new Vector3f(lights[1])));
+            shader.LIGHT1_DIRECTION.upload();
         }
     }
 
@@ -186,15 +177,5 @@ public final class RailDrawQueue {
             shaderLightDirsFailed = true;
         }
         return null;
-    }
-
-    private static void applyRotatedLights(Vector3f[] saved, Matrix3f normal) {
-        if (saved == null) {
-            return;
-        }
-        Matrix3f invRot = new Matrix3f(normal).transpose();
-        RenderSystem.setShaderLights(
-            invRot.transform(new Vector3f(saved[0])),
-            invRot.transform(new Vector3f(saved[1])));
     }
 }

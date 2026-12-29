@@ -23,7 +23,35 @@ public final class NGTFileLoader {
     /** path (assets/minecraft/ , ) → */
     private static Map<String, AssetRef> index;
     private static Map<String, AssetRef> suffixIndex;
-    private static final Map<String, byte[]> CONTENT_CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, byte[]> CONTENT_CACHE = java.util.Collections.synchronizedMap(new ContentCache());
+
+    /** 最近読んだ中身。合計サイズに上限を付け、古い物から捨てる。 */
+    private static final class ContentCache extends java.util.LinkedHashMap<String, byte[]> {
+        private static final long MAX_BYTES = 48L * 1024L * 1024L;
+        private long bytes;
+
+        ContentCache() {
+            super(256, 0.75F, true);
+        }
+
+        @Override
+        public byte[] put(String key, byte[] content) {
+            byte[] previous = super.put(key, content);
+            this.bytes += content.length - (previous == null ? 0 : previous.length);
+            var iterator = this.entrySet().iterator();
+            while (this.bytes > MAX_BYTES && this.size() > 1) {
+                this.bytes -= iterator.next().getValue().length;
+                iterator.remove();
+            }
+            return previous;
+        }
+
+        @Override
+        public void clear() {
+            super.clear();
+            this.bytes = 0L;
+        }
+    }
     /** key execute prevent */
     private static final java.util.Set<String> MISSING_CACHE = ConcurrentHashMap.newKeySet();
     private static final Map<String, net.minecraft.resources.ResourceLocation> TEXTURE_CACHE = new ConcurrentHashMap<>();

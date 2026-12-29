@@ -26,7 +26,6 @@ import java.util.Locale;
 
 @OnlyIn(Dist.CLIENT)
 public final class ClientItemHelper {
-    private static final String HIDDEN_TRAIN_PACK = "basic_train";
 
     private ClientItemHelper() {}
 
@@ -95,7 +94,7 @@ public final class ClientItemHelper {
 
     public static void openRailSelectScreen(Player player, ItemStack stack) {
         List<ModelSelectScreen.ModelInfo> infos = RailRegistry.getAll().stream()
-            .map(d -> new ModelSelectScreen.ModelInfo(d.getId(), d.getDisplayName(), d.getPackName(), d.getButtonTexture()))
+            .map(ModelSelectScreen.ModelInfo::of)
             .toList();
         Minecraft.getInstance().setScreen(new ModelSelectScreen(
             Component.translatable("screen.realtrainmodunofficial.select_rail"),
@@ -121,8 +120,7 @@ public final class ClientItemHelper {
             List<ModelSelectScreen.ModelInfo> installedInfos =
                     com.portofino.realtrainmodunofficial.installedobject.InstalledObjectRegistry
                             .getByCategory(category).stream()
-                            .map(d -> new ModelSelectScreen.ModelInfo(d.getId(), d.getDisplayName(),
-                                    d.getPackName(), d.getButtonTexture()))
+                            .map(ModelSelectScreen.ModelInfo::of)
                             .toList();
             var state = installed.getResourceState();
             Minecraft.getInstance().setScreen(new ModelSelectScreen(
@@ -186,7 +184,7 @@ public final class ClientItemHelper {
             LegacyItemStackBridge.getSelectedDataMap(stack),
             LegacyItemStackBridge.getSelectedCustomName(stack),
             LegacyItemStackBridge.getSelectedColor(stack)
-        ).withMultiSelect(true));
+        ));
     }
 
     public static void openTrainSelectScreen() {
@@ -197,17 +195,16 @@ public final class ClientItemHelper {
             selection -> commitSelection(findHeldSelectableStack(), selection),
             null,
             ""
-        ).withMultiSelect(true));
+        ));
     }
 
     private static List<ModelSelectScreen.ModelInfo> getVisibleTrainModels() {
-        // basic_train check for inner vehicle
         return VehicleRegistry.getAll().stream()
-            .filter(ClientItemHelper::shouldShowTrainModel)
+            .filter(d -> d != null && !d.isCarType())
             .sorted(Comparator
                 .comparing((VehicleDefinition d) -> safe(d.getVehicleType()), String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(d -> safe(d.getDisplayName()), String.CASE_INSENSITIVE_ORDER))
-            .map(d -> new ModelSelectScreen.ModelInfo(d.getId(), d.getDisplayName(), d.getPackName(), d.getButtonTexture(), d.getVehicleType()))
+            .map(ModelSelectScreen.ModelInfo::of)
             .toList();
     }
 
@@ -215,38 +212,11 @@ public final class ClientItemHelper {
         return value == null ? "" : value;
     }
 
-    private static boolean shouldShowTrainModel(VehicleDefinition definition) {
-        if (definition == null) {
-            return false;
-        }
-        if (definition.isCarType()) {
-            return false;
-        }
-        // traincheck : bogie(bogies)
-        if (definition.getBogies() == null || definition.getBogies().isEmpty()) {
-            return false;
-        }
-        // inner basic_train packName id / displayNam…
-        String packName = definition.getPackName() == null ? "" : definition.getPackName();
-        String id = definition.getId() == null ? "" : definition.getId().toLowerCase(Locale.ROOT);
-        String displayName = definition.getDisplayName() == null ? "" : definition.getDisplayName();
-        String displayNameLower = displayName.toLowerCase(Locale.ROOT);
-        String buttonTexture = definition.getButtonTexture() == null ? "" : definition.getButtonTexture().toLowerCase(Locale.ROOT);
-        // old
-        if ((id.startsWith("dd51-498") || displayNameLower.startsWith("dd51-498"))
-                && buttonTexture.contains("button_dd51-498")) {
-            return false;
-        }
-        return !HIDDEN_TRAIN_PACK.equalsIgnoreCase(packName)
-            && !id.contains(HIDDEN_TRAIN_PACK)
-            && !displayNameLower.contains(HIDDEN_TRAIN_PACK);
-    }
-
     public static void openCarSelectScreen(Player player, ItemStack stack) {
         List<ModelSelectScreen.ModelInfo> infos = VehicleRegistry.getAll().stream()
             .filter(d -> d != null && d.isCarType())
             .sorted(Comparator.comparing(d -> safe(d.getDisplayName()), String.CASE_INSENSITIVE_ORDER))
-            .map(d -> new ModelSelectScreen.ModelInfo(d.getId(), d.getDisplayName(), d.getPackName(), d.getButtonTexture()))
+            .map(ModelSelectScreen.ModelInfo::of)
             .toList();
         Minecraft.getInstance().setScreen(new ModelSelectScreen(
             Component.translatable("screen.realtrainmodunofficial.select_car"),
@@ -284,7 +254,7 @@ public final class ClientItemHelper {
             return;
         }
         List<ModelSelectScreen.ModelInfo> infos = InstalledObjectRegistry.getByCategory(category).stream()
-            .map(d -> new ModelSelectScreen.ModelInfo(d.getId(), d.getDisplayName(), d.getPackName(), d.getButtonTexture()))
+            .map(ModelSelectScreen.ModelInfo::of)
             .toList();
         Minecraft.getInstance().setScreen(new ModelSelectScreen(
             Component.translatable(getInstalledObjectTitleKey(category)),
@@ -326,6 +296,7 @@ public final class ClientItemHelper {
             case SPEAKER -> "screen.realtrainmodunofficial.select_speaker";
             case TRAIN_DETECTOR -> "screen.realtrainmodunofficial.select_train_detector";
             case ATC -> "screen.realtrainmodunofficial.select_atc";
+            case TRANSPONDER -> "screen.realtrainmodunofficial.select_transponder";
             case CONNECTOR_INPUT, CONNECTOR_OUTPUT -> "screen.realtrainmodunofficial.select_connector";
             case FLUORESCENT -> "screen.realtrainmodunofficial.select_fluorescent";
             case RAILROAD_SIGN -> "screen.realtrainmodunofficial.select_railroad_sign";
@@ -368,8 +339,7 @@ public final class ClientItemHelper {
 
         List<ModelSelectScreen.ModelInfo> infos = new java.util.ArrayList<>();
         for (var def : com.portofino.realtrainmodunofficial.cargo.CargoRegistry.getByKind(kind)) {
-            infos.add(new ModelSelectScreen.ModelInfo(
-                def.getId(), def.getDisplayName(), def.getPackName(), def.getButtonTexture()));
+            infos.add(ModelSelectScreen.ModelInfo.of(def));
         }
         final int id = entityId;
         final boolean off = offHand;
@@ -404,8 +374,7 @@ public final class ClientItemHelper {
         }
         List<ModelSelectScreen.ModelInfo> infos = new java.util.ArrayList<>();
         for (var def : com.portofino.realtrainmodunofficial.npc.NpcRegistry.getAll()) {
-            infos.add(new ModelSelectScreen.ModelInfo(
-                def.getId(), def.getId(), def.getPackName(), def.getButtonTexture(), def.getRole()));
+            infos.add(ModelSelectScreen.ModelInfo.of(def));
         }
         final int id = entityId;
         final boolean off = offHand;

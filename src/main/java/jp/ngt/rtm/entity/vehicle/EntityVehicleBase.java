@@ -694,12 +694,4 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     public boolean canBeCollidedWith() {
         return false;
     }
-
-
-    // ==== ★GraalJS compatibility (tools/generate_graaljs_overloads.py generate) ====
-    /** ★GraalJS compatibility (generate) */
-    public void lerpTo(double x, double y, double z, double yaw, double pitch, double steps) {
-    this.lerpTo(x, y, z, (float) yaw, (float) pitch, (int) steps);
-    }
-
 }

@@ -126,6 +126,46 @@ public class InstalledObjectBlock extends BaseEntityBlock {
     private static final VoxelShape STAIR_WALL_ZN = Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, 2.0D, 0.0625D);
     private static final VoxelShape STAIR_WALL_ZP = Shapes.box(0.0D, 0.0D, 0.9375D, 1.0D, 2.0D, 1.0D);
 
+    /** 足場当たり判定 16パターン (bit0=XP, bit1=XN, bit2=ZP, bit3=ZN) を事前ベイク・最適化 */
+    private static final VoxelShape[] SCAFFOLD_SHAPES = new VoxelShape[16];
+    /** 階段当たり判定 4方向 x 4壁パターン (bit0=負側壁, bit1=正側壁) を事前ベイク・最適化 */
+    private static final VoxelShape[][] STAIR_SHAPES = new VoxelShape[4][4];
+
+    static {
+        for (int mask = 0; mask < 16; mask++) {
+            VoxelShape s = SCAFFOLD_FLOOR;
+            if ((mask & 1) != 0) s = Shapes.or(s, SCAFFOLD_RAIL_XP);
+            if ((mask & 2) != 0) s = Shapes.or(s, SCAFFOLD_RAIL_XN);
+            if ((mask & 4) != 0) s = Shapes.or(s, SCAFFOLD_RAIL_ZP);
+            if ((mask & 8) != 0) s = Shapes.or(s, SCAFFOLD_RAIL_ZN);
+            SCAFFOLD_SHAPES[mask] = s.optimize();
+        }
+        for (int dir = 0; dir < 4; dir++) {
+            VoxelShape steps = Shapes.empty();
+            for (int i = 0; i < 4; i++) {
+                double f = i * 0.25D;
+                if (dir == 0 || dir == 2) {
+                    double z = (dir == 2) ? f : 0.75D - f;
+                    steps = Shapes.or(steps, Shapes.box(0.0D, f, z, 1.0D, 0.25D + f, 0.25D + z));
+                } else {
+                    double x = (dir == 1) ? f : 0.75D - f;
+                    steps = Shapes.or(steps, Shapes.box(x, f, 0.0D, 0.25D + x, 0.25D + f, 1.0D));
+                }
+            }
+            for (int wallMask = 0; wallMask < 4; wallMask++) {
+                VoxelShape s = steps;
+                if (dir == 0 || dir == 2) {
+                    if ((wallMask & 1) != 0) s = Shapes.or(s, STAIR_WALL_XN);
+                    if ((wallMask & 2) != 0) s = Shapes.or(s, STAIR_WALL_XP);
+                } else {
+                    if ((wallMask & 1) != 0) s = Shapes.or(s, STAIR_WALL_ZN);
+                    if ((wallMask & 2) != 0) s = Shapes.or(s, STAIR_WALL_ZP);
+                }
+                STAIR_SHAPES[dir][wallMask] = s.optimize();
+            }
+        }
+    }
+
     private static final VoxelShape CONNECTOR_SHAPE =
         Shapes.box(0.25D, 0.25D, 0.25D, 0.75D, 0.75D, 0.75D);
     /** (BlockFlag): 7/16 9/16 height 1 */
@@ -162,7 +202,8 @@ public class InstalledObjectBlock extends BaseEntityBlock {
             case FLAG -> FLAG_SHAPE;
             case TICKET_GATE -> ticketGateShape(level, pos);
             // ★original BlockScaffold/BlockScaffoldStairs block…
-            case SCAFFOLD, STAIR -> RTM_SELECTION_SHAPE;
+            case SCAFFOLD -> scaffoldShape(level, pos);
+            case STAIR -> stairShape(level, pos);
             // signal catenary etc. original BlockContainer 1…
             default -> RTM_SELECTION_SHAPE;
         };
@@ -202,66 +243,37 @@ public class InstalledObjectBlock extends BaseEntityBlock {
 
     /** BlockScaffold.addCollisionBoxToList */
     private static VoxelShape scaffoldShape(BlockGetter level, BlockPos pos) {
-        // Legacy behavior.
-        int dir = scaffoldDir(level, pos);
-        boolean b0 = dir == 0;
+        int dir = scaffoldDir(level, pos) & 3;
+        boolean b0 = (dir == 0 || dir == 2);
         byte f0 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX() + 1, pos.getY(), pos.getZ(), dir);
         byte f1 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX() - 1, pos.getY(), pos.getZ(), dir);
         byte f2 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX(), pos.getY(), pos.getZ() + 1, dir);
         byte f3 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX(), pos.getY(), pos.getZ() - 1, dir);
 
-        VoxelShape shape = SCAFFOLD_FLOOR;
-        if ((b0 && f0 == 0) || (!b0 && f0 == 0 && (f2 == 1 || f3 == 1 || f2 == 3 || f3 == 3))) {
-            shape = Shapes.or(shape, SCAFFOLD_RAIL_XP);
-        }
-        if ((b0 && f1 == 0) || (!b0 && f1 == 0 && (f2 == 1 || f3 == 1 || f2 == 3 || f3 == 3))) {
-            shape = Shapes.or(shape, SCAFFOLD_RAIL_XN);
-        }
-        if ((!b0 && f2 == 0) || (b0 && f2 == 0 && (f0 == 2 || f1 == 2 || f0 == 3 || f1 == 3))) {
-            shape = Shapes.or(shape, SCAFFOLD_RAIL_ZP);
-        }
-        if ((!b0 && f3 == 0) || (b0 && f3 == 0 && (f0 == 2 || f1 == 2 || f0 == 3 || f1 == 3))) {
-            shape = Shapes.or(shape, SCAFFOLD_RAIL_ZN);
-        }
-        return shape;
+        int mask = 0;
+        if ((b0 && f0 == 0) || (!b0 && f0 == 0 && (f2 == 1 || f3 == 1 || f2 == 3 || f3 == 3))) mask |= 1;
+        if ((b0 && f1 == 0) || (!b0 && f1 == 0 && (f2 == 1 || f3 == 1 || f2 == 3 || f3 == 3))) mask |= 2;
+        if ((!b0 && f2 == 0) || (b0 && f2 == 0 && (f0 == 2 || f1 == 2 || f0 == 3 || f1 == 3))) mask |= 4;
+        if ((!b0 && f3 == 0) || (b0 && f3 == 0 && (f0 == 2 || f1 == 2 || f0 == 3 || f1 == 3))) mask |= 8;
+        return SCAFFOLD_SHAPES[mask];
     }
 
-    /** BlockScaffoldStairs.addCollisionBoxToList: 4 */
+    /** BlockScaffoldStairs.addCollisionBoxToList: 事前ベイク済み配列から O(1) で取得 */
     private static VoxelShape stairShape(BlockGetter level, BlockPos pos) {
-        // Legacy behavior.
-        int dir = scaffoldDir(level, pos);
-        byte f0 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX() + 1, pos.getY(), pos.getZ(), dir);
-        byte f1 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX() - 1, pos.getY(), pos.getZ(), dir);
-        byte f2 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX(), pos.getY(), pos.getZ() + 1, dir);
-        byte f3 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX(), pos.getY(), pos.getZ() - 1, dir);
-
-        VoxelShape shape = Shapes.empty();
+        int dir = scaffoldDir(level, pos) & 3;
+        int wallMask = 0;
         if (dir == 0 || dir == 2) {
-            if (f1 != 3) {
-                shape = Shapes.or(shape, STAIR_WALL_XN);
-            }
-            if (f0 != 3) {
-                shape = Shapes.or(shape, STAIR_WALL_XP);
-            }
-            for (int i = 0; i < 4; ++i) {
-                double f = i * 0.25D;
-                double z = (dir == 2) ? f : 0.75D - f;
-                shape = Shapes.or(shape, Shapes.box(0.0D, f, z, 1.0D, 0.25D + f, 0.25D + z));
-            }
+            byte f1 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX() - 1, pos.getY(), pos.getZ(), dir);
+            byte f0 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX() + 1, pos.getY(), pos.getZ(), dir);
+            if (f1 != 3) wallMask |= 1;
+            if (f0 != 3) wallMask |= 2;
         } else {
-            if (f3 != 3) {
-                shape = Shapes.or(shape, STAIR_WALL_ZN);
-            }
-            if (f2 != 3) {
-                shape = Shapes.or(shape, STAIR_WALL_ZP);
-            }
-            for (int i = 0; i < 4; ++i) {
-                double f = i * 0.25D;
-                double x = (dir == 1) ? f : 0.75D - f;
-                shape = Shapes.or(shape, Shapes.box(x, f, 0.0D, 0.25D + x, 0.25D + f, 1.0D));
-            }
+            byte f3 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX(), pos.getY(), pos.getZ() - 1, dir);
+            byte f2 = jp.ngt.rtm.block.BlockScaffold.getConnectionType(level, pos.getX(), pos.getY(), pos.getZ() + 1, dir);
+            if (f3 != 3) wallMask |= 1;
+            if (f2 != 3) wallMask |= 2;
         }
-        return shape;
+        return STAIR_SHAPES[dir][wallMask];
     }
 
     private static int scaffoldDir(BlockGetter level, BlockPos pos) {

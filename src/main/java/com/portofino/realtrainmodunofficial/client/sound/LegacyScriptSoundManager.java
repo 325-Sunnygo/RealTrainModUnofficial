@@ -326,6 +326,12 @@ public final class LegacyScriptSoundManager {
         stop(train, toSoundId(namespace, soundName));
     }
 
+    /** playLegacyId で鳴らした音を止める。 */
+    public static void stopLegacyId(Entity train, String legacySoundId) {
+        int separator = legacySoundId.indexOf(':');
+        stop(train, separator < 0 ? "rtm" : legacySoundId.substring(0, separator), legacySoundId.substring(separator + 1));
+    }
+
     private static void stop(Entity train, ResourceLocation soundId) {
         if (train == null || soundId == null) {
             return;

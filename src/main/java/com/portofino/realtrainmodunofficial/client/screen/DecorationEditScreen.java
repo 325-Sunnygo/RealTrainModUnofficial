@@ -11,7 +11,6 @@ import jp.ngt.rtm.item.ItemDecoration;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -26,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** block model GuiDecorationBlock */
-public class DecorationEditScreen extends Screen {
+public class DecorationEditScreen extends RtmScreen {
 
     private static final int W_ELEMENT = 60;
     private static final int W_FACE = 60;
@@ -494,10 +493,5 @@ public class DecorationEditScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

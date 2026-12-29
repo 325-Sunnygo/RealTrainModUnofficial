@@ -22,6 +22,12 @@ public final class PlayerCompat {
     public double field_70129_M;
     public float field_70177_z;// yaw
     public float field_70125_A;// pitch
+    public double field_70159_w;// motionX
+    public double field_70181_x;// motionY
+    public double field_70179_y;// motionZ
+    public int field_70173_aa;// ticksExisted
+    /** 1.7.10 Entity.ridingEntity */
+    public Object field_70154_o;
     public final InventoryCompat field_71071_by = new InventoryCompat();
     public WorldCompat field_70170_p;
     /** EntityPlayerMP.playerNetServerHandler (packetsend for) */
@@ -77,6 +83,12 @@ public final class PlayerCompat {
         this.field_70129_M = 0.0D;
         this.field_70177_z = player.getYRot();
         this.field_70125_A = player.getXRot();
+        net.minecraft.world.phys.Vec3 vel = player.getDeltaMovement();
+        this.field_70159_w = vel.x;
+        this.field_70181_x = vel.y;
+        this.field_70179_y = vel.z;
+        this.field_70173_aa = player.tickCount;
+        this.field_70154_o = player.getVehicle();
         if (this.field_70170_p == null || this.field_70170_p.getLevel() != player.level()) {
             this.field_70170_p = new WorldCompat(player.level());
         }
@@ -94,6 +106,22 @@ public final class PlayerCompat {
             if (e != null) {
                 player.startRiding(e, true);
             }
+        }
+    }
+
+    /** func_184187_bx = getRidingEntity (1.12.2) */
+    public Object func_184187_bx() {
+        return player == null ? null : player.getVehicle();
+    }
+
+    public Object getRidingEntity() {
+        return func_184187_bx();
+    }
+
+    /** func_70107_b = setPosition */
+    public void func_70107_b(double x, double y, double z) {
+        if (player != null) {
+            player.setPos(x, y, z);
         }
     }
 

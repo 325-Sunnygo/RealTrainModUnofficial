@@ -29,14 +29,33 @@ out vec4 lightMapColor;
 out vec4 overlayColor;
 out vec2 texCoord0;
 
+// Interior lamps: the fixed-function GL_LIGHT0..7 setup of RenderUtil.enableCustomLighting.
+// Rotates view space back to world axes: cylindrical fog needs the world vertical.
+uniform mat4 LegacyFogView;
+uniform int LegacyInteriorCount;
+uniform vec3 LegacyInteriorColor;
+uniform mat4 LegacyInteriorLights0;
+uniform mat4 LegacyInteriorLights1;
+
+vec4 interiorLit(vec4 base) {
+    if (LegacyInteriorCount == 0) return base;
+    float sum = 0.2;
+    for (int i = 0; i < LegacyInteriorCount; i++) {
+        vec3 delta = (i < 4 ? LegacyInteriorLights0[i] : LegacyInteriorLights1[i - 4]).xyz - Position;
+        float len = length(delta);
+        sum += len < 1.0e-5 ? 0.7 : 0.7 * max(dot(Normal, delta / len), 0.0);
+    }
+    return vec4(min(base.rgb * sum * LegacyInteriorColor, vec3(1.0)), base.a);
+}
+
 invariant gl_Position;
 
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
 
-    vertexDistance = fog_distance(Position, FogShape);
-    vertexColor = minecraft_mix_light(Light0_Direction, Light1_Direction, Normal, Color);
-    if (LegacyLighting == 0) vertexColor = Color;
+    vertexDistance = fog_distance((LegacyFogView * ModelViewMat * vec4(Position, 1.0)).xyz, FogShape);
+    vertexColor = minecraft_mix_light(Light0_Direction, Light1_Direction, Normal, interiorLit(Color));
+    if (LegacyLighting == 0) vertexColor = interiorLit(Color);
     flatVertexColor = vertexColor;
     lightMapColor = texelFetch(Sampler2, UV2 / 16, 0);
     overlayColor = texelFetch(Sampler1, UV1, 0);

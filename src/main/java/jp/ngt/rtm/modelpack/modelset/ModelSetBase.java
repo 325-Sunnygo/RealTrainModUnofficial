@@ -44,15 +44,13 @@ public abstract class ModelSetBase<T> {
                 try {
                     String script = ModelPackManager.INSTANCE.getScript(mcfg.serverScriptPath);
                     if (script != null) {
-                        this.serverSE = ScriptUtil.doScript(
-                                com.portofino.realtrainmodunofficial.script.PackScriptSource.SERVER_PRELUDE + script,
-                                mcfg.serverScriptPath);
+                        this.serverSE = ScriptUtil.doServerScript(script, mcfg.serverScriptPath);
                     }
                 } catch (Throwable t) {
                     this.scriptLoadError = "server:" + mcfg.serverScriptPath + ": " + t.getMessage();
                     com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.error(
-                            "[RTMU] server script load failed ({} / {}): {}",
-                            mcfg.getName(), mcfg.serverScriptPath, t.toString());
+                            "[RTMU] server script load failed ({} / {})",
+                            mcfg.getName(), mcfg.serverScriptPath, t);
                 }
             }
 
@@ -61,9 +59,7 @@ public abstract class ModelSetBase<T> {
                 try {
                     String script = ModelPackManager.INSTANCE.getScript(mcfg.guiScriptPath);
                     if (script != null) {
-                        this.guiSE = ScriptUtil.doScript(
-                                com.portofino.realtrainmodunofficial.script.PackScriptSource.PRELUDE + script,
-                                mcfg.guiScriptPath);
+                        this.guiSE = ScriptUtil.doScript(script, mcfg.guiScriptPath);
                     }
                 } catch (Throwable t) {
                     this.scriptLoadError = "gui:" + mcfg.guiScriptPath + ": " + t.getMessage();

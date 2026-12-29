@@ -79,7 +79,6 @@ public class InstalledObjectBlockEntity extends BlockEntity
     /** TileEntitySignal (rotation) */
     private float signalBodyYaw;
     private int signalChannel = -1;
-    private int signalAspect = SignalAspect.STOP.getId();
     // Legacy behavior.
     private int electricity;
     private int prevConnectorInput = -1;
@@ -427,7 +426,6 @@ public class InstalledObjectBlockEntity extends BlockEntity
         tag.putFloat("offsetY", (float) offsetY);
         tag.putFloat("offsetZ", (float) offsetZ);
         tag.putInt("SignalChannel", signalChannel);
-        tag.putInt("SignalAspect", signalAspect);
         tag.putInt("SpeakerRange", speakerRange);
         // / (original TileEntityFluorescent.dir, TileEnti…
         tag.putByte("FluorescentDir", fluorescentDir);
@@ -505,10 +503,8 @@ public class InstalledObjectBlockEntity extends BlockEntity
         offsetY = tag.contains("offsetY") ? tag.getFloat("offsetY") : tag.getDouble("OffsetY");
         offsetZ = tag.contains("offsetZ") ? tag.getFloat("offsetZ") : tag.getDouble("OffsetZ");
         signalChannel = tag.contains("SignalChannel") ? tag.getInt("SignalChannel") : -1;
-        signalAspect = tag.contains("SignalAspect") ? tag.getInt("SignalAspect") : SignalAspect.STOP.getId();
-        // compatibility: signal (SignalAspect) electricity singlestate…
-        if (getCategory() == InstalledObjectCategory.SIGNAL && electricity == 0) {
-            electricity = SignalAspect.byId(signalAspect).getLegacyValue();
+        if (getCategory() == InstalledObjectCategory.SIGNAL && !tag.contains("Electricity")) {
+            electricity = SignalAspect.byId(tag.getInt("SignalAspect")).getLegacyValue();
         }
         speakerRange = tag.contains("SpeakerRange") ? tag.getInt("SpeakerRange") : 32;
         fluorescentDir = tag.getByte("FluorescentDir");
@@ -621,9 +617,6 @@ public class InstalledObjectBlockEntity extends BlockEntity
         this.definitionId = definitionId == null ? "" : definitionId;
         this.category = category == null ? InstalledObjectCategory.LIGHT.name() : category.name();
         this.yaw = yaw;
-        if (category == InstalledObjectCategory.SIGNAL) {
-            this.signalAspect = SignalAspect.STOP.getId();
-        }
         this.applyDefaultScriptData();
         setChanged();
     }
@@ -820,19 +813,11 @@ public class InstalledObjectBlockEntity extends BlockEntity
                 }
             }
         }
-        // signal value same (aspect) ( front …
-        boolean signalDesynced = getCategory() == InstalledObjectCategory.SIGNAL
-                && getLegacySignalState() != levelValue;
-        if (this.electricity != levelValue || signalDesynced) {
+        if (this.electricity != levelValue) {
             this.electricity = levelValue;
             // Legacy behavior.
             if (isSpeaker() && levelValue >= 1 && levelValue <= 64) {
                 playSpeakerSound(levelValue);
-            }
-            // Legacy behavior.
-            if (getCategory() == InstalledObjectCategory.SIGNAL) {
-                this.signalAspect = com.portofino.realtrainmodunofficial.signal.SignalAspect
-                        .byLegacyValue(levelValue).getId();
             }
             setChanged();
             if (level != null && !level.isClientSide) {
@@ -1095,7 +1080,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     /** Legacy RTM signal scripts read the current aspect… */
     public int getSignal() {
-        return Math.max(0, getLegacySignalState());
+        return getLegacySignalState();
     }
 
     /** Legacy RTM signal scripts query a resource-state… */
@@ -1212,19 +1197,16 @@ public class InstalledObjectBlockEntity extends BlockEntity
     }
 
     public SignalAspect getSignalAspect() {
-        return SignalAspect.byId(signalAspect);
+        return SignalAspect.byLegacyValue(electricity);
     }
 
-    /** RTM signal scripts use sparse numeric states rath… */
+    /** 本家 TileEntitySignal.signalLevel。段階名の無い値もそのまま持つ。 */
     public int getLegacySignalState() {
-        return getSignalAspect().getLegacyValue();
+        return electricity;
     }
 
     public void setSignalAspect(SignalAspect aspect, boolean updateClient) {
-        SignalAspect a = aspect == null ? SignalAspect.STOP : aspect;
-        this.signalAspect = a.getId();
-        // electricity direction (setElectricity reference)
-        this.electricity = a.getLegacyValue();
+        this.electricity = (aspect == null ? SignalAspect.STOP : aspect).getLegacyValue();
         setChanged();
         if (updateClient && level != null) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
@@ -1349,7 +1331,13 @@ public class InstalledObjectBlockEntity extends BlockEntity
     public float getRandomScale() { return 1.0F; }
 
     public InstalledObjectDefinition getDefinition() {
-        return InstalledObjectRegistry.getById(definitionId);
+        InstalledObjectDefinition definition = InstalledObjectRegistry.getById(definitionId);
+        if (definition != null && !definition.getId().equals(definitionId)) {
+            // 旧 ID で保存された設置物。種別も本家の規則で決まった物に揃える。
+            this.definitionId = definition.getId();
+            this.category = definition.getCategory().name();
+        }
+        return definition;
     }
 
     /** ResourceState.color */
@@ -1531,6 +1519,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
     private static boolean isLegacyEntityCategory(InstalledObjectCategory category) {
         return category == InstalledObjectCategory.ATC
             || category == InstalledObjectCategory.TRAIN_DETECTOR
+            || category == InstalledObjectCategory.TRANSPONDER
             || category == InstalledObjectCategory.BUMPING_POST;
     }
 
@@ -1545,6 +1534,8 @@ public class InstalledObjectBlockEntity extends BlockEntity
             case BUMPING_POST -> new jp.ngt.rtm.entity.EntityBumpingPost(
                 com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities
                     .BUMPING_POST_ENTITY.get(), level);
+            case TRANSPONDER -> new jp.ngt.rtm.entity.EntityTransponder(
+                com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.TRANSPONDER.get(), level);
             default -> null;
         };
         if (entity == null) {
@@ -1576,6 +1567,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     public static void tick(Level level, BlockPos pos, BlockState state, InstalledObjectBlockEntity be) {
         // Legacy behavior.
+        be.getDefinition();
         be.isGettingPower = be.isPowered();
         // ATS : signal (legacy value) signalLevel t…
         if (be.getCategory() == InstalledObjectCategory.SIGNAL) {

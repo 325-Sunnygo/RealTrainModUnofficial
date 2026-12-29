@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class LegacyRenderTypes extends RenderType {
     private LegacyRenderTypes() { super("legacy_unused",DefaultVertexFormat.NEW_ENTITY,VertexFormat.Mode.QUADS,256,false,false,()->{},()->{}); }
     private static ShaderInstance shader;
+    private static final org.joml.Matrix4f FOG_VIEW=new org.joml.Matrix4f();
     private record Key(ResourceLocation texture, LegacyRenderState.Snapshot state, boolean blend,
                        boolean cull, boolean depthWrite, VertexFormat.Mode mode, int source, int destination, boolean points, float vertexAlpha) {}
     private static final Map<Key,RenderType> TYPES = new ConcurrentHashMap<>();
@@ -37,9 +38,25 @@ public final class LegacyRenderTypes extends RenderType {
     public static RenderType select(RenderType inherited, ResourceLocation texture, boolean blend, boolean cull,
                                     boolean depthWrite, VertexFormat.Mode mode, int source, int destination) {
         LegacyRenderState.Snapshot state=LegacyRenderState.playback();
-        if((state==null || state.empty()) && inherited.mode()==mode && !DynamicTextureRegistry.blur(texture)) return inherited;
+        // メッシュの頂点はモデル座標なので、フォグ距離を行列込みで計算する専用シェーダーを必ず使う。
+        if((state==null || state.empty()) && inherited.mode()==mode && !DynamicTextureRegistry.blur(texture)
+                && !(com.portofino.realtrainmodunofficial.client.model.MqoModelLoader.captureMode
+                    && inherited!=VehicleScriptRenderers.ADDITIVE_TESS && inherited!=VehicleScriptRenderers.OUTLINE_TESS)) return inherited;
         if(state==null) state=new LegacyRenderState().snapshot();
         return types().computeIfAbsent(new Key(texture,state,blend,cull,depthWrite,mode,source,destination,false,1F),LegacyRenderTypes::createState);
+    }
+
+    /** 半透明パスは、スクリプトが描画状態を変えていない限り深度を書かない。 */
+    public static boolean writesDepth(boolean blend) {
+        LegacyRenderState.Snapshot state=LegacyRenderState.playback();
+        return !blend || state!=null && !state.empty();
+    }
+
+    /** StaticMesh 用。select と同じ見た目で、常に専用シェーダーを使う。 */
+    public static RenderType mesh(ResourceLocation texture,boolean blend,boolean cull) {
+        LegacyRenderState.Snapshot state=LegacyRenderState.playback();
+        if(state==null) state=new LegacyRenderState().snapshot();
+        return types().computeIfAbsent(new Key(texture,state,blend,cull,writesDepth(blend),VertexFormat.Mode.TRIANGLES,770,771,false,1F),LegacyRenderTypes::createState);
     }
 
     public static RenderType vehicle(RenderType inherited,ResourceLocation texture,boolean blend,boolean cull,boolean depthWrite,VertexFormat.Mode mode) {
@@ -126,6 +143,9 @@ public final class LegacyRenderTypes extends RenderType {
         shader.safeGetUniform("LegacyAlphaFunction").set(!state.enabled(0x0BC0,true) ? 519
                 : state.alphaFunction()==null ? 516 : state.alphaFunction());
         shader.safeGetUniform("LegacyAlphaReference").set(state.alphaReference()==null ? 0.1F : state.alphaReference());
+        InteriorLightUniforms.apply(shader);
+        shader.safeGetUniform("LegacyFogView").set(FOG_VIEW.rotation(
+                net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().rotation()));
         return shader;
     }
 }

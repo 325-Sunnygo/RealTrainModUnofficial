@@ -7,7 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -18,7 +17,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** setGUI RTM GuiSpeaker */
-public class SpeakerScreen extends Screen {
+public class SpeakerScreen extends RtmScreen {
     private static final int SLOT_COUNT = 15;
     private static final int SLOT_ROW_H = 16;
     private static final int SOUND_ROW_H = 14;
@@ -227,7 +226,6 @@ public class SpeakerScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(font, title, width / 2, 8, 0xFFFFFF);
 
@@ -262,10 +260,5 @@ public class SpeakerScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

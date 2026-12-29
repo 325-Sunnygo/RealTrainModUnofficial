@@ -1,0 +1,14 @@
+{
+  "SignalControllerMod.gui.signalType.signal2a": "2 Aspects A",
+  "SignalControllerMod.gui.signalType.signal2b": "2 Aspects B",
+  "SignalControllerMod.gui.signalType.signal3": "3 Aspects",
+  "SignalControllerMod.gui.signalType.signal4a": "4 Aspects A",
+  "SignalControllerMod.gui.signalType.signal4b": "4 Aspects B",
+  "SignalControllerMod.gui.signalType.signal5a": "5 Aspects A",
+  "SignalControllerMod.gui.signalType.signal5b": "5 Aspects B",
+  "SignalControllerMod.gui.signalType.signal6": "6 Aspects",
+  "block.signalcontrollermod.signal_controller": "Signal Controller",
+  "item.signalcontrollermod.signal_controller": "Signal Controller",
+  "item.signalcontrollermod.pos_setting_tool_0": "Pos Setting Tool (Next Signal)",
+  "item.signalcontrollermod.pos_setting_tool_1": "Pos Setting Tool (Display Pos)"
+}

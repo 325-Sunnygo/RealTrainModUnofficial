@@ -63,12 +63,4 @@ public abstract class TileEntityPartsRenderer extends PartsRenderer {
         return tile instanceof net.minecraft.world.level.block.entity.BlockEntity be
             ? be.getBlockPos().getZ() : 0;
     }
-
-
-    // ==== ★GraalJS compatibility (tools/generate_graaljs_overloads.py generate) ====
-    /** ★GraalJS compatibility (generate) */
-    public void render(Object t, double pass, double partialTick) {
-    this.render(t, (int) pass, (float) partialTick);
-    }
-
 }

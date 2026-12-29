@@ -1,11 +1,10 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /** jp.ngt.rtm.gui.GuiCamera */
-public class CameraScreen extends Screen {
+public class CameraScreen extends RtmScreen {
 
     public CameraScreen() {
         super(Component.literal("Camera"));
@@ -13,7 +12,6 @@ public class CameraScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        g.fillGradient(0,0,width,height,0xC0101010,0xD0101010);
         super.render(g, mouseX, mouseY, partialTick);
 
         int halfW = this.width / 2;
@@ -28,5 +26,4 @@ public class CameraScreen extends Screen {
         // Legacy behavior.
         g.fill(halfW + 8, 20, halfW + 40, 52, 0xFFFFFFFF);
     }
-
 }

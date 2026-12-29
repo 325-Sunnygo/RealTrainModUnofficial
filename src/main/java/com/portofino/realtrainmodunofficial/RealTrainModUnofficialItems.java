@@ -109,6 +109,9 @@ public class RealTrainModUnofficialItems {
     public static final DeferredItem<InstalledObjectItem> ATC_ITEM = ITEMS.register(
         "atc", () -> new InstalledObjectItem(InstalledObjectCategory.ATC)
     );
+    public static final DeferredItem<InstalledObjectItem> TRANSPONDER_ITEM = ITEMS.register(
+        "transponder", () -> new InstalledObjectItem(InstalledObjectCategory.TRANSPONDER)
+    );
     public static final DeferredItem<InstalledObjectItem> OVERHEAD_LINE_POLE_ITEM = ITEMS.register(
         "overhead_line_pole", () -> new InstalledObjectItem(InstalledObjectCategory.OVERHEAD_LINE_POLE)
     );
@@ -146,18 +149,6 @@ public class RealTrainModUnofficialItems {
     /** signalConverter 4 ( ) convert signal */
     public static final DeferredItem<com.portofino.realtrainmodunofficial.item.SignalConverterItem> SIGNAL_CONVERTER_WIRELESS_ITEM = ITEMS.register(
         "signal_converter_wireless", () -> new com.portofino.realtrainmodunofficial.item.SignalConverterItem(4)
-    );
-
-    // SignalControllerMod (masa300) : signal + positionset …
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> SIGNAL_CONTROLLER_ITEM = ITEMS.register(
-        "signal_controller", () -> new net.minecraft.world.item.BlockItem(
-            RealTrainModUnofficialBlocks.SIGNAL_CONTROLLER.get(), new net.minecraft.world.item.Item.Properties())
-    );
-    public static final DeferredItem<jp.masa.signalcontrollermod.ItemPosSettingTool> POS_SETTING_TOOL_0 = ITEMS.register(
-        "pos_setting_tool_0", () -> new jp.masa.signalcontrollermod.ItemPosSettingTool(0)
-    );
-    public static final DeferredItem<jp.masa.signalcontrollermod.ItemPosSettingTool> POS_SETTING_TOOL_1 = ITEMS.register(
-        "pos_setting_tool_1", () -> new jp.masa.signalcontrollermod.ItemPosSettingTool(1)
     );
 
     // ---- original ItemInstalledObject ---- original…
@@ -200,6 +191,7 @@ public class RealTrainModUnofficialItems {
             case SIGNAL -> SIGNAL_ITEM.get();
             case TRAIN_DETECTOR -> TRAIN_DETECTOR_ITEM.get();
             case ATC -> ATC_ITEM.get();
+            case TRANSPONDER -> TRANSPONDER_ITEM.get();
             case OVERHEAD_LINE_POLE -> OVERHEAD_LINE_POLE_ITEM.get();
             case TICKET_GATE -> TICKET_GATE_ITEM.get();
             case SPEAKER -> SPEAKER_ITEM.get();

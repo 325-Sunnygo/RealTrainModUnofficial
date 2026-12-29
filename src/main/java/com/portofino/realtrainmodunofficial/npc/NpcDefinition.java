@@ -25,6 +25,17 @@ public class NpcDefinition {
         this.textureOverrides = textureOverrides == null ? Map.of() : Map.copyOf(textureOverrides);
     }
 
+    /** 本家 ResourceConfig.tags: 選択画面の検索語 */
+    private String tags = "";
+
+    public String getTags() {
+        return tags;
+    }
+
+    public void setTags(String tags) {
+        this.tags = tags == null ? "" : tags;
+    }
+
     public String getId() { return id; }
     public String getPackName() { return packName; }
     public String getButtonTexture() { return buttonTexture; }

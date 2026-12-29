@@ -84,6 +84,8 @@ public final class ServerPackClient {
         com.portofino.realtrainmodunofficial.client.model.MqoModelLoader.invalidateModels();
         com.portofino.realtrainmodunofficial.client.render.RailScriptRenderers.invalidateAll();
         com.portofino.realtrainmodunofficial.client.render.VehicleScriptRenderers.invalidateAll();
+        com.portofino.realtrainmodunofficial.client.render.MachineScriptRenderers.invalidateAll();
+        PackButtonTextureCache.invalidateAll();
         com.portofino.realtrainmodunofficial.vehicle.VehiclePackLoader.reload();
         com.portofino.realtrainmodunofficial.rail.RailPackLoader.reload();
         com.portofino.realtrainmodunofficial.installedobject.InstalledObjectPackLoader.reload();

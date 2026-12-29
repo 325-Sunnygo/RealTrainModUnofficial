@@ -6,12 +6,11 @@ import jp.ngt.rtm.rail.util.RailPosition;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** rail set ( right ) */
-public class MarkerCantScreen extends Screen {
+public class MarkerCantScreen extends RtmScreen {
     private final TileEntityMarker marker;
     private EditBox fieldCantEdge;
     private EditBox fieldCantCenter;
@@ -74,10 +73,5 @@ public class MarkerCantScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

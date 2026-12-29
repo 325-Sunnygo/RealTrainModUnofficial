@@ -1,0 +1,14 @@
+{
+  "SignalControllerMod.gui.signalType.signal2a": "2灯式A",
+  "SignalControllerMod.gui.signalType.signal2b": "2灯式B",
+  "SignalControllerMod.gui.signalType.signal3": "3灯式",
+  "SignalControllerMod.gui.signalType.signal4a": "4灯式A",
+  "SignalControllerMod.gui.signalType.signal4b": "4灯式B",
+  "SignalControllerMod.gui.signalType.signal5a": "5灯式A",
+  "SignalControllerMod.gui.signalType.signal5b": "5灯式B",
+  "SignalControllerMod.gui.signalType.signal6": "6灯式",
+  "block.signalcontrollermod.signal_controller": "シグナルコントローラー",
+  "item.signalcontrollermod.signal_controller": "シグナルコントローラー",
+  "item.signalcontrollermod.pos_setting_tool_0": "座標設定ツール (Next Signal)",
+  "item.signalcontrollermod.pos_setting_tool_1": "座標設定ツール (Display Pos)"
+}

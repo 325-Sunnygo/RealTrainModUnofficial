@@ -10,7 +10,6 @@ import jp.ngt.rtm.entity.train.util.TrainState.TrainStateType;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Renderable;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -19,7 +18,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 
-public class RtmTrainControlScreen extends Screen {
+public class RtmTrainControlScreen extends RtmScreen {
     private static final ResourceLocation TAB_INVENTORY_TEXTURE =
             ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "textures/gui/tab_inventory.png");
     private static final ResourceLocation TAB_SETTING_TEXTURE =
@@ -321,6 +320,7 @@ public class RtmTrainControlScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        renderBackground(graphics, mouseX, mouseY, partialTick);
         int left = leftPos();
         int top = topPos();
         renderTabs(graphics, left, top, false);
@@ -484,10 +484,5 @@ public class RtmTrainControlScreen extends Screen {
             graphics.blit(TAB_INVENTORY_TEXTURE, getX(), getY(), 192, 0, 64, 80, 256, 256);
             graphics.blit(TAB_INVENTORY_TEXTURE, getX() + 44, getY() + 48, 224, opened ? 80 : 88, 8, 8, 256, 256);
         }
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

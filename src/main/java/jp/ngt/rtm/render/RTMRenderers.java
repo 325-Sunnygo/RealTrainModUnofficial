@@ -20,9 +20,7 @@ public final class RTMRenderers {
             return null;
         }
         try {
-            ScriptEngine se = jp.ngt.ngtlib.io.ScriptUtil.doScript(
-                    com.portofino.realtrainmodunofficial.script.PackScriptSource.PRELUDE
-                            + com.portofino.realtrainmodunofficial.script.PackScriptSource.prepare(script, String.valueOf(resource)));
+            ScriptEngine se = jp.ngt.ngtlib.io.ScriptUtil.doScript(script, String.valueOf(resource));
             return PartsRenderer.getRendererWithScript(se, args);
         } catch (ReflectiveOperationException | RuntimeException e) {
             RealTrainModUnofficial.LOGGER.warn("[RTMRenderers] レンダラ生成に失敗: {}", resource, e);

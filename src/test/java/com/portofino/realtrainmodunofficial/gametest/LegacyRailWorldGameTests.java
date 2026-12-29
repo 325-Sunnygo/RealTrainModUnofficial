@@ -144,7 +144,7 @@ public final class LegacyRailWorldGameTests {
         Map<String,byte[]> files=new HashMap<>();
         try(var zip=new java.util.zip.ZipFile(pack)) {for(var entry:Collections.list(zip.entries()))if(entry.getName().startsWith("assets/minecraft/") && !entry.isDirectory())try(var input=zip.getInputStream(entry)) {files.put(entry.getName().substring(17),input.readAllBytes());}}
         String name="scripts/superrailbuilderx/server_builder1.js";
-        var source=com.portofino.realtrainmodunofficial.script.LegacyExecutionIncludes.prepare(com.portofino.realtrainmodunofficial.script.PackScriptSource.decode(files.get(name)),name,files::get,com.portofino.realtrainmodunofficial.script.PackScriptSource.SERVER_PRELUDE);
+        var source=com.portofino.realtrainmodunofficial.script.LegacyExecutionIncludes.prepare(com.portofino.realtrainmodunofficial.script.PackScriptSource.decode(files.get(name)),name,files::get,com.portofino.realtrainmodunofficial.script.PackScriptSource.PRELUDE);
         String testId="srbx-async-server-regression";
         var definition=new com.google.gson.Gson().fromJson("{\"id\":\""+testId+"\"}",com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition.class);definition.setServerScriptPath(name);
         var savedDefinitions=com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getAll();
@@ -215,7 +215,7 @@ public final class LegacyRailWorldGameTests {
         for(String serverPath:serverPaths) {
             if(serverPath.equals(name)) {initialized++;continue;}
             var other=jp.ngt.ngtlib.io.ScriptUtil.createEngine();
-            var prepared=com.portofino.realtrainmodunofficial.script.LegacyExecutionIncludes.prepare(com.portofino.realtrainmodunofficial.script.PackScriptSource.decode(files.get(serverPath)),serverPath,files::get,com.portofino.realtrainmodunofficial.script.PackScriptSource.SERVER_PRELUDE);
+            var prepared=com.portofino.realtrainmodunofficial.script.LegacyExecutionIncludes.prepare(com.portofino.realtrainmodunofficial.script.PackScriptSource.decode(files.get(serverPath)),serverPath,files::get,com.portofino.realtrainmodunofficial.script.PackScriptSource.PRELUDE);
             other.put(javax.script.ScriptEngine.FILENAME,serverPath);prepared.bind(other);other.eval(prepared.source());
             var tool=com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.CAR.get().create(level);
             tool.field_70153_n=jp.ngt.mccompat.PlayerCompat.of(host);other.put("testEntity",tool);

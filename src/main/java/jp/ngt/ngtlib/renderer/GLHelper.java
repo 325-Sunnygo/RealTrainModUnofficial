@@ -146,13 +146,4 @@ public final class GLHelper {
     public static int getShaderProgram(String vsh, String fsh) {
         return LegacyShaderProgram.create(vsh,fsh);
     }
-
-
-
-    // ==== ★GraalJS compatibility (tools/generate_graaljs_overloads.py generate) ====
-    /** ★GraalJS compatibility (generate) */
-    static public void setColor(double rgb, double alpha) {
-    setColor((int) rgb, (int) alpha);
-    }
-
 }

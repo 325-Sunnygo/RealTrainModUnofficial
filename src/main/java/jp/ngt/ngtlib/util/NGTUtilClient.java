@@ -19,9 +19,15 @@ public final class NGTUtilClient {
         return Minecraft.getInstance();
     }
 
-    /** clientplayer NGTUtil#getClientPlayer from … */
-    public static net.minecraft.world.entity.player.Player getClientPlayer() {
-        return Minecraft.getInstance().player;
+    /** clientplayer NGTUtil#getClientPlayer from … (1.7.10/1.12.2 SRG互換の PlayerCompat を返す) */
+    public static jp.ngt.mccompat.PlayerCompat getClientPlayer() {
+        var player = Minecraft.getInstance().player;
+        if (player == null) {
+            return null;
+        }
+        jp.ngt.mccompat.PlayerCompat compat = jp.ngt.mccompat.PlayerCompat.of(player);
+        compat.refresh();
+        return compat;
     }
 
     /** clientworld NGTUtil#getClientWorld from */

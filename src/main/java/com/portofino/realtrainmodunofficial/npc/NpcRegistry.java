@@ -62,6 +62,7 @@ public final class NpcRegistry {
             serverScriptPath = str(obj.getAsJsonObject("model"), "serverScriptPath");
         }
         definition.setServerScriptPath(serverScriptPath);
+        definition.setTags(str(obj, "tags"));
         OrderedPackTasks.publish(definition, LOADING::add);
         return true;
     }

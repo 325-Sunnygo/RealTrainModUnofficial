@@ -7,6 +7,16 @@ import net.minecraft.world.level.BlockGetter;
 
 public final class BlockScaffoldStairs {
 
+    private static BlockGetter unwrapWorld(Object world) {
+        if (world instanceof BlockGetter bg) return bg;
+        if (world instanceof jp.ngt.mccompat.WorldCompat wc) return wc.getLevel();
+        return null;
+    }
+
+    public static byte getConnectionType(Object world, int x, int y, int z, int dir) {
+        return getConnectionType(unwrapWorld(world), x, y, z, dir);
+    }
+
     /** :0 / (Z ):1 / (X ):2 / same :3 / :4 */
     public static byte getConnectionType(BlockGetter level, int x, int y, int z, int dir) {
         if (level == null) {

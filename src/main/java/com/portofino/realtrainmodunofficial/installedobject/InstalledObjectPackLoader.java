@@ -30,8 +30,9 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 public final class InstalledObjectPackLoader {
-    private static final Pattern LIGHT_STATE_PATTERN = Pattern.compile("S\\((\\d+)\\)");
-    private static final Pattern LIGHT_PARTS_PATTERN = Pattern.compile("P\\(([^)]+)\\)");
+    private static final Pattern LIGHT_STATE_PATTERN = Pattern.compile("S\\((.+?)\\)");
+    private static final Pattern LIGHT_PARTS_PATTERN = Pattern.compile("P\\((.+?)\\)");
+    private static final Pattern LIGHT_INTERVAL_PATTERN = Pattern.compile("I\\((.+?)\\)");
     private static final List<InstalledObjectDefinition> LOADED = new ArrayList<>();
     private static boolean loaded;
 
@@ -333,8 +334,8 @@ public final class InstalledObjectPackLoader {
             // model BER directly (original RenderRailroadSign …
             "", "", texture, Map.of(),
             Vec3.ZERO, 1.0F, false,
-            1.0F, 1.0F, 0.125F, texture, "", "",
-            Map.of(), List.of(), Vec3.ZERO, 1, 0), LOADED::add);
+            1.0F, 1.0F, 0.125F, texture, "",
+            List.of(), List.of(), Vec3.ZERO, 1, 0), LOADED::add);
     }
 
     /** from : originaldefault (Input01/Output0… */
@@ -361,8 +362,8 @@ public final class InstalledObjectPackLoader {
                 id, name, packName, category,
                 "Connector.mqo", "", buttonTexture, textures,
                 Vec3.ZERO, 1.0F, false,
-                1.0F, 1.0F, 0.125F, "", "", "",
-                Map.of(), List.of(), Vec3.ZERO, 1, 1);
+                1.0F, 1.0F, 0.125F, "", "",
+                List.of(), List.of(), Vec3.ZERO, 1, 1);
         def.setWireAttachPos(new Vec3(0.0D, -0.25D, 0.0D));
         return def;
     }
@@ -393,8 +394,8 @@ public final class InstalledObjectPackLoader {
                     id, name, packName, InstalledObjectCategory.FLAG,
                     "", "", texture, textures,
                     Vec3.ZERO, 1.0F, false,
-                    width, height, 0.0F, "", "", "",
-                    Map.of(), List.of(), Vec3.ZERO, 1, 1);
+                    width, height, 0.0F, "", "",
+                    List.of(), List.of(), Vec3.ZERO, 1, 1);
             def.setFlagParams(new InstalledObjectDefinition.FlagParams(
                     texture, width, height, resolutionU, resolutionV, poleLength));
             OrderedPackTasks.publish(def, LOADED::add);
@@ -411,7 +412,6 @@ public final class InstalledObjectPackLoader {
             || file.startsWith("modelsignal_")
             || file.startsWith("modelconnector_")
             || file.startsWith("modelwire_")
-            || file.startsWith("modelcrossing_")
             // Legacy behavior.
             || file.startsWith("modelornament_")
             || file.startsWith("signboard_")
@@ -486,10 +486,15 @@ public final class InstalledObjectPackLoader {
             // Legacy behavior.
             boolean smoothing = getBoolean(obj, "smoothing", false);
             Map<String, String> textures = new HashMap<>(parseTextures(model));
-            if (category == InstalledObjectCategory.SIGNAL) {
+            if (category == InstalledObjectCategory.SIGNAL && model == null) {
+                // 本家 SignalConfig.init: {"default", signalTexture, "Light", lightTexture}
                 String signalTexture = getString(obj, "signalTexture");
                 if (signalTexture != null && !signalTexture.isBlank()) {
-                    textures.putIfAbsent("default", signalTexture);
+                    String lightTexture = getString(obj, "lightTexture");
+                    textures.put("default", com.portofino.realtrainmodunofficial.modelpack.LegacyTextureDescriptor.encode(
+                        lightTexture == null || lightTexture.isBlank()
+                            ? new String[]{"default", signalTexture, "Light"}
+                            : new String[]{"default", signalTexture, "Light", lightTexture}));
                 }
             }
             InstalledObjectDefinition def = new InstalledObjectDefinition(
@@ -508,15 +513,9 @@ public final class InstalledObjectPackLoader {
                 1.0F,
                 0.125F,
                 "",
-                // fortexture (original SignalConfig.lightTexture / TextureS…
-                (category == InstalledObjectCategory.SIGNAL || category == InstalledObjectCategory.LIGHT)
-                    ? firstNonBlank(getString(obj, "lightTexture"), getString(obj, "emissiveTexture"))
-                    : "",
                 runningSound,
-                // (LIGHT) signal same "lights": ["S(1) P( )"] emissive …
-                (category == InstalledObjectCategory.SIGNAL || category == InstalledObjectCategory.LIGHT)
-                    ? parseSignalLights(obj) : Map.of(),
-                parseRenderObjects(model, modelPartsBody),
+                category == InstalledObjectCategory.SIGNAL ? parseSignalLights(obj) : List.of(),
+                parseRenderObjects(modelPartsBody),
                 parseVec3(modelPartsBody, "pos", 1.0),
                 1,
                 1
@@ -541,6 +540,7 @@ public final class InstalledObjectPackLoader {
                 model == null ? null : getString(model, "customIconTexture")));
             def.setWireAttachPos(parseVec3(obj, "wirePos", 1.0));
             // Legacy behavior.
+            def.setTags(getString(obj, "tags"));
             def.setSubType(firstNonBlank(getString(obj, "connectorType"), getString(obj, "ConnectorType")));
             // Legacy behavior.
             boolean rotByMeta = getBoolean(obj, "rotateByMetadata", false)
@@ -632,8 +632,7 @@ public final class InstalledObjectPackLoader {
             (float) getDouble(obj, "depth", 0.125),
             texture,
             "",
-            "",
-            Map.of(),
+            List.of(),
             Vec3.ZERO,
             frame,
             backTexture
@@ -662,155 +661,49 @@ public final class InstalledObjectPackLoader {
         return "textures/signboard/" + normalized + ".png";
     }
 
-    /** JSON from category */
-    private static InstalledObjectCategory categoryFor(JsonObject obj, String lowerFile) {
-        String machineType = firstNonBlank(getString(obj, "machineType"), getString(obj, "MachineType")).toLowerCase(Locale.ROOT);
-        String ornamentType = firstNonBlank(getString(obj, "ornamentType"), getString(obj, "OrnamentType")).toLowerCase(Locale.ROOT);
-        String name = firstNonBlank(getString(obj, "name"), getString(obj, "signalName")).toLowerCase(Locale.ROOT);
-        String runningSound = firstNonBlank(
-            getString(obj, "sound_Running"),
-            getString(obj, "soundRunning"),
-            getObject(obj, "model") == null ? null : getString(getObject(obj, "model"), "sound_Running"),
-            getObject(obj, "model") == null ? null : getString(getObject(obj, "model"), "soundRunning")
-        ).toLowerCase(Locale.ROOT);
-        // model/ path
-        JsonObject modelObjForCat = getObject(obj, "model");
-        // getString key null return null safe ( front null.to…
-        String rendererPathRaw = modelObjForCat == null ? null : getString(modelObjForCat, "rendererPath");
-        String modelFileRaw = modelObjForCat == null ? null : getString(modelObjForCat, "modelFile");
-        String rendererPath = rendererPathRaw == null ? "" : rendererPathRaw.toLowerCase(Locale.ROOT);
-        String modelFile = modelFileRaw == null ? "" : modelFileRaw.toLowerCase(Locale.ROOT);
-        boolean looksLikeCrossing = lowerFile.contains("crossing")
-            || lowerFile.contains("fumikiri")
-            || name.contains("crossing")
-            || name.contains("fumikiri")
-            || runningSound.contains("crossing")
-            || runningSound.contains("fumikiri")
-            || runningSound.contains("toryanse")
-            || rendererPath.contains("crossing")
-            || rendererPath.contains("fumikiri")
-            || modelFile.contains("crossing")
-            || modelFile.contains("fumikiri");
-        boolean looksLikeSpeaker = lowerFile.contains("speaker")
-            || name.contains("speaker")
-            || machineType.contains("speaker");
-        // string(file +name+machineType+modelFile+ornament…
-        String hay = lowerFile + " " + name + " " + machineType + " " + modelFile + " " + ornamentType;
-
-        // Legacy behavior.
-        String connectorType = firstNonBlank(getString(obj, "connectorType"), getString(obj, "ConnectorType"));
-        if (connectorType != null && !connectorType.isBlank()) {
-            if (connectorType.equalsIgnoreCase("Input")) {
-                return InstalledObjectCategory.CONNECTOR_INPUT;
-            }
-            if (connectorType.equalsIgnoreCase("Output")) {
-                return InstalledObjectCategory.CONNECTOR_OUTPUT;
-            }
-        }
-        if (lowerFile.startsWith("modelsignal_")) {
-            return InstalledObjectCategory.SIGNAL;
-        }
-        if (lowerFile.startsWith("modelwire_")) {
-            return InstalledObjectCategory.WIRE;
-        }
-        // Legacy behavior.
-        if (lowerFile.startsWith("modelornament_")) {
-            // ★check lowerFile hay (modelFile/ornamentType …
-            if (ornamentType.equals("lamp") || containsAny(hay, "fluorescent", "蛍光灯")) {
-                return InstalledObjectCategory.FLUORESCENT;
-            }
-            if (ornamentType.equals("pole") || containsAny(hay, "pole", "架線柱")) {
-                return InstalledObjectCategory.OVERHEAD_LINE_POLE;
-            }
-            // Legacy behavior.
-            if (ornamentType.equals("pipe") || containsAny(hay, "pipe", "パイプ")) {
-                return InstalledObjectCategory.PIPE;
-            }
-            // Legacy behavior.
-            if (ornamentType.equals("plant") || containsAny(hay, "plant", "植物")) {
-                return InstalledObjectCategory.PLANT;
-            }
-            if (ornamentType.equals("stair") || containsAny(hay, "stair", "階段")) {
-                return InstalledObjectCategory.STAIR;
-            }
-            if (ornamentType.equals("scaffold") || containsAny(hay, "scaffold", "足場")) {
-                return InstalledObjectCategory.SCAFFOLD;
-            }
-            return null;
-        }
-
-        if (lowerFile.startsWith("modelflag_")) {
-            return InstalledObjectCategory.FLAG;
-        }
-        if (lowerFile.startsWith("modelmechanism_")) {
-            return InstalledObjectCategory.MECHANISM;
-        }
-        // crossing check (CrossingGate "gate" )
-        if (lowerFile.startsWith("modelcrossing_") || looksLikeCrossing
-                || machineType.equals("gate")
-                || containsAny(hay, "crossing", "fumikiri", "踏切", "toryanse")) {
-            return InstalledObjectCategory.CROSSING;
-        }
-        // (Turnstile / TicketGate / ) "gate"
-        if (containsAny(hay, "turnstile", "ticketgate", "ticket_gate", "ticketmachine",
-                "kaisatsu", "改札", "automaticgate", "iccard")) {
-            return InstalledObjectCategory.TICKET_GATE;
-        }
-        if (looksLikeSpeaker || containsAny(hay, "speaker", "スピーカ")) {
-            return InstalledObjectCategory.SPEAKER;
-        }
-        // Legacy behavior.
-        if (machineType.equals("bumpingpost") || containsAny(hay, "bumpingpost", "bumping_post", "車止め")) {
-            return InstalledObjectCategory.BUMPING_POST;
-        }
-        // Legacy behavior.
-        if (machineType.equals("point") || lowerFile.startsWith("modelmachine_point") || hay.contains("転轍")) {
-            return InstalledObjectCategory.POINT;
-        }
-        // Legacy behavior.
-        if (machineType.equals("vendor") || containsAny(hay, "ticketvendor", "ticket_vendor", "券売")) {
-            return InstalledObjectCategory.TICKET_VENDOR;
-        }
-        if (containsAny(hay, "linepole", "line_pole", "catenarypole", "catenary_pole",
-                "poleglay", "架線柱", "架線")) {
-            return InstalledObjectCategory.OVERHEAD_LINE_POLE;
-        }
-        if (containsAny(hay, "signboard", "sign_board", "billboard", "看板")) {
-            return InstalledObjectCategory.SIGNBOARD;
-        }
-        // Legacy behavior.
-        if (machineType.equals("antenna_send") || lowerFile.startsWith("modelmachine_atc")
-                || containsAny(hay, "antenna_send", "地上子")) {
-            return InstalledObjectCategory.ATC;
-        }
-        // Legacy behavior.
-        if (containsAny(hay, "antenna_receive", "traindetector", "train_detector", "列車検知", "電車検知")) {
-            return InstalledObjectCategory.TRAIN_DETECTOR;
-        }
-        // ( key ) category
-        if (containsAny(hay, "light", "lamp", "lantern", "照明", "ライト", "beacon")) {
-            return InstalledObjectCategory.LIGHT;
-        }
-        // ★safe : JSON (ModelOrnament_ ) (mode…
-        if (containsAny(hay, "scaffold", "足場")) {
-            return InstalledObjectCategory.SCAFFOLD;
-        }
-        if (containsAny(hay, "stair", "階段")) {
-            return InstalledObjectCategory.STAIR;
-        }
-        // otherwise for ModelMachine_( / / ) ( )
-        if (lowerFile.startsWith("modelmachine_")) {
-            return InstalledObjectCategory.LIGHT;
-        }
-        return InstalledObjectCategory.INSULATOR;
+    /** 本家 ItemInstalledObject.IstlObjType: JSON の接頭辞と machineType / ornamentType / connectorType だけで決まる。 */
+    static InstalledObjectCategory categoryFor(JsonObject obj, String lowerFile) {
+        int separator = lowerFile.indexOf('_');
+        return switch (separator < 0 ? "" : lowerFile.substring(0, separator)) {
+            case "modelsignal" -> InstalledObjectCategory.SIGNAL;
+            case "modelwire" -> InstalledObjectCategory.WIRE;
+            case "modelflag" -> InstalledObjectCategory.FLAG;
+            case "modelmechanism" -> InstalledObjectCategory.MECHANISM;
+            case "modelmachine" -> switch (typeOf(obj, "machineType")) {
+                case "Gate" -> InstalledObjectCategory.CROSSING;
+                case "Point" -> InstalledObjectCategory.POINT;
+                case "Turnstile" -> InstalledObjectCategory.TICKET_GATE;
+                case "Vendor" -> InstalledObjectCategory.TICKET_VENDOR;
+                case "Light" -> InstalledObjectCategory.LIGHT;
+                case "BumpingPost" -> InstalledObjectCategory.BUMPING_POST;
+                case "Antenna_Send" -> InstalledObjectCategory.ATC;
+                case "Antenna_Receive" -> InstalledObjectCategory.TRAIN_DETECTOR;
+                case "Speaker" -> InstalledObjectCategory.SPEAKER;
+                case "Transponder" -> InstalledObjectCategory.TRANSPONDER;
+                default -> null;
+            };
+            case "modelornament" -> switch (typeOf(obj, "ornamentType")) {
+                case "Lamp" -> InstalledObjectCategory.FLUORESCENT;
+                case "Stair" -> InstalledObjectCategory.STAIR;
+                case "Scaffold" -> InstalledObjectCategory.SCAFFOLD;
+                case "Pole" -> InstalledObjectCategory.OVERHEAD_LINE_POLE;
+                case "Pipe" -> InstalledObjectCategory.PIPE;
+                case "Plant" -> InstalledObjectCategory.PLANT;
+                default -> null;
+            };
+            case "modelconnector" -> switch (typeOf(obj, "connectorType")) {
+                case "Input" -> InstalledObjectCategory.CONNECTOR_INPUT;
+                case "Output" -> InstalledObjectCategory.CONNECTOR_OUTPUT;
+                case "Relay" -> InstalledObjectCategory.INSULATOR;
+                default -> null;
+            };
+            default -> null;
+        };
     }
 
-    private static boolean containsAny(String hay, String... needles) {
-        if (hay == null) return false;
-        for (String n : needles) {
-            if (hay.contains(n)) return true;
-        }
-        return false;
+    private static String typeOf(JsonObject obj, String key) {
+        String type = getString(obj, key);
+        return type == null ? "" : type;
     }
 
     private static String normalize(String value) {
@@ -948,35 +841,26 @@ public final class InstalledObjectPackLoader {
         return com.portofino.realtrainmodunofficial.modelpack.LegacyTextureDescriptor.encode(pair);
     }
 
-    private static Map<Integer, List<String>> parseSignalLights(JsonObject obj) {
+    /** 本家 ModelSetSignal.parseLightParts: "S(レベル) I(点滅間隔) P(部品 部品 ...)" をレベル順に並べる。 */
+    static List<InstalledObjectDefinition.LightParts> parseSignalLights(JsonObject obj) {
         if (!obj.has("lights") || !obj.get("lights").isJsonArray()) {
-            return Map.of();
+            return List.of();
         }
-        Map<Integer, List<String>> lights = new HashMap<>();
-        JsonArray array = obj.getAsJsonArray("lights");
-        for (JsonElement element : array) {
-            if (!element.isJsonPrimitive()) {
-                continue;
-            }
+        List<InstalledObjectDefinition.LightParts> lights = new ArrayList<>();
+        for (JsonElement element : obj.getAsJsonArray("lights")) {
             String line = element.getAsString();
-            Matcher stateMatcher = LIGHT_STATE_PATTERN.matcher(line);
-            Matcher partsMatcher = LIGHT_PARTS_PATTERN.matcher(line);
-            if (!stateMatcher.find() || !partsMatcher.find()) {
-                continue;
-            }
-            int state = Integer.parseInt(stateMatcher.group(1));
-            String[] parts = partsMatcher.group(1).trim().split("\\s+");
-            List<String> groups = new ArrayList<>();
-            for (String part : parts) {
-                if (!part.isBlank()) {
-                    groups.add(part);
-                }
-            }
-            if (!groups.isEmpty()) {
-                lights.put(state, List.copyOf(groups));
-            }
+            lights.add(new InstalledObjectDefinition.LightParts(
+                Integer.parseInt(firstGroup(LIGHT_STATE_PATTERN, line)),
+                Integer.parseInt(firstGroup(LIGHT_INTERVAL_PATTERN, line)),
+                List.of(firstGroup(LIGHT_PARTS_PATTERN, line).split(" "))));
         }
-        return lights;
+        lights.sort(java.util.Comparator.comparingInt(InstalledObjectDefinition.LightParts::signalLevel));
+        return List.copyOf(lights);
+    }
+
+    private static String firstGroup(Pattern pattern, String line) {
+        Matcher matcher = pattern.matcher(line);
+        return matcher.find() ? matcher.group(1) : "";
     }
 
     public static Path resolvePackPath(String packName) {

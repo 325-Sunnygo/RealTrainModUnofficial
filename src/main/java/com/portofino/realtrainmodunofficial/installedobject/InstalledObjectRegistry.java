@@ -49,22 +49,21 @@ public final class InstalledObjectRegistry {
         found = FALLBACK_BY_ID.get(id);
         if (found != null) return found;
         if (MISSING_IDS.contains(id)) return null;
-        // Legacy fallback: block entities from old saves ma…
-        int first = id.indexOf(':');
-        int last = id.lastIndexOf(':');
-        if (first >= 0 && last > first) {
-            String category = id.substring(0, first);
-            String name = id.substring(last + 1);
+        // 旧 ID の読み替え: 種別は推測で付いていた時期があり、パック名はファイル名の変更で変わる。
+        String[] parts = id.split(":", 3);
+        if (parts.length == 3) {
+            InstalledObjectDefinition samePack = null;
+            InstalledObjectDefinition sameCategory = null;
             for (InstalledObjectDefinition def : ALL) {
-                String defId = def.getId();
-                int dFirst = defId.indexOf(':');
-                int dLast = defId.lastIndexOf(':');
-                if (dFirst < 0 || dLast <= dFirst) continue;
-                if (defId.substring(0, dFirst).equals(category)
-                        && defId.substring(dLast + 1).equals(name)) {
-                    FALLBACK_BY_ID.put(id, def);
-                    return def;
-                }
+                String[] own = def.getId().split(":", 3);
+                if (own.length != 3 || !own[2].equals(parts[2])) continue;
+                if (samePack == null && own[1].equals(parts[1])) samePack = def;
+                if (sameCategory == null && own[0].equals(parts[0])) sameCategory = def;
+            }
+            found = samePack != null ? samePack : sameCategory;
+            if (found != null) {
+                FALLBACK_BY_ID.put(id, found);
+                return found;
             }
         }
         MISSING_IDS.add(id);

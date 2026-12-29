@@ -3,7 +3,6 @@ package com.portofino.realtrainmodunofficial.client.screen;
 import com.portofino.realtrainmodunofficial.network.BuyTicketPayload;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
@@ -12,7 +11,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** GuiTicketVendor + VendorScreenSelectTicket */
 @OnlyIn(Dist.CLIENT)
-public class TicketVendorScreen extends Screen {
+public class TicketVendorScreen extends RtmScreen {
 
     // Legacy behavior.
     private static final int BTN_W = 100;
@@ -59,10 +58,5 @@ public class TicketVendorScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

@@ -120,6 +120,7 @@ public final class RealTrainModUnofficialClientModEvents {
         );
 
 
+        jp.apple.appleextended.client.AppleClient.registerRenderers(event);
         event.registerBlockEntityRenderer(RealTrainModUnofficialBlockEntities.MIRROR.get(),com.portofino.realtrainmodunofficial.client.mirror.MirrorBlockRenderer::new);
         // block (original RenderDecoration)
         event.registerBlockEntityRenderer(
@@ -179,6 +180,10 @@ public final class RealTrainModUnofficialClientModEvents {
         // Legacy behavior.
         event.registerEntityRenderer(
             com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.ATC.get(),
+            com.portofino.realtrainmodunofficial.client.renderer.InstalledObjectEntityRenderer::new
+        );
+        event.registerEntityRenderer(
+            com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.TRANSPONDER.get(),
             com.portofino.realtrainmodunofficial.client.renderer.InstalledObjectEntityRenderer::new
         );
         event.registerEntityRenderer(

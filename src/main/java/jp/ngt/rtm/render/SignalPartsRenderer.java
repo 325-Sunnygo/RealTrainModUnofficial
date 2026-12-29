@@ -10,6 +10,13 @@ public class SignalPartsRenderer extends TileEntityPartsRenderer {
         super(par1);
     }
 
+    public int getTick(Object tile) {
+        if (tile instanceof InstalledObjectBlockEntity be) {
+            return be.getLevel() != null ? (int) (be.getLevel().getGameTime() & 0x7FFFFFFFL) : 0;
+        }
+        return 0;
+    }
+
     public int getSignal(Object tile) {
         return tile instanceof InstalledObjectBlockEntity be ? be.getSignal() : 0;
     }

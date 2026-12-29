@@ -5,7 +5,6 @@ import jp.ngt.rtm.block.decoration.DecorationModel;
 import jp.ngt.rtm.block.decoration.DecorationStore;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
@@ -15,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** block for GuiSelectIcon */
-public class DecorationSelectScreen extends Screen {
+public class DecorationSelectScreen extends RtmScreen {
 
     public enum Mode {
         TEXTURE(32),
@@ -173,10 +172,5 @@ public class DecorationSelectScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

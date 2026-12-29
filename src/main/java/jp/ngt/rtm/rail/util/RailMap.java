@@ -137,16 +137,21 @@ public abstract class RailMap {
         }
     }
 
+    /** (x, z) → rails の要素。同じ列は最も低い 1 個だけ残す。 */
+    private final java.util.Map<Long, int[]> railColumns = new java.util.HashMap<>();
+
     protected void addRailBlock(int x, int y, int z) {
-        for (int i = this.rails.size() - 1; i >= 0; i--) {
-            int[] ia = this.rails.get(i);
-            if (ia[0] == x && ia[2] == z) {
-                if (ia[1] <= y) {
-                    return;
-                } else {
-                    this.rails.remove(i);
-                }
+        if (this.rails.isEmpty()) {
+            this.railColumns.clear();
+        }
+        long column = ((long) x << 32) | (z & 0xFFFFFFFFL);
+        int[] existing = this.railColumns.get(column);
+        if (existing != null) {
+            if (existing[1] <= y) {
+                return;
             }
+            this.rails.remove(existing);
+            this.railColumns.remove(column);
         }
         int[] sn = this.getStartRP().getNeighborPos();
         if (sn[0] == x && sn[1] == y && sn[2] == z) {
@@ -156,7 +161,9 @@ public abstract class RailMap {
         if (en[0] == x && en[1] == y && en[2] == z) {
             return;
         }
-        this.rails.add(new int[]{x, y, z});// 始点と終点に接する位置にはブロック生成しないように
+        int[] block = {x, y, z};
+        this.railColumns.put(column, block);
+        this.rails.add(block);// 始点と終点に接する位置にはブロック生成しないように
     }
 
     /** スクリプト互換: WorldCompat (entity.field_70170_p) を渡す S… */
@@ -299,15 +306,16 @@ public abstract class RailMap {
                 minZ = Math.min(minZ, r[2]);
                 maxZ = Math.max(maxZ, r[2]);
             }
-            for (int x = minX - margin; x <= maxX + margin; x++) {
-                for (int y = minY - 1; y <= maxY + 1; y++) {
-                    for (int z = minZ - margin; z <= maxZ + margin; z++) {
-                        BlockPos pos = new BlockPos(x, y, z);
-                        if (posSet.contains(pos)) {
-                            continue;
-                        }
-                        BlockEntity be = world.getBlockEntity(pos);
-                        if (be instanceof TileEntityLargeRailBase railBase && railBase.getRailCore() == null) {
+            for (int cx = (minX - margin) >> 4; cx <= (maxX + margin) >> 4; cx++) {
+                for (int cz = (minZ - margin) >> 4; cz <= (maxZ + margin) >> 4; cz++) {
+                    // 範囲の全ブロックを引くと長いレールで数十万回になる。必要なのはレールの BlockEntity だけ。
+                    for (BlockEntity be : world.getChunk(cx, cz).getBlockEntities().values()) {
+                        BlockPos pos = be.getBlockPos();
+                        if (be instanceof TileEntityLargeRailBase railBase
+                                && pos.getX() >= minX - margin && pos.getX() <= maxX + margin
+                                && pos.getY() >= minY - 1 && pos.getY() <= maxY + 1
+                                && pos.getZ() >= minZ - margin && pos.getZ() <= maxZ + margin
+                                && !posSet.contains(pos) && railBase.getRailCore() == null) {
                             posSet.add(pos);
                         }
                     }

@@ -455,6 +455,7 @@ public class VehiclePackLoader {
             vb == null ? "" : nvl(vb.sound_Deceleration),
             vb == null ? "" : nvl(vb.sound_D_S)
         );
+        definition.setTags(cfg.tags);
         definition.setBrakeReleaseSounds(
             isTrain && trainCfg.sound_BrakeRelease != null ? trainCfg.sound_BrakeRelease : "",
             isTrain && trainCfg.sound_BrakeRelease2 != null ? trainCfg.sound_BrakeRelease2 : "");
@@ -795,15 +796,9 @@ public class VehiclePackLoader {
                 // : front / script
                 return readScriptFromGlobalIndex(scriptPath);
             }
-            try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(Files.newInputStream(packPath))) {
-                java.util.zip.ZipEntry entry;
-                while ((entry = zip.getNextEntry()) != null) {
-                    String name = normalize(entry.getName());
-                    if (name.equalsIgnoreCase(scriptPath) || name.toLowerCase().endsWith("/" + scriptFileName) || name.toLowerCase().equals(scriptFileName)) {
-                        return PackTextDecoder.readText(zip);
-                    }
-                    zip.closeEntry();
-                }
+            String own = com.portofino.realtrainmodunofficial.util.PackScripts.read(packPath, scriptPath);
+            if (own != null) {
+                return own;
             }
         } catch (Exception e) {
             LOGGER.warn("Failed to read vehicle script {} from pack {}", path, definition.getPackName(), e);

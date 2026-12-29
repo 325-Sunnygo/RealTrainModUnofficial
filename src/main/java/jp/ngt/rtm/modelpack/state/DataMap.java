@@ -27,23 +27,6 @@ public class DataMap {
         return v instanceof Number n ? n.intValue() : 0;
     }
 
-    public void setInt(String key, int value, boolean flag) { this.setInt(key, value, flag ? 1 : 0); }
-
-    /** ★GraalJS compatibility: script boolean value setInt */
-    public void setInt(String key, boolean value, int flag) { this.setBoolean(key, value, flag); }
-
-    /** ★GraalJS compatibility */
-    public void setBoolean(String key, int value, int flag) { this.setBoolean(key, value != 0, flag); }
-
-    /** ★GraalJS compatibility */
-    public void setDouble(String key, boolean value, int flag) { this.setBoolean(key, value, flag); }
-
-    /** ★GraalJS compatibility */
-    public void setDouble(String key, int value, int flag) { this.setDouble(key, (float) value, flag); }
-
-    /** ★GraalJS compatibility */
-    public void setDouble(String key, String value, int flag) { }
-
     private static final Object[] EMPTY_ARRAY = new Object[0];
     private static final java.util.regex.Pattern SPACES_PATTERN = java.util.regex.Pattern.compile(" +");
 
@@ -60,7 +43,6 @@ public class DataMap {
         return v instanceof Boolean b && b;
     }
 
-    public void setBoolean(String key, boolean value, boolean flag) { this.setBoolean(key, value, flag ? 1 : 0); }
 
     public void setBoolean(String key, boolean value, int flag) {
         Boolean boxed = value;
@@ -75,7 +57,6 @@ public class DataMap {
         return v instanceof Number n ? n.doubleValue() : 0.0D;
     }
 
-    public void setDouble(String key, double value, boolean flag) { this.setDouble(key, value, flag ? 1 : 0); }
 
     public void setDouble(String key, double value, int flag) {
         Double boxed = value;
@@ -89,29 +70,6 @@ public class DataMap {
         Object v = this.map.get(key);
         return v instanceof String s ? s : "";
     }
-
-    public void setString(String key, String value, boolean flag) { this.setString(key, value, flag ? 1 : 0); }
-
-    // ==== ★GraalJS compatibility (Nashorn convert ) ====
-    /** ★GraalJS compatibility: script numeric setString */
-    public void setString(String key, int value, int flag) { this.setString(key, Integer.toString(value), flag); }
-
-    /** ★GraalJS compatibility */
-    public void setString(String key, double value, int flag) {
-        this.setString(key, (value == Math.rint(value) && !Double.isInfinite(value)) ? Long.toString((long) value) : String.valueOf(value), flag);
-    }
-
-    /** ★GraalJS compatibility */
-    public void setString(String key, boolean value, int flag) { this.setString(key, String.valueOf(value), flag); }
-
-    /** ★GraalJS compatibility: JS double int */
-    public void setInt(String key, double value, int flag) { this.setInt(key, (int) value, flag); }
-
-    /** ★GraalJS compatibility */
-    public void setBoolean(String key, double value, int flag) { this.setBoolean(key, value != 0.0D, flag); }
-
-    /** ★GraalJS compatibility: JS double float */
-    public void setDouble(String key, boolean value, boolean flag) { this.setBoolean(key, value, flag); }
 
     public void setString(String key, String value, int flag) {
         String normalized = value == null ? "" : value;
@@ -188,7 +146,6 @@ public class DataMap {
         return v instanceof Number n ? n.intValue() : 0;
     }
 
-    public void setHex(String key, int value, boolean flag) { this.setHex(key, value, flag ? 1 : 0); }
 
     public void setHex(String key, int value, int flag) {
         Integer boxed = value;
@@ -459,6 +416,43 @@ public class DataMap {
         }
     }
 
+    /** DataForm の入力欄に出す文字列。無ければ空。 */
+    public String getValueText(String key) {
+        Object value = this.map.get(key);
+        if (value instanceof jp.ngt.ngtlib.math.Vec3 vec) {
+            return vec.getX() + " " + vec.getY() + " " + vec.getZ();
+        }
+        if (value instanceof Object[] array) {
+            return String.join("|", java.util.Arrays.stream(array).map(String::valueOf).toList());
+        }
+        return value == null ? "" : value.toString();
+    }
+
+    /** DataForm の入力を今の値と同じ型で書き込む。型に合わない入力は無視する。 */
+    public void setValueText(String key, String text) {
+        Object current = this.map.get(key);
+        try {
+            if (current instanceof Integer) {
+                this.map.put(key, Integer.decode(text.trim()));
+            } else if (current instanceof Double) {
+                this.map.put(key, Double.parseDouble(text.trim()));
+            } else if (current instanceof Boolean) {
+                this.map.put(key, Boolean.parseBoolean(text.trim()));
+            } else if (current instanceof jp.ngt.ngtlib.math.Vec3) {
+                String[] parts = text.trim().split("\\s+");
+                if (parts.length >= 3) {
+                    this.map.put(key, new jp.ngt.ngtlib.math.Vec3(Double.parseDouble(parts[0]),
+                        Double.parseDouble(parts[1]), Double.parseDouble(parts[2])));
+                }
+            } else if (current instanceof Object[]) {
+                this.map.put(key, text.isEmpty() ? EMPTY_ARRAY : text.split("\\|", -1));
+            } else {
+                this.map.put(key, text);
+            }
+        } catch (NumberFormatException ignored) {
+        }
+    }
+
     /** syncpacket for value string ("I:5" / "D:1.5" / "B:tru… */
     public static String encodeSyncedValue(Object value) {
         if (value instanceof Integer i) {
@@ -529,6 +523,59 @@ public class DataMap {
             flag &= ~SYNC_FLAG;
         }
         target.putTyped(sa[3], sa[4], sa[5], flag);
+    }
+
+    // ==== 型付き DataEntry / namespace 互換 API ====
+
+    public boolean contains(String namespace, String key) {
+        return contains(namespacedKey(namespace, key));
+    }
+
+    public static String namespacedKey(String namespace, String key) {
+        if (namespace == null || namespace.isEmpty()) {
+            return key;
+        }
+        return namespace + ":" + key;
+    }
+
+    public DataEntry<?> getEntry(String key) {
+        Object v = this.map.get(key);
+        if (v == null) return null;
+        if (v instanceof Integer i) return new DataEntry<>(DataEntry.DataType.INT, i, SAVE_FLAG);
+        if (v instanceof Double d) return new DataEntry<>(DataEntry.DataType.DOUBLE, d, SAVE_FLAG);
+        if (v instanceof Boolean b) return new DataEntry<>(DataEntry.DataType.BOOLEAN, b, SAVE_FLAG);
+        if (v instanceof jp.ngt.ngtlib.math.Vec3 vec) return new DataEntry<>(DataEntry.DataType.VEC, vec, SAVE_FLAG);
+        return new DataEntry<>(DataEntry.DataType.STRING, String.valueOf(v), SAVE_FLAG);
+    }
+
+    public DataEntry<?> getEntry(String namespace, String key) {
+        return getEntry(namespacedKey(namespace, key));
+    }
+
+    public void setEntry(String key, DataEntry<?> entry) {
+        if (key == null || entry == null) return;
+        switch (entry.type) {
+            case INT, HEX -> setInt(key, entry.data instanceof Number n ? n.intValue() : 0, entry.flag);
+            case DOUBLE -> setDouble(key, entry.data instanceof Number n ? n.doubleValue() : 0.0D, entry.flag);
+            case BOOLEAN -> setBoolean(key, entry.data instanceof Boolean b && b, entry.flag);
+            case VEC -> setVec(key, entry.data instanceof jp.ngt.ngtlib.math.Vec3 v ? v : jp.ngt.ngtlib.math.Vec3.ZERO, entry.flag);
+            default -> setString(key, entry.data == null ? "" : String.valueOf(entry.data), entry.flag);
+        }
+    }
+
+    public void setEntry(String namespace, String key, DataEntry<?> entry) {
+        setEntry(namespacedKey(namespace, key), entry);
+    }
+
+    public Map<String, DataEntry<?>> getTypedEntries() {
+        Map<String, DataEntry<?>> out = new HashMap<>();
+        for (String key : this.map.keySet()) {
+            DataEntry<?> entry = getEntry(key);
+            if (entry != null) {
+                out.put(key, entry);
+            }
+        }
+        return out;
     }
 
 }

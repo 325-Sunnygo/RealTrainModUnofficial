@@ -8,7 +8,6 @@ import jp.ngt.rtm.entity.npc.EntityMotorman;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -21,7 +20,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** GuiMotorman + driving right */
-public class MotormanScreen extends Screen {
+public class MotormanScreen extends RtmScreen {
 
     private final int entityId;
     private List<Path> macros = List.of();
@@ -144,12 +143,6 @@ public class MotormanScreen extends Screen {
         onClose();
     }
 
-    /** disabled ( renderBackground to ) */
-    @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        g.fill(0, 0, this.width, this.height, 0xC0101010);
-    }
-
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
@@ -167,10 +160,5 @@ public class MotormanScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

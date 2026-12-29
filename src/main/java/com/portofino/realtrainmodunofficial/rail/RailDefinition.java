@@ -66,6 +66,17 @@ public class RailDefinition {
     public String getScriptPath() { return scriptPath; }
     public String getButtonTexture() { return buttonTexture; }
     public Map<String, String> getTextureOverrides() { return textureOverrides; }
+    /** 本家 ResourceConfig.tags: 選択画面の検索語 */
+    private String tags = "";
+
+    public String getTags() {
+        return tags;
+    }
+
+    public void setTags(String tags) {
+        this.tags = tags == null ? "" : tags;
+    }
+
     public Vec3 getModelOffset() { return modelOffset; }
     public float getModelScale() { return modelScale; }
     public int getBallastWidth() { return ballastWidth; }

@@ -4,7 +4,6 @@ import com.portofino.realtrainmodunofficial.client.PackButtonTextureCache;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -18,7 +17,7 @@ import java.util.function.Consumer;
 
 /** RTM (KaizPatchX GuiSelectTexture) / etc. */
 @OnlyIn(Dist.CLIENT)
-public class SignSelectGridScreen extends Screen {
+public class SignSelectGridScreen extends RtmScreen {
     public record Item(String id, String displayName, String packName, String buttonTexture) {}
 
     private static final int TILE_W = 140;
@@ -100,18 +99,16 @@ public class SignSelectGridScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float pt) {
-        // model same translucent 1
-        g.fill(0, 0, width, height, 0xB0000000);
+        g.fillGradient(0, 0, width, height, 0xC0101010, 0xD0101010);
         g.drawString(font, getTitle(), 12, 8, 0xFFFFFF, true);
 
-        int scale = Math.max(1, (int) Math.round(Minecraft.getInstance().getWindow().getGuiScale()));
         for (int row = scrollRow; row < scrollRow + viewRows; row++) {
             for (int col = 0; col < columns; col++) {
                 int idx = row * columns + col;
                 if (idx >= items.size()) break;
                 int cx = gridLeft + col * cellW;
                 int cy = TOP + (row - scrollRow) * cellH;
-                drawTile(g, items.get(idx), cx, cy, scale, mouseX, mouseY);
+                drawTile(g, items.get(idx), cx, cy, mouseX, mouseY);
             }
         }
 
@@ -124,7 +121,7 @@ public class SignSelectGridScreen extends Screen {
         }
     }
 
-    private void drawTile(GuiGraphics g, Item it, int left, int top, int scale, int mouseX, int mouseY) {
+    private void drawTile(GuiGraphics g, Item it, int left, int top, int mouseX, int mouseY) {
         boolean hovered = mouseX >= left && mouseX < left + TILE_W && mouseY >= top && mouseY < top + TILE_H;
         boolean selected = it.id().equals(selectedId);
         g.fill(left, top, left + TILE_W, top + TILE_H, 0xFF1A1A2E);
@@ -135,20 +132,14 @@ public class SignSelectGridScreen extends Screen {
         }
         // Legacy behavior.
         PackButtonTextureCache.ButtonTextureInfo info =
-            PackButtonTextureCache.get(it.packName(), it.buttonTexture());
+            PackButtonTextureCache.request(it.buttonTexture());
         if (info != null && info.width() > 0 && info.height() > 0) {
             float f = Math.min((float) TILE_W / info.width(), (float) TILE_H / info.height());
             int dispW = Math.max(1, Math.round(info.width() * f));
             int dispH = Math.max(1, Math.round(info.height() * f));
             int dx = left + (TILE_W - dispW) / 2;
             int dy = top + (TILE_H - dispH) / 2;
-            ResourceLocation crisp = PackButtonTextureCache.getCrispFull(
-                it.packName(), it.buttonTexture(), dispW * scale, dispH * scale);
-            if (crisp != null) {
-                int tw = dispW * scale;
-                int th = dispH * scale;
-                g.blit(crisp, dx, dy, dispW, dispH, 0.0F, 0.0F, tw, th, tw, th);
-            }
+            g.blit(info.location(), dx, dy, dispW, dispH, 0.0F, 0.0F, 1, 1, 1, 1);
         }
         g.renderOutline(left, top, TILE_W, TILE_H, selected ? 0xFFFFFFFF : 0x55FFFFFF);
     }
@@ -236,9 +227,4 @@ public class SignSelectGridScreen extends Screen {
 
     @Override
     public boolean isPauseScreen() { return false; }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
-    }
 }

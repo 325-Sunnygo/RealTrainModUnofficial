@@ -23,6 +23,15 @@ public final class LegacyColorBuffer {
             public VertexConsumer setNormal(float x,float y,float z) { delegate.setNormal(x,y,z); return this; }
         };}
     }
+    /** glColor を ColorModulator で掛ける場合の値。out = {r, g, b, a} (0..1)。 */
+    public static void modulate(MultiBufferSource source,float red,float green,float blue,float alpha,float[] out) {
+        out[0]=red; out[1]=green; out[2]=blue; out[3]=alpha;
+        while(source instanceof Tinted tint) {
+            out[0]=unit(out[0]*tint.red); out[1]=unit(out[1]*tint.green); out[2]=unit(out[2]*tint.blue); out[3]=unit(out[3]*tint.alpha);
+            source=tint.source;
+        }
+    }
+    private static float unit(float value) { return Math.max(0F,Math.min(1F,value)); }
     public static int alpha(MultiBufferSource source,int value) {
         return source instanceof Tinted tint?alpha(tint.source,channel(value,tint.alpha)):value;
     }

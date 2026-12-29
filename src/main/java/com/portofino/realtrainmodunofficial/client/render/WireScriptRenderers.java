@@ -46,6 +46,7 @@ public final class WireScriptRenderers {
         try {
             String scriptPath = def.getScriptPath();
             boolean hasScript = scriptPath != null && !scriptPath.isBlank();
+            boolean mayModify = false;
             WirePartsRenderer renderer;
             if (hasScript) {
                 byte[] bytes = NGTFileLoader.findAsset(scriptPath);
@@ -56,32 +57,18 @@ public final class WireScriptRenderers {
                 }
                 // Shift_JIS PackTextDecoder ( UTF-…
                 String source = com.portofino.realtrainmodunofficial.util.PackTextDecoder.decodeText(bytes);
-                ScriptEngine se = ScriptUtil.doScript(
-                        "var GL11 = Java.type('jp.ngt.ngtlib.renderer.GL11Facade');\n"
-                        + "var GL12 = GL11;\n"
-                        + "var MathHelper = Java.type('jp.ngt.mccompat.MathHelper');\n"
-                        // script 1.12 net.minecraft.util.math.BlockPos …
-                        + "var BlockPos = Java.type('" + net.minecraft.core.BlockPos.class.getName() + "');\n"
-                        + com.portofino.realtrainmodunofficial.script.PackScriptSource.prepare(source, scriptPath));
-                Object rcName = se.get("renderClass");
-                if (rcName == null) {
+                source = com.portofino.realtrainmodunofficial.script.PackScriptSource.prepare(source, scriptPath);
+                mayModify = ScriptModels.mayModify(source);
+                ScriptEngine se = ScriptUtil.doScript(source, scriptPath);
+                if (se.get("renderClass") == null) {
                     RealTrainModUnofficial.LOGGER.warn("[wire] renderClass がありません: {}", def.getId());
                     return INVALID;
                 }
-                Class<?> rc = Class.forName(rcName.toString(), true, ScriptUtil.class.getClassLoader());
-                Object instance;
-                try {
-                    instance = rc.getConstructor(String[].class).newInstance(new Object[]{new String[0]});
-                } catch (NoSuchMethodException e) {
-                    instance = rc.getDeclaredConstructor().newInstance();
-                }
-                if (!(instance instanceof WirePartsRenderer wpr)) {
-                    // catenary outer renderClass (BasicWire class )
+                jp.ngt.rtm.render.PartsRenderer pr = jp.ngt.rtm.render.PartsRenderer.getRendererWithScript(se);
+                if (!(pr instanceof WirePartsRenderer wpr)) {
                     return INVALID;
                 }
                 renderer = wpr;
-                renderer.setScript(se);
-                // script name
                 renderer.scriptName = def.getId() + " (" + scriptPath + ")";
                 se.put("renderer", renderer);
             } else {
@@ -96,11 +83,7 @@ public final class WireScriptRenderers {
             renderer.smoothing = def.isSmoothing();
 
             ModelObject mo = new ModelObject(new TextureSet[0]);
-            byte[] modelBytes = NGTFileLoader.findAsset("models/" + def.getModelFile());
-            if (modelBytes == null) {
-                modelBytes = NGTFileLoader.findAsset(def.getModelFile());
-            }
-            mo.model = modelBytes != null ? ModelLoader.parse(modelBytes, def.getModelFile()) : new PolygonModel();
+            mo.model = ScriptModels.load(def.getModelFile(), jp.ngt.ngtlib.renderer.model.VecAccuracy.MEDIUM, mayModify);
             mo.setTextures(jp.ngt.ngtlib.renderer.model.LegacyTextureLayout.create(mo.model, def.getTextureOverrides()));
 
             // Legacy behavior.
@@ -109,6 +92,9 @@ public final class WireScriptRenderers {
                             "wire-script:" + def.getId(), def.getDisplayName(), "ModelWire",
                             null, null, null, def.getButtonTexture());
             renderer.init(modelSet, mo);
+            if (mayModify) {
+                mo.model = ScriptModels.settle(mo.model, def.getModelFile(), jp.ngt.ngtlib.renderer.model.VecAccuracy.MEDIUM);
+            }
             return new Scripted(renderer, mo, resolveDefaultTexture(def));
         } catch (Throwable t) {
             RealTrainModUnofficial.LOGGER.warn("Failed to init wire script renderer for {}", def.getId(), t);
@@ -147,61 +133,98 @@ public final class WireScriptRenderers {
         }
 
         
-        public boolean render(Object be, net.minecraft.world.phys.Vec3 from,
+        /** 接続 1 本分の記録。 */
+        private static final class Wire {
+            final ScriptRecorder.Slot[] passes = {
+                new ScriptRecorder.Slot(), new ScriptRecorder.Slot(), new ScriptRecorder.Slot()};
+            net.minecraft.world.phys.Vec3 from;
+            net.minecraft.world.phys.Vec3 to;
+        }
+
+        private record WireId(Object owner, net.minecraft.core.BlockPos target, Scripted script) {}
+
+        /** 接続元 → 接続先ごとの記録。接続元が消えれば一緒に消える。 */
+        private final Map<Object, Map<net.minecraft.core.BlockPos, Wire>> wires = new java.util.WeakHashMap<>();
+
+        private static final jp.ngt.rtm.render.RenderPass[] PASSES = {
+            jp.ngt.rtm.render.RenderPass.NORMAL, jp.ngt.rtm.render.RenderPass.LIGHT,
+            jp.ngt.rtm.render.RenderPass.TRANSPARENT};
+
+        /** 本家 RenderElectricalWiring.renderWire。target は端点が動く接続 (手に持った線) なら null。 */
+        public boolean render(Object owner, jp.ngt.rtm.electric.Connection connection,
+                              net.minecraft.core.BlockPos target, net.minecraft.world.phys.Vec3 from,
                               net.minecraft.world.phys.Vec3 to, float partialTick, PoseStack poseStack,
                               MultiBufferSource buffer, int packedLight, int packedOverlay,
                               MqoModelLoader.MqoModel model) {
-            // ★model == null
-            if (this.renderer == null) {
+            this.renderer.modelGroupNames = model != null ? model.getOriginalGroupNames() : java.util.Set.of();
+            Wire wire = target == null ? new Wire()
+                : this.wires.computeIfAbsent(owner, k -> new java.util.HashMap<>())
+                    .computeIfAbsent(target, k -> new Wire());
+            if (!from.equals(wire.from) || !to.equals(wire.to)) {
+                wire.from = from;
+                wire.to = to;
+                for (ScriptRecorder.Slot slot : wire.passes) {
+                    slot.invalidate();
+                }
+            }
+            Vec3 vec = new Vec3(to.x - from.x, to.y - from.y, to.z - from.z);
+            // スクリプトの無い架線は端点だけで形が決まる。
+            long tick = this.renderer.getScript() == null ? 0L : ScriptRecorder.currentTick();
+
+            GLRecorder[] recorded = new GLRecorder[PASSES.length];
+            boolean any = false;
+            int key = packedLight;
+            for (int i = 0; i < PASSES.length; i++) {
+                if (i == 1 && !this.modelObject.light || i == 2 && !this.modelObject.alphaBlend) {
+                    continue;
+                }
+                int pass = PASSES[i].id;
+                GLRecorder rec = ScriptRecorder.record(wire.passes[i], tick, partialTick, true,
+                    out -> this.record(out, owner, connection, from, vec, partialTick, pass));
+                if (rec != null && rec.hasGeometry()) {
+                    recorded[i] = rec;
+                    any = true;
+                    key = 31 * key + GLRecorder.mixKey(rec.contentKey());
+                }
+            }
+            if (!any) {
                 return false;
             }
-            this.renderer.modelGroupNames = model != null ? model.getOriginalGroupNames() : java.util.Set.of();
-            // Legacy behavior.
-            Vec3 vec = new Vec3(to.x - from.x, to.y - from.y, to.z - from.z);
-
-            // Legacy behavior.
-            boolean drawn = renderPass(jp.ngt.rtm.render.RenderPass.NORMAL, be, from, vec, partialTick,
-                poseStack, buffer, packedLight, packedOverlay, model);
-            if (this.modelObject != null && this.modelObject.light) {
-                drawn |= renderPass(jp.ngt.rtm.render.RenderPass.LIGHT, be, from, vec, partialTick,
-                    poseStack, buffer, packedLight, packedOverlay, model);
+            if (target != null && ObjectMeshCache.draw(new WireId(owner, target, this), owner, poseStack, key,
+                        captured -> this.replay(recorded, new PoseStack(), captured, packedLight, packedOverlay, model))) {
+                return true;
             }
-            if (this.modelObject != null && this.modelObject.alphaBlend) {
-                drawn |= renderPass(jp.ngt.rtm.render.RenderPass.TRANSPARENT, be, from, vec, partialTick,
-                    poseStack, buffer, packedLight, packedOverlay, model);
-            }
-
-            return drawn;
+            this.replay(recorded, poseStack, buffer, packedLight, packedOverlay, model);
+            return true;
         }
 
-        /** 1 path play pass renderWire call support */
-        private boolean renderPass(jp.ngt.rtm.render.RenderPass pass, Object be,
-                                   net.minecraft.world.phys.Vec3 from, Vec3 vec, float partialTick,
-                                   PoseStack poseStack, MultiBufferSource buffer,
-                                   int packedLight, int packedOverlay, MqoModelLoader.MqoModel model) {
-            GLRecorder rec = new GLRecorder();
-            GLRecorder.activate(rec);
+        private boolean record(GLRecorder out, Object owner, Object connection, net.minecraft.world.phys.Vec3 from,
+                               Vec3 vec, float partialTick, int pass) {
+            GLRecorder.activate(out);
             try {
-                rec.push();
-                rec.translate((float) from.x, (float) from.y, (float) from.z);
-                this.renderer.renderWire(be, null, vec, partialTick, pass.id);
-                rec.pop();
-            } catch (Throwable t) {
-                RealTrainModUnofficial.LOGGER.warn("Wire script render failed", t);
+                out.push();
+                out.translate((float) from.x, (float) from.y, (float) from.z);
+                this.renderer.renderWire(owner, connection, vec, partialTick, pass);
+                out.pop();
+                return true;
+            } catch (RuntimeException e) {
+                RealTrainModUnofficial.LOGGER.warn("Wire script render failed", e);
+                return false;
             } finally {
                 GLRecorder.deactivate();
-                // ★ :
             }
-            if (!rec.hasGeometry()) {
-                return false;
+        }
+
+        private void replay(GLRecorder[] recorded, PoseStack poseStack, MultiBufferSource buffer,
+                            int packedLight, int packedOverlay, MqoModelLoader.MqoModel model) {
+            for (int i = 0; i < PASSES.length; i++) {
+                if (recorded[i] != null) {
+                    int light = PASSES[i] == jp.ngt.rtm.render.RenderPass.LIGHT
+                        ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : packedLight;
+                    VehicleScriptRenderers.replay(recorded[i], poseStack, buffer, light, packedOverlay, model,
+                        this.modelObject.model, PASSES[i].id, null, this.defaultTexture);
+                }
             }
-            // Legacy behavior.
-            int light = pass == jp.ngt.rtm.render.RenderPass.LIGHT
-                ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : packedLight;
-            VehicleScriptRenderers.replay(rec, poseStack, buffer, light, packedOverlay, model,
-                    this.modelObject != null ? this.modelObject.model : null,
-                    pass.id, null, this.defaultTexture);
-            return true;
         }
     }
 }

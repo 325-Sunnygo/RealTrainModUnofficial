@@ -29,22 +29,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<InstalledObjectBlockEntity> {
-    /** SignalLevel.HIGH_SPEED_PROCEED.level — up */
-    private static final int MAX_SIGNAL_LEVEL = 6;
-    /** fortexture color display (color ) */
-    private static final int[] SIGNAL_LIT_COLOR = {255, 255, 255, 255};
-    private static final Set<String> GREEN_GROUPS = Set.of("light1", "light2");
-    private static final Set<String> YELLOW_GROUPS = Set.of("light3", "light5");
-    private static final Set<String> RED_GROUPS = Set.of("light4");
-    private static final Set<String> CROSSING_SCRIPT_ONLY_GROUPS = Set.of("light_l", "light_r");
-    private static final List<String> CROSSING_LIGHT_LEFT = List.of("light_l", "lightl", "light-left", "lightleft", "lighta", "light_a");
-    private static final List<String> CROSSING_LIGHT_RIGHT = List.of("light_r", "lightr", "light-right", "lightright", "lightb", "light_b");
-    private static final List<String> CROSSING_LIGHT_LEFT_LEGACY = List.of("light1");
-    private static final List<String> CROSSING_LIGHT_RIGHT_LEGACY = List.of("light2");
-    private static final List<String> CROSSING_LIGHT_COMMON_LEGACY = List.of("light3");
-    /** signal fortexture map ( ID → overrides) */
-    private static final Map<String, Map<String, String>> LIGHT_TEXTURE_OVERRIDES = new ConcurrentHashMap<>();
-
     public InstalledObjectBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
     }
 
@@ -53,7 +37,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                        MultiBufferSource buffer, int packedLight, int packedOverlay) {
         InstalledObjectDefinition definition = InstalledObjectRegistry.getById(blockEntity.getDefinitionId());
         // Legacy behavior.
-        boolean drewConnectionWire = renderConnectionWires(blockEntity, poseStack, buffer, packedLight, packedOverlay);
+        boolean drewConnectionWire = renderConnectionWires(blockEntity, partialTick, poseStack, buffer, packedLight, packedOverlay);
         if (definition == null) {
             return;
         }
@@ -63,37 +47,22 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
             TextureFlagRenderer.render(blockEntity, definition, partialTick, poseStack, buffer, packedLight);
             return;
         }
-        Vec3 cameraPos = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        Vec3 center = blockEntity.getRenderCenter();
-        double cameraDistanceSq = cameraPos.distanceToSqr(center);
         // ( block / world )
         if (!drewConnectionWire
                 && blockEntity.getWireStart() != null && blockEntity.getWireEnd() != null
                 && blockEntity.getWireStart().equals(blockEntity.getBlockPos())) {
-            renderWire(blockEntity, definition, poseStack, buffer, cameraDistanceSq, cameraPos, packedLight, packedOverlay);
+            renderWireBetween(blockEntity, null, definition, blockEntity.getWireEnd(), partialTick,
+                poseStack, buffer, packedLight, packedOverlay);
         }
         // model catenary (original ModelSetWire)
         if (blockEntity.getCategory() == InstalledObjectCategory.WIRE) {
             return;
         }
         if (definition.getModelFile() != null && !definition.getModelFile().isBlank()) {
-            MqoModelLoader.MqoModel model = MqoModelLoader.loadModelFromPack(
-                definition.getPackName(),
-                definition.getModelFile(),
-                definition.getTextureOverrides(),
-                definition.getScriptPath(),
-                definition.isSmoothing()
-            );
+            MqoModelLoader.MqoModel model = MqoModelLoader.loadModelForObject(definition);
             if (model != null) {
                 boolean pushed = false;
                 try {
-                    boolean compatibilityHeavy = shouldUseCompatibilityRendering(definition, model);
-                    boolean customCrossingGateRendering = shouldUseCustomCrossingGateRendering(blockEntity, definition);
-                    double farThreshold = compatibilityHeavy ? 56.0D : 80.0D;
-                    double veryFarThreshold = compatibilityHeavy ? 96.0D : 140.0D;
-                    double translucentThreshold = compatibilityHeavy ? 44.0D : 72.0D;
-                    boolean far = cameraDistanceSq > farThreshold * farThreshold;
-                    boolean veryFar = cameraDistanceSq > veryFarThreshold * veryFarThreshold;
                     poseStack.pushPose();
                     pushed = true;
                     if (blockEntity.getCategory() == InstalledObjectCategory.FLUORESCENT
@@ -172,95 +141,16 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                         poseStack.translate(definition.getModelOffset().x, definition.getModelOffset().y, definition.getModelOffset().z);
                         poseStack.scale(definition.getModelScale(), definition.getModelScale(), definition.getModelScale());
                     }
-                    // crossing/ : original scriptrendering (MachinePartsRenderer + Nashorn…
-                    boolean machineScriptCategory = blockEntity.getCategory() == InstalledObjectCategory.CROSSING
-                            || blockEntity.getCategory() == InstalledObjectCategory.TICKET_GATE
-                            || blockEntity.getCategory() == InstalledObjectCategory.SIGNAL
-                            || blockEntity.getCategory() == InstalledObjectCategory.FLUORESCENT
-                            || blockEntity.getCategory() == InstalledObjectCategory.OVERHEAD_LINE_POLE
-                            || blockEntity.getCategory() == InstalledObjectCategory.PIPE
-                            || blockEntity.getCategory() == InstalledObjectCategory.POINT
-                            // ★ original RenderMirrorBall.js / RenderRevolv…
-                            || blockEntity.getCategory() == InstalledObjectCategory.LIGHT
-                            // ★ / (catenary include)
-                            || blockEntity.getCategory() == InstalledObjectCategory.SCAFFOLD
-                            || blockEntity.getCategory() == InstalledObjectCategory.STAIR
-                            || blockEntity.getCategory() == InstalledObjectCategory.PLANT
-                            || blockEntity.getCategory() == InstalledObjectCategory.FLAG
-                            || blockEntity.getCategory() == InstalledObjectCategory.MECHANISM
-                            || isConnectorCategory(blockEntity.getCategory());
-                    boolean hasMachineScript = definition.getScriptPath() != null && !definition.getScriptPath().isBlank();
-                    // block signal json machineType "Light" for…
-                    com.portofino.realtrainmodunofficial.client.render.MachineScriptRenderers.Scripted machineScripted =
-                        (hasMachineScript && (machineScriptCategory
-                            || blockEntity.getCategory() == InstalledObjectCategory.LIGHT))
-                            ? com.portofino.realtrainmodunofficial.client.render.MachineScriptRenderers.get(definition)
-                            : null;
-                    boolean useMachineScript = machineScripted != null
-                            && (machineScriptCategory
-                                || (blockEntity.getCategory() == InstalledObjectCategory.LIGHT
-                                    && machineScripted.isBlockDetection()));
-                    if (useMachineScript
-                                && machineScripted.render(blockEntity, partialTick, poseStack, buffer, packedLight, packedOverlay, model)) {
-                            // / emissive (script pass2 diffuse …
-                            boolean scriptDrivenSignal = blockEntity.getCategory() == InstalledObjectCategory.SIGNAL
-                                    && machineScripted.isBlockDetection();
-                            // ★crossing overlay Light texture (MachineScr…
-                            if (blockEntity.getCategory() == InstalledObjectCategory.SIGNAL
-                                    && !scriptDrivenSignal) {
-                                renderActiveLights(blockEntity, definition, poseStack, buffer, packedOverlay);
-                            }
-                            poseStack.popPose();
-                            pushed = false;
-                            // Legacy behavior.
-                            renderSignalBase(blockEntity, partialTick, poseStack, buffer, packedLight, packedOverlay);
-                            return;
-                        }
-                    MqoModelLoader.GroupPredicate filter = groupName ->
-                        shouldRenderDefinedObjectGroup(groupName, definition)
-                            && (!(far || compatibilityHeavy || customCrossingGateRendering)
-                                || shouldRenderInstalledObjectGroup(groupName, blockEntity, definition, cameraDistanceSq, compatibilityHeavy));
-                    MqoModelLoader.GroupTransform transform = customCrossingGateRendering
-                        ? (stack, groupName) -> applyCrossingGateTransform(stack, blockEntity, groupName)
-                        : null;
-                    // ★ script front script transform …
-                    boolean takeScriptPath = !customCrossingGateRendering
-                        && definition.getScriptPath() != null && !definition.getScriptPath().isBlank();
-                    boolean lightsDrawnInBranch = false;
-                    if (takeScriptPath) {
-                        com.portofino.realtrainmodunofficial.client.render.InstalledObjectScriptCache.render(
-                            blockEntity, model, poseStack, buffer, packedLight, packedOverlay);
-                    } else if (blockEntity.getCategory() == InstalledObjectCategory.SIGNAL
-                            && definition.isRotateBody()) {
-                        // Legacy behavior.
-                        if (!definition.getFixtureObjects().isEmpty()) {
-                            MqoModelLoader.GroupPredicate fixtureFilter =
-                                groupName -> matchesAnyRenderObject(groupName, definition.getFixtureObjects());
-                            MqoModelLoader.renderModelWithoutScript(model, poseStack, buffer, packedLight, packedOverlay,
-                                false, fixtureFilter, null, blockEntity);
-                        }
-                        float bodyRot = net.minecraft.util.Mth.wrapDegrees(
-                            blockEntity.getSignalBodyYaw() - blockEntity.getYaw());
-                        Vec3 bodyPos = definition.getScriptBodyPos();
-                        poseStack.pushPose();
-                        poseStack.translate(bodyPos.x, bodyPos.y, bodyPos.z);
-                        poseStack.mulPose(Axis.YP.rotationDegrees(bodyRot));
-                        poseStack.translate(-bodyPos.x, -bodyPos.y, -bodyPos.z);
+                    // 本家 ModelObject: rendererPath のスクリプト、無ければ種別ごとの標準レンダラー
+                    var renderer = com.portofino.realtrainmodunofficial.client.render.MachineScriptRenderers.get(definition);
+                    if (renderer == null
+                            || !renderer.render(blockEntity, partialTick, poseStack, buffer, packedLight, packedOverlay, model)) {
                         MqoModelLoader.renderModelWithoutScript(model, poseStack, buffer, packedLight, packedOverlay,
-                            false, filter, transform, blockEntity);
-                        if (!veryFar && shouldRenderSupplementalActiveLights(blockEntity, definition, false)) {
-                            renderActiveLights(blockEntity, definition, poseStack, buffer, packedOverlay);
-                            lightsDrawnInBranch = true;
+                            false, null, null, blockEntity);
+                        if (model.hasTranslucentBatches()) {
+                            MqoModelLoader.renderModelWithoutScript(model, poseStack, buffer, packedLight, packedOverlay,
+                                true, null, null, blockEntity);
                         }
-                        poseStack.popPose();
-                    } else {
-                        MqoModelLoader.renderModelWithoutScript(model, poseStack, buffer, packedLight, packedOverlay, false, filter, transform, blockEntity);
-                        if (model.hasTranslucentBatches() && cameraDistanceSq < translucentThreshold * translucentThreshold) {
-                            MqoModelLoader.renderModelWithoutScript(model, poseStack, buffer, packedLight, packedOverlay, true, filter, transform, blockEntity);
-                        }
-                    }
-                    if (!lightsDrawnInBranch && !veryFar && shouldRenderSupplementalActiveLights(blockEntity, definition, customCrossingGateRendering)) {
-                        renderActiveLights(blockEntity, definition, poseStack, buffer, packedOverlay);
                     }
                     poseStack.popPose();
                     pushed = false;
@@ -337,61 +227,36 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         }
     }
 
-    private void renderWire(InstalledObjectBlockEntity blockEntity, InstalledObjectDefinition definition,
-                            PoseStack poseStack, MultiBufferSource buffer,
-                            double cameraDistanceSq, Vec3 cameraPos, int packedLight, int packedOverlay) {
-        renderWireBetween(blockEntity, definition, blockEntity.getWireStart(), blockEntity.getWireEnd(),
-            poseStack, buffer, cameraDistanceSq, cameraPos, packedLight, packedOverlay);
-    }
-
-    private void renderWireBetween(InstalledObjectBlockEntity blockEntity, InstalledObjectDefinition definition,
-                            BlockPos startPos, BlockPos endPos, PoseStack poseStack, MultiBufferSource buffer,
-                            double cameraDistanceSq, Vec3 cameraPos, int packedLight, int packedOverlay) {
-        BlockPos start = startPos;
-        BlockPos end = endPos;
-        if (start == null || end == null) {
+    /** 接続 1 本。target が null なら手に持った線で、相手はプレイヤーの手元。 */
+    private static void renderWireBetween(InstalledObjectBlockEntity blockEntity,
+                                          jp.ngt.rtm.electric.Connection connection,
+                                          InstalledObjectDefinition definition, BlockPos target, float partialTick,
+                                          PoseStack poseStack, MultiBufferSource buffer,
+                                          int packedLight, int packedOverlay) {
+        com.portofino.realtrainmodunofficial.client.render.WireScriptRenderers.Scripted wire =
+            com.portofino.realtrainmodunofficial.client.render.WireScriptRenderers.get(definition);
+        if (wire == null) {
             return;
         }
-        // BlockEntityRenderer poseStack block (atLowe…
-        Vec3 origin = Vec3.atLowerCornerOf(blockEntity.getBlockPos());
-        Vec3 fromWorld = resolveWireAttachPoint(blockEntity.getLevel(), start);
-        Vec3 toWorld = resolveWireAttachPoint(blockEntity.getLevel(), end);
+        Level level = blockEntity.getLevel();
+        Vec3 fromWorld = resolveWireAttachPoint(level, blockEntity.getBlockPos());
+        Vec3 toWorld = target != null ? resolveWireAttachPoint(level, target)
+            : playerHandPos(connection.getPlayer(level), partialTick);
         if (fromWorld == null || toWorld == null) {
             return;
         }
-        Vec3 from = fromWorld.subtract(origin);
-        Vec3 to = toWorld.subtract(origin);
-
+        // BlockEntityRenderer の poseStack はブロックの角が原点
+        Vec3 origin = Vec3.atLowerCornerOf(blockEntity.getBlockPos());
         MqoModelLoader.MqoModel model = hasRenderableWireModel(definition)
-            ? MqoModelLoader.loadModelFromPack(definition.getPackName(), definition.getModelFile(),
-                definition.getTextureOverrides(), definition.getScriptPath(), definition.isSmoothing())
-            : null;
-
-        // ★original RenderElectricalWiring.renderWire same
-        com.portofino.realtrainmodunofficial.client.render.WireScriptRenderers.Scripted wire =
-            com.portofino.realtrainmodunofficial.client.render.WireScriptRenderers.get(definition);
-        if (wire != null) {
-            wire.render(blockEntity, from, to, 1.0F, poseStack, buffer, packedLight, packedOverlay, model);
-        }
+            ? MqoModelLoader.loadModelForObject(definition) : null;
+        wire.render(blockEntity, connection, target, fromWorld.subtract(origin), toWorld.subtract(origin),
+            partialTick, poseStack, buffer, packedLight, packedOverlay, model);
     }
 
-
-
-
-
-
-
-
-
     /** RenderElectricalWiring.renderAllWire */
-    private boolean renderConnectionWires(InstalledObjectBlockEntity blockEntity, PoseStack poseStack,
+    private boolean renderConnectionWires(InstalledObjectBlockEntity blockEntity, float partialTick, PoseStack poseStack,
                                           MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        java.util.List<jp.ngt.rtm.electric.Connection> connections = blockEntity.getConnectionList();
-        if (connections.isEmpty()) {
-            return false;
-        }
-        Vec3 cameraPos = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        double cameraDistanceSq = cameraPos.distanceToSqr(blockEntity.getRenderCenter());
+        List<jp.ngt.rtm.electric.Connection> connections = blockEntity.getConnectionList();
         boolean drew = false;
         for (int i = 0; i < connections.size(); i++) {
             jp.ngt.rtm.electric.Connection connection = connections.get(i);
@@ -402,69 +267,46 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
             if (wireDef == null) {
                 continue;
             }
-            // ★original RenderElectricalWiring.getConnectedTarget T…
-            if (connection.type == jp.ngt.rtm.electric.Connection.ConnectionType.TO_PLAYER) {
-                renderWireToPlayer(blockEntity, wireDef, poseStack, buffer, packedLight, packedOverlay);
-                drew = true;
-                continue;
-            }
-            renderWireBetween(blockEntity, wireDef, blockEntity.getBlockPos(),
-                new BlockPos(connection.x, connection.y, connection.z),
-                poseStack, buffer, cameraDistanceSq, cameraPos, packedLight, packedOverlay);
+            BlockPos target = connection.type == jp.ngt.rtm.electric.Connection.ConnectionType.TO_PLAYER
+                ? null : new BlockPos(connection.x, connection.y, connection.z);
+            renderWireBetween(blockEntity, connection, wireDef, target, partialTick,
+                poseStack, buffer, packedLight, packedOverlay);
             drew = true;
         }
         return drew;
     }
 
-    private void renderWireToPlayer(InstalledObjectBlockEntity blockEntity, InstalledObjectDefinition definition,
-                                    PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        Vec3 toWorld = localPlayerHandPos();
-        Vec3 fromWorld = resolveWireAttachPoint(blockEntity.getLevel(), blockEntity.getBlockPos());
-        if (toWorld == null || fromWorld == null) {
-            return;
-        }
-        Vec3 origin = Vec3.atLowerCornerOf(blockEntity.getBlockPos());
-        Vec3 from = fromWorld.subtract(origin);
-        Vec3 to = toWorld.subtract(origin);
-        MqoModelLoader.MqoModel model = hasRenderableWireModel(definition)
-            ? MqoModelLoader.loadModelFromPack(definition.getPackName(), definition.getModelFile(),
-                definition.getTextureOverrides(), definition.getScriptPath(), definition.isSmoothing())
-            : null;
-        com.portofino.realtrainmodunofficial.client.render.WireScriptRenderers.Scripted wire =
-            com.portofino.realtrainmodunofficial.client.render.WireScriptRenderers.get(definition);
-        if (wire != null) {
-            wire.render(blockEntity, from, to, 1.0F, poseStack, buffer, packedLight, packedOverlay, model);
-        }
+    /** 自分の手元 */
+    public static Vec3 localPlayerHandPos() {
+        return playerHandPos(net.minecraft.client.Minecraft.getInstance().player, 1.0F);
     }
 
-    /** RenderElectricalWiring.getConnectedTarget TO */
-    public static Vec3 localPlayerHandPos() {
-        net.minecraft.client.player.LocalPlayer p =
-            net.minecraft.client.Minecraft.getInstance().player;
+    /** 本家 RenderElectricalWiring.getConnectedTarget の TO_PLAYER */
+    static Vec3 playerHandPos(net.minecraft.world.entity.player.Player p, float partialTick) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (p == null) {
+            p = mc.player;
+        }
         if (p == null) {
             return null;
         }
-        float partialTick = 1.0F;
-        float f9 = p.getAttackAnim(partialTick);
-        float f10 = net.minecraft.util.Mth.sin(net.minecraft.util.Mth.sqrt(f9) * (float) Math.PI);
+        double x = net.minecraft.util.Mth.lerp(partialTick, p.xOld, p.getX());
+        double y = net.minecraft.util.Mth.lerp(partialTick, p.yOld, p.getY()) + 1.62D;
+        double z = net.minecraft.util.Mth.lerp(partialTick, p.zOld, p.getZ());
+        if (p != mc.player || !mc.options.getCameraType().isFirstPerson()) {
+            float body = (float) Math.toRadians(net.minecraft.util.Mth.lerp(partialTick, p.yBodyRotO, p.yBodyRot));
+            double sin = net.minecraft.util.Mth.sin(body);
+            double cos = net.minecraft.util.Mth.cos(body);
+            return new Vec3(x - cos * 0.35D - sin * 0.85D, y - 0.45D, z - sin * 0.35D + cos * 0.85D);
+        }
+        float swing = net.minecraft.util.Mth.sin(
+            net.minecraft.util.Mth.sqrt(p.getAttackAnim(partialTick)) * (float) Math.PI);
         jp.ngt.ngtlib.math.Vec3 v = new jp.ngt.ngtlib.math.Vec3(-0.46D, -0.2D, 0.65D);
         v = v.rotateAroundX(-net.minecraft.util.Mth.lerp(partialTick, p.xRotO, p.getXRot()));
         v = v.rotateAroundY(-net.minecraft.util.Mth.lerp(partialTick, p.yRotO, p.getYRot()));
-        v = v.rotateAroundY(f10 * 0.5F);
-        v = v.rotateAroundX(-f10 * 0.7F);
-        double x0 = net.minecraft.util.Mth.lerp(partialTick, p.xOld, p.getX()) + v.getX();
-        double y0 = net.minecraft.util.Mth.lerp(partialTick, p.yOld, p.getY()) + v.getY();
-        double z0 = net.minecraft.util.Mth.lerp(partialTick, p.zOld, p.getZ()) + v.getZ();
-        if (!net.minecraft.client.Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
-            float f11 = (float) Math.toRadians(net.minecraft.util.Mth.lerp(partialTick, p.yBodyRotO, p.yBodyRot));
-            double d7 = net.minecraft.util.Mth.sin(f11);
-            double d9 = net.minecraft.util.Mth.cos(f11);
-            float eye = 1.62F;
-            x0 = net.minecraft.util.Mth.lerp(partialTick, p.xOld, p.getX()) - d9 * 0.35D - d7 * 0.85D;
-            y0 = net.minecraft.util.Mth.lerp(partialTick, p.yOld, p.getY()) + eye - 0.45D;
-            z0 = net.minecraft.util.Mth.lerp(partialTick, p.zOld, p.getZ()) - d7 * 0.35D + d9 * 0.85D;
-        }
-        return new Vec3(x0, y0, z0);
+        v = v.rotateAroundY(swing * 0.5F);
+        v = v.rotateAroundX(-swing * 0.7F);
+        return new Vec3(x + v.getX(), y + v.getY(), z + v.getZ());
     }
 
     /** connection model → ID → */
@@ -488,15 +330,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
     }
 
     public static boolean hasRenderableWireModel(InstalledObjectDefinition definition) {
-        if (definition == null) {
-            return false;
-        }
-        String modelFile = definition.getModelFile();
-        if (modelFile == null || modelFile.isBlank()) {
-            return false;
-        }
-        String normalized = modelFile.toLowerCase(java.util.Locale.ROOT).replace('\\', '/');
-        return !normalized.endsWith("model_none.mqo");
+        return definition != null && definition.getModelFile() != null && !definition.getModelFile().isBlank();
     }
 
     /** connection coordinates null */
@@ -592,123 +426,6 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
 
 
 
-    private static boolean shouldRenderInstalledObjectGroup(String groupName, InstalledObjectBlockEntity blockEntity,
-                                                            InstalledObjectDefinition definition, double cameraDistanceSq,
-                                                            boolean compatibilityHeavy) {
-        if (groupName == null || groupName.isBlank()) {
-            return true;
-        }
-        String normalized = groupName.toLowerCase(java.util.Locale.ROOT);
-        if (usesBuiltinCrossingGateLayout(definition) && CROSSING_SCRIPT_ONLY_GROUPS.contains(normalized)) {
-            return false;
-        }
-        if (cameraDistanceSq > 140.0D * 140.0D) {
-            if (normalized.contains("detail")
-                || normalized.contains("under")
-                || normalized.contains("inside")
-                || normalized.contains("step")
-                || normalized.contains("ladder")
-                || normalized.contains("handle")
-                || normalized.contains("lever")) {
-                return false;
-            }
-        }
-        if (cameraDistanceSq > 80.0D * 80.0D) {
-            if (normalized.contains("glass")
-                || normalized.contains("alpha")
-                || normalized.contains("screen")
-                || normalized.contains("panel")) {
-                return false;
-            }
-        }
-        if (compatibilityHeavy) {
-            if (normalized.contains("glass")
-                || normalized.contains("alpha")
-                || normalized.contains("window")
-                || normalized.contains("screen")
-                || normalized.contains("display")) {
-                return false;
-            }
-            if (cameraDistanceSq > 56.0D * 56.0D && (normalized.contains("detail")
-                || normalized.contains("cover")
-                || normalized.contains("frame")
-                || normalized.contains("inside")
-                || normalized.contains("back"))) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static boolean shouldUseCustomCrossingGateRendering(InstalledObjectBlockEntity blockEntity, InstalledObjectDefinition definition) {
-        return blockEntity != null
-            && definition != null
-            && blockEntity.getCategory() == InstalledObjectCategory.CROSSING
-            && definition.getScriptPath() != null
-            && usesBuiltinCrossingGateLayout(definition);
-    }
-
-    private static void applyCrossingGateTransform(PoseStack poseStack, InstalledObjectBlockEntity blockEntity, String groupName) {
-        if (blockEntity == null || groupName == null) {
-            return;
-        }
-        String normalized = groupName.toLowerCase(java.util.Locale.ROOT);
-        if (!normalized.equals("bar0") && !normalized.equals("bar1")
-            && !normalized.equals("bar") && !normalized.equals("bar2")) {
-            return;
-        }
-        CrossingTransform transform = resolveCrossingTransform(blockEntity, normalized);
-        if (transform == null) {
-            return;
-        }
-        float move = (float) ((blockEntity.getBarMoveCount() / 90.0F) * transform.degrees());
-        poseStack.translate(transform.pivotX(), transform.pivotY(), transform.pivotZ());
-        poseStack.mulPose(Axis.ZP.rotationDegrees(move));
-        poseStack.translate(-transform.pivotX(), -transform.pivotY(), -transform.pivotZ());
-    }
-
-    /** (TICKET_GATE) (doorL/doorR) */
-
-
-
-    private static CrossingTransform resolveCrossingTransform(InstalledObjectBlockEntity blockEntity, String groupName) {
-        String scriptPath = getCrossingScriptPath(InstalledObjectRegistry.getById(blockEntity.getDefinitionId()));
-        boolean turnRight = blockEntity.getModelName().endsWith("R");
-        if (scriptPath.contains("hi03rendercrossinggate")) {
-            double degrees = turnRight ? 85.0D : -85.0D;
-            if ("bar2".equals(groupName)) {
-                return new CrossingTransform(-0.5303D, 6.0287D, 0.0D, -degrees);
-            }
-            return new CrossingTransform(0.0D, 0.9056D, 0.0D, degrees);
-        }
-        if (scriptPath.contains("masacrossinggate")) {
-            double degrees = turnRight ? 90.0D : -90.0D;
-            return new CrossingTransform(0.02D, 0.92D, 0.0D, degrees);
-        }
-        if ("bar0".equals(groupName) || "bar1".equals(groupName)) {
-            double degrees = turnRight ? 90.0D : -90.0D;
-            return new CrossingTransform(0.0D, 0.5337D, -0.24D, degrees);
-        }
-        return null;
-    }
-
-    private static boolean isSupportedCustomCrossingScript(String scriptPath) {
-        String normalized = scriptPath == null ? "" : scriptPath.toLowerCase(java.util.Locale.ROOT);
-        return normalized.contains("rendercrossinggate")
-            || normalized.contains("crossinggate");
-    }
-
-    private static boolean usesBuiltinCrossingGateLayout(InstalledObjectDefinition definition) {
-        String scriptPath = getCrossingScriptPath(definition);
-        return scriptPath.contains("rendercrossinggate01");
-    }
-
-    private static String getCrossingScriptPath(InstalledObjectDefinition definition) {
-        return definition == null || definition.getScriptPath() == null
-            ? ""
-            : definition.getScriptPath().toLowerCase(java.util.Locale.ROOT);
-    }
-
     /** GuiChangeOffset (scale → roll → pitch → y */
     private static void applyAdjustments(PoseStack poseStack, InstalledObjectBlockEntity be) {
         float scale = be.getAdjustScale();
@@ -763,36 +480,6 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
             default -> {
             }
         }
-    }
-
-    private static boolean shouldUseCompatibilityRendering(InstalledObjectDefinition definition, MqoModelLoader.MqoModel model) {
-        if (definition == null || model == null) {
-            return false;
-        }
-        boolean hasScript = definition.getScriptPath() != null && !definition.getScriptPath().isBlank();
-        return model.getTotalVertexCount() >= 12_000
-            || model.getBatchCount() >= 96
-            || model.getTranslucentBatchCount() >= 16
-            || (hasScript && model.getBatchCount() >= 64);
-    }
-
-    private static boolean shouldRenderDefinedObjectGroup(String groupName, InstalledObjectDefinition definition) {
-        if (definition == null || definition.getRenderObjects().isEmpty()) {
-            return true;
-        }
-        return matchesAnyRenderObject(groupName, definition.getRenderObjects());
-    }
-
-    private static boolean matchesAnyRenderObject(String groupName, java.util.List<String> expected) {
-        if (expected == null || expected.isEmpty()) {
-            return false;
-        }
-        for (String name : expected) {
-            if (groupMatches(groupName, name)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** RenderSignBoard */
@@ -1072,192 +759,6 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
             .setNormal(pose, nx, ny, nz);
     }
 
-    private void renderActiveLights(InstalledObjectBlockEntity blockEntity, InstalledObjectDefinition definition,
-                                    PoseStack poseStack, MultiBufferSource buffer, int packedOverlay) {
-        List<String> groups = resolveActiveLightGroups(blockEntity, definition);
-        if (groups.isEmpty()) {
-            return;
-        }
-        // Legacy behavior.
-        String lightTexture = definition.getEmissiveTexture();
-        boolean useLightTexture = blockEntity.isSignal() && lightTexture != null && !lightTexture.isBlank();
-        // texture map every frame (modelcache key …
-        MqoModelLoader.MqoModel emissiveModel = MqoModelLoader.loadModelFromPack(
-            definition.getPackName(),
-            definition.getModelFile(),
-            useLightTexture
-                ? LIGHT_TEXTURE_OVERRIDES.computeIfAbsent(definition.getId(), id -> Map.of("default", lightTexture))
-                : definition.getTextureOverrides(),
-            "",
-            definition.isSmoothing()
-        );
-        if (emissiveModel == null) {
-            return;
-        }
-        // RTM signal scripts treat the active lamp groups as lit in a single pass when they share a color.
-        if (groups.size() == 1) {
-            String single = groups.get(0);
-            int[] color = useLightTexture ? SIGNAL_LIT_COLOR : signalColorForGroup(single);
-            MqoModelLoader.renderModelColorOverlay(
-                emissiveModel, poseStack, buffer, packedOverlay,
-                candidate -> groupMatches(candidate, single),
-                color[0], color[1], color[2], color[3]
-            );
-            return;
-        }
-        int[] firstColor = useLightTexture ? SIGNAL_LIT_COLOR : signalColorForGroup(groups.get(0));
-        boolean uniformColor = useLightTexture;
-        if (!uniformColor) {
-            uniformColor = true;
-            for (int i = 1; i < groups.size(); i++) {
-                int[] c = signalColorForGroup(groups.get(i));
-                if (c[0] != firstColor[0] || c[1] != firstColor[1] || c[2] != firstColor[2] || c[3] != firstColor[3]) {
-                    uniformColor = false;
-                    break;
-                }
-            }
-        }
-        if (uniformColor) {
-            MqoModelLoader.renderModelColorOverlay(
-                emissiveModel, poseStack, buffer, packedOverlay,
-                candidate -> {
-                    for (int i = 0; i < groups.size(); i++) {
-                        if (groupMatches(candidate, groups.get(i))) {
-                            return true;
-                        }
-                    }
-                    return false;
-                },
-                firstColor[0], firstColor[1], firstColor[2], firstColor[3]
-            );
-            return;
-        }
-        for (String group : groups) {
-            int[] color = signalColorForGroup(group);
-            MqoModelLoader.renderModelColorOverlay(
-                emissiveModel,
-                poseStack,
-                buffer,
-                packedOverlay,
-                candidate -> groupMatches(candidate, group),
-                color[0], color[1], color[2], color[3]
-            );
-        }
-    }
-
-    private static boolean shouldRenderSupplementalActiveLights(InstalledObjectBlockEntity blockEntity,
-                                                                InstalledObjectDefinition definition,
-                                                                boolean customCrossingGateRendering) {
-        if (blockEntity == null || definition == null) {
-            return false;
-        }
-        if (customCrossingGateRendering) {
-            return true;
-        }
-        // crossing script rendering emissive
-        return true;
-    }
-
-    private static List<String> resolveActiveLightGroups(InstalledObjectBlockEntity blockEntity, InstalledObjectDefinition definition) {
-        if (blockEntity == null || definition == null) {
-            return List.of();
-        }
-        if (blockEntity.isSignal()) {
-            int signal = blockEntity.getLegacySignalState();
-            // ★ group original group (signal Sign…
-            List<String> groups = selectSignalLightGroups(definition.getSignalLightGroups(), signal);
-            return groups == null ? List.of() : groups;
-        }
-        if (blockEntity.getCategory() == InstalledObjectCategory.CROSSING && blockEntity.isPowered()) {
-            int state = Math.floorMod(blockEntity.getLightCount(), 2);
-            InstalledObjectDefinition crossingDefinition = InstalledObjectRegistry.getById(blockEntity.getDefinitionId());
-            String scriptPath = getCrossingScriptPath(crossingDefinition);
-            if (scriptPath.contains("rendercrossinggate01")) {
-                return state == 0 ? CROSSING_LIGHT_RIGHT : CROSSING_LIGHT_LEFT;
-            }
-            java.util.ArrayList<String> groups = new java.util.ArrayList<>();
-            // originalscript : light=0 → light2+light3 light=1 → ligh…
-            groups.addAll(state == 0 ? CROSSING_LIGHT_RIGHT_LEGACY : CROSSING_LIGHT_LEFT_LEGACY);
-            groups.addAll(CROSSING_LIGHT_COMMON_LEGACY);
-            // (light_l/light_r) support
-            groups.addAll(state == 0 ? CROSSING_LIGHT_RIGHT : CROSSING_LIGHT_LEFT);
-            return groups;
-        }
-        // (LIGHT): emissive all
-        if (blockEntity.getCategory() == InstalledObjectCategory.LIGHT && blockEntity.isPowered()) {
-            java.util.List<String> lit = new java.util.ArrayList<>();
-            for (List<String> group : definition.getSignalLightGroups().values()) {
-                if (group != null) lit.addAll(group);
-            }
-            return lit;
-        }
-        return List.of();
-    }
-
-    private record CrossingTransform(double pivotX, double pivotY, double pivotZ, double degrees) {}
-
-    /** group → for name ( + "_"/"-" ) cache */
-    private static final Map<String, String> COMPACT_GROUP_NAMES = new ConcurrentHashMap<>();
-
-    private static String compactGroupName(String name) {
-        String cached = COMPACT_GROUP_NAMES.get(name);
-        if (cached != null) {
-            return cached;
-        }
-        String compact = name.toLowerCase(java.util.Locale.ROOT).replace("_", "").replace("-", "");
-        // group (model + ) up keep
-        COMPACT_GROUP_NAMES.put(name, compact);
-        return compact;
-    }
-
-    private static boolean groupMatches(String candidate, String expected) {
-        if (candidate == null || expected == null) {
-            return false;
-        }
-        // compact ("_"/"-" …
-        return compactGroupName(candidate).equals(compactGroupName(expected));
-    }
-
-    /** BasicSignalPartsRenderer */
-    private static List<String> selectSignalLightGroups(Map<Integer, List<String>> lights, int signal) {
-        if (lights == null || lights.isEmpty() || signal <= 0) {
-            return List.of();
-        }
-        int level = Math.min(signal, MAX_SIGNAL_LEVEL);
-        int matched = Integer.MAX_VALUE;
-        for (int declared : lights.keySet()) {
-            if (level <= declared && declared < matched) {
-                matched = declared;
-            }
-        }
-        if (matched == Integer.MAX_VALUE) {
-            return List.of();
-        }
-        List<String> groups = lights.get(matched);
-        return groups == null ? List.of() : groups;
-    }
-
-
-    private static int[] signalColorForGroup(String group) {
-        String lower = group == null ? "" : group.toLowerCase();
-        // α255 = emissive translucent down ( ) signal/crossing …
-        if (CROSSING_LIGHT_LEFT.contains(lower) || CROSSING_LIGHT_RIGHT.contains(lower)
-            || CROSSING_LIGHT_LEFT_LEGACY.contains(lower) || CROSSING_LIGHT_RIGHT_LEGACY.contains(lower)
-            || CROSSING_LIGHT_COMMON_LEGACY.contains(lower)) {
-            return new int[] {255, 72, 48, 255};
-        }
-        if (RED_GROUPS.contains(lower)) {
-            return new int[] {255, 56, 32, 255};
-        }
-        if (YELLOW_GROUPS.contains(lower)) {
-            return new int[] {255, 210, 64, 255};
-        }
-        if (GREEN_GROUPS.contains(lower)) {
-            return new int[] {64, 255, 120, 255};
-        }
-        return new int[] {255, 255, 255, 230};
-    }
-
     @Override
     public @NotNull AABB getRenderBoundingBox(InstalledObjectBlockEntity blockEntity) {
         if (blockEntity.getCategory() == InstalledObjectCategory.WIRE && blockEntity.getWireStart() != null && blockEntity.getWireEnd() != null) {
@@ -1277,14 +778,23 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         return box;
     }
 
-    /** ★catenary false true BlockEntity … */
+    /** 架線は設置物のセクションの外まで伸びるので、線を持つ物だけ AABB で判定する。 */
     @Override
     public boolean shouldRenderOffScreen(InstalledObjectBlockEntity blockEntity) {
+        if (blockEntity.getCategory() == InstalledObjectCategory.WIRE) {
+            return true;
+        }
+        for (jp.ngt.rtm.electric.Connection connection : blockEntity.getConnectionList()) {
+            if (connection.isRoot && connection.type.isVisible) {
+                return true;
+            }
+        }
         return false;
     }
 
+    /** 本家 getMaxRenderDistanceSquared = 読込距離 */
     @Override
     public int getViewDistance() {
-        return 192;
+        return net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
     }
 }

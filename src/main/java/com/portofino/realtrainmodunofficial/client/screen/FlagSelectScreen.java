@@ -3,7 +3,6 @@ package com.portofino.realtrainmodunofficial.client.screen;
 import com.portofino.realtrainmodunofficial.client.renderer.TextureFlagRenderer;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
@@ -11,7 +10,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** jp.ngt.rtm.gui.GuiSelectTexture */
-public class FlagSelectScreen extends Screen {
+public class FlagSelectScreen extends RtmScreen {
 
     /** TextureConfig.getUCountInGui */
     private static final int U_COUNT = 4;
@@ -101,10 +100,11 @@ public class FlagSelectScreen extends Screen {
             }
             InstalledObjectDefinition def = this.flags.get(i);
             InstalledObjectDefinition.FlagParams params = def.getFlagParams();
-            ResourceLocation tex = TextureFlagRenderer.resolveTexture(
-                def.getPackName(), params != null ? params.texture() : def.getButtonTexture());
-            // Legacy behavior.
-            graphics.blit(tex, r[0], r[1], r[2], r[3], 0.0F, 0.0F, 16, 16, 16, 16);
+            var texture = com.portofino.realtrainmodunofficial.client.PackButtonTextureCache.request(
+                params != null ? params.texture() : def.getButtonTexture());
+            if (texture != null) {
+                graphics.blit(texture.location(), r[0], r[1], r[2], r[3], 0.0F, 0.0F, 16, 16, 16, 16);
+            }
 
             // (original original …
             boolean hovered = mouseX >= r[0] && mouseX < r[0] + r[2]
@@ -125,10 +125,5 @@ public class FlagSelectScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

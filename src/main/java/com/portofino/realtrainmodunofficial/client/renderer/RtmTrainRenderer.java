@@ -52,14 +52,29 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
         renderTrain(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
     }
 
-    private final java.util.Map<EntityTrain,Integer> poseChecks=new java.util.WeakHashMap<>();
-    private void reportInitialPose(EntityTrain entity,VehicleDefinition def,MqoModelLoader.MqoModel model) {
-        int checked=poseChecks.getOrDefault(entity,0);
-        if(checked>=2 || (checked==1 && entity.tickCount<40))return;
-        poseChecks.put(entity,checked+1);
-        com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.info(
-            "[RTMU] vehicle pose: model={} tick={} yaw={} pitch={} roll={} previousRoll={} scale={} bounds={}",
-            def.getId(),entity.tickCount,entity.getYRot(),entity.getXRot(),entity.rotationRoll,entity.prevRotationRoll,def.getModelScale(),java.util.Arrays.toString(model.getSizeBox()));
+    /** 車両定義ごとに 1 つ。このインスタンス自体が結合メッシュのキーになるので record にはしない。 */
+    private static final class DoorRenderCache {
+        final java.util.Map<String, java.util.List<PartsStep>> leftChains;
+        final java.util.Map<String, java.util.List<PartsStep>> rightChains;
+        final java.util.Map<String, Integer> partDrawOrder;
+
+        DoorRenderCache(java.util.Map<String, java.util.List<PartsStep>> leftChains,
+                        java.util.Map<String, java.util.List<PartsStep>> rightChains,
+                        java.util.Map<String, Integer> partDrawOrder) {
+            this.leftChains = leftChains;
+            this.rightChains = rightChains;
+            this.partDrawOrder = partDrawOrder;
+        }
+    }
+    private static final java.util.Map<VehicleDefinition, DoorRenderCache> DOOR_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static DoorRenderCache doorCacheFor(VehicleDefinition def) {
+        return DOOR_CACHE.computeIfAbsent(def, d -> new DoorRenderCache(
+                partsChains(d.getLeftDoors()),
+                partsChains(d.getRightDoors()),
+                com.portofino.realtrainmodunofficial.client.model.LegacyVehiclePartOrder.create(
+                        d.getLeftDoors(), d.getRightDoors())));
     }
 
     private void renderTrain(EntityTrain entity, float entityYaw, float partialTicks, PoseStack poseStack,
@@ -72,7 +87,6 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
         if (model == null) {
             return;
         }
-        reportInitialPose(entity,def,model);
         // Legacy behavior.
         final int interiorLightState = entity.getTrainStateData(
             jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_InteriorLight.id);
@@ -112,17 +126,13 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
 
             // ★script vehicle model
             if (scripted == null) {
-                MqoModelLoader.GroupPredicate filter =
-                        groupName -> shouldRenderGroup(groupName);
-
-                // ★ vehicle JSON door_left / door_right ( …
-                java.util.Map<String, java.util.List<PartsStep>> leftChains =
-                        partsChains(def.getLeftDoors());
-                java.util.Map<String, java.util.List<PartsStep>> rightChains =
-                        partsChains(def.getRightDoors());
-                var partDrawOrder = com.portofino.realtrainmodunofficial.client.model.LegacyVehiclePartOrder.create(
-                        def.getLeftDoors(),def.getRightDoors());
+                // ★ vehicle JSON door_left / door_right (VehicleDefinition 単位でキャッシュして毎フレームの再構築を排除)
+                DoorRenderCache dc = doorCacheFor(def);
+                java.util.Map<String, java.util.List<PartsStep>> leftChains = dc.leftChains;
+                java.util.Map<String, java.util.List<PartsStep>> rightChains = dc.rightChains;
+                var partDrawOrder = dc.partDrawOrder;
                 MqoModelLoader.GroupTransform doorTransform = new MqoModelLoader.GroupTransform() {
+                    @Override public Object planKey() { return dc; }
                     @Override public int drawOrder(String groupName) { return partDrawOrder.getOrDefault(groupName,0); }
                     @Override public void apply(PoseStack stack, String groupName) {
                         if (leftChains.isEmpty() && rightChains.isEmpty()) {
@@ -136,8 +146,7 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
                     @Override public boolean mayModify(String groupName) {
                         if (groupName == null || groupName.isEmpty()) return false;
                         if (leftChains.isEmpty() && rightChains.isEmpty()) {
-                            // (name )
-                            return false;
+                            return !def.getLeftDoors().isEmpty() || !def.getRightDoors().isEmpty();
                         }
                         return hasPartsTransform(leftChains, groupName)
                                 || hasPartsTransform(rightChains, groupName);
@@ -159,7 +168,7 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
                         com.portofino.realtrainmodunofficial.client.render.LocalSpaceBatch.run(
                             poseStack, buffer, (localPose, localBuffer) -> {
                                 MqoModelLoader.renderModel(model, localPose, localBuffer,
-                                    lightForBody, filter, doorTransform, entity);
+                                    lightForBody, null, doorTransform, entity);
                                 return true;
                             });
                     } finally {
@@ -223,45 +232,6 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
             } catch (Throwable ignored) {
                 // rendering failure rendering
             }
-        }
-    }
-
-    /** group script not yetasynccompile / failure all… */
-    private static boolean shouldRenderGroup(String groupName) {
-        if (groupName == null || groupName.isBlank()) {
-            return true;
-        }
-        String n = groupName.toLowerCase(java.util.Locale.ROOT);
-        // shadowpolygon (translucent rail )
-        if (n.contains("影") || n.contains("shadow")) {
-            return false;
-        }
-        if (n.endsWith("_ms") || n.endsWith("_kage") || n.contains("_ms_") || n.contains("_kage_")) {
-            return false;
-        }
-        if (n.endsWith("_guide") || n.endsWith("[obj]") || n.endsWith("_atari") || n.endsWith(" atari")) {
-            return false;
-        }
-        // coupling for angle (body-90 / body-180(mx) / bogie1-90…
-        return !isAngleBendVariant(n);
-    }
-
-    /** "-NN" NN>=10 angle ((mx) ) */
-    private static boolean isAngleBendVariant(String normalized) {
-        String s = normalized.endsWith("(mx)") ? normalized.substring(0, normalized.length() - 4) : normalized;
-        int dash = s.lastIndexOf('-');
-        if (dash <= 0 || dash == s.length() - 1) {
-            return false;
-        }
-        for (int i = dash + 1; i < s.length(); i++) {
-            if (!Character.isDigit(s.charAt(i))) {
-                return false;
-            }
-        }
-        try {
-            return Integer.parseInt(s.substring(dash + 1)) >= 10;
-        } catch (NumberFormatException e) {
-            return false;
         }
     }
 

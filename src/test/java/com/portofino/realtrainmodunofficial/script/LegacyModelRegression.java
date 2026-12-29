@@ -122,18 +122,6 @@ public final class LegacyModelRegression {
                 "fixture really has no material declarations");
         MqoModelLoader.MqoModel noMaterials = (MqoModelLoader.MqoModel) bake.invoke(null, materialLess, opener, Map.of(), false);
         check(noMaterials.getOriginalGroupNames().contains("shadow"), "material-less MQO loads rather than returning missing object");
-        Method modernFilter = Class.forName("com.portofino.realtrainmodunofficial.client.renderer.RtmTrainRenderer")
-                .getDeclaredMethod("shouldRenderGroup", String.class);
-        modernFilter.setAccessible(true);
-        // Baked fallback (script pending/failed) must not d…
-        for (String name : List.of("shadow", "body_shadow", "body_ms", "body_kage",
-                "body_ms_0", "body_kage_0", "door_guide", "panel[obj]", "body_atari", "body atari",
-                "body-90", "body-180(mx)")) {
-            check(!(boolean) modernFilter.invoke(null, name), "RTM fallback hides helper mesh " + name);
-        }
-        for (String name : List.of("floor", "under_detail", "body", "door_LF")) {
-            check((boolean) modernFilter.invoke(null, name), "RTM fallback keeps authored part " + name);
-        }
         float[] storedTriangles=com.portofino.realtrainmodunofficial.client.model.LegacyModelGeometry.flatten(model.groupObjects.get(0),false);
         int[] submitted=com.portofino.realtrainmodunofficial.client.model.LegacyTriangleSubmission.indices(storedTriangles);
         check(submitted.length==12,"two duplicated source quads submit four triangles without extra degenerate primitives");

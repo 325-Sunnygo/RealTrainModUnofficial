@@ -14,7 +14,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -24,7 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** GuiSignboard 1.21.1 right */
-public class SignboardScreen extends Screen {
+public class SignboardScreen extends RtmScreen {
     private static final int PANEL_W = 130;
     /** check (px) */
     private static final float GRAB = 3.0F;
@@ -264,7 +263,7 @@ public class SignboardScreen extends Screen {
         applyFields();
         List<ModelSelectScreen.ModelInfo> infos = InstalledObjectRegistry
                 .getByCategory(InstalledObjectCategory.SIGNBOARD).stream()
-                .map(d -> new ModelSelectScreen.ModelInfo(d.getId(), d.getDisplayName(), d.getPackName(), d.getButtonTexture()))
+                .map(ModelSelectScreen.ModelInfo::of)
                 .toList();
         Minecraft mc = Minecraft.getInstance();
         mc.setScreen(new ModelSelectScreen(
@@ -533,10 +532,5 @@ public class SignboardScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    /** 1.21 disabled ( 1.7.10 GUI ) */
-    @Override
-    protected void renderBlurredBackground(float partialTick) {
     }
 }

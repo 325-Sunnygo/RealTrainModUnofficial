@@ -16,6 +16,21 @@ public class NPCPartsRenderer extends EntityPartsRenderer {
         super(args);
     }
 
+    /** KaizPatchX NPCPartsRenderer.rotateAndRender 完全互換 */
+    public void rotateAndRender(Parts parts, float x, float y, float z, float rotationX, float rotationY, float rotationZ) {
+        if (parts == null) {
+            return;
+        }
+        jp.ngt.ngtlib.renderer.GL11Facade.glPushMatrix();
+        jp.ngt.ngtlib.renderer.GL11Facade.glTranslatef(x, y, z);
+        jp.ngt.ngtlib.renderer.GL11Facade.glRotatef(NGTMath.toDegrees(rotationZ), 0.0F, 0.0F, 1.0F);
+        jp.ngt.ngtlib.renderer.GL11Facade.glRotatef(NGTMath.toDegrees(rotationY), 0.0F, 1.0F, 0.0F);
+        jp.ngt.ngtlib.renderer.GL11Facade.glRotatef(NGTMath.toDegrees(rotationX), 1.0F, 0.0F, 0.0F);
+        jp.ngt.ngtlib.renderer.GL11Facade.glTranslatef(-x, -y, -z);
+        parts.render(this);
+        jp.ngt.ngtlib.renderer.GL11Facade.glPopMatrix();
+    }
+
     /** setRotationAngles: from */
     public void setRotationAngles(Object entity, float partialTicks) {
         if (entity == null)

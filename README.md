@@ -52,4 +52,5 @@
 | **RealTrainMod / NGTLib** | `ngt5479` |
 | **KaizPatchX** | `(c) Kaiz_JP and other authors 2021` |
 | **SignalControllerMod** | `masa` |
+| **AppleExtended / fixRTM** | `(c) Applepie and other authors 2026` / `(c) anatawa12 and other authors 2020` |
 | **E257系パック** | `fuyuzero` |

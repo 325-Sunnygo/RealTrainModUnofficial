@@ -15,10 +15,14 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
 
 /**
  * 本家 WebCTC (org.webctc / Ktor 実装) の HTTP サーバー部の 1.21.1 移植。
@@ -26,7 +30,27 @@ import java.util.stream.StreamSupport;
  * フロントは本家 MapView の忠実レプリカ (assets/webctc/html/index.html)。
  */
 public final class WebCTCServer {
+    /** 同時に処理する要求数。ポーリングの多いブラウザが増えてもサーバーを圧迫しない。 */
+    private static final int HTTP_THREADS = 4;
+    /** レール線形は変化が少なく応答が大きいので、この tick 数の間は使い回す。 */
+    private static final int RAILS_REFRESH_TICKS = 20;
+
     private static HttpServer httpServer;
+    private static ExecutorService httpThreads;
+    private static final Map<String, Snapshot> SNAPSHOTS = new HashMap<>();
+
+    private record Snapshot(int tick, String json) {}
+
+    /** 同じ tick に届いた同じ要求には、同じ結果を返す (サーバースレッド専用)。 */
+    private static HttpUtil.Reply snapshot(String name, int maxAge, Supplier<String> json) {
+        int tick = minecraftServer.getTickCount();
+        Snapshot found = SNAPSHOTS.get(name);
+        if (found == null || tick < found.tick() || tick - found.tick() >= maxAge) {
+            found = new Snapshot(tick, json.get());
+            SNAPSHOTS.put(name, found);
+        }
+        return HttpUtil.Reply.ok(found.json());
+    }
     private static MinecraftServer minecraftServer;
 
     private WebCTCServer() {
@@ -39,11 +63,12 @@ public final class WebCTCServer {
             int port = WebCTCConfig.getPortNumber();
             httpServer = HttpServer.create(new InetSocketAddress(port), 0);
             httpServer.createContext("/", WebCTCServer::handle);
-            httpServer.setExecutor(Executors.newCachedThreadPool(r -> {
+            httpThreads = Executors.newFixedThreadPool(HTTP_THREADS, r -> {
                 Thread thread = new Thread(r, "WebCTC");
                 thread.setDaemon(true);
                 return thread;
-            }));
+            });
+            httpServer.setExecutor(httpThreads);
             httpServer.start();
             WebCTCCore.LOGGER.info("WebCTC server started on http://127.0.0.1:{}/ (access: {})",
                     port, WebCTCConfig.origin());
@@ -62,22 +87,27 @@ public final class WebCTCServer {
             httpServer.stop(0);
             httpServer = null;
         }
+        if (httpThreads != null) {
+            httpThreads.shutdownNow();
+            httpThreads = null;
+        }
+        SNAPSHOTS.clear();
     }
 
     private static void handle(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
         if ("/api/trains".equals(path)) {
-            send(exchange, 200, "application/json", trainsJson());
+            HttpUtil.send(exchange, HttpUtil.onServer(minecraftServer, () -> snapshot("trains", 1, WebCTCServer::trainsJson)));
         } else if (path.startsWith("/api/trains/") && path.endsWith("/notch")) {
             setTrainNotch(exchange, path);
         } else if (path.startsWith("/api/trains/") && path.endsWith("/state")) {
             setTrainState(exchange, path);
         } else if ("/api/rails".equals(path)) {
-            send(exchange, 200, "application/json", railsJson());
+            HttpUtil.send(exchange, HttpUtil.onServer(minecraftServer, () -> snapshot("rails", RAILS_REFRESH_TICKS, WebCTCServer::railsJson)));
         } else if ("/api/formations".equals(path)) {
-            send(exchange, 200, "application/json", formationsJson());
+            HttpUtil.send(exchange, HttpUtil.onServer(minecraftServer, () -> snapshot("formations", 1, WebCTCServer::formationsJson)));
         } else if ("/api/signals".equals(path)) {
-            send(exchange, 200, "application/json", signalsJson());
+            HttpUtil.send(exchange, HttpUtil.onServer(minecraftServer, () -> snapshot("signals", 1, WebCTCServer::signalsJson)));
         } else if (path.startsWith("/api/signals/")) {
             setSignalAspect(exchange, path);
         } else if ("/api/waypoints".equals(path)) {
@@ -376,31 +406,31 @@ public final class WebCTCServer {
     //------------------------------------------------------------ train control
 
     private static void setTrainNotch(HttpExchange exchange, String path) throws IOException {
-        EntityTrainBase train = trainFromPath(path);
-        if (train == null) {
-            send(exchange, 404, "application/json", "{\"error\":\"train not found\"}");
-            return;
-        }
         int notch = parseBodyInt(exchange, "notch", 0);
-        minecraftServer.execute(() -> train.setNotch(notch));
-        send(exchange, 200, "application/json", trainJson(train));
+        controlTrain(exchange, path, train -> train.setNotch(notch));
     }
 
     private static void setTrainState(HttpExchange exchange, String path) throws IOException {
-        EntityTrainBase train = trainFromPath(path);
-        if (train == null) {
-            send(exchange, 404, "application/json", "{\"error\":\"train not found\"}");
-            return;
-        }
         String body = readBody(exchange);
         int state = parseJsonInt(body, "state", -1);
         int value = parseJsonInt(body, "value", 0);
-        minecraftServer.execute(() -> {
+        controlTrain(exchange, path, train -> {
             if (state >= 0 && state < 16) {
                 train.setTrainStateData(state, (byte) value);
             }
         });
-        send(exchange, 200, "application/json", trainJson(train));
+    }
+
+    private static void controlTrain(HttpExchange exchange, String path, Consumer<EntityTrainBase> action)
+            throws IOException {
+        HttpUtil.send(exchange, HttpUtil.onServer(minecraftServer, () -> {
+            EntityTrainBase train = trainFromPath(path);
+            if (train == null) {
+                return HttpUtil.Reply.error(404, "train not found");
+            }
+            action.accept(train);
+            return HttpUtil.Reply.ok(trainJson(train));
+        }));
     }
 
     private static EntityTrainBase trainFromPath(String path) {
@@ -417,30 +447,26 @@ public final class WebCTCServer {
         } catch (NumberFormatException e) {
             return null;
         }
-        return allTrains().stream()
-            .filter(train -> train.getId() == id)
-            .findFirst()
-            .orElse(null);
+        return minecraftServer.overworld().getEntity(id) instanceof EntityTrainBase train ? train : null;
     }
 
     //------------------------------------------------------------ storage (waypoints / railgroups / tecons)
 
     private static void storedJson(HttpExchange exchange, String key) throws IOException {
-        if (minecraftServer == null || minecraftServer.overworld() == null) {
-            send(exchange, 503, "application/json", "{\"error\":\"server not ready\"}");
+        String method = HttpUtil.method(exchange);
+        boolean write = method.equals("POST") || method.equals("PUT");
+        if (!write && !method.equals("GET")) {
+            send(exchange, 405, "application/json", "{\"error\":\"method not allowed\"}");
             return;
         }
-        WebCTCSavedData data = WebCTCSavedData.get(minecraftServer.overworld());
-        if ("GET".equalsIgnoreCase(exchange.getRequestMethod())) {
-            send(exchange, 200, "application/json", data.get(key));
-            return;
-        }
-        if ("POST".equalsIgnoreCase(exchange.getRequestMethod()) || "PUT".equalsIgnoreCase(exchange.getRequestMethod())) {
-            data.set(key, readBody(exchange));
-            send(exchange, 200, "application/json", data.get(key));
-            return;
-        }
-        send(exchange, 405, "application/json", "{\"error\":\"method not allowed\"}");
+        String body = write ? readBody(exchange) : null;
+        HttpUtil.send(exchange, HttpUtil.onServer(minecraftServer, () -> {
+            WebCTCSavedData data = WebCTCSavedData.get(minecraftServer.overworld());
+            if (write) {
+                data.set(key, body);
+            }
+            return HttpUtil.Reply.ok(data.get(key));
+        }));
     }
 
     //------------------------------------------------------------ static / helpers
@@ -500,9 +526,7 @@ public final class WebCTCServer {
     }
 
     private static String readBody(HttpExchange exchange) throws IOException {
-        try (InputStream input = exchange.getRequestBody()) {
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
-        }
+        return HttpUtil.readBody(exchange);
     }
 
     private static int parseBodyInt(HttpExchange exchange, String key, int fallback) throws IOException {

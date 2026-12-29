@@ -65,9 +65,7 @@ public abstract class ModelSetVehicleBaseClient<T extends VehicleBaseConfig> ext
             try {
                 String script = ModelPackManager.INSTANCE.getScript(config.soundScriptPath);
                 if (script != null) {
-                    this.se = ScriptUtil.doScript(
-                            com.portofino.realtrainmodunofficial.script.PackScriptSource.PRELUDE + script,
-                            config.soundScriptPath);
+                    this.se = ScriptUtil.doScript(script, config.soundScriptPath);
                 }
             } catch (Throwable t) {
                 this.scriptLoadError = "sound:" + config.soundScriptPath + ": " + t.getMessage();
