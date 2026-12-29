@@ -26,6 +26,7 @@ public final class RtmuSubscribers {
         "com.portofino.realtrainmodunofficial.client.render.BallastModelHook",
         "com.portofino.realtrainmodunofficial.client.render.RailDrawQueue",
         "com.portofino.realtrainmodunofficial.client.mirror.MirrorRenderer",
+        "jp.ngt.rtm.event.RTMTickHandlerClient",
     };
 
     private RtmuSubscribers() {

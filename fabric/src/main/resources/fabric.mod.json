@@ -16,6 +16,16 @@
   },
   "mixins": [ "realtrainmodunofficial.mixins.json" ],
   "accessWidener": "realtrainmodunofficial.accesswidener",
+  "custom": {
+    "loom:injected_interfaces": {
+      "net/minecraft/class_2586": ["net/neoforged/neoforge/common/extensions/IBlockEntityExtension"],
+      "net/minecraft/class_1297": ["net/neoforged/neoforge/common/extensions/IEntityExtension"],
+      "net/minecraft/class_2248": ["net/neoforged/neoforge/common/extensions/IBlockExtension"],
+      "net/minecraft/class_1792": ["net/neoforged/neoforge/common/extensions/IItemExtension"],
+      "net/minecraft/class_827": ["net/neoforged/neoforge/client/extensions/IBlockEntityRendererExtension<TT;>"],
+      "net/minecraft/class_1087": ["net/neoforged/neoforge/client/extensions/IBakedModelExtension"]
+    }
+  },
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",
     "fabric-api": "*",

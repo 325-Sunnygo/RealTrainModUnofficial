@@ -73,6 +73,11 @@ public class DeferredRegister<T> {
         return holder;
     }
 
+    /** 旧 ID で保存されたワールドを新しい ID として読ませる。 */
+    public void addAlias(ResourceLocation from, ResourceLocation to) {
+        RegistryAliases.add(registry, from, to);
+    }
+
     /** Fabric では登録が即時のため、バス接続は不要。 */
     public void register(IEventBus bus) {
     }

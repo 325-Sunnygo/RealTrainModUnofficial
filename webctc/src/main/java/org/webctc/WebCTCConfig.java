@@ -126,6 +126,12 @@ public final class WebCTCConfig {
         return base + ":" + port;
     }
 
+    /** 設定した access url の origin。未設定なら空 (グローバル IP の問い合わせはしない)。 */
+    static String accessUrlOrigin() {
+        load();
+        return accessUrl == null || accessUrl.isBlank() ? "" : origin();
+    }
+
     /** 本家 init: checkip.amazonaws.com でグローバル IP を引く (失敗したら 127.0.0.1)。 */
     private static synchronized String detectGlobalIp() {
         if (detectedIp != null) {

@@ -1,8 +1,0 @@
-{
-    "parent": "minecraft:block/half_slab",
-    "textures": {
-        "bottom": "rtm:blocks/fire_brick",
-        "top": "rtm:blocks/fire_brick",
-        "side": "rtm:blocks/fire_brick"
-    }
-}

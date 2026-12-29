@@ -33,12 +33,6 @@ public class RtmuFabricInit implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        try {
-            jp.ngt.rtm.RTMConfigOptions.loadLegacy(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("RTM.cfg"));
-        } catch (java.io.IOException e) { throw new IllegalStateException("Could not load RTM configuration", e); }
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
-            if (jp.ngt.rtm.RTMConfig.deleteBat && entity instanceof net.minecraft.world.entity.ambient.Bat) entity.discard();
-        });
         ModContainer container = new ModContainer();
 
         // ★本体の生成 = レジストリ登録。NeoForge では @Mod のコンストラクタが担っていた所。
@@ -53,6 +47,9 @@ public class RtmuFabricInit implements ModInitializer {
         RtmuSubscribers.registerCommon();
 
         // --- MOD バス: 起動時に 1 回流すもの ---
+        container.getConfigs().forEach(config ->
+            MOD_BUS.post(new net.neoforged.fml.event.config.ModConfigEvent.Loading(config)));
+        SpawnDataPayload.register();
         MOD_BUS.post(new RegisterTicketControllersEvent());
         MOD_BUS.post(new RegisterPayloadHandlersEvent());
         MOD_BUS.post(new FMLCommonSetupEvent());
@@ -73,8 +70,12 @@ public class RtmuFabricInit implements ModInitializer {
         });
         ServerLifecycleEvents.SERVER_STARTED.register(server ->
             NeoForge.EVENT_BUS.post(new ServerStartedEvent(server)));
-        ServerLifecycleEvents.SERVER_STOPPED.register(server ->
-            ServerLifecycleHooks.setCurrentServer(null));
+        ServerLifecycleEvents.SERVER_STOPPING.register(server ->
+            NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.server.ServerStoppingEvent(server)));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.server.ServerStoppedEvent(server));
+            ServerLifecycleHooks.setCurrentServer(null);
+        });
 
         ServerTickEvents.END_SERVER_TICK.register(server ->
             NeoForge.EVENT_BUS.post(new ServerTickEvent.Post(server)));
@@ -85,22 +86,21 @@ public class RtmuFabricInit implements ModInitializer {
                     ? net.minecraft.commands.Commands.CommandSelection.DEDICATED
                     : net.minecraft.commands.Commands.CommandSelection.ALL)));
 
-        // ★NeoForge の BlockEntity#onLoad をここで再現する。
-        // バニラにこのフックは無く、レール・設置物は onLoad で自分を静的一覧へ登録している。
+        // NeoForge の BlockEntity#onLoad / Entity#onAddedToLevel / EntityJoinLevelEvent
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents.BLOCK_ENTITY_LOAD
-            .register((be, level) -> {
-                if (be instanceof jp.ngt.mccompat.LoadAwareBlockEntity aware) {
-                    aware.onLoad();
-                }
-            });
+            .register((be, level) -> be.onLoad());
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            entity.onAddedToLevel();
+            if (NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.EntityJoinLevelEvent(entity)).isCanceled()) {
+                entity.discard();
+            }
+        });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_UNLOAD
+            .register((entity, level) -> entity.onRemovedFromLevel());
 
-        // 同じ理由でエンティティ側の onAddedToLevel も NeoForge 拡張。
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD
-            .register((entity, level) -> {
-                if (entity instanceof jp.ngt.rtm.entity.train.parts.EntityVehiclePart part) {
-                    part.onAddedToLevel();
-                }
-            });
+        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) ->
+            !NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(level, pos, state, player))
+                .isCanceled());
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
             NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedInEvent(handler.getPlayer())));

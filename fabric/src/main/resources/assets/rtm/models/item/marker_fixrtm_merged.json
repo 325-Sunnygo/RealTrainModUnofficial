@@ -1,6 +1,0 @@
-{
-  "parent": "item/generated",
-  "textures": {
-    "layer0": "fix-rtm:blocks/marker_merged"
-  }
-}

@@ -9,7 +9,7 @@ version = signalcontroller_version
 group = 'jp.masa.signalcontrollermod'
 
 base {
-    archivesName = 'RTMU-SignalControllerMod_1.21.1'
+    archivesName = 'RTMU-SignalControllerMod_1.21.1-neoforge'
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)

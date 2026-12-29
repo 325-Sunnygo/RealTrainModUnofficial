@@ -7,7 +7,7 @@ version = mod_version
 group = mod_group_id
 
 base {
-    archivesName = mod_id
+    archivesName = "${mod_id}-fabric"
 }
 
 //1.21.1 は Java 21。手元に 21 が無くても foojay resolver が取ってくる。
@@ -35,45 +35,26 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 
-    //スクリプトエンジンは本家 RTM/NGTLib と同じ標準 Nashorn 一本。
-    //NeoForge 21.1 は Nashorn をプラットフォームライブラリとして持っていたので参照だけで済んだが、
-    //Fabric は持たないので jar へ同梱する (include)。
-    implementation "org.openjdk.nashorn:nashorn-core:15.4"
-    include "org.openjdk.nashorn:nashorn-core:15.4"
-    //★ASM は<b>絶対に同梱しない</b>。
-    //Fabric Loader が Mixin 用に ASM 一式を持っており、jar へ入れると
-    //ローダー側と二重になって MixinExtras が VerifyError で落ちる
-    //(SugarWrapperImpl で MethodNodeEx が MethodVisitor に代入できない、と言われる)。
-    //Nashorn は ASM を要求するが、ローダーが載せているもので足りる。
-    //NeoForge 版も同じ理由で org/objectweb/** を jar から除外している。
+    // スクリプトエンジン。NeoForge 版と同じ Nashorn を同梱する。ASM は Fabric Loader の物を使う
+    // (jar に入れるとローダーと二重になって起動しない)。
+    implementation "org.openjdk.nashorn:nashorn-core:${nashorn_version}"
+    include "org.openjdk.nashorn:nashorn-core:${nashorn_version}"
     compileOnly "org.ow2.asm:asm:9.7"
     compileOnly "org.ow2.asm:asm-util:9.7"
 
-    //ATSAssistMod+ の IFTTT ルール保存に使う (本体へ統合済みの部分が参照する)。
-    implementation "com.fasterxml.jackson.core:jackson-databind:2.15.2"
-    include "com.fasterxml.jackson.core:jackson-databind:2.15.2"
-    implementation "com.fasterxml.jackson.core:jackson-core:2.15.2"
-    include "com.fasterxml.jackson.core:jackson-core:2.15.2"
-    implementation "com.fasterxml.jackson.core:jackson-annotations:2.15.2"
-    include "com.fasterxml.jackson.core:jackson-annotations:2.15.2"
-    // 軽量 JS エンジン (Rhino)。-Drtmu.scriptEngine=rhino / Nashorn 無し環境で使う。
-    // ★JS エンジン: GraalJS (Nashorn 互換モード) を jar に同梱し全経路で使用する。
-    implementation "org.graalvm.polyglot:polyglot:24.2.1"
-    include "org.graalvm.polyglot:polyglot:24.2.1"
-    // (pom アグリゲータは include で推移解決されないため、実 jar を列挙する)
-    implementation "org.graalvm.js:js:24.2.1"
-    include "org.graalvm.js:js-language:24.2.1"
-    include "org.graalvm.truffle:truffle-runtime:24.2.1"
-    include "org.graalvm.truffle:truffle-api:24.2.1"
-    include "org.graalvm.regex:regex:24.2.1"
-    include "org.graalvm.shadowed:icu4j:24.2.1"
-    implementation "org.graalvm.js:js-scriptengine:24.2.1"
-    include "org.graalvm.js:js-scriptengine:24.2.1"
+    ['databind', 'core', 'annotations'].each {
+        implementation "com.fasterxml.jackson.core:jackson-${it}:2.15.2"
+        include "com.fasterxml.jackson.core:jackson-${it}:2.15.2"
+    }
 }
+
+// ソースと素材は NeoForge 版と共用する。fabric/src に同じパスのファイルがあればそちらを優先し、
+// 書き換えが要る行は neoforge-to-fabric.gradle に置く。
+apply from: 'neoforge-to-fabric.gradle'
 
 //同梱デフォルトパック: bundled_pack_src/<PackName>/ を zip 化して jar に入れる。
 def buildE257DefaultPack = tasks.register('buildE257DefaultPack', Zip) {
-    from 'bundled_pack_src/E257_DefaultPack'
+    from '../bundled_pack_src/E257_DefaultPack'
     archiveFileName = 'E257_DefaultPack.zip'
     destinationDirectory = layout.buildDirectory.dir('generated_bundled_packs')
 }
@@ -87,7 +68,7 @@ tasks.named('jar', Jar).configure {
     from(buildE257DefaultPack.flatMap { it.archiveFile }) {
         into 'assets/realtrainmodunofficial/bundled_packs/vehicle'
     }
-    from('bundled_pack_src/E257_DefaultPack/Readme.txt') {
+    from('../bundled_pack_src/E257_DefaultPack/Readme.txt') {
         into 'assets/realtrainmodunofficial/bundled_packs/vehicle'
         rename { 'E257_DefaultPack_Readme.txt' }
     }
@@ -105,7 +86,7 @@ tasks.named('jar', Jar).configure {
 def installDevBundledPacks = tasks.register('installDevBundledPacks', Copy) {
     dependsOn tasks.named('processResources')
     from(buildE257DefaultPack.flatMap { it.archiveFile })
-    from('bundled_pack_src/E257_DefaultPack/Readme.txt') {
+    from('../bundled_pack_src/E257_DefaultPack/Readme.txt') {
         rename { 'E257_DefaultPack_Readme.txt' }
     }
     into layout.buildDirectory.dir('resources/main/assets/realtrainmodunofficial/bundled_packs/vehicle')
@@ -147,7 +128,7 @@ tasks.withType(JavaCompile).configureEach {
     it.options.release = 21
     it.options.encoding = 'UTF-8'
     //移植中は警告が大量に出るので抑える (エラーだけ見たい)。
-    it.options.compilerArgs << '-nowarn'
+    it.options.compilerArgs += ['-nowarn', '-Xmaxerrs', '1000']
 }
 
 //★NeoForge 版の jar を上書きしないよう、Modrinth プロファイルへの自動配置はしない。

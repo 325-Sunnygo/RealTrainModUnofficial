@@ -26,11 +26,14 @@ import net.neoforged.neoforge.common.NeoForge;
  */
 public class RtmuFabricClientInit implements ClientModInitializer {
 
+    /** 本描画中の視錐台。それ以外の描画 (鏡・影・GUI) では null。 */
+    public static net.minecraft.client.renderer.culling.Frustum frustum;
+    private static boolean setupDone;
+
     @Override
     public void onInitializeClient() {
         // @EventBusSubscriber(Dist.CLIENT) 相当
         RtmuSubscribers.registerClient();
-        com.portofino.realtrainmodunofficial.client.SodiumCompat.report();
 
         // --- MOD バス: 起動時に 1 回 ---
         // レンダラー登録・キーマッピング・クライアント初期化。順番は NeoForge と同じにする。
@@ -38,7 +41,6 @@ public class RtmuFabricClientInit implements ClientModInitializer {
         RtmuFabricInit.MOD_BUS.post(new net.neoforged.neoforge.client.event.RegisterMenuScreensEvent());
         WorldRenderEvents.START.register(ctx -> NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.client.event.RenderFrameEvent.Pre()));
         registerKeyMappings();
-        RtmuFabricInit.MOD_BUS.post(new FMLClientSetupEvent());
 
         // ブロック/アイテムの色 (マーカーの赤・青など)。シムが直接 Fabric へ登録するので post だけ。
         RtmuFabricInit.MOD_BUS.post(
@@ -51,13 +53,14 @@ public class RtmuFabricClientInit implements ClientModInitializer {
             .registerReloadListener(new net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener() {
                 @Override public net.minecraft.resources.ResourceLocation getFabricId() {
                     return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
-                        com.portofino.realtrainmodunofficial.RealTrainModUnofficial.MODID, "vehicle_model_packs");
+                        com.portofino.realtrainmodunofficial.RealTrainModUnofficial.MODID, "client_setup");
                 }
                 @Override public void onResourceManagerReload(net.minecraft.server.packs.resources.ResourceManager manager) {
-                    // KaizPatchX 処理系 (ModelPackManager) 側のキャッシュを破棄してパックを読み直す。
-                    jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.clearScriptCache();
-                    jp.ngt.rtm.modelpack.cfg.TrainConfigAdapter.clearCache();
-                    com.portofino.realtrainmodunofficial.vehicle.VehiclePackLoader.reload();
+                    // NeoForge と同じく、最初の素材読み込みが済んだところで 1 回だけ初期化する
+                    if (!setupDone) {
+                        setupDone = true;
+                        RtmuFabricInit.MOD_BUS.post(new FMLClientSetupEvent());
+                    }
                 }
             });
         registerBakedModelHook();
@@ -128,13 +131,23 @@ public class RtmuFabricClientInit implements ClientModInitializer {
             NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.client.event.RenderGuiEvent.Post(
                 graphics, tickCounter.getGameTimeDeltaPartialTick(false))));
 
-        // 共通側と同じ理由でクライアントにも要る (描画側の一覧に自分を入れている)。
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientBlockEntityEvents.BLOCK_ENTITY_LOAD
-            .register((be, level) -> {
-                if (be instanceof jp.ngt.mccompat.LoadAwareBlockEntity aware) {
-                    aware.onLoad();
+            .register((be, level) -> be.onLoad());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_LOAD
+            .register((entity, level) -> entity.onAddedToLevel());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_UNLOAD
+            .register((entity, level) -> entity.onRemovedFromLevel());
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(SpawnDataPayload.TYPE,
+            (payload, context) -> {
+                var entity = context.player().level().getEntity(payload.entityId());
+                if (entity != null) {
+                    payload.apply(entity);
                 }
             });
+
+        WorldRenderEvents.AFTER_SETUP.register(ctx -> frustum = ctx.frustum());
+        WorldRenderEvents.BEFORE_DEBUG_RENDER.register(ctx -> frustum = null);
+        WorldRenderEvents.END.register(ctx -> frustum = null);
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) ->
             NeoForge.EVENT_BUS.post(new ClientPlayerNetworkEvent.LoggingIn(mc.player)));
@@ -145,25 +158,24 @@ public class RtmuFabricClientInit implements ClientModInitializer {
             "[RTMU/Fabric] クライアント初期化が完了しました");
     }
 
-    /**
-     * 切り抜き (cutout) で描くブロック。
-     * 直した症状: マーカーの見た目がおかしい (薄い板のはずが真っ黒な塊になる)。
-     * ★render_type を使うモデルを増やしたらここへも足すこと。
-     */
+    /** モデル JSON の render_type は NeoForge の拡張なので、同じ指定をここで行う。 */
     private static void registerCutoutBlocks() {
-        var cutout = net.minecraft.client.renderer.RenderType.cutout();
-        net.minecraft.world.level.block.Block[] blocks = {
-            com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlocks.MIRROR.get(),
-            com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlocks.MIRROR_CUBE.get(),
-            jp.ngt.rtm.rail.RTMRailBlocks.MARKER.get(),
-            jp.ngt.rtm.rail.RTMRailBlocks.MARKER_SWITCH.get(),
-            com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlocks.MARKER.get(),
-            com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlocks.MARKER_SWITCH.get(),
-        };
-        for (net.minecraft.world.level.block.Block block : blocks) {
-            net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE
-                .putBlock(block, cutout);
+        for (net.minecraft.world.level.block.Block block : net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
+            var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block);
+            if (!id.getNamespace().equals(com.portofino.realtrainmodunofficial.RealTrainModUnofficial.MODID)) {
+                continue;
+            }
+            String path = id.getPath();
+            if (path.contains("marker") || path.equals("iron_pillar")) {
+                putLayer(block, net.minecraft.client.renderer.RenderType.cutout());
+            } else if (path.equals("furnace_fire") || path.equals("exhaust_gas")) {
+                putLayer(block, net.minecraft.client.renderer.RenderType.translucent());
+            }
         }
+    }
+
+    private static void putLayer(net.minecraft.world.level.block.Block block, net.minecraft.client.renderer.RenderType layer) {
+        net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(block, layer);
     }
 
     /**
@@ -202,22 +214,10 @@ public class RtmuFabricClientInit implements ClientModInitializer {
         for (net.minecraft.world.item.Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
             net.minecraft.resources.ResourceLocation id =
                 net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
-            if (id == null || !com.portofino.realtrainmodunofficial.RealTrainModUnofficial.MODID
-                    .equals(id.getNamespace())) {
-                continue;
-            }
-            java.lang.reflect.Method init;
-            try {
-                init = item.getClass().getMethod("initializeClient", java.util.function.Consumer.class);
-            } catch (NoSuchMethodException e) {
-                continue;
-            }
             try {
                 net.neoforged.neoforge.client.extensions.common.IClientItemExtensions[] holder =
                     new net.neoforged.neoforge.client.extensions.common.IClientItemExtensions[1];
-                init.invoke(item, (java.util.function.Consumer<
-                    net.neoforged.neoforge.client.extensions.common.IClientItemExtensions>)
-                    ext -> holder[0] = ext);
+                item.initializeClient(ext -> holder[0] = ext);
                 if (holder[0] == null) {
                     continue;
                 }

@@ -73,6 +73,13 @@
 
 <script>
 "use strict";
+//ログインが切れていたらログインページへ (本家 auth-session の challenge)
+const rawFetch = window.fetch;
+window.fetch = async (...args) => {
+  const res = await rawFetch(...args);
+  if (res.status === 401) location.href = '/login';
+  return res;
+};
 const SVGNS = "http://www.w3.org/2000/svg";
 const DOT_GAP = 32; //本家 dotGap
 const path = location.pathname.replace(/\/+$/,'');

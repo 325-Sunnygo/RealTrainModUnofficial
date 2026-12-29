@@ -45,7 +45,7 @@ public final class SignalControllerMod {
             ITEMS.register("pos_setting_tool_1", () -> new ItemPosSettingTool(1));
 
     static {
-        TABS.register("signalcontroller", () -> CreativeModeTab.builder()
+        TABS.register("signalcontroller", () -> CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
                 .title(Component.literal("SignalControllerMod"))
                 .icon(() -> SIGNAL_CONTROLLER_ITEM.get().getDefaultInstance())
                 .displayItems((parameters, output) -> {

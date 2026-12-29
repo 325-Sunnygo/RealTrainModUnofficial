@@ -2,8 +2,6 @@
 <!--
   本家 WebCTC Account ページ (front/pages/Account.kt) の移植。
   サービス一覧 (serviceList) は本家の名前・説明文をそのまま使用。
-  本家の認証 (Minecraft ログイン + パスキー) は RTMU 版ではローカル利用前提のため
-  省略しており、アカウント情報はプレースホルダ表示。
 -->
 <html lang="ja">
 <head>
@@ -28,6 +26,8 @@
   .service p{font-size:13px;color:#555}
   .accountinfo{display:flex;align-items:center;gap:24px}
   .avatar{width:5rem;height:5rem;background:#ddd;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:40px}
+  .btn{background:#1976d2;color:white;border:none;border-radius:4px;padding:8px 16px;font-size:14px;cursor:pointer}
+  .btn:disabled{background:#bbb;cursor:default}
 </style>
 </head>
 <body>
@@ -52,6 +52,13 @@
     <h1>サービス</h1>
     <div class="grid" id="services"></div>
   </div>
+  <div class="card">
+    <h1>Passkey</h1>
+    <p>WebCTCはPasskeyでのログインに対応しています。(※SSL接続の場合)</p>
+    <p>Passkeyを利用することで、MinecraftサーバーでコマンドからセッションURLを発行することなくログインできます。</p>
+    <button class="btn" id="addPasskey">Passkeyを追加</button>
+    <p id="passkeyResult"></p>
+  </div>
 </div>
 <script>
 "use strict";
@@ -71,25 +78,50 @@ for (const s of serviceList){
   grid.appendChild(div);
 }
 
-//アカウント連携 (本家 Account.kt: /auth/profile → MCID/UUID + mc-heads アバター)
+//アカウント情報 (本家 Account.kt: /auth/profile → MCID/UUID + mc-heads アバター)
 (async function loadProfile(){
-  const text = document.getElementById('accounttext');
-  const avatar = document.getElementById('avatar');
-  try {
-    const res = await fetch('/auth/profile');
-    if (!res.ok) throw new Error('unauthorized');
-    const profile = await res.json();
-    avatar.innerHTML = `<img src="https://mc-heads.net/avatar/${profile.uuid}" style="width:5rem;height:5rem" onerror="this.style.display='none'">`;
-    text.innerHTML = `
-      <p>MCID: <b>${profile.id}</b></p>
-      <p>UUID: <span style="font-family:monospace;font-size:12px">${profile.uuid}</span></p>
-      <p><a href="/auth/logout">ログアウト</a></p>`;
-  } catch (e) {
-    text.innerHTML = `
-      <p><b>未ログイン</b></p>
-      <p>ゲーム内で <code>/webctc auth</code> を実行し、チャットに表示された URL を開くとアカウント連携できます。</p>`;
-  }
+  const res = await fetch('/auth/profile');
+  if (!res.ok) { location.href = '/login'; return; }
+  const profile = await res.json();
+  document.getElementById('avatar').innerHTML = `<img src="https://mc-heads.net/avatar/${profile.uuid}" style="width:5rem;height:5rem" onerror="this.style.display='none'">`;
+  document.getElementById('accounttext').innerHTML = `
+    <p>MCID: <b>${profile.id}</b></p>
+    <p>UUID: <span style="font-family:monospace;font-size:12px">${profile.uuid}</span></p>
+    <p><a href="/auth/logout">ログアウト</a></p>`;
 })();
+
+//Passkey (本家 Login.kt / Account.kt)
+const fromB64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const toB64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function post(path, body){
+  const res = await fetch('/auth/webauthn/' + path, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined });
+  if (!res.ok) throw new Error(path + ' ' + res.status);
+  return res.json();
+}
+const addPasskey = document.getElementById('addPasskey');
+const passkeyResult = document.getElementById('passkeyResult');
+if (!window.PublicKeyCredential) {
+  addPasskey.disabled = true;
+  passkeyResult.textContent = 'この接続では Passkey を使えません (https か localhost で開いてください)。';
+}
+addPasskey.onclick = async () => {
+  passkeyResult.textContent = 'Passkeyの登録中...';
+  try {
+    const options = await post('challenge');
+    options.challenge = fromB64(options.challenge);
+    options.user.id = fromB64(options.user.id);
+    const credential = await navigator.credentials.create({ publicKey: options });
+    await post('register', {
+      id: credential.id,
+      attestationObject: toB64(credential.response.attestationObject),
+      clientDataJSON: toB64(credential.response.clientDataJSON),
+    });
+    passkeyResult.textContent = 'Passkeyの登録が完了しました。今後は、MinecraftサーバーでコマンドからセッションURLを発行することなく、Passkeyを利用してログインできます。';
+  } catch (e) {
+    console.error(e);
+    passkeyResult.textContent = 'Passkeyの登録に失敗しました。';
+  }
+};
 </script>
 </body>
 </html>

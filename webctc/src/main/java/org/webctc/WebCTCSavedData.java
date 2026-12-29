@@ -13,6 +13,7 @@ public class WebCTCSavedData extends SavedData {
     private String railgroupsJson = "[]";
     private String railgroupFoldersJson = "[]";
     private String teconsJson = "[]";
+    private String credentialsJson = "[]";
 
     public static WebCTCSavedData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
@@ -27,6 +28,7 @@ public class WebCTCSavedData extends SavedData {
         data.railgroupsJson = safeArray(tag.getString("Railgroups"));
         data.railgroupFoldersJson = safeArray(tag.getString("RailgroupFolders"));
         data.teconsJson = safeArray(tag.getString("Tecons"));
+        data.credentialsJson = safeArray(tag.getString("Credentials"));
         return data;
     }
 
@@ -36,6 +38,7 @@ public class WebCTCSavedData extends SavedData {
         tag.putString("Railgroups", railgroupsJson);
         tag.putString("RailgroupFolders", railgroupFoldersJson);
         tag.putString("Tecons", teconsJson);
+        tag.putString("Credentials", credentialsJson);
         return tag;
     }
 
@@ -45,6 +48,7 @@ public class WebCTCSavedData extends SavedData {
             case "railgroups" -> railgroupsJson;
             case "railgroupfolders" -> railgroupFoldersJson;
             case "tecons" -> teconsJson;
+            case "credentials" -> credentialsJson;
             default -> "[]";
         };
     }
@@ -56,6 +60,7 @@ public class WebCTCSavedData extends SavedData {
             case "railgroups" -> railgroupsJson = safe;
             case "railgroupfolders" -> railgroupFoldersJson = safe;
             case "tecons" -> teconsJson = safe;
+            case "credentials" -> credentialsJson = safe;
             default -> {
                 return;
             }

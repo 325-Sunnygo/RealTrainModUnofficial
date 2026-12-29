@@ -59,7 +59,13 @@ public class ModContainer {
     public <T> void registerExtensionPoint(Class<T> point, T instance) {
     }
 
-    /** 設定ファイルの登録。Fabric では RTMU が自前で properties を読み書きするので no-op。 */
-    public void registerConfig(Object type, Object spec) {
+    private final java.util.List<net.neoforged.fml.config.ModConfig> configs = new java.util.ArrayList<>();
+
+    public void registerConfig(net.neoforged.fml.config.ModConfig.Type type, Object spec) {
+        configs.add(new net.neoforged.fml.config.ModConfig(type, spec));
+    }
+
+    public java.util.List<net.neoforged.fml.config.ModConfig> getConfigs() {
+        return configs;
     }
 }

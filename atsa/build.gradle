@@ -9,7 +9,7 @@ version = atsa_version
 group = 'jp.kaiz.atsassistmod'
 
 base {
-    archivesName = 'RTMU-ATSAssistMod_1.21.1'
+    archivesName = 'RTMU-ATSAssistMod_1.21.1-neoforge'
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)

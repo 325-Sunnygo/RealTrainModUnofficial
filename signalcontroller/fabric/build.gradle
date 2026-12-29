@@ -1,0 +1,48 @@
+// Fabric 版。ソースと素材は ../src/main を NeoForge 版と共用し、ここには入口だけを置く。
+// ビルドは RTMU 本体の fabric/ から行う (本体の fabric/settings.gradle がこのフォルダを読み込む)。
+plugins {
+    id 'fabric-loom'
+    id 'java-library'
+}
+
+version = signalcontroller_version
+group = 'jp.masa.signalcontrollermod'
+
+base {
+    archivesName = 'RTMU-SignalControllerMod_1.21.1-fabric'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    // 実行時は mods フォルダの RTMU 本体が提供する
+    compileOnly project(path: ':', configuration: 'namedElements')
+}
+
+sourceSets.main {
+    java.srcDir '../src/main/java'
+    resources {
+        srcDir '../src/main/resources'
+        exclude 'META-INF/**'
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand version: project.version
+    }
+}
+
+jar {
+    from('../LICENSE')
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}

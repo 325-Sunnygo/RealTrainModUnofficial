@@ -7,6 +7,7 @@
 [![Release](https://img.shields.io/github/v/release/325-Sunnygo/RealTrainModUnofficial?style=for-the-badge&label=Download&color=2EA44F)](https://github.com/325-Sunnygo/RealTrainModUnofficial/releases/latest)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-62B47A?style=for-the-badge)
 ![NeoForge](https://img.shields.io/badge/NeoForge-21.1+-E07A2E?style=for-the-badge)
+![Fabric](https://img.shields.io/badge/Fabric-対応-C6A97A?style=for-the-badge)
 [![Discord](https://img.shields.io/badge/Discord-参加する-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/invite/q26nghFS3H)
 
 [ダウンロード](https://github.com/325-Sunnygo/RealTrainModUnofficial/releases/latest) ・
@@ -23,20 +24,29 @@ RTMU は、鉄道 mod **RealTrainMod** と、その改良版 **KaizPatchX** を 
 
 配布を許可してくださった皆さまに、心より感謝いたします。
 
+> [!NOTE]
+> このmodは Claude Code、Codex を使用して制作しています。
+
 ## 特徴
 
 - **列車とレール** — マーカーで線路を敷き、列車を連結して運転できます。分岐、カント、勾配にも対応
 - **鉄道設備** — 信号機、踏切、架線、改札機、券売機、転轍機、列車検知器、スピーカーなど
 - **モデルパック対応** — 1.7.10 / 1.12.2 向けの RTM モデルパックを読み込めます
 - **スクリプト対応** — 本家と同じ Nashorn を同梱。別途の導入は不要です
+- **NeoForge / Fabric 両対応** — どちらも同じ内容です
 - **軽量化** — 描画とスクリプトの処理を作り直し、無駄な処理を減らしました
 - **AppleExtended のアイテム** — 一部の独自アイテムを収録
 
 ## 導入方法
 
-1. [NeoForge](https://neoforged.net/) の **1.21.1 用**を導入します。
-2. [最新版](https://github.com/325-Sunnygo/RealTrainModUnofficial/releases/latest)の `.jar` をダウンロードします。
+1. **1.21.1 用**の [NeoForge](https://neoforged.net/) か [Fabric](https://fabricmc.net/) を導入します。
+2. [最新版](https://github.com/325-Sunnygo/RealTrainModUnofficial/releases/latest)から、使うローダーに合う `.jar` をダウンロードします。
 3. **解凍せずに** `mods` フォルダへ入れます。
+
+| ローダー | ファイル | ほかに必要なもの |
+| :--- | :--- | :--- |
+| NeoForge | `realtrainmodunofficial-neoforge-x.x.x.jar` | なし |
+| Fabric | `realtrainmodunofficial-fabric-x.x.x.jar` | [Fabric API](https://modrinth.com/mod/fabric-api) |
 
 ### モデルパックの追加
 
@@ -47,7 +57,7 @@ RTMU は、鉄道 mod **RealTrainMod** と、その改良版 **KaizPatchX** を 
 
 ## 追加 mod
 
-必要なものだけ、RTMU と同じ `mods` フォルダへ入れてください。
+必要なものだけ、RTMU と同じ `mods` フォルダへ入れてください。どれも NeoForge 版と Fabric 版があります。
 
 | mod | 内容 |
 | :--- | :--- |
@@ -63,7 +73,7 @@ RTMU は、鉄道 mod **RealTrainMod** と、その改良版 **KaizPatchX** を 
 
 不具合やご要望は [Discord サーバー](https://discord.com/invite/q26nghFS3H)へお願いします。次の情報があると調べやすくなります。
 
-- RTMU と NeoForge のバージョン
+- RTMU のバージョンと、使っているローダー (NeoForge / Fabric)
 - 一緒に入れている mod とモデルパック
 - 起きたことと、その手順
 - クラッシュした場合は**クラッシュログ** (`crash-reports` フォルダ)
@@ -79,11 +89,17 @@ Java 21 が必要です。
 ```sh
 git clone https://github.com/325-Sunnygo/RealTrainModUnofficial.git
 cd RealTrainModUnofficial
-./gradlew assemble
+./gradlew assemble              # NeoForge 版
+cd fabric && ./gradlew assemble  # Fabric 版
 ```
 
-- RTMU 本体: `build/libs`
-- 追加 mod: `signalcontroller` / `atsa` / `webctc` の各 `build/libs`
+| | NeoForge | Fabric |
+| :--- | :--- | :--- |
+| RTMU 本体 | `build/libs` | `fabric/build/libs` |
+| 追加 mod | `(mod)/build/libs` | `(mod)/fabric/build/libs` |
+
+`(mod)` は `signalcontroller` / `atsa` / `webctc` です。
+ソースは両方で共用し、Fabric だけの部分は `fabric` フォルダにあります。
 
 </details>
 

@@ -7,7 +7,13 @@
     "LightEngineAccessor",
     "DimensionDataStorageMixin",
     "PackRepositoryMixin",
-    "ServerPlayerGameModeMixin"
+    "ServerPlayerGameModeMixin",
+    "BlockEntityMixin",
+    "EntityMixin",
+    "BlockMixin",
+    "MappedRegistryMixin",
+    "ItemMixin",
+    "ServerEntityMixin"
   ],
   "client": [
     "CameraAnglesMixin",
@@ -25,7 +31,11 @@
     "LegacyMarkerKeysMixin",
     "MirrorTargetMixin",
     "MirrorLevelTargetsMixin",
-    "MirrorFrustumMixin"
+    "MirrorFrustumMixin",
+    "BakedModelMixin",
+    "BlockEntityRendererMixin",
+    "BlockEntityRenderDispatcherMixin",
+    "MinecraftPickMixin"
   ],
   "injectors": {
     "defaultRequire": 1

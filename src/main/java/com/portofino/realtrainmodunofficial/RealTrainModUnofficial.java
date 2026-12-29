@@ -227,16 +227,16 @@ public class RealTrainModUnofficial {
         }
 
         modContainer.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, RTMUConfig.SPEC);
-        modEventBus.addListener(RTMUConfig::onConfig);
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) -> {
+        modEventBus.addListener(net.neoforged.fml.event.config.ModConfigEvent.class, RTMUConfig::onConfig);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class, event -> {
             if (jp.ngt.rtm.RTMConfig.deleteBat && event.getEntity() instanceof net.minecraft.world.entity.ambient.Bat) event.setCanceled(true);
         });
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) ->
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class, event ->
             com.portofino.realtrainmodunofficial.modelpack.transfer.ServerPackSender.forget(event.getEntity().getUUID()));
-        modEventBus.addListener(this::commonSetup);
-        modEventBus.addListener(this::registerNetwork);
+        modEventBus.addListener(FMLCommonSetupEvent.class, this::commonSetup);
+        modEventBus.addListener(RegisterPayloadHandlersEvent.class, this::registerNetwork);
         // Legacy behavior.
-        modEventBus.addListener((net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent event) ->
+        modEventBus.addListener(net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent.class, event ->
             event.register(com.portofino.realtrainmodunofficial.world.TrainChunkLoader.CONTROLLER));
 
         RealTrainModUnofficialBlocks.BLOCKS.register(modEventBus);
@@ -258,15 +258,15 @@ public class RealTrainModUnofficial {
         RealTrainModUnofficialSounds.SOUNDS.register(modEventBus);
         RealTrainModUnofficialArmorMaterials.ARMOR_MATERIALS.register(modEventBus);
         // WebCTC mod (RTMU-WebCTC_1.21.1, webctc …
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-            (net.neoforged.neoforge.event.server.ServerStartingEvent e) ->
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartingEvent.class,
+             e ->
                 com.portofino.realtrainmodunofficial.installedobject.SpeakerSoundConfig.load());
         // block model (world ngt/rtm/decoration/*.json)
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-            (net.neoforged.neoforge.event.server.ServerStartingEvent e) ->
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartingEvent.class,
+             e ->
                 jp.ngt.rtm.block.decoration.DecorationStore.INSTANCE.loadModels(e.getServer()));
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-            (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> {
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.class,
+             e -> {
                 if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) {
                     net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
                         new com.portofino.realtrainmodunofficial.network.SyncSpeakerSoundsPayload(

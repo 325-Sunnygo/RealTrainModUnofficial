@@ -9,7 +9,7 @@ version = webctc_version
 group = 'org.webctc'
 
 base {
-    archivesName = 'RTMU-WebCTC_1.21.1'
+    archivesName = 'RTMU-WebCTC_1.21.1-neoforge'
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)

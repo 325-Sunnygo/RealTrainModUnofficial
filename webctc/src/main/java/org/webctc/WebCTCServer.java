@@ -92,10 +92,14 @@ public final class WebCTCServer {
             httpThreads = null;
         }
         SNAPSHOTS.clear();
+        PlayerSessionManager.clear();
     }
 
     private static void handle(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
+        if (AuthRouter.reject(exchange, path)) {
+            return;
+        }
         if ("/api/trains".equals(path)) {
             HttpUtil.send(exchange, HttpUtil.onServer(minecraftServer, () -> snapshot("trains", 1, WebCTCServer::trainsJson)));
         } else if (path.startsWith("/api/trains/") && path.endsWith("/notch")) {
@@ -119,75 +123,10 @@ public final class WebCTCServer {
         } else if (path.startsWith("/api")) {
             send(exchange, 404, "application/json", "{\"error\":\"not found\"}");
         } else if (path.startsWith("/auth/")) {
-            handleAuth(exchange, path);
+            AuthRouter.handle(exchange, path, minecraftServer);
         } else {
             sendStatic(exchange, path);
         }
-    }
-
-    //------------------------------------------------------------ 認証 (本家 AuthRouter)
-
-    /**
-     * /auth/mc-session-login?key= — /webctc auth で発行したワンタイムキーを消費して
-     * セッション Cookie を発行 (本家 mc-session-login)。
-     * /auth/profile — ログイン中プレイヤーの {id, uuid} (本家 PlayerPrincipal)。
-     * /auth/logout — セッション破棄。
-     */
-    private static void handleAuth(HttpExchange exchange, String path) throws IOException {
-        if (path.equals("/auth/mc-session-login")) {
-            String key = HttpUtil.queryParam(exchange, "key");
-            String token = key == null ? null : PlayerSessionManager.useKey(key);
-            if (token == null) {
-                send(exchange, 401, "text/plain; charset=utf-8", "Login failed");
-                return;
-            }
-            exchange.getResponseHeaders().add("Set-Cookie",
-                    "WEBCTC_SESSION=" + token + "; Path=/; HttpOnly; SameSite=Lax");
-            exchange.getResponseHeaders().set("Location", "/p/account");
-            exchange.sendResponseHeaders(302, -1);
-            exchange.close();
-            return;
-        }
-        if (path.equals("/auth/profile")) {
-            PlayerSessionManager.PlayerData data = sessionOf(exchange);
-            if (data == null) {
-                send(exchange, 401, "application/json", "{\"error\":\"unauthorized\"}");
-                return;
-            }
-            send(exchange, 200, "application/json",
-                    "{\"id\":\"" + escape(data.name()) + "\",\"uuid\":\"" + data.uuid() + "\"}");
-            return;
-        }
-        if (path.equals("/auth/logout")) {
-            PlayerSessionManager.logout(sessionToken(exchange));
-            exchange.getResponseHeaders().add("Set-Cookie",
-                    "WEBCTC_SESSION=; Path=/; Max-Age=0");
-            exchange.getResponseHeaders().set("Location", "/");
-            exchange.sendResponseHeaders(302, -1);
-            exchange.close();
-            return;
-        }
-        send(exchange, 404, "text/plain; charset=utf-8", "not found");
-    }
-
-    private static String sessionToken(HttpExchange exchange) {
-        var cookies = exchange.getRequestHeaders().get("Cookie");
-        if (cookies == null) {
-            return null;
-        }
-        for (String header : cookies) {
-            for (String cookie : header.split(";")) {
-                String[] pair = cookie.trim().split("=", 2);
-                if (pair.length == 2 && pair[0].equals("WEBCTC_SESSION")) {
-                    return pair[1];
-                }
-            }
-        }
-        return null;
-    }
-
-    private static PlayerSessionManager.PlayerData sessionOf(HttpExchange exchange) {
-        return PlayerSessionManager.getSession(sessionToken(exchange));
     }
 
     //------------------------------------------------------------ trains / formations
@@ -490,6 +429,8 @@ public final class WebCTCServer {
             safePath = "/tecon.html";
         } else if (normalized.equals("/p/account")) {
             safePath = "/account.html";
+        } else if (normalized.equals("/login")) {
+            safePath = "/login.html";
         }
         String resourcePath = "/assets/webctc/html" + safePath;
         try (InputStream input = WebCTCServer.class.getResourceAsStream(resourcePath)) {

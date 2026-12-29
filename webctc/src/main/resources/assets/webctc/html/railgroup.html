@@ -90,6 +90,13 @@
 
 <script>
 "use strict";
+//ログインが切れていたらログインページへ (本家 auth-session の challenge)
+const rawFetch = window.fetch;
+window.fetch = async (...args) => {
+  const res = await rawFetch(...args);
+  if (res.status === 401) location.href = '/login';
+  return res;
+};
 const SVGNS = "http://www.w3.org/2000/svg";
 let railList = [], signalList = [], waypointList = [], railGroups = [], folders = [];
 let selectedRails = new Set(); //"x,y,z"

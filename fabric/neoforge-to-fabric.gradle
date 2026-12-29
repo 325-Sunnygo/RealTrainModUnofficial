@@ -1,0 +1,75 @@
+// NeoForge が Minecraft のクラスに足しているメソッドは互換層 (net.neoforged.*) では補えないので、
+// 共用ソースの該当行だけをここで置き換える。対象が見つからなければビルドを止める。
+def shared = file('../src/main')
+def pkg = 'com/portofino/realtrainmodunofficial'
+
+// 全ファイルに適用する置き換え
+def everywhere = [
+    'AABB.INFINITE'                                             : 'net.neoforged.neoforge.client.extensions.IBlockEntityRendererExtension.INFINITE',
+    'CreativeModeTab.builder()'                                 : 'net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup.builder()',
+    'new ShaderInstance(event.getResourceProvider(),'           : 'new net.neoforged.neoforge.client.event.RegisterShadersEvent.Shader(event.getResourceProvider(),',
+    'net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(': 'net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(',
+    'net.minecraft.client.renderer.item.ItemProperties.register(': 'net.neoforged.neoforge.client.ItemPropertyCompat.register(',
+]
+// ファイルごとの置き換え
+def patches = [
+    // Fabric のタブは登録順に並ぶ
+    ("${pkg}/RealTrainModUnofficial.java".toString()): [
+        '            .withTabsBefore(CreativeModeTabs.COMBAT)\n': '',
+        '            .withTabsAfter(MAIN_TAB.getKey())\n': '',
+        '            .withTabsAfter(INDUSTRY_TAB.getKey())\n': ''],
+    ("${pkg}/RealTrainModUnofficialArmorMaterials.java".toString()): [
+        'return NVD;': 'return net.minecraft.core.registries.BuiltInRegistries.ARMOR_MATERIAL.wrapAsHolder(NVD.get());'],
+    // Fabric がチャンクを組む前に主スレッドで呼ぶのは getModelData ではなく getRenderData
+    'jp/ngt/rtm/rail/TileEntityLargeRailBase.java': [
+        '    /** 道床 (レール下の砂利) の形をチャンクビルダへ渡す。 */\n': """    @Override
+    public Object getRenderData() {
+        return this.getModelData();
+    }
+
+"""],
+    // Fabric はモデルを 1 個ずつ渡すので、道床以外では必ず 0 件になる
+    ("${pkg}/client/render/BallastModelHook.java".toString()): [
+        'if (replaced == 0) {': 'if (replaced == 0 && event.getModels().size() > 1) {'],
+]
+
+def sharedJava = tasks.register('sharedJava', Sync) {
+    from(new File(shared, 'java')) {
+        include '**/*.java'
+        exclude { new File(projectDir, "src/main/java/${it.relativePath}").isFile() }
+    }
+    into layout.buildDirectory.dir('shared/java')
+    inputs.property('patches', everywhere.toString() + patches)
+    doLast {
+        def unused = new HashSet(everywhere.keySet())
+        destinationDir.eachFileRecurse(groovy.io.FileType.FILES) { target ->
+            def text = target.getText('UTF-8')
+            def changed = text
+            everywhere.each { from, to ->
+                if (changed.contains(from)) {
+                    unused.remove(from)
+                    changed = changed.replace(from, to)
+                }
+            }
+            if (changed != text) target.setText(changed, 'UTF-8')
+        }
+        if (unused) throw new GradleException("使われていない置き換え: ${unused}")
+        patches.each { path, edits ->
+            def target = new File(destinationDir, path)
+            def text = target.getText('UTF-8')
+            edits.each { from, to ->
+                if (!text.contains(from)) throw new GradleException("${path}: 置き換え対象がありません: ${from}")
+                text = text.replace(from, to)
+            }
+            target.setText(text, 'UTF-8')
+        }
+    }
+}
+sourceSets.main.java.srcDir(sharedJava)
+sourceSets.main.resources {
+    srcDir new File(shared, 'resources')
+    exclude 'META-INF/**'
+    exclude {
+        it.file.path.startsWith(shared.path) && new File(projectDir, "src/main/resources/${it.relativePath}").isFile()
+    }
+}

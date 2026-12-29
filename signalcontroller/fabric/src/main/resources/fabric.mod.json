@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "signalcontrollermod",
+  "version": "${version}",
+  "name": "RTMU-SignalControllerMod",
+  "description": "SignalControllerMod (Unofficial 1.21.1 port, add-on for RTMU)",
+  "authors": ["masa300"],
+  "contributors": ["325-Sunnygo (1.21.1 移植)"],
+  "license": "See original SignalControllerMod by masa300",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["jp.masa.signalcontrollermod.fabric.SignalControllerFabricInit"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16",
+    "fabric-api": "*",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "realtrainmodunofficial": "*"
+  }
+}

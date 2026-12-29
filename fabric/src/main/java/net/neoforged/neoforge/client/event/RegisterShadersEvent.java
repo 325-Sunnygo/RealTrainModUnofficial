@@ -15,14 +15,22 @@ import java.util.function.Consumer;
  */
 public class RegisterShadersEvent extends Event {
 
-    /** 欲しいシェーダー 1 件。 */
+    /** 登録したいシェーダー。NeoForge の new ShaderInstance(...) と同じ並びで受ける。 */
+    public record Shader(Object resourceProvider, ResourceLocation id, VertexFormat format) {
+    }
+
     public record Declaration(ResourceLocation id, VertexFormat format, Consumer<ShaderInstance> sink) {
     }
 
     private final List<Declaration> declarations = new ArrayList<>();
 
-    public void registerShader(ResourceLocation id, VertexFormat format, Consumer<ShaderInstance> sink) {
-        this.declarations.add(new Declaration(id, format, sink));
+    /** 実際の読み込みは Fabric が行う。 */
+    public Object getResourceProvider() {
+        return null;
+    }
+
+    public void registerShader(Shader shader, Consumer<ShaderInstance> sink) {
+        this.declarations.add(new Declaration(shader.id(), shader.format(), sink));
     }
 
     /** エントリポイントが Fabric へ流すために読む。 */
