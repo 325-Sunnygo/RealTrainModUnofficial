@@ -563,38 +563,40 @@ public final class InstalledObjectPackLoader {
                     if (dvKey.isBlank()) {
                         continue;
                     }
-                    java.util.List<String> dvValues = new java.util.ArrayList<>();
-                    if (dv.has("values") && dv.get("values").isJsonArray()) {
-                        for (JsonElement v : dv.getAsJsonArray("values")) {
-                            dvValues.add(v.getAsString());
-                        }
-                    }
                     def.getDefaultValues().add(new InstalledObjectDefinition.DefaultValue(
                         getString(dv, "type"), getString(dv, "elementType"), dvKey,
-                        getString(dv, "value"), dvValues));
+                        getString(dv, "value"), strings(dv, "values"),
+                        dv.has("minItems") ? dv.get("minItems").getAsInt() : 0,
+                        dv.has("maxItems") ? dv.get("maxItems").getAsInt() : 64,
+                        strings(dv, "suggestions"),
+                        strings(dv, "minmax").stream().mapToDouble(Double::parseDouble).toArray(),
+                        strings(dv, "pattern")));
                 }
             }
             // Legacy behavior.
             if (obj.has("customForm") && obj.get("customForm").isJsonObject()) {
                 JsonObject form = obj.getAsJsonObject("customForm");
+                int columns = Math.clamp(getInt(form, "columns", 1), 1, 8);
                 java.util.List<InstalledObjectDefinition.FormField> fields = new java.util.ArrayList<>();
                 if (form.has("fields") && form.get("fields").isJsonArray()) {
-                    for (JsonElement fe : form.getAsJsonArray("fields")) {
-                        if (!fe.isJsonObject()) {
+                    for (JsonElement fieldElement : form.getAsJsonArray("fields")) {
+                        if (!fieldElement.isJsonObject()) {
                             continue;
                         }
-                        JsonObject f = fe.getAsJsonObject();
-                        String key = getString(f, "key");
-                        if (key == null || key.isBlank()) {
+                        JsonObject field = fieldElement.getAsJsonObject();
+                        String key = getString(field, "key");
+                        String text = getString(field, "text");
+                        if (key.isBlank() && text.isEmpty()) {
                             continue;
                         }
-                        fields.add(new InstalledObjectDefinition.FormField(
-                            key, getString(f, "label"),
-                            f.has("row") ? f.get("row").getAsInt() : 0,
-                            f.has("column") ? f.get("column").getAsInt() : 0));
+                        int row = Math.clamp(getInt(field, "row", 0), 0, 63);
+                        int column = Math.clamp(getInt(field, "column", 0), 0, columns - 1);
+                        fields.add(new InstalledObjectDefinition.FormField(key, getString(field, "label"), text, row, column,
+                            Math.clamp(getInt(field, "columnSpan", 1), 1, columns - column),
+                            Math.clamp(getInt(field, "rowSpan", 1), 1, 64 - row)));
                     }
                 }
-                def.setCustomForm(new InstalledObjectDefinition.CustomForm(getString(form, "title"), fields));
+                def.setCustomForm(new InstalledObjectDefinition.CustomForm(getString(form, "title"), columns, fields));
             }
             // Legacy behavior.
             def.setDoCulling(getBoolean(obj, "doCulling", false));
@@ -604,6 +606,18 @@ public final class InstalledObjectPackLoader {
         } catch (Exception e) {
             RealTrainModUnofficial.LOGGER.warn("Failed to parse installed object json {} in {}: {}", path, packName, e.getMessage());
         }
+    }
+
+    private static java.util.List<String> strings(JsonObject obj, String key) {
+        java.util.List<String> list = new java.util.ArrayList<>();
+        if (obj.has(key) && obj.get(key).isJsonArray()) {
+            obj.getAsJsonArray(key).forEach(element -> list.add(element.getAsString()));
+        }
+        return list;
+    }
+
+    private static int getInt(JsonObject obj, String key, int fallback) {
+        return (int) getDouble(obj, key, fallback);
     }
 
     private static void parseSignboard(JsonObject obj, String packName, String file) {

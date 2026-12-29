@@ -17,6 +17,7 @@ import jp.ngt.ngtlib.renderer.model.PolygonModel;
 import jp.ngt.ngtlib.renderer.model.TextureSet;
 import jp.ngt.rtm.render.TileEntityPartsRenderer;
 import jp.ngt.rtm.render.ModelObject;
+import jp.ngt.rtm.render.PartsRenderer;
 import jp.ngt.rtm.render.RenderPass;
 import net.minecraft.client.renderer.MultiBufferSource;
 
@@ -56,33 +57,49 @@ public final class MachineScriptRenderers {
         return s == INVALID ? null : s;
     }
 
+    /** 本家 ModelSetNPCClient の modelObj */
+    public static Scripted get(com.portofino.realtrainmodunofficial.npc.NpcDefinition def) {
+        if (def == null || def.getRendererPath().isBlank()) {
+            return null;
+        }
+        Scripted s = CACHE.computeIfAbsent("npc:" + def.getId(), id -> create(def.getId(), def.getId(),
+            def.getRendererPath(), def.getModelFile(), def.getTextureOverrides(), jp.ngt.rtm.render.EntityPartsRenderer.class));
+        return s == INVALID ? null : s;
+    }
+
     private static Scripted create(InstalledObjectDefinition def) {
+        return create(def.getId(), def.getDisplayName(), def.getScriptPath(), def.getModelFile(),
+            def.getTextureOverrides(), TileEntityPartsRenderer.class);
+    }
+
+    private static Scripted create(String id, String name, String scriptPath, String modelFile,
+                                   Map<String, String> textures, Class<? extends PartsRenderer> type) {
         try {
-            byte[] bytes = NGTFileLoader.findAsset(def.getScriptPath());
+            byte[] bytes = NGTFileLoader.findAsset(scriptPath);
             if (bytes == null) {
-                RealTrainModUnofficial.LOGGER.warn("Machine script not found: {} ({})", def.getId(), def.getScriptPath());
+                RealTrainModUnofficial.LOGGER.warn("Machine script not found: {} ({})", id, scriptPath);
                 return INVALID;
             }
             // Shift_JIS PackTextDecoder ( UTF-…
             String source = com.portofino.realtrainmodunofficial.util.PackTextDecoder.decodeText(bytes);
 
-            source = com.portofino.realtrainmodunofficial.script.PackScriptSource.prepare(source, def.getScriptPath());
-            ScriptEngine se = ScriptUtil.doScript(source, def.getScriptPath());
+            source = com.portofino.realtrainmodunofficial.script.PackScriptSource.prepare(source, scriptPath);
+            ScriptEngine se = ScriptUtil.doScript(source, scriptPath);
             if (se.get("renderClass") == null) {
                 return INVALID;
             }
-            jp.ngt.rtm.render.PartsRenderer pr = jp.ngt.rtm.render.PartsRenderer.getRendererWithScript(se);
-            if (!(pr instanceof TileEntityPartsRenderer renderer)) {
-                RealTrainModUnofficial.LOGGER.warn("renderClass {} is not a TileEntityPartsRenderer ({})", se.get("renderClass"), def.getId());
+            PartsRenderer renderer = PartsRenderer.getRendererWithScript(se);
+            if (!type.isInstance(renderer)) {
+                RealTrainModUnofficial.LOGGER.warn("renderClass {} is not a {} ({})", se.get("renderClass"), type.getSimpleName(), id);
                 return INVALID;
             }
-            renderer.scriptName = def.getId() + " (" + def.getScriptPath() + ")";
+            renderer.scriptName = id + " (" + scriptPath + ")";
             se.put("renderer", renderer);
 
-            ModelObject mo = initRenderer(renderer, def, ScriptModels.mayModify(source));
+            ModelObject mo = initRenderer(renderer, name, modelFile, textures, ScriptModels.mayModify(source));
             return new Scripted(renderer, mo, source.contains("currentMatId"));
         } catch (Throwable t) {
-            RealTrainModUnofficial.LOGGER.warn("Failed to init machine script renderer for {}", def.getId(), t);
+            RealTrainModUnofficial.LOGGER.warn("Failed to init machine script renderer for {}", id, t);
             return INVALID;
         }
     }
@@ -92,29 +109,30 @@ public final class MachineScriptRenderers {
         try {
             TileEntityPartsRenderer renderer = new jp.ngt.rtm.render.BasicSignalPartsRenderer(def);
             renderer.scriptName = def.getId();
-            return new Scripted(renderer, initRenderer(renderer, def, false), false);
+            return new Scripted(renderer, initRenderer(renderer, def.getDisplayName(), def.getModelFile(), def.getTextureOverrides(), false), false);
         } catch (Exception e) {
             RealTrainModUnofficial.LOGGER.warn("Failed to init signal renderer for {}", def.getId(), e);
             return INVALID;
         }
     }
 
-    private static ModelObject initRenderer(TileEntityPartsRenderer renderer, InstalledObjectDefinition def, boolean mayModify) {
+    private static ModelObject initRenderer(PartsRenderer renderer, String name, String modelFile,
+                                            Map<String, String> textures, boolean mayModify) {
         ModelObject mo = new ModelObject(new TextureSet[0]);
-        mo.model = ScriptModels.load(def.getModelFile(), jp.ngt.ngtlib.renderer.model.VecAccuracy.MEDIUM, mayModify);
-        mo.setTextures(jp.ngt.ngtlib.renderer.model.LegacyTextureLayout.create(mo.model, def.getTextureOverrides()));
+        mo.model = ScriptModels.load(modelFile, jp.ngt.ngtlib.renderer.model.VecAccuracy.MEDIUM, mayModify);
+        mo.setTextures(jp.ngt.ngtlib.renderer.model.LegacyTextureLayout.create(mo.model, textures));
         jp.ngt.rtm.modelpack.cfg.TrainConfig cfg = new jp.ngt.rtm.modelpack.cfg.TrainConfig();
-        cfg.trainName = def.getDisplayName();
+        cfg.trainName = name;
         cfg.init();
         renderer.init(new jp.ngt.rtm.modelpack.modelset.ModelSetCompat(cfg), mo);
         if (mayModify) {
-            mo.model = ScriptModels.settle(mo.model, def.getModelFile(), jp.ngt.ngtlib.renderer.model.VecAccuracy.MEDIUM);
+            mo.model = ScriptModels.settle(mo.model, modelFile, jp.ngt.ngtlib.renderer.model.VecAccuracy.MEDIUM);
         }
         return mo;
     }
 
     public static final class Scripted {
-        private final TileEntityPartsRenderer renderer;
+        private final PartsRenderer renderer;
         private final ModelObject modelObject;
         /** スクリプトが currentMatId を見るなら、本家と同じく材質ごとにも実行する。 */
         private final boolean perMaterial;
@@ -122,7 +140,7 @@ public final class MachineScriptRenderers {
         /** 設置物ごとの記録。キーは (パス << 16) | 材質番号 */
         private final Map<Object, Map<Integer, ScriptRecorder.Slot>> recordings = new java.util.WeakHashMap<>();
 
-        Scripted(TileEntityPartsRenderer renderer, ModelObject modelObject, boolean perMaterial) {
+        Scripted(PartsRenderer renderer, ModelObject modelObject, boolean perMaterial) {
             this.renderer = renderer;
             this.modelObject = modelObject;
             this.perMaterial = perMaterial;
@@ -213,6 +231,11 @@ public final class MachineScriptRenderers {
         public boolean renderEntity(jp.ngt.rtm.entity.EntityInstalledObject entity, float partialTick,
                                     PoseStack poseStack, MultiBufferSource buffer,
                                     int packedLight, int packedOverlay, MqoModelLoader.MqoModel model) {
+            return this.renderAs(entity, entity.position(), partialTick, poseStack, buffer, packedLight, packedOverlay, model);
+        }
+
+        public boolean renderNpc(jp.ngt.rtm.entity.npc.EntityNPC entity, float partialTick, PoseStack poseStack,
+                                 MultiBufferSource buffer, int packedLight, int packedOverlay, MqoModelLoader.MqoModel model) {
             return this.renderAs(entity, entity.position(), partialTick, poseStack, buffer, packedLight, packedOverlay, model);
         }
 

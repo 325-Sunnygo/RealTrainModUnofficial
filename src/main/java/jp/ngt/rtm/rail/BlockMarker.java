@@ -121,6 +121,15 @@ public class BlockMarker extends BaseEntityBlock {
     @Override
     public void setPlacedBy(Level world, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(world, pos, state, placer, stack);
+        if (!world.isClientSide && stack.getItem() instanceof com.portofino.realtrainmodunofficial.item.MarkerItem
+                && world.getBlockEntity(pos) instanceof TileEntityMarker placed) {
+            placed.tick();// rp 初期化
+            if (placed.getMarkerRP() != null) {
+                placed.getMarkerRP().setHeight((byte) com.portofino.realtrainmodunofficial.item.MarkerItem.getMarkerHeight(stack));
+                placed.setChanged();
+                world.sendBlockUpdated(pos, state, state, 3);
+            }
+        }
         // 設置直後に自動プレビュー (距離表示のため)。
         if (!world.isClientSide && placer instanceof Player player && (this.markerType == 0 || this.markerType == 1)) {
             BlockEntity be = world.getBlockEntity(pos);
@@ -153,10 +162,10 @@ public class BlockMarker extends BaseEntityBlock {
             // 本家: レンチ = makeRailMap + ItemWrench.onRightClickMa…
             if (item.getItem() instanceof com.portofino.realtrainmodunofficial.item.RtmWrenchItem wrench
                     && (this.markerType == 0 || this.markerType == 1)) {
-                // シフト右クリック = カント設定 GUI (数値入力)
+                // シフト右クリック = 数値入力
                 if (player.isShiftKeyDown()) {
                     if (world.isClientSide) {
-                        com.portofino.realtrainmodunofficial.ClientHooks.openMarkerCantScreen(marker);
+                        com.portofino.realtrainmodunofficial.ClientHooks.openRailMarkerScreen(marker);
                     }
                     return ItemInteractionResult.SUCCESS;
                 }
@@ -165,11 +174,16 @@ public class BlockMarker extends BaseEntityBlock {
                 }
                 wrench.onRightClickMarker(item, world, player, marker);
                 return ItemInteractionResult.SUCCESS;
+            } else if (item.is(com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.PADDLE_ITEM.get())) {
+                marker.displayDistance ^= true;
+                return ItemInteractionResult.SUCCESS;
             } else if (Block.byItem(item.getItem()) instanceof BlockMarker && (this.markerType == 0 || this.markerType == 1)) {
                 if (!world.isClientSide) {
                     this.makeRailMap(marker, pos.getX(), pos.getY(), pos.getZ(), player);
                 }
-                // TODO(Phase 4): GuiRailMarker を開く
+                if (world.isClientSide) {
+                    com.portofino.realtrainmodunofficial.ClientHooks.openRailMarkerScreen(marker);
+                }
                 return ItemInteractionResult.SUCCESS;
             }
         }

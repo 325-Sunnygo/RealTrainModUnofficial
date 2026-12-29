@@ -145,7 +145,7 @@ public class RtmWrenchItem extends Item {
             if (player.isShiftKeyDown()) {
                 if (level.isClientSide
                         && level.getBlockEntity(pos) instanceof jp.ngt.rtm.rail.TileEntityMarker marker) {
-                    com.portofino.realtrainmodunofficial.ClientHooks.openMarkerCantScreen(marker);
+                    com.portofino.realtrainmodunofficial.ClientHooks.openRailMarkerScreen(marker);
                 }
                 return InteractionResult.sidedSuccess(level.isClientSide);
             }

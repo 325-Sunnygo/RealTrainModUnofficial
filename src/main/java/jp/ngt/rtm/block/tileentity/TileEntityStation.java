@@ -13,6 +13,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 public class TileEntityStation extends BlockEntity {
     private String stationName;
+    public int width = 8;
+    public int height = 3;
+    public int depth = 8;
     public int maxHeight;
 
     public TileEntityStation(BlockPos pos, BlockState state) {
@@ -28,19 +31,25 @@ public class TileEntityStation extends BlockEntity {
         if (!name.isEmpty()) {
             this.stationName = name;
         }
+        if (nbt.contains("Width")) {
+            this.width = nbt.getInt("Width");
+            this.height = nbt.getInt("Height");
+            this.depth = nbt.getInt("Depth");
+        }
     }
 
     @Override
     protected void saveAdditional(CompoundTag nbt, HolderLookup.Provider registries) {
         super.saveAdditional(nbt, registries);
         nbt.putString("station_name", this.stationName);
+        nbt.putInt("Width", this.width);
+        nbt.putInt("Height", this.height);
+        nbt.putInt("Depth", this.depth);
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        CompoundTag tag = super.getUpdateTag(registries);
-        tag.putString("station_name", this.stationName);
-        return tag;
+        return this.saveWithoutMetadata(registries);
     }
 
     @Override

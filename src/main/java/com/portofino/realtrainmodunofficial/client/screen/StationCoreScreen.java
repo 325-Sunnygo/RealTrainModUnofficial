@@ -2,6 +2,7 @@ package com.portofino.realtrainmodunofficial.client.screen;
 
 import com.portofino.realtrainmodunofficial.network.StationNamePayload;
 import jp.ngt.rtm.block.tileentity.TileEntityStation;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -10,58 +11,58 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** station jp.ngt.rtm.gui.GuiStation */
+/** 本家 GuiStation */
 public class StationCoreScreen extends RtmScreen {
-    private final BlockPos pos;
-    private final String initialName;
-    private EditBox stationName;
+    private static final String[] LABELS = {"Name", "Width", "Height", "Depth"};
 
-    public StationCoreScreen(BlockPos pos, String initialName) {
-        super(Component.translatable("screen.realtrainmodunofficial.station"));
-        this.pos = pos;
-        this.initialName = initialName == null ? "" : initialName;
+    private final TileEntityStation station;
+    private final EditBox[] fields = new EditBox[LABELS.length];
+
+    public StationCoreScreen(TileEntityStation station) {
+        super(Component.empty());
+        this.station = station;
+    }
+
+    public static void open(BlockPos pos) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && mc.level.getBlockEntity(pos) instanceof TileEntityStation station) {
+            mc.setScreen(new StationCoreScreen(station));
+        }
     }
 
     @Override
     protected void init() {
         int hw = this.width / 2;
-        this.stationName = new EditBox(this.font, hw - 10, 80, 100, 20,
-            Component.translatable("screen.realtrainmodunofficial.station_name"));
-        this.stationName.setMaxLength(255);
-        this.stationName.setValue(this.initialName);
-        this.addRenderableWidget(this.stationName);
-        this.setInitialFocus(this.stationName);
-
+        String[] values = {this.station.getStationName(), String.valueOf(this.station.width),
+            String.valueOf(this.station.height), String.valueOf(this.station.depth)};
+        for (int i = 0; i < LABELS.length; i++) {
+            EditBox field = new EditBox(this.font, hw - 40, 60 + i * 24, i == 0 ? 80 : 60, 20, Component.literal(LABELS[i]));
+            field.setMaxLength(i == 0 ? 255 : 32);
+            field.setValue(values[i]);
+            this.fields[i] = this.addRenderableWidget(field);
+        }
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> {
-            PacketDistributor.sendToServer(new StationNamePayload(this.pos, this.stationName.getValue()));
+            PacketDistributor.sendToServer(new StationNamePayload(this.station.getBlockPos(), this.fields[0].getValue(),
+                this.size(1, this.station.width), this.size(2, this.station.height), this.size(3, this.station.depth)));
             this.onClose();
         }).bounds(hw - 155, this.height - 28, 150, 20).build());
-
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> this.onClose())
             .bounds(hw + 5, this.height - 28, 150, 20).build());
     }
 
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(this.font,
-            Component.translatable("screen.realtrainmodunofficial.station_name"),
-            this.width / 2 - 90, 86, 0xFFFFFF);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
-    /** BE from name */
-    public static void open(BlockPos pos) {
-        var mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc.level == null) {
-            return;
+    private int size(int index, int fallback) {
+        try {
+            return Integer.parseInt(this.fields[index].getValue().trim());
+        } catch (NumberFormatException e) {
+            return fallback;
         }
-        String name = mc.level.getBlockEntity(pos) instanceof TileEntityStation station
-            ? station.getStationName() : "";
-        mc.setScreen(new StationCoreScreen(pos, name));
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        for (int i = 0; i < LABELS.length; i++) {
+            g.drawString(this.font, LABELS[i], this.width / 2 - 80, 66 + i * 24, 0xFFFFFF);
+        }
     }
 }

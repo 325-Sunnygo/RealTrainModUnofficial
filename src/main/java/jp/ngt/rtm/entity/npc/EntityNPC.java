@@ -56,6 +56,7 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
     public static final float SPEED = 0.45F;
     public static final float ATTACK_POWER = 1.0F;
 
+    public final InventoryNPC inventory = new InventoryNPC(this);
     private Role role = Role.MANNEQUIN;
     private boolean roleDirty = true;
 
@@ -161,6 +162,11 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
     public void applyRole() {
         NpcDefinition def = this.getDefinition();
         this.role = Role.byName(def == null ? "" : def.getRole());
+        if (def != null) {
+            this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(def.getHealth());
+            this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(def.getSpeed());
+            this.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(def.getDamage());
+        }
         this.goalSelector.removeAllGoals(goal -> true);
         this.targetSelector.removeAllGoals(goal -> true);
         this.getNavigation().stop();
@@ -248,20 +254,28 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
         ++this.useItemCount;
     }
 
+    /** 本家 isUsingItem */
+    public boolean isAimingGun() {
+        return this.entityData.get(USE_ITEM);
+    }
+
     public int getItemUseCount() {
         return this.useItemCount;
     }
 
-    /** healNPC: */
+    /** 本家 healNPC: 持ち物の中の食べ物を食べて回復する */
     private void healNPC() {
         if (this.tickCount % 3 != 0 || this.getHealth() >= this.getMaxHealth()) {
             return;
         }
-        ItemStack held = this.getMainHandItem();
-        FoodProperties food = held.get(net.minecraft.core.component.DataComponents.FOOD);
-        if (food != null) {
-            this.heal(food.nutrition());
-            held.shrink(1);
+        for (int i = 0; i < this.inventory.getContainerSize(); i++) {
+            ItemStack stack = this.inventory.getItem(i);
+            FoodProperties food = stack.get(net.minecraft.core.component.DataComponents.FOOD);
+            if (food != null) {
+                this.heal(food.nutrition());
+                this.inventory.removeItem(i, 1);
+                return;
+            }
         }
     }
 
@@ -279,12 +293,11 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
     /** attackEntityFrom: / outer */
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (source.getEntity() instanceof Player player) {
-            if (player.getUUID().equals(this.getOwnerUUID())) {
-                amount = 10000.0F;
-            } else if (!player.getAbilities().instabuild && this.role == Role.MANNEQUIN) {
+        if (source.getEntity() instanceof Player player && this.isOwnedBy(player)) {
+            if (this.role == Role.MANNEQUIN && !player.getAbilities().instabuild) {
                 return false;
             }
+            amount = 10000.0F;
         }
         return super.hurt(source, amount);
     }
@@ -300,22 +313,9 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
 
     // ───── ─────
 
-    /** right = model / right = ( guiIdNPC) */
+    /** 本家 guiIdNPC */
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if (player.isShiftKeyDown()) {
-            if (this.level().isClientSide()) {
-                com.portofino.realtrainmodunofficial.ClientHooks.openNpcModelScreen(this.getId());
-            }
-            return InteractionResult.sidedSuccess(this.level().isClientSide());
-        }
-        // Legacy behavior.
-        if (this.role == Role.SALESPERSON || this.role == Role.BUYER) {
-            if (this.level().isClientSide()) {
-                com.portofino.realtrainmodunofficial.ClientHooks.openNpcTradeScreen(this.getId());
-            }
-            return InteractionResult.sidedSuccess(this.level().isClientSide());
-        }
         if (!this.level().isClientSide()) {
             player.openMenu(new net.minecraft.world.SimpleMenuProvider(
                 (id, inv, p) -> new com.portofino.realtrainmodunofficial.menu.NpcMenu(id, inv, this),
@@ -335,6 +335,7 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
         super.addAdditionalSaveData(nbt);
         nbt.putString("ModelId", this.getModelId());
         nbt.putString("Menu", this.getMenu());
+        nbt.put("Inventory", this.inventory.save(this.registryAccess()));
     }
 
     @Override
@@ -342,6 +343,13 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
         super.readAdditionalSaveData(nbt);
         this.setModelId(nbt.getString("ModelId"));
         this.setMenu(nbt.getString("Menu"));
+        this.inventory.load(nbt.getList("Inventory", 10), this.registryAccess());
+    }
+
+    @Override
+    protected void dropEquipment() {
+        super.dropEquipment();
+        this.inventory.dropItems();
     }
 
     @Override

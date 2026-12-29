@@ -42,7 +42,9 @@ public final class RealTrainModUnofficialNetwork {
         // Legacy behavior.
         registrar.playToServer(ConfigureDetectorPayload.TYPE, ConfigureDetectorPayload.STREAM_CODEC, ConfigureDetectorPayload::handleOnServer);
         // Legacy behavior.
-        registrar.playToServer(BuyTicketPayload.TYPE, BuyTicketPayload.STREAM_CODEC, BuyTicketPayload::handleOnServer);
+        registrar.playToServer(MarkerItemPayload.TYPE, MarkerItemPayload.STREAM_CODEC, MarkerItemPayload::handleOnServer);
+        registrar.playToServer(RailItemPayload.TYPE, RailItemPayload.STREAM_CODEC, RailItemPayload::handleOnServer);
+        registrar.playToServer(WorkBenchRailPayload.TYPE, WorkBenchRailPayload.STREAM_CODEC, WorkBenchRailPayload::handleOnServer);
         // Legacy behavior.
         registrar.playToServer(SetObjectModelPayload.TYPE, SetObjectModelPayload.STREAM_CODEC, SetObjectModelPayload::handleOnServer);
         // Legacy behavior.

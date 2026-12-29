@@ -35,6 +35,16 @@ public class RailItem extends Item {
             return InteractionResultHolder.pass(stack);
         }
 
+        // 本家 guiIdRailItemSettings
+        if (player.isShiftKeyDown() && player.getAbilities().instabuild && hand == InteractionHand.MAIN_HAND) {
+            if (!level.isClientSide) {
+                player.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                    (id, inventory, p) -> new com.portofino.realtrainmodunofficial.menu.RailItemMenu(id, inventory),
+                    Component.empty()));
+            }
+            return InteractionResultHolder.success(stack);
+        }
+
         if (level.isClientSide) {
             ClientHooks.openRailSelectScreen(player, stack);
         }

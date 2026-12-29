@@ -101,8 +101,12 @@ final class ModelPreview {
                 // 本家と同じく、専用モデルを持つ NPC だけ
                 if (npc.hasModel()) {
                     machine(pose);
-                    plain(MqoModelLoader.loadModelFromPack(npc.getPackName(), npc.getModelFile(),
-                        npc.getTextureOverrides(), null, false), pose, buffer);
+                    MqoModelLoader.MqoModel model = MqoModelLoader.loadModelFromPack(npc.getPackName(),
+                        npc.getModelFile(), npc.getTextureOverrides(), null, npc.isSmoothing());
+                    MachineScriptRenderers.Scripted renderer = MachineScriptRenderers.get(npc);
+                    if (model != null && (renderer == null || !renderer.renderForPreview(pose, buffer, LIGHT, OVERLAY, model))) {
+                        plain(model, pose, buffer);
+                    }
                 }
             }
             default -> {

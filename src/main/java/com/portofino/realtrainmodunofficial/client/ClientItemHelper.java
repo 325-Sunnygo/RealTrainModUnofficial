@@ -1,9 +1,8 @@
 package com.portofino.realtrainmodunofficial.client;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents;
-import com.portofino.realtrainmodunofficial.client.screen.FlagSelectScreen;
+import com.portofino.realtrainmodunofficial.client.screen.SelectTextureScreen;
 import com.portofino.realtrainmodunofficial.client.screen.ModelSelectScreen;
-import com.portofino.realtrainmodunofficial.client.screen.SignSelectGridScreen;
 import com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCategory;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectRegistry;
@@ -231,26 +230,13 @@ public final class ClientItemHelper {
     }
 
     public static void openInstalledObjectSelectScreen(Player player, ItemStack stack, InstalledObjectCategory category) {
-        // / original texture
-        if (category == InstalledObjectCategory.SIGNBOARD || category == InstalledObjectCategory.RAILROAD_SIGN) {
-            List<SignSelectGridScreen.Item> items = InstalledObjectRegistry.getByCategory(category).stream()
-                .map(d -> new SignSelectGridScreen.Item(d.getId(), d.getDisplayName(), d.getPackName(), d.getButtonTexture()))
-                .toList();
-            Minecraft.getInstance().setScreen(new SignSelectGridScreen(
-                Component.translatable(getInstalledObjectTitleKey(category)),
-                items,
-                id -> PacketDistributor.sendToServer(new SelectModelPayload(id)),
-                LegacyItemStackBridge.getSelectedModelId(stack)
-            ));
-            return;
-        }
-        // Legacy behavior.
-        if (category == InstalledObjectCategory.FLAG) {
-            Minecraft.getInstance().setScreen(new FlagSelectScreen(
-                Component.translatable(getInstalledObjectTitleKey(category)),
+        // 本家 GuiSelectTexture
+        if (category == InstalledObjectCategory.SIGNBOARD || category == InstalledObjectCategory.RAILROAD_SIGN
+                || category == InstalledObjectCategory.FLAG) {
+            Minecraft.getInstance().setScreen(new SelectTextureScreen(
+                Component.translatable(getInstalledObjectTitleKey(category)), category,
                 InstalledObjectRegistry.getByCategory(category),
-                id -> PacketDistributor.sendToServer(new SelectModelPayload(id)),
-                LegacyItemStackBridge.getSelectedModelId(stack)));
+                id -> PacketDistributor.sendToServer(new SelectModelPayload(id))));
             return;
         }
         List<ModelSelectScreen.ModelInfo> infos = InstalledObjectRegistry.getByCategory(category).stream()
@@ -268,18 +254,13 @@ public final class ClientItemHelper {
     /** guiIdSelectTileEntityTexture: right */
     public static void openRailroadSignScreen(
             com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity blockEntity) {
-        List<SignSelectGridScreen.Item> items =
-            InstalledObjectRegistry.getByCategory(InstalledObjectCategory.RAILROAD_SIGN).stream()
-                .map(d -> new SignSelectGridScreen.Item(d.getId(), d.getDisplayName(), d.getPackName(), d.getButtonTexture()))
-                .toList();
         net.minecraft.core.BlockPos pos = blockEntity.getBlockPos();
-        Minecraft.getInstance().setScreen(new SignSelectGridScreen(
+        Minecraft.getInstance().setScreen(new SelectTextureScreen(
             Component.translatable(getInstalledObjectTitleKey(InstalledObjectCategory.RAILROAD_SIGN)),
-            items,
+            InstalledObjectCategory.RAILROAD_SIGN,
+            InstalledObjectRegistry.getByCategory(InstalledObjectCategory.RAILROAD_SIGN),
             id -> PacketDistributor.sendToServer(
-                new com.portofino.realtrainmodunofficial.network.SetObjectModelPayload(pos, id)),
-            blockEntity.getDefinitionId()
-        ));
+                new com.portofino.realtrainmodunofficial.network.SetObjectModelPayload(pos, id))));
     }
 
     private static String getInstalledObjectTitleKey(InstalledObjectCategory category) {

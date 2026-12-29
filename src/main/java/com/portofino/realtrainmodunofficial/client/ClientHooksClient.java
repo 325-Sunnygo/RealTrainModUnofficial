@@ -16,16 +16,12 @@ import net.neoforged.api.distmarker.OnlyIn;
 public final class ClientHooksClient {
     private ClientHooksClient() {
     }
-
-
-
     public static void openPainterSettingsScreen(ItemStack stack, boolean offHand) {
         net.minecraft.client.Minecraft.getInstance().setScreen(
             new com.portofino.realtrainmodunofficial.client.screen.PainterSettingsScreen(
                 offHand ? net.minecraft.world.InteractionHand.OFF_HAND
                         : net.minecraft.world.InteractionHand.MAIN_HAND, stack));
     }
-
 
     public static void openMiniatureSettingsScreen(ItemStack stack, boolean offHand) {
         net.minecraft.client.Minecraft.getInstance().setScreen(
@@ -75,10 +71,14 @@ public final class ClientHooksClient {
         }
     }
 
-    public static void openMarkerCantScreen(Object marker) {
-        if (marker instanceof jp.ngt.rtm.rail.TileEntityMarker te) {
+    public static void openMarkerItemScreen() {
+        Minecraft.getInstance().setScreen(new com.portofino.realtrainmodunofficial.client.screen.MarkerItemScreen());
+    }
+
+    public static void openRailMarkerScreen(Object marker) {
+        if (marker instanceof jp.ngt.rtm.rail.TileEntityMarker te && te.getMarkerRP() != null) {
             Minecraft.getInstance().setScreen(
-                new com.portofino.realtrainmodunofficial.client.screen.MarkerCantScreen(te));
+                new com.portofino.realtrainmodunofficial.client.screen.RailMarkerScreen(te));
         }
     }
 
@@ -95,7 +95,7 @@ public final class ClientHooksClient {
             return;
         }
         mc.setScreen(new com.portofino.realtrainmodunofficial.client.screen.MachineConfigScreen(
-            def.getCustomForm(), be.copyScriptData(),
+            def, be.copyScriptData(),
             values -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                 new com.portofino.realtrainmodunofficial.network.SetBlockDataMapPayload(pos, values))));
     }
@@ -127,7 +127,7 @@ public final class ClientHooksClient {
             values.put(field.key(), entity.getResourceState().getDataMap().getValueText(field.key()));
         }
         Minecraft.getInstance().setScreen(new com.portofino.realtrainmodunofficial.client.screen.MachineConfigScreen(
-            def.getCustomForm(), values,
+            def, values,
             edited -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                 new com.portofino.realtrainmodunofficial.network.SetEntityDataMapPayload(entity.getId(), edited))));
     }
@@ -163,22 +163,12 @@ public final class ClientHooksClient {
             new com.portofino.realtrainmodunofficial.client.screen.CameraScreen());
     }
 
-    /** ( GuiTicketVendor): / count 2 */
-    public static void openTicketVendorScreen(BlockPos pos) {
-        Minecraft.getInstance().setScreen(
-            new com.portofino.realtrainmodunofficial.client.screen.TicketVendorScreen(pos));
-    }
-
     /** texturechange ( guiIdSelectTileEntityTexture) */
     public static void openRailroadSignScreen(BlockPos pos) {
         if (Minecraft.getInstance().level != null
             && Minecraft.getInstance().level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be) {
             ClientItemHelper.openRailroadSignScreen(be);
         }
-    }
-
-    public static void openNpcModelScreen(int entityId) {
-        ClientItemHelper.openNpcModelScreen(entityId, false);
     }
 
     public static void openNpcItemModelScreen(boolean offHand) {
@@ -191,15 +181,6 @@ public final class ClientHooksClient {
 
     public static void openCargoItemModelScreen(boolean offHand) {
         ClientItemHelper.openCargoModelScreen(-1, offHand);
-    }
-
-    /** NPC ( GuiSalesperson) */
-    public static void openNpcTradeScreen(int entityId) {
-        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc.level != null
-                && mc.level.getEntity(entityId) instanceof jp.ngt.rtm.entity.npc.EntityNPC npc) {
-            mc.setScreen(new com.portofino.realtrainmodunofficial.client.screen.NpcTradeScreen(npc));
-        }
     }
 
     /** block ( guiIdDecoration) */

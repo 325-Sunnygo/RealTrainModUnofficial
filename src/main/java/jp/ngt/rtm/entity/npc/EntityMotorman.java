@@ -156,9 +156,13 @@ public class EntityMotorman extends PathfinderMob {
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
         // Legacy behavior.
-        if (hand == InteractionHand.MAIN_HAND && held.isEmpty()) {
+        if (hand == InteractionHand.MAIN_HAND) {
             if (this.level().isClientSide) {
-                com.portofino.realtrainmodunofficial.client.MotormanClientHelper.openMacroScreen(this.getId());
+                if (player.isShiftKeyDown()) {
+                    com.portofino.realtrainmodunofficial.client.MotormanClientHelper.openSkinScreen(this);
+                } else {
+                    com.portofino.realtrainmodunofficial.client.MotormanClientHelper.openMacroScreen(this.getId());
+                }
             }
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }

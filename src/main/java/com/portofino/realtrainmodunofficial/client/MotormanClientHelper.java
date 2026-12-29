@@ -9,8 +9,13 @@ public final class MotormanClientHelper {
     private MotormanClientHelper() {
     }
 
+    /** しゃがみ右クリック */
+    public static void openSkinScreen(jp.ngt.rtm.entity.npc.EntityMotorman motorman) {
+        Minecraft.getInstance().setScreen(new com.portofino.realtrainmodunofficial.client.screen.MotormanSkinScreen(motorman));
+    }
+
     /** */
     public static void openMacroScreen(int entityId) {
-        Minecraft.getInstance().setScreen(new MotormanScreen(entityId));
+        MotormanScreen.open(entityId);
     }
 }

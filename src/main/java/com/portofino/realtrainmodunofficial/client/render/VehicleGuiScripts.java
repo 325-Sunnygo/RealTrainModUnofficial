@@ -87,9 +87,9 @@ public final class VehicleGuiScripts {
             this.graphics.blit(this.texture, x, y, (float) u, (float) v, w, h, tex, tex);
         }
 
-        /** 1.7.10 drawTexturedModalRect texture 256 */
+        /** 本家 GuiIngameCustom は 512x512 の画像として描く */
         public void drawTexturedModalRect(int x, int y, int u, int v, int w, int h) {
-            this.drawRectangle(x, y, u, v, w, h, 256);
+            this.drawRectangle(x, y, u, v, w, h, 512);
         }
 
         public void drawString(String s, int x, int y, int color) {

@@ -43,10 +43,13 @@ public class InstalledObjectDefinition {
     private String serverScriptPath = "";
 
     /** ModelConfig.customForm: right DataMap */
-    public record FormField(String key, String label, int row, int column) {
+    public record FormField(String key, String label, String text, int row, int column, int columnSpan, int rowSpan) {
+        public boolean isText() {
+            return this.text != null && !this.text.isEmpty();
+        }
     }
 
-    public record CustomForm(String title, java.util.List<FormField> fields) {
+    public record CustomForm(String title, int columns, java.util.List<FormField> fields) {
     }
 
     private CustomForm customForm;
@@ -61,7 +64,8 @@ public class InstalledObjectDefinition {
 
     /** ModelConfig.defaultValues: DataMap value */
     public record DefaultValue(String type, String elementType, String key, String value,
-                               java.util.List<String> values) {
+                               java.util.List<String> values, int minItems, int maxItems,
+                               java.util.List<String> suggestions, double[] minmax, java.util.List<String> pattern) {
     }
 
     private final java.util.List<DefaultValue> defaultValues = new java.util.ArrayList<>();

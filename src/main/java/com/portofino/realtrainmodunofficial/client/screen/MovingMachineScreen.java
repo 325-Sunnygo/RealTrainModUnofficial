@@ -1,6 +1,7 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
 import com.portofino.realtrainmodunofficial.network.MovingMachinePayload;
+import jp.ngt.rtm.block.BlockMovingMachine;
 import jp.ngt.rtm.block.tileentity.TileEntityMovingMachine;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -11,117 +12,88 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** movement set GuiMovingMachine ( ) */
+/** 本家 GuiMovingMachine */
 public class MovingMachineScreen extends RtmScreen {
-    private final BlockPos pos;
-    private final int[] init = new int[6];
-    private float initSpeed = 0.0625F;
-    private boolean guide = true;
-    private final EditBox[] boxes = new EditBox[6];
-    private EditBox speedBox;
-    /** generate type (0= /1= /2= ) */
+    private static final String[] LABELS = {"Width", "Height", "Depth", "Speed"};
+    private static final String[] VEHICLE_TYPES = {"Car", "Ship", "Plane"};
+
+    private final TileEntityMovingMachine machine;
+    private final EditBox[] fields = new EditBox[LABELS.length];
+    private boolean guide;
     private int vehicleType;
-    private boolean generator;
 
-    private static final String[] LABELS = {"width", "height", "depth", "offsetX", "offsetY", "offsetZ"};
-
-    public MovingMachineScreen(BlockPos pos, int[] values, float speed, boolean guide,
-                               boolean generator, int vehicleType) {
-        this(pos, values, speed, guide);
-        this.generator = generator;
-        this.vehicleType = vehicleType;
+    public MovingMachineScreen(TileEntityMovingMachine machine) {
+        super(Component.empty());
+        this.machine = machine;
+        this.guide = machine.guideVisibility;
+        this.vehicleType = Math.floorMod(machine.vehicleType, VEHICLE_TYPES.length);
     }
 
-    public MovingMachineScreen(BlockPos pos, int[] values, float speed, boolean guide) {
-        super(Component.translatable("screen.realtrainmodunofficial.moving_machine"));
-        this.pos = pos;
-        System.arraycopy(values, 0, this.init, 0, Math.min(values.length, 6));
-        this.initSpeed = speed;
-        this.guide = guide;
+    public static void open(BlockPos pos) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && mc.level.getBlockEntity(pos) instanceof TileEntityMovingMachine machine) {
+            mc.setScreen(new MovingMachineScreen(machine));
+        }
     }
 
     @Override
     protected void init() {
         int hw = this.width / 2;
-        for (int i = 0; i < 6; ++i) {
-            EditBox box = new EditBox(this.font, hw + 10, 40 + i * 22, 60, 18,
-                Component.literal(LABELS[i]));
-            box.setValue(Integer.toString(this.init[i]));
-            this.boxes[i] = box;
-            this.addRenderableWidget(box);
+        String[] values = {String.valueOf(this.machine.width), String.valueOf(this.machine.height),
+            String.valueOf(this.machine.depth), String.valueOf(this.machine.speed)};
+        for (int i = 0; i < LABELS.length; i++) {
+            EditBox field = new EditBox(this.font, hw + 40, 44 + i * 24, 60, 20, Component.literal(LABELS[i]));
+            field.setValue(values[i]);
+            this.fields[i] = this.addRenderableWidget(field);
         }
-        this.speedBox = new EditBox(this.font, hw + 10, 40 + 6 * 22, 60, 18, Component.literal("speed"));
-        this.speedBox.setValue(Float.toString(this.initSpeed));
-        this.addRenderableWidget(this.speedBox);
-
-        if (this.generator) {
-            String[] names = {"Car", "Ship", "Plane"};
-            this.addRenderableWidget(Button.builder(Component.literal(names[this.vehicleType % 3]), b -> {
-                this.vehicleType = (this.vehicleType + 1) % 3;
-                b.setMessage(Component.literal(names[this.vehicleType]));
-            }).bounds(hw + 80, 40, 60, 18).build());
+        this.addRenderableWidget(Button.builder(this.guideLabel(), b -> {
+            this.guide = !this.guide;
+            b.setMessage(this.guideLabel());
+        }).bounds(hw - 120, 44, 100, 20).build());
+        // RTMU 独自: 乗り物の種類 (生成機だけ)
+        if (this.machine.getBlockState().getBlock() instanceof BlockMovingMachine block && block.generator) {
+            this.addRenderableWidget(Button.builder(Component.literal(VEHICLE_TYPES[this.vehicleType]), b -> {
+                this.vehicleType = (this.vehicleType + 1) % VEHICLE_TYPES.length;
+                b.setMessage(Component.literal(VEHICLE_TYPES[this.vehicleType]));
+            }).bounds(hw - 120, 68, 100, 20).build());
         }
-
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> {
-            int[] v = new int[6];
-            for (int i = 0; i < 6; ++i) {
-                v[i] = parseInt(this.boxes[i].getValue());
-            }
-            float speed = parseFloat(this.speedBox.getValue(), this.initSpeed);
-            PacketDistributor.sendToServer(new MovingMachinePayload(this.pos,
-                v[0], v[1], v[2], v[3], v[4], v[5], speed, this.guide, this.vehicleType));
+            this.send();
             this.onClose();
         }).bounds(hw - 155, this.height - 28, 150, 20).build());
-
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> this.onClose())
             .bounds(hw + 5, this.height - 28, 150, 20).build());
     }
 
-    private static int parseInt(String s) {
+    private Component guideLabel() {
+        return Component.literal("GuideVisibility : " + this.guide);
+    }
+
+    private float value(int index) {
         try {
-            return Integer.parseInt(s.trim());
-        } catch (Exception e) {
-            return 0;
+            return Math.max(0.0F, Float.parseFloat(this.fields[index].getValue().trim()));
+        } catch (NumberFormatException e) {
+            return 0.0F;
         }
     }
 
-    private static float parseFloat(String s, float fallback) {
-        try {
-            return Float.parseFloat(s.trim());
-        } catch (Exception e) {
-            return fallback;
-        }
+    private void send() {
+        PacketDistributor.sendToServer(new MovingMachinePayload(this.machine.getBlockPos(),
+            (int) this.value(0), (int) this.value(1), (int) this.value(2),
+            this.machine.offsetX, this.machine.offsetY, this.machine.offsetZ,
+            this.value(3), this.guide, this.vehicleType));
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
-        int hw = this.width / 2;
-        for (int i = 0; i < 6; ++i) {
-            graphics.drawString(this.font,
-                Component.translatable("screen.realtrainmodunofficial.mm_" + LABELS[i]),
-                hw - 80, 45 + i * 22, 0xFFFFFF);
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        for (int i = 0; i < LABELS.length; i++) {
+            g.drawString(this.font, LABELS[i], this.width / 2 + 10, 50 + i * 24, 0xFFFFFF);
         }
-        graphics.drawString(this.font,
-            Component.translatable("screen.realtrainmodunofficial.mm_speed"),
-            hw - 80, 45 + 6 * 22, 0xFFFFFF);
-        graphics.drawCenteredString(this.font, this.title, hw, 18, 0xFFFFFF);
     }
 
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    public static void open(BlockPos pos) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.level.getBlockEntity(pos) instanceof TileEntityMovingMachine tile)) {
-            return;
-        }
-        boolean generator = tile.getBlockState().getBlock()
-            instanceof jp.ngt.rtm.block.BlockMovingMachine mm && mm.generator;
-        mc.setScreen(new MovingMachineScreen(pos,
-            new int[]{tile.width, tile.height, tile.depth, tile.offsetX, tile.offsetY, tile.offsetZ},
-            tile.speed, tile.guideVisibility, generator, tile.vehicleType));
     }
 }

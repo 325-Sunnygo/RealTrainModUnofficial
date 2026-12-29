@@ -63,8 +63,17 @@ public final class NpcRegistry {
         }
         definition.setServerScriptPath(serverScriptPath);
         definition.setTags(str(obj, "tags"));
+        String rendererPath = obj.has("model") && obj.get("model").isJsonObject()
+            ? str(obj.getAsJsonObject("model"), "rendererPath") : "";
+        definition.setRendering(str(obj, "lightTexture"), rendererPath,
+            obj.has("smoothing") && obj.get("smoothing").getAsBoolean());
+        definition.setAbility(num(obj, "health"), num(obj, "speed"), num(obj, "damage"));
         OrderedPackTasks.publish(definition, LOADING::add);
         return true;
+    }
+
+    private static float num(JsonObject obj, String key) {
+        return obj.has(key) && obj.get(key).isJsonPrimitive() ? obj.get(key).getAsFloat() : 0.0F;
     }
 
     private static String str(JsonObject obj, String key) {

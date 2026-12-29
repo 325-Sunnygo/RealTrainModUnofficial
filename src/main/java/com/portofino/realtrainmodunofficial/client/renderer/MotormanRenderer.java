@@ -1,57 +1,53 @@
 package com.portofino.realtrainmodunofficial.client.renderer;
 
 import jp.ngt.rtm.entity.npc.EntityMotorman;
-import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.Calendar;
 
-/** jp.ngt.rtm.entity.npc.RenderNPC driving */
+/** 本家 RenderNPC の運転士 */
 @OnlyIn(Dist.CLIENT)
-public class MotormanRenderer extends MobRenderer<EntityMotorman, PlayerModel<EntityMotorman>> {
+public class MotormanRenderer extends BipedRenderer<EntityMotorman> {
 
-    private static final ResourceLocation TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("rtm", "textures/motorman.png");
-    private static final ResourceLocation TEX_SANTA =
-            ResourceLocation.fromNamespaceAndPath("rtm", "textures/motorman_santa.png");
-    private static final ResourceLocation TEX_SHISHI =
-            ResourceLocation.fromNamespaceAndPath("rtm", "textures/motorman_shishi.png");
+    private static final Skin DEFAULT = builtin("motorman");
+    private static final Skin SANTA = builtin("motorman_santa");
+    private static final Skin SHISHI = builtin("motorman_shishi");
 
-    private static final ResourceLocation ACTIVE_TEXTURE = pickSeasonalTexture();
+    private final Skin seasonal = pickSeasonal();
 
     public MotormanRenderer(EntityRendererProvider.Context context) {
-        super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.5F);
+        super(context);
     }
 
-    private static ResourceLocation pickSeasonalTexture() {
+    private static Skin builtin(String name) {
+        return new Skin(ResourceLocation.fromNamespaceAndPath("rtm", "textures/" + name + ".png"), false);
+    }
+
+    private static Skin pickSeasonal() {
         Calendar calendar = Calendar.getInstance();
         int month = calendar.get(Calendar.MONTH) + 1;
         int day = calendar.get(Calendar.DAY_OF_MONTH);
-        if (month == 1 && day >= 1 && day <= 3) {
-            return TEX_SHISHI; // 本家: 正月は獅子舞
-        } else if (month == 12 && day >= 24 && day <= 26) {
-            return TEX_SANTA; // 本家: クリスマスはサンタ
+        if (month == 1 && day <= 3) {
+            return SHISHI;
         }
-        return TEXTURE;
+        return month == 12 && day >= 24 && day <= 26 ? SANTA : DEFAULT;
     }
 
     @Override
-    public ResourceLocation getTextureLocation(EntityMotorman entity) {
-        // GUI (entityData sync) "" ( )
-        String skin = entity.getSkin();
-        if (skin.isEmpty()) {
-            return ACTIVE_TEXTURE;
-        }
-        return switch (skin) {
-            case "default" -> TEXTURE;
-            case "santa" -> TEX_SANTA;
-            case "shishi" -> TEX_SHISHI;
-            default -> MotormanSkinLoader.getOrLoad(skin); // npc_skins/ のカスタムスキン
+    protected Skin skin(EntityMotorman entity) {
+        String name = entity.getSkin();
+        return switch (name) {
+            case "" -> this.seasonal;
+            case "default" -> DEFAULT;
+            case "santa" -> SANTA;
+            case "shishi" -> SHISHI;
+            default -> {
+                Skin custom = MotormanSkinLoader.get(name);
+                yield custom == null ? DEFAULT : custom;
+            }
         };
     }
 }

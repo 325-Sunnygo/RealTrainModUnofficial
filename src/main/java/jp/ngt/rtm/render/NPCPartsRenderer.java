@@ -145,10 +145,8 @@ public class NPCPartsRenderer extends EntityPartsRenderer {
     }
 
     public boolean aimedBow(Object entity) {
-        return entity instanceof net.minecraft.world.entity.LivingEntity e
-                && e.isUsingItem()
-                && (e.getUseItem().getItem() instanceof net.minecraft.world.item.BowItem
-                    || e.getUseItem().getItem() instanceof jp.ngt.rtm.item.ItemGun);
+        return entity instanceof jp.ngt.rtm.entity.npc.EntityNPC npc && npc.isAimingGun()
+                && npc.getMainHandItem().getItem() instanceof jp.ngt.rtm.item.ItemGun;
     }
 
     /** (0= , 1= ) */
@@ -158,8 +156,7 @@ public class NPCPartsRenderer extends EntityPartsRenderer {
     }
 
     public int heldItemLeft(Object entity) {
-        return entity instanceof net.minecraft.world.entity.LivingEntity e
-                && !e.getOffhandItem().isEmpty() ? 1 : 0;
+        return 0;
     }
 
     public float getSwingProgress(Object entity, float partialTicks) {

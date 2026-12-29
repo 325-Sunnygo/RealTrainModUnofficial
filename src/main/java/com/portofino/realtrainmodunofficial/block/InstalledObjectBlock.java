@@ -478,8 +478,11 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         // Legacy behavior.
         if (level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be
             && be.getCategory() == InstalledObjectCategory.TICKET_VENDOR) {
-            if (level.isClientSide) {
-                com.portofino.realtrainmodunofficial.ClientHooks.openTicketVendorScreen(pos);
+            if (!level.isClientSide) {
+                player.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                    (id, inv, p) -> new com.portofino.realtrainmodunofficial.menu.TicketVendorMenu(id, inv,
+                        net.minecraft.world.inventory.ContainerLevelAccess.create(level, pos)),
+                    net.minecraft.network.chat.Component.empty()));
             }
             return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
         }

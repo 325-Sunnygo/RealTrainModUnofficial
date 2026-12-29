@@ -229,6 +229,20 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                         : (currentValue == 0 ? 1 : 0);
                 train.getResourceState().getDataMap().setInt("Button" + index, next, 1);
             }
+            // 操作パネルの状態ボタン: 上位 = 種類、下位 8bit = 値
+            case "set_state" -> {
+                var type = jp.ngt.rtm.entity.train.util.TrainState.getStateType(value >> 8);
+                byte data = (byte) value;
+                if (type.id >= lightType.id && type.id == value >> 8 && data >= type.min && data <= type.max) {
+                    train.setTrainStateData(type.id, data);
+                }
+            }
+            case "set_custom_button_formation" -> {
+                if (train.getFormation() != null) {
+                    train.getFormation().getTrainStream().filter(java.util.Objects::nonNull).forEach(car ->
+                        car.getResourceState().getDataMap().setInt("Button" + ((value >>> 8) & 0xFF), value & 0xFF, 1));
+                }
+            }
             // : up 8bit=index, down 8bit=value (0-100)
             case "set_custom_button" -> {
                 int index = (value >>> 8) & 0xFF;

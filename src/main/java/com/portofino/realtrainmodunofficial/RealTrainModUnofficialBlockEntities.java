@@ -39,6 +39,11 @@ public class RealTrainModUnofficialBlockEntities {
             jp.ngt.rtm.electric.TileEntitySignalConverter::new,
             RealTrainModUnofficialBlocks.SIGNAL_CONVERTER.get()).build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<jp.ngt.rtm.block.tileentity.TileEntityTrainWorkBench>> TRAIN_WORKBENCH =
+        BLOCK_ENTITY_TYPES.register("train_workbench", () -> BlockEntityType.Builder.of(
+            jp.ngt.rtm.block.tileentity.TileEntityTrainWorkBench::new,
+            RealTrainModUnofficialBlocks.TRAIN_WORKBENCH.get(), RealTrainModUnofficialBlocks.RAIL_WORKBENCH.get()).build(null));
+
     /** TileEntitySlot ( ) */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<jp.ngt.rtm.block.tileentity.TileEntitySlot>> SLOT =
         BLOCK_ENTITY_TYPES.register("slot", () -> BlockEntityType.Builder.of(

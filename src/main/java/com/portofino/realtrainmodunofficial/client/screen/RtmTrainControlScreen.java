@@ -1,317 +1,299 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
-import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems;
+import com.portofino.realtrainmodunofficial.client.screen.widget.DropdownButton;
 import com.portofino.realtrainmodunofficial.network.TrainControlPayload;
-import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
-import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
+import jp.ngt.rtm.entity.train.util.Formation;
+import jp.ngt.rtm.entity.train.util.FormationEntry;
+import jp.ngt.rtm.entity.train.util.TrainState;
 import jp.ngt.rtm.entity.train.util.TrainState.TrainStateType;
+import jp.ngt.rtm.modelpack.cfg.TrainConfig;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 
-public class RtmTrainControlScreen extends RtmScreen {
-    private static final ResourceLocation TAB_INVENTORY_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "textures/gui/tab_inventory.png");
-    private static final ResourceLocation TAB_SETTING_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "textures/gui/tab_setting.png");
-    private static final ResourceLocation TAB_FORMATION_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "textures/gui/tab_formation.png");
-
-    private static final int PANEL_W = 176;
-    private static final int PANEL_H = 166;
+/** 本家 GuiTrainControlPanel */
+public class RtmTrainControlScreen extends RtmContainerScreen<RtmTrainControlScreen.PanelMenu> {
     private static final int TAB_W = 28;
     private static final int TAB_H = 32;
 
+    private enum Tab {
+        INVENTORY("Player_Inventory", "tab_inventory", new ItemStack(Blocks.CHEST)),
+        SETTING("Setting", "tab_setting", new ItemStack(RealTrainModUnofficialItems.CROWBAR_ITEM.get())),
+        FUNCTION("Function", "tab_setting", new ItemStack(RealTrainModUnofficialItems.WRENCH_ITEM.get())),
+        FORMATION("Formation", "tab_formation", new ItemStack(RealTrainModUnofficialItems.TRAIN_ITEM.get()));
+
+        final String label;
+        final ResourceLocation texture;
+        final ItemStack icon;
+
+        Tab(String label, String texture, ItemStack icon) {
+            this.label = label;
+            this.texture = ResourceLocation.fromNamespaceAndPath("rtm", "textures/gui/" + texture + ".png");
+            this.icon = icon;
+        }
+
+        int x() {
+            return this.ordinal() * (TAB_W + 1);
+        }
+    }
+
     private final EntityTrainBase train;
-    private ControlTab selectedTab = ControlTab.SETTING;
-    private int refreshTimer;
+    private final Player player;
+    private final Button[] directionButtons = new Button[3];
+    private DropdownButton.ListBox listBox;
 
     public RtmTrainControlScreen(EntityTrainBase train) {
-        super(Component.literal("Train Control Panel"));
+        super(new PanelMenu(Minecraft.getInstance().player), Minecraft.getInstance().player.getInventory(),
+            Component.literal("Train Control Panel"), 176, 166);
         this.train = train;
+        this.player = Minecraft.getInstance().player;
     }
 
     @Override
     protected void init() {
-        rebuildTabWidgets();
+        super.init();
+        this.rebuild();
     }
 
-    private void rebuildTabWidgets() {
-        clearWidgets();
-        int left = leftPos();
-        int top = topPos();
-        if (selectedTab == ControlTab.SETTING) {
-            addButton(left + 4, top + 4, 82, interiorLightLabel(), "toggle_interior_light", 0);
-            addButton(left + 90, top + 4, 82, lightLabel(), "set_light_mode", nextLightMode());
-            addButton(left + 4, top + 28, 82, pantographLabel(), "toggle_pantograph", 0);
-            int dir = train.getTrainStateData(TrainStateType.State_Direction.id);
-            addButton(left + 90, top + 28, 27, "前", "set_direction", 0).active = dir != 0;
-            addButton(left + 117, top + 28, 28, "中", "set_direction", 1).active = dir != 1;
-            addButton(left + 145, top + 28, 27, "後", "set_direction", 2).active = dir != 2;
-            boolean loaderOn = train.getTrainStateData(TrainStateType.State_ChunkLoader.id) != 0;
-            addArrowButton(left + 4, top + 52, "<", "toggle_chunk_loader", 0);
-            addButton(left + 28, top + 52, 120, "チャンクロード" + (loaderOn ? " ON" : " OFF"), "toggle_chunk_loader", 0);
-            addArrowButton(left + 152, top + 52, ">", "toggle_chunk_loader", 0);
-            // direction / / 3 chunk down (height18)
-            final int rowH = 18;
-            // direction : null
-            int destCount = rollsignNames().length;
-            if (destCount == 0) {
-                addArrowButton(left + 4, top + 73, rowH, "<", "noop", 0);
-                addButton(left + 28, top + 73, 120, rowH, "方向幕 null", "noop", 0);
-                addArrowButton(left + 152, top + 73, rowH, ">", "noop", 0);
-            } else {
-                int dest = Math.floorMod(
-                        train.getTrainStateData(TrainStateType.State_Destination.id), destCount);
-                addArrowButton(left + 4, top + 73, rowH, "<", "set_destination",
-                        Math.floorMod(dest - 1, destCount));
-                addButton(left + 28, top + 73, 120, rowH, destinationLabel(), "set_destination",
-                        Math.floorMod(dest + 1, destCount));
-                addArrowButton(left + 152, top + 73, rowH, ">", "set_destination",
-                        Math.floorMod(dest + 1, destCount));
-            }
-            // direction same front up count …
-            int announceCount = announcementCount();
-            if (announceCount == 0) {
-                // : null
-                addArrowButton(left + 4, top + 111, rowH, "<", "noop", 0);
-                addButton(left + 28, top + 111, 120, rowH, "アナウンス null", "noop", 0);
-                addArrowButton(left + 152, top + 111, rowH, ">", "noop", 0);
-            } else {
-                int announce = Math.floorMod(
-                        train.getTrainStateData(TrainStateType.State_Announcement.id), announceCount);
-                addArrowButton(left + 4, top + 111, rowH, "<", "set_announcement",
-                        Math.floorMod(announce - 1, announceCount));
-                addButton(left + 28, top + 111, 120, rowH, announcementLabel(announce), "set_announcement",
-                        Math.floorMod(announce + 1, announceCount));
-                addArrowButton(left + 152, top + 111, rowH, ">", "set_announcement",
-                        Math.floorMod(announce + 1, announceCount));
-            }
-        } else if (selectedTab == ControlTab.FUNCTION) {
-            VehicleDefinition definition = VehicleRegistry.getById(train.getModelName());
-            List<List<String>> options = definition != null ? definition.getCustomButtonOptions() : List.of();
-            for (int i = 0; i < Math.min(18, options.size()); i++) {
-                int x = left + 4 + (i % 3) * 56;
-                int y = top + 4 + (i / 3) * 24;
-                int index = i;
-                int value = train.getResourceState() == null ? 0
-                        : train.getResourceState().getDataMap().getInt("Button" + i);
-                List<String> optionList = options.get(i);
-                // : customButtons ["slider:name"] 0…
-                if (optionList.size() == 1 && optionList.get(0).startsWith("slider:")) {
-                    String label = optionList.get(0).substring("slider:".length());
-                    int shown = value <= 0 ? 100 : Math.min(100, value);
-                    addRenderableWidget(new CustomSliderButton(left + 4, y, 164, 22, label, index, shown));
-                    continue;
-                }
-                String text = optionList.isEmpty() ? ("カスタム" + (i + 1))
-                        : optionList.get(Math.floorMod(value, optionList.size()));
-                int packed = (index << 8) | (value & 0xFF);
-                addRenderableWidget(Button.builder(Component.literal(text), b -> send("cycle_custom_button", packed))
-                        .bounds(x, y, 52, 22).build());
+    private void rebuild() {
+        this.clearWidgets();
+        this.listBox = null;
+        Arrays.fill(this.directionButtons, null);
+        switch (this.menu.tab) {
+            case SETTING -> this.addSettingButtons();
+            case FUNCTION -> this.addFunctionButtons();
+            case FORMATION -> this.addFormationButtons();
+            case INVENTORY -> {
             }
         }
-        addRenderableWidget(new DoorButton(left + PANEL_W + 20, top + 20, false));
-        addRenderableWidget(new DoorButton(left - 84, top + 20, true));
+        this.addRenderableWidget(new DoorButton(this.leftPos + this.imageWidth + 20, this.topPos + 20, false));
+        this.addRenderableWidget(new DoorButton(this.leftPos - 84, this.topPos + 20, true));
     }
 
-    private String[] rollsignNames() {
-        // N2100 etc. rollsignNames null
-        jp.ngt.rtm.modelpack.cfg.TrainConfig config = null;
-        try {
-            config = train == null ? null : train.getConfig();
-        } catch (Throwable ignored) {
+    // ---- 設定タブ
+
+    private void addSettingButtons() {
+        int x = this.leftPos;
+        int y = this.topPos;
+        this.addStateButton(x + 4, y + 4, 82, TrainStateType.State_InteriorLight);
+        this.addStateButton(x + 90, y + 4, 82, TrainStateType.State_Light);
+        this.addStateButton(x + 4, y + 28, 82, TrainStateType.State_Pantograph);
+        for (int i = 0; i < 3; i++) {
+            byte data = (byte) i;
+            this.directionButtons[i] = this.addRenderableWidget(new LabelButton(x + 91 + 27 * i, y + 28, 27,
+                () -> this.stateText(TrainStateType.State_Direction, data),
+                b -> this.setState(TrainStateType.State_Direction, data)));
         }
-        if (config == null || config.rollsignNames == null) {
-            return new String[0];
+        this.updateDirectionButtons();
+
+        this.addStateButton(x + 28, y + 52, 120, TrainStateType.State_ChunkLoader);
+        this.addArrows(y + 52, TrainStateType.State_ChunkLoader);
+
+        TrainConfig config = this.train.getConfig();
+        if (config.rollsignTexture != null && !config.rollsignTexture.isBlank()
+                && config.rollsignNames != null && config.rollsignNames.length > 0) {
+            this.addDropdown(y + 76, TrainStateType.State_Destination, Arrays.asList(config.rollsignNames));
         }
-        return config.rollsignNames;
-    }
-
-    private Button addButton(int x, int y, int w, String label, String action, int value) {
-        return addButton(x, y, w, 20, label, action, value);
-    }
-
-    private Button addButton(int x, int y, int w, int h, String label, String action, int value) {
-        Button button = Button.builder(Component.literal(label), b -> send(action, value)).bounds(x, y, w, h).build();
-        if ("noop".equals(action)) {
-            button.active = false;
+        if (config.sound_Announcement != null && config.sound_Announcement.length > 0) {
+            this.addDropdown(y + 100, TrainStateType.State_Announcement,
+                Arrays.stream(config.sound_Announcement).map(s -> s[0]).toList());
         }
-        return addRenderableWidget(button);
     }
 
-    private void addArrowButton(int x, int y, String label, String action, int value) {
-        addArrowButton(x, y, 20, label, action, value);
+    private void addStateButton(int x, int y, int width, TrainStateType type) {
+        this.addRenderableWidget(new StateButton(x, y, width, type));
     }
 
-    private void addArrowButton(int x, int y, int h, String label, String action, int value) {
-        Button button = Button.builder(Component.literal(label), b -> send(action, value)).bounds(x, y, 20, h).build();
-        if ("noop".equals(action)) {
-            button.active = false;
-        }
-        addRenderableWidget(button);
+    private void addArrows(int y, TrainStateType type) {
+        this.addRenderableWidget(new LabelButton(this.leftPos + 4, y, 20, () -> "<", b -> this.stepState(type, -1)));
+        this.addRenderableWidget(new LabelButton(this.leftPos + 152, y, 20, () -> ">", b -> this.stepState(type, 1)));
     }
 
-    private String lightLabel() {
-        return switch (train.getTrainStateData(TrainStateType.State_Light.id)) {
-            case 1 -> "前照灯";
-            case 2 -> "前照灯・尾灯";
-            default -> "消灯";
+    private void addDropdown(int y, TrainStateType type, List<String> names) {
+        String label = I18n.get("state." + type.stateName);
+        this.addRenderableWidget(new DropdownButton(this.leftPos + 28, y, 120, 20,
+            () -> this.train.getTrainStateData(type.id), names, name -> label + " " + name,
+            i -> this.setState(type, i), this::openList));
+        this.addArrows(y, type);
+    }
+
+    private void openList(DropdownButton button) {
+        this.listBox = new DropdownButton.ListBox(button, this.height);
+    }
+
+    private void closeList() {
+        this.listBox.close();
+        this.listBox = null;
+    }
+
+    private void stepState(TrainStateType type, int step) {
+        TrainConfig config = this.train.getConfig();
+        int min = type.min;
+        int max = switch (type) {
+            case State_Destination -> config.rollsignNames == null ? 0 : config.rollsignNames.length - 1;
+            case State_Announcement -> config.sound_Announcement == null ? 0 : config.sound_Announcement.length - 1;
+            default -> type.max;
         };
+        int data = this.train.getTrainStateData(type.id) + step;
+        this.setState(type, data < min ? max : data > max ? min : data);
     }
 
-    private int nextLightMode() {
-        return switch (train.getTrainStateData(TrainStateType.State_Light.id)) {
-            case 0 -> 1;
-            case 1 -> 2;
-            default -> 0;
-        };
-    }
-
-    private String interiorLightLabel() {
-        return train.getTrainStateData(TrainStateType.State_InteriorLight.id) != 0 ? "室内灯 ON" : "室内灯 OFF";
-    }
-
-    private String pantographLabel() {
-        return train.getTrainStateData(TrainStateType.State_Pantograph.id) != 0 ? "パンタ 上" : "パンタ 下";
-    }
-
-    /** count 0 feature */
-    private int announcementCount() {
-        VehicleDefinition definition = VehicleRegistry.getById(train.getModelName());
-        return definition == null ? 0 : definition.getAnnouncementSounds().size();
-    }
-
-    /** sound_Announcement [[display , path], ...] */
-    private String announcementLabel(int announce) {
-        VehicleDefinition definition = VehicleRegistry.getById(train.getModelName());
-        List<String> names = definition != null ? definition.getAnnouncementNames() : List.of();
-        if (announce >= 0 && announce < names.size()) {
-            String name = names.get(announce);
-            if (name != null && !name.isBlank()) {
-                return name;
-            }
-        }
-        return "アナウンス " + (announce + 1);
-    }
-
-    private String destinationLabel() {
-        String[] names = rollsignNames();
-        if (names.length == 0) {
-            return "方向幕 null";
-        }
-        int dest = Math.floorMod(train.getTrainStateData(TrainStateType.State_Destination.id), names.length);
-        return "方向幕 " + names[dest];
+    private void setState(TrainStateType type, int data) {
+        this.send("set_state", type.id << 8 | data & 0xFF);
     }
 
     private void send(String action, int value) {
-        if ("noop".equals(action)) {
-            return;
-        }
-        // rendering client DataMap reflect
-        if ("cycle_custom_button".equals(action)) {
-            int index = (value >>> 8) & 0xFF;
-            int current = value & 0xFF;
-            VehicleDefinition definition = VehicleRegistry.getById(train.getModelName());
-            List<List<String>> options = definition != null ? definition.getCustomButtonOptions() : List.of();
-            int next = (index < options.size() && !options.get(index).isEmpty())
-                    ? (current + 1) % options.get(index).size()
-                    : (current == 0 ? 1 : 0);
-            if (train.getResourceState() != null) {
-                train.getResourceState().getDataMap().setInt("Button" + index, next, 0);
+        PacketDistributor.sendToServer(new TrainControlPayload(this.train.getId(), action, value));
+    }
+
+    private void updateDirectionButtons() {
+        int direction = this.train.getTrainStateData(TrainStateType.State_Direction.id);
+        for (int i = 0; i < 3; i++) {
+            if (this.directionButtons[i] != null) {
+                this.directionButtons[i].active = i != direction;
             }
-        } else if ("set_custom_button".equals(action)) {
-            if (train.getResourceState() != null) {
-                train.getResourceState().getDataMap().setInt("Button" + ((value >>> 8) & 0xFF), value & 0xFF, 0);
-            }
-        }
-        PacketDistributor.sendToServer(new TrainControlPayload(train.getId(), action, value));
-        // applyValue — …
-        if (!"set_custom_button".equals(action)) {
-            rebuildTabWidgets();
         }
     }
 
-    /** (0-100%) */
-    private class CustomSliderButton extends net.minecraft.client.gui.components.AbstractSliderButton {
-        private final String label;
-        private final int index;
+    /** 本家 getFormattedText */
+    private String stateText(TrainStateType type, byte data) {
+        String key = "state." + type.stateName;
+        return type == TrainStateType.State_ChunkLoader ? I18n.get(key) + data
+            : I18n.get(key + "." + TrainState.getState(type.id, data).stateName);
+    }
 
-        CustomSliderButton(int x, int y, int w, int h, String label, int index, int initialPercent) {
-            super(x, y, w, h, Component.literal(label + " " + initialPercent + "%"), initialPercent / 100.0D);
-            this.label = label;
-            this.index = index;
-        }
+    // ---- 機能タブ
 
-        @Override
-        protected void updateMessage() {
-            setMessage(Component.literal(this.label + " " + currentPercent() + "%"));
-        }
-
-        @Override
-        protected void applyValue() {
-            // 0 set=100% value 1
-            int percent = Math.max(1, currentPercent());
-            if (train.getResourceState() != null) {
-                train.getResourceState().getDataMap().setInt("Button" + this.index, percent, 0);
+    private void addFunctionButtons() {
+        TrainConfig config = this.train.getConfig();
+        for (int i = 0; i < config.customButtons.length; i++) {
+            int index = i;
+            int x = this.leftPos + 4 + i % 3 * 57;
+            int y = this.topPos + 4 + i / 3 * 24;
+            List<String> options = Arrays.asList(config.customButtons[i]);
+            // RTMU 独自: ["slider:名前"] は 0~100% のスライダー
+            if (options.size() == 1 && options.getFirst().startsWith("slider:")) {
+                this.addRenderableWidget(new CustomSlider(this.leftPos + 4, y, options.getFirst().substring(7), index));
+                continue;
             }
-            PacketDistributor.sendToServer(new TrainControlPayload(
-                    train.getId(), "set_custom_button", (this.index << 8) | percent));
-        }
-
-        private int currentPercent() {
-            return (int) Math.round(this.value * 100.0D);
+            AbstractWidget button = this.addRenderableWidget(new DropdownButton(x, y, 54, 20,
+                () -> this.customValue(index), options, name -> name, value -> this.setCustomValue(index, value), this::openList));
+            String tip = i < config.customButtonTips.length ? config.customButtonTips[i] : null;
+            if (tip != null && !tip.isBlank()) {
+                button.setTooltip(Tooltip.create(Component.literal(tip)));
+            }
         }
     }
 
-    /** TrainState server→clientsync for reflect */
+    private int customValue(int index) {
+        return this.train.getResourceState().getDataMap().getInt("Button" + index);
+    }
+
+    private void setCustomValue(int index, int value) {
+        this.train.getResourceState().getDataMap().setInt("Button" + index, value, 0);
+        this.send("set_custom_button", index << 8 | value & 0xFF);
+    }
+
+    // ---- 編成タブ
+
+    private void addFormationButtons() {
+        Formation formation = this.train.getFormation();
+        int size = formation == null ? 0 : formation.size();
+        for (int i = 0; i < size; i++) {
+            FormationEntry entry = formation.get(i);
+            if (entry != null && entry.train != null) {
+                this.addRenderableWidget(new FormationButton(this.leftPos + 8 + i % 5 * 32, this.topPos + 25 + i / 5 * 32,
+                    entry, i == 0 ? 0 : i == size - 1 ? 2 : 1));
+            }
+        }
+    }
+
+    // ---- 描画
+
     @Override
-    public void tick() {
-        super.tick();
-        // train / rear NPE
-        if (this.train == null || this.train.isRemoved()) {
+    protected void containerTick() {
+        if (this.train.isRemoved() || this.player.getVehicle() != this.train) {
             this.onClose();
             return;
         }
-        // state
-        if (this.isDragging()) {
+        this.updateDirectionButtons();
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        boolean overList = this.listBox != null && this.listBox.contains(mouseX, mouseY);
+        super.render(g, overList ? -1 : mouseX, overList ? -1 : mouseY, partialTick);
+        if (this.listBox != null) {
+            this.listBox.render(g, this.font);
             return;
         }
-        if (++refreshTimer >= 5) {
-            refreshTimer = 0;
-            rebuildTabWidgets();
+        for (Tab tab : Tab.values()) {
+            if (this.isHovering(tab.x() + 3, -TAB_H + 3, 23, 27, mouseX, mouseY)) {
+                g.renderTooltip(this.font, Component.translatable(tab.label), mouseX, mouseY);
+                return;
+            }
         }
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0) {
-            ControlTab tab = tabAt(mouseX, mouseY);
-            if (tab != null) {
-                selectedTab = tab;
-                rebuildTabWidgets();
-                return true;
+    protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
+        for (Tab tab : Tab.values()) {
+            if (tab != this.menu.tab) {
+                this.renderTab(g, tab, false);
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        g.blit(this.menu.tab.texture, this.leftPos - 1, this.topPos - 1, 0, 0, this.imageWidth, this.imageHeight);
+        this.renderTab(g, this.menu.tab, true);
+        if (this.menu.tab == Tab.INVENTORY) {
+            InventoryScreen.renderEntityInInventoryFollowsMouse(g, this.leftPos + 26, this.topPos + 8,
+                this.leftPos + 75, this.topPos + 78, 30, 0.0625F, mouseX, mouseY, this.player);
+        }
     }
 
-    private ControlTab tabAt(double mouseX, double mouseY) {
-        int left = leftPos();
-        int top = topPos();
-        for (ControlTab tab : ControlTab.values()) {
-            int x = tabX(left, tab);
-            int y = top - 28;
-            if (mouseX >= x && mouseX < x + TAB_W && mouseY >= y && mouseY < y + TAB_H) {
+    /** 本家は幅 28、1.21 のタブ画像は 26。左右の半分ずつを両端に合わせる。 */
+    private void renderTab(GuiGraphics g, Tab tab, boolean selected) {
+        ResourceLocation sprite = ResourceLocation.withDefaultNamespace("container/creative_inventory/tab_top_"
+            + (selected ? "selected_" : "unselected_") + (tab.ordinal() + 1));
+        int x = this.leftPos + tab.x();
+        int y = this.topPos - 28;
+        g.blitSprite(sprite, 26, 32, 0, 0, x, y, 14, 32);
+        g.blitSprite(sprite, 26, 32, 12, 0, x + 14, y, 14, 32);
+        g.renderItem(tab.icon, x + 6, y + 9);
+    }
+
+    @Override
+    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+    }
+
+    // ---- 入力
+
+    private Tab tabAt(double mouseX, double mouseY) {
+        double x = mouseX - this.leftPos;
+        double y = mouseY - this.topPos;
+        for (Tab tab : Tab.values()) {
+            if (x >= tab.x() && x <= tab.x() + TAB_W && y >= -TAB_H && y <= 0) {
                 return tab;
             }
         }
@@ -319,176 +301,283 @@ public class RtmTrainControlScreen extends RtmScreen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
-        int left = leftPos();
-        int top = topPos();
-        renderTabs(graphics, left, top, false);
-        graphics.blit(selectedTab.background, left - 1, top - 1, 0, 0, PANEL_W, PANEL_H, 256, 256);
-        renderTabs(graphics, left, top, true);
-        for (Renderable renderable : renderables) {
-            renderable.render(graphics, mouseX, mouseY, partialTick);
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (this.listBox != null) {
+            if (this.listBox.contains(mouseX, mouseY)) {
+                this.listBox.click(mouseX, mouseY);
+            } else {
+                this.closeList();
+            }
+            return true;
         }
-        renderTabContents(graphics, left, top);
-        renderPlayerInventory(graphics, left, top);
+        if (button == 0 && this.tabAt(mouseX, mouseY) != null) {
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private void renderTabContents(GuiGraphics graphics, int left, int top) {
-        if (selectedTab != ControlTab.FORMATION) {
-            return;
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (this.listBox != null) {
+            this.listBox.release();
+            return true;
         }
-        // Legacy behavior.
-        jp.ngt.rtm.entity.train.util.Formation formation = train.getFormation();
-        int size = formation == null ? 0 : formation.size();
-        if (size <= 0) {
-            graphics.drawString(font, Component.literal("編成情報なし"), left + 8, top + 10, 0x404040, false);
-            return;
+        Tab tab = button == 0 ? this.tabAt(mouseX, mouseY) : null;
+        if (tab != null && !this.isDragging()) {
+            this.menu.tab = tab;
+            this.rebuild();
+            return true;
         }
-        graphics.drawString(font, Component.literal(size + "両編成"), left + 8, top + 8, 0x404040, false);
-        for (int i = 0; i < size; i++) {
-            jp.ngt.rtm.entity.train.util.FormationEntry entry = formation.get(i);
-            if (entry == null || entry.train == null) {
-                continue;
-            }
-            int u = entry.train.isControlCar() ? 1 : 0;
-            int v = (i == 0) ? 0 : (i == size - 1 ? 2 : 1);
-            int x = left + 8 + (i % 5) * 32;
-            int y = top + 25 + (i / 5) * 32;
-            graphics.blit(TAB_FORMATION_TEXTURE, x, y, 192 + u * 32, v * 16, 32, 16, 256, 256);
-            // (= )vehicle
-            if (entry.train == train) {
-                graphics.blit(TAB_FORMATION_TEXTURE, x + 12, y - 16, 180, 0, 10, 16, 256, 256);
-            }
-            // number center
-            String num = String.valueOf(entry.entryId + 1);
-            graphics.drawString(font, num, x + 16 - font.width(num) / 2, y + 4, 0x000000, false);
-        }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
-    private void renderPlayerInventory(GuiGraphics graphics, int left, int top) {
-        if (minecraft == null || minecraft.player == null) {
-            return;
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (this.listBox != null) {
+            this.listBox.drag(dragY);
+            return true;
         }
-        List<ItemStack> items = minecraft.player.getInventory().items;
-        if (selectedTab == ControlTab.INVENTORY) {
-            for (int row = 0; row < 3; row++) {
-                for (int col = 0; col < 9; col++) {
-                    int index = 9 + row * 9 + col;
-                    renderInventoryItem(graphics, items, index, left + 8 + col * 18, top + 84 + row * 18);
+        // スライダー等。AbstractContainerScreen はウィジェットへ渡さない
+        if (this.getFocused() != null && this.isDragging() && button == 0
+                && this.getFocused().mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY == 0.0D) {
+            return false;
+        }
+        if (this.listBox != null) {
+            this.listBox.scroll(Math.signum(scrollY));
+            return true;
+        }
+        int step = scrollY > 0.0D ? -1 : 1;
+        for (GuiEventListener child : this.children()) {
+            if (child.isMouseOver(mouseX, mouseY)) {
+                if (child instanceof DropdownButton dropdown) {
+                    dropdown.cycle(step);
+                    return true;
+                } else if (child instanceof StateButton state) {
+                    this.stepState(state.type, step);
+                    state.playDownSound(this.minecraft.getSoundManager());
+                    return true;
                 }
             }
         }
-        for (int col = 0; col < 9; col++) {
-            renderInventoryItem(graphics, items, col, left + 8 + col * 18, top + 142);
-        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    private void renderInventoryItem(GuiGraphics graphics, List<ItemStack> items, int index, int x, int y) {
-        if (index < 0 || index >= items.size()) {
-            return;
-        }
-        ItemStack stack = items.get(index);
-        if (stack.isEmpty()) {
-            return;
-        }
-        graphics.renderItem(stack, x, y);
-        graphics.renderItemDecorations(font, stack, x, y);
-    }
-
-    private void renderTabs(GuiGraphics graphics, int left, int top, boolean selectedOnly) {
-        for (ControlTab tab : ControlTab.values()) {
-            if ((tab == selectedTab) != selectedOnly) {
-                continue;
+    @Override
+    public boolean keyPressed(int key, int scanCode, int modifiers) {
+        // F: カーソル下の機能ボタンの値を編成全体へ
+        if (key == GLFW.GLFW_KEY_F && this.menu.tab == Tab.FUNCTION && this.listBox == null) {
+            int index = 0;
+            for (GuiEventListener child : this.children()) {
+                if (child instanceof DropdownButton || child instanceof CustomSlider) {
+                    if (child instanceof AbstractWidget widget && widget.isHovered()) {
+                        this.send("set_custom_button_formation", index << 8 | this.customValue(index) & 0xFF);
+                        widget.playDownSound(this.minecraft.getSoundManager());
+                        return true;
+                    }
+                    index++;
+                }
             }
-            int x = tabX(left, tab);
-            int y = top - 28;
-            int bg = 0xFF707070;
-            int light = 0xFF9A9A9A;
-            int shadow = 0xFF4A4A4A;
-            graphics.fill(x, y, x + TAB_W, y + TAB_H, 0xFFFFFFFF);
-            graphics.fill(x + 2, y + 2, x + TAB_W - 2, y + TAB_H - 2, bg);
-            graphics.fill(x + 2, y + 2, x + TAB_W - 2, y + 3, light);
-            graphics.fill(x + 2, y + 2, x + 3, y + TAB_H - 2, light);
-            graphics.fill(x + 2, y + TAB_H - 3, x + TAB_W - 2, y + TAB_H - 2, shadow);
-            graphics.fill(x + TAB_W - 3, y + 2, x + TAB_W - 2, y + TAB_H - 2, shadow);
-            graphics.renderFakeItem(tab.icon, x + 6, y + 8);
+        }
+        return super.keyPressed(key, scanCode, modifiers);
+    }
+
+    // ---- 部品
+
+    private static class LabelButton extends Button {
+        private final Supplier<String> label;
+
+        LabelButton(int x, int y, int width, Supplier<String> label, OnPress onPress) {
+            super(x, y, width, 20, Component.empty(), onPress, DEFAULT_NARRATION);
+            this.label = label;
+        }
+
+        @Override
+        public Component getMessage() {
+            return this.label == null ? Component.empty() : Component.literal(this.label.get());
         }
     }
 
-    private int tabX(int left, ControlTab tab) {
-        int column = tab.ordinal() % 6;
-        if (column == 5) {
-            return left + PANEL_W - TAB_W;
+    private final class StateButton extends LabelButton {
+        private final TrainStateType type;
+
+        StateButton(int x, int y, int width, TrainStateType type) {
+            super(x, y, width, () -> RtmTrainControlScreen.this.stateText(type, RtmTrainControlScreen.this.train.getTrainStateData(type.id)),
+                b -> RtmTrainControlScreen.this.stepState(type, 1));
+            this.type = type;
         }
-        return left + 28 * column + (column > 0 ? column : 0);
     }
 
-    private int leftPos() {
-        return (width - PANEL_W) / 2;
+    private final class CustomSlider extends AbstractSliderButton {
+        private final String label;
+        private final int index;
+
+        CustomSlider(int x, int y, String label, int index) {
+            super(x, y, 168, 20, Component.empty(), 0.0D);
+            this.label = label;
+            this.index = index;
+            int value = RtmTrainControlScreen.this.customValue(index);
+            this.value = value <= 0 ? 1.0D : Math.min(100, value) / 100.0D;
+            this.updateMessage();
+        }
+
+        private int percent() {
+            return (int) Math.round(this.value * 100.0D);
+        }
+
+        @Override
+        protected void updateMessage() {
+            this.setMessage(Component.literal(this.label + " " + this.percent() + "%"));
+        }
+
+        @Override
+        protected void applyValue() {
+            // 0 は未設定 (= 100%) と区別できない
+            RtmTrainControlScreen.this.setCustomValue(this.index, Math.max(1, this.percent()));
+        }
     }
 
-    private int topPos() {
-        return (height - PANEL_H) / 2;
+    /** 本家 GuiButtonFormation */
+    private final class FormationButton extends Button {
+        private final FormationEntry entry;
+        private final int v;
+
+        FormationButton(int x, int y, FormationEntry entry, int v) {
+            super(x, y, 32, 16, Component.literal(String.valueOf(entry.entryId + 1)), b -> {
+            }, DEFAULT_NARRATION);
+            this.entry = entry;
+            this.v = v;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            int u = this.entry.train.isControlCar() ? 1 : 0;
+            g.blit(Tab.FORMATION.texture, this.getX(), this.getY(), 192 + u * 32, this.v * 16, this.width, this.height);
+            // プレーヤー位置の矢印
+            if (this.entry.train == RtmTrainControlScreen.this.player.getVehicle()) {
+                g.blit(Tab.FORMATION.texture, this.getX() + 12, this.getY() - 16, 180, 0, 10, 16);
+            }
+            g.drawCenteredString(RtmTrainControlScreen.this.font, this.getMessage(), this.getX() + this.width / 2, this.getY() + 2, 0xFF000000);
+        }
     }
 
-    @Override
-    public boolean isPauseScreen() {
-        return false;
+    /** 本家 GuiButtonDoor */
+    private final class DoorButton extends Button {
+        private final boolean left;
+
+        DoorButton(int x, int y, boolean left) {
+            super(x, y, 64, 80, Component.empty(),
+                b -> RtmTrainControlScreen.this.send(left ? "toggle_door_left" : "toggle_door_right", 0), DEFAULT_NARRATION);
+            this.left = left;
+        }
+
+        @Override
+        public void playDownSound(SoundManager manager) {
+            jp.ngt.rtm.RTMCore.proxy.playSound(RtmTrainControlScreen.this.player, "rtm:train.lever", 1.0F, 1.0F);
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            EntityTrainBase train = RtmTrainControlScreen.this.train;
+            int bit = this.left == ((train.getCabDirection() & 1) == 0) ? 1 : 2;
+            boolean opened = (train.getTrainStateData(TrainStateType.State_Door.id) & bit) != 0;
+            ResourceLocation texture = Tab.INVENTORY.texture;
+            g.blit(texture, this.getX() + 25, this.getY() + (opened ? -10 : -4), 242, 80, 14, 100);
+            g.blit(texture, this.getX(), this.getY(), 192, 0, 64, 80);
+            g.blit(texture, this.getX() + 44, this.getY() + 48, 224, opened ? 80 : 88, 8, 8);
+        }
     }
 
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (this.minecraft != null && this.minecraft.options.keyInventory.matches(keyCode, scanCode)) {
-            this.onClose();
+    /**
+     * 本家 ContainerTrainControlPanel (ContainerPlayer)。中身はプレイヤー自身のインベントリ画面で、
+     * クリックはそのまま容器 0 番の操作としてサーバーへ送られる。
+     */
+    public static final class PanelMenu extends AbstractContainerMenu {
+        private final AbstractContainerMenu inventory;
+        private Tab tab = Tab.INVENTORY;
+
+        PanelMenu(Player player) {
+            super(null, player.inventoryMenu.containerId);
+            this.inventory = player.inventoryMenu;
+            for (Slot slot : this.inventory.slots) {
+                this.addSlot(new PanelSlot(slot));
+            }
+        }
+
+        @Override
+        public ItemStack getCarried() {
+            return this.inventory.getCarried();
+        }
+
+        @Override
+        public void setCarried(ItemStack stack) {
+            this.inventory.setCarried(stack);
+        }
+
+        @Override
+        public ItemStack quickMoveStack(Player player, int index) {
+            return this.inventory.quickMoveStack(player, index);
+        }
+
+        @Override
+        public boolean stillValid(Player player) {
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
-    }
-
-    // (left from ) ( inner item …
-    private enum ControlTab {
-        INVENTORY(TAB_INVENTORY_TEXTURE, new ItemStack(Blocks.CHEST)),
-        SETTING(TAB_SETTING_TEXTURE, new ItemStack(RealTrainModUnofficialItems.CROWBAR_ITEM.get())),
-        FUNCTION(TAB_SETTING_TEXTURE, new ItemStack(RealTrainModUnofficialItems.WRENCH_ITEM.get())),
-        // ★ (dedicated) speedset JSON (KaizPatchX Trai…
-        FORMATION(TAB_FORMATION_TEXTURE, new ItemStack(RealTrainModUnofficialItems.TRAIN_ITEM.get()));
-
-        final ResourceLocation background;
-        final ItemStack icon;
-
-        ControlTab(ResourceLocation background, ItemStack icon) {
-            this.background = background;
-            this.icon = icon;
-        }
-    }
-
-    private class DoorButton extends Button {
-        private final boolean leftDoor;
-
-        DoorButton(int x, int y, boolean leftDoor) {
-            super(x, y, 64, 80, Component.empty(),
-                    b -> RtmTrainControlScreen.this.send(leftDoor ? "toggle_door_left" : "toggle_door_right", 0),
-                    DEFAULT_NARRATION);
-            this.leftDoor = leftDoor;
-        }
-
-        /** 本家 GuiButtonDoor: ドアスイッチはレバーの音 */
-        @Override
-        public void playDownSound(net.minecraft.client.sounds.SoundManager manager) {
-            jp.ngt.rtm.RTMCore.proxy.playSound(net.minecraft.client.Minecraft.getInstance().player, "rtm:train.lever", 1.0F, 1.0F);
-        }
 
         @Override
-        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            int doorState = train.getTrainStateData(TrainStateType.State_Door.id);
-            // vehicle byte vehicle leftright (Formation entry.dir…
-            boolean dir = (train.getCabDirection() & 1) == 0;
-            int bit = leftDoor ? (dir ? 1 : 2) : (dir ? 2 : 1);
-            boolean opened = (doorState & bit) == bit;
-            int sliderOffset = opened ? -10 : -4;
-            graphics.blit(TAB_INVENTORY_TEXTURE, getX() + 25, getY() + sliderOffset, 242, 80, 14, 100, 256, 256);
-            graphics.blit(TAB_INVENTORY_TEXTURE, getX(), getY(), 192, 0, 64, 80, 256, 256);
-            graphics.blit(TAB_INVENTORY_TEXTURE, getX() + 44, getY() + 48, 224, opened ? 80 : 88, 8, 8, 256, 256);
+        public void removed(Player player) {
+            this.inventory.removed(player);
+        }
+
+        private final class PanelSlot extends Slot {
+            private final Slot target;
+
+            PanelSlot(Slot target) {
+                super(target.container, target.getContainerSlot(), x(target), y(target));
+                this.target = target;
+            }
+
+            /** クラフト欄だけ 1.7.10 の位置 */
+            private static int x(Slot slot) {
+                return slot.index == 0 ? 144 : slot.index <= 4 ? 88 + (slot.index - 1) % 2 * 18 : slot.x;
+            }
+
+            private static int y(Slot slot) {
+                return slot.index == 0 ? 36 : slot.index <= 4 ? 26 + (slot.index - 1) / 2 * 18 : slot.y;
+            }
+
+            /** 他のタブではホットバーだけ。オフハンドは本家の画面に無い。 */
+            @Override
+            public boolean isActive() {
+                return this.index >= 36 && this.index < 45 || PanelMenu.this.tab == Tab.INVENTORY && this.index < 36;
+            }
+
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return this.target.mayPlace(stack);
+            }
+
+            @Override
+            public boolean mayPickup(Player player) {
+                return this.target.mayPickup(player);
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return this.target.getMaxStackSize();
+            }
+
+            @Override
+            public com.mojang.datafixers.util.Pair<ResourceLocation, ResourceLocation> getNoItemIcon() {
+                return this.target.getNoItemIcon();
+            }
         }
     }
 }

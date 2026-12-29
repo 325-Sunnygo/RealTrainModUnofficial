@@ -57,4 +57,32 @@ public class NpcDefinition {
     public void setServerScriptPath(String path) {
         this.serverScriptPath = path == null ? "" : path;
     }
+
+    // ---- 本家 NPCConfig / ModelConfig の残り
+    private String lightTexture = "";
+    private String rendererPath = "";
+    private boolean smoothing;
+    private float health = 40.0F;
+    private float speed = 0.45F;
+    private float damage = 1.0F;
+
+    public String getLightTexture() { return lightTexture; }
+    public String getRendererPath() { return rendererPath; }
+    public boolean isSmoothing() { return smoothing; }
+    public float getHealth() { return health; }
+    public float getSpeed() { return speed; }
+    public float getDamage() { return damage; }
+
+    void setRendering(String lightTexture, String rendererPath, boolean smoothing) {
+        this.lightTexture = lightTexture;
+        this.rendererPath = rendererPath;
+        this.smoothing = smoothing;
+    }
+
+    /** 0 以下は本家の既定値 */
+    void setAbility(float health, float speed, float damage) {
+        this.health = health <= 0.0F ? 40.0F : health;
+        this.speed = speed <= 0.0F ? 0.45F : speed;
+        this.damage = damage <= 0.0F ? 1.0F : damage;
+    }
 }

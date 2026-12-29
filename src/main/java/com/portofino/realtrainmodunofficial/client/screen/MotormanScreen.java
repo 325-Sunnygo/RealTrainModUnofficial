@@ -1,164 +1,51 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
-import com.portofino.realtrainmodunofficial.client.renderer.MotormanSkinLoader;
 import com.portofino.realtrainmodunofficial.network.MotormanMacroPayload;
-import com.portofino.realtrainmodunofficial.network.MotormanSkinPayload;
-import jp.ngt.rtm.entity.npc.EntityMotorman;
+import jp.ngt.rtm.entity.npc.macro.MacroRecorder;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
-import net.neoforged.fml.loading.FMLPaths;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.nio.charset.StandardCharsets;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** GuiMotorman + driving right */
-public class MotormanScreen extends RtmScreen {
-
-    private final int entityId;
-    private List<Path> macros = List.of();
-    private int page;
-    private static final int PER_PAGE = 6;
-
-    // : internalvalue display (index )
-    private final List<String> skinValues = new ArrayList<>();
-    private final List<String> skinNames = new ArrayList<>();
-    private int skinIndex;
-    private Button skinButton;
-
-    public MotormanScreen(int entityId) {
-        super(Component.literal("運転士"));
-        this.entityId = entityId;
+/** 本家 GuiMotorman: マクロの選択 */
+public final class MotormanScreen {
+    private MotormanScreen() {
     }
 
-    public static Path macroFolder() {
-        return FMLPaths.GAMEDIR.get().resolve("config").resolve("realtrainmodunofficial").resolve("macro");
-    }
-
-    @Override
-    protected void init() {
-        // --- list ( + npc_skins/) ---
-        skinValues.clear();
-        skinNames.clear();
-        skinValues.add("");        skinNames.add("既定 (季節)");
-        skinValues.add("default"); skinNames.add("標準");
-        skinValues.add("santa");   skinNames.add("サンタ");
-        skinValues.add("shishi");  skinNames.add("獅子舞");
-        for (String custom : MotormanSkinLoader.listSkins()) {
-            skinValues.add(custom);
-            skinNames.add(custom);
-        }
-        // current
-        skinIndex = 0;
-        if (Minecraft.getInstance().level != null
-                && Minecraft.getInstance().level.getEntity(entityId) instanceof EntityMotorman motorman) {
-            int idx = skinValues.indexOf(motorman.getSkin());
-            if (idx >= 0) {
-                skinIndex = idx;
-            }
-        }
-
-        // --- list ---
-        List<Path> found = new ArrayList<>();
+    /** 本家と同じく、マクロが 1 つも無ければ開かない */
+    public static void open(int entityId) {
+        Path folder = MacroRecorder.macroFolder();
         try {
-            Path folder = macroFolder();
             Files.createDirectories(folder);
-            try (var stream = Files.list(folder)) {
-                stream.filter(Files::isRegularFile)
-                        .filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".txt"))
-                        .sorted()
-                        .forEach(found::add);
-            }
-        } catch (Exception ignored) {
-        }
-        this.macros = found;
-        rebuild();
-    }
-
-    private void rebuild() {
-        clearWidgets();
-
-        // (◀ name ▶) — server reflect
-        int sy = 34;
-        addRenderableWidget(Button.builder(Component.literal("◀"), b -> cycleSkin(-1))
-                .bounds(this.width / 2 - 130, sy, 20, 20).build());
-        this.skinButton = addRenderableWidget(Button.builder(skinLabel(), b -> cycleSkin(1))
-                .bounds(this.width / 2 - 106, sy, 212, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("▶"), b -> cycleSkin(1))
-                .bounds(this.width / 2 + 110, sy, 20, 20).build());
-
-        // Comment translated.
-        int y = sy + 32;
-        int from = page * PER_PAGE;
-        int to = Math.min(macros.size(), from + PER_PAGE);
-        for (int i = from; i < to; i++) {
-            Path file = macros.get(i);
-            addRenderableWidget(Button.builder(Component.literal(file.getFileName().toString()),
-                            b -> selectMacro(file))
-                    .bounds(this.width / 2 - 130, y, 260, 20).build());
-            y += 24;
-        }
-        if (macros.size() > PER_PAGE) {
-            addRenderableWidget(Button.builder(Component.literal("<"), b -> {
-                page = Math.max(0, page - 1);
-                rebuild();
-            }).bounds(this.width / 2 - 130, y, 40, 20).build());
-            addRenderableWidget(Button.builder(Component.literal(">"), b -> {
-                if ((page + 1) * PER_PAGE < macros.size()) {
-                    page++;
+            try (var files = Files.list(folder)) {
+                List<Path> macros = files.filter(Files::isRegularFile)
+                    .filter(file -> file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".txt"))
+                    .sorted().toList();
+                if (!macros.isEmpty()) {
+                    Minecraft.getInstance().setScreen(new SelectListScreen<>(null, macros,
+                        file -> Component.literal(file.getFileName().toString()), file -> new ItemStack(Items.BOOK),
+                        file -> select(entityId, file)));
                 }
-                rebuild();
-            }).bounds(this.width / 2 + 90, y, 40, 20).build());
+            }
+        } catch (IOException e) {
+            RealTrainModUnofficial.LOGGER.warn("[Motorman] macro folder: {}", e.toString());
         }
-        addRenderableWidget(Button.builder(Component.literal("閉じる"), b -> onClose())
-                .bounds(this.width / 2 - 75, this.height - 30, 150, 20).build());
     }
 
-    private Component skinLabel() {
-        return Component.literal("スキン: " + skinNames.get(skinIndex));
-    }
-
-    private void cycleSkin(int dir) {
-        skinIndex = Math.floorMod(skinIndex + dir, skinValues.size());
-        if (skinButton != null) {
-            skinButton.setMessage(skinLabel());
-        }
-        PacketDistributor.sendToServer(new MotormanSkinPayload(this.entityId, skinValues.get(skinIndex)));
-    }
-
-    private void selectMacro(Path file) {
+    private static void select(int entityId, Path file) {
         try {
-            List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
-            PacketDistributor.sendToServer(new MotormanMacroPayload(this.entityId, String.join("\n", lines)));
-        } catch (Exception e) {
+            PacketDistributor.sendToServer(new MotormanMacroPayload(entityId, String.join("\n", Files.readAllLines(file))));
+            Minecraft.getInstance().player.displayClientMessage(Component.literal("Set macro : " + file.getFileName()), false);
+        } catch (IOException e) {
             RealTrainModUnofficial.LOGGER.warn("[Motorman] macro read failed: {}", e.toString());
         }
-        onClose();
-    }
-
-    @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
-        g.drawCenteredString(this.font, this.title.getString(), this.width / 2, 14, 0xFFFFFF);
-        g.drawString(this.font, "マクロ (config/realtrainmodunofficial/macro/*.txt):",
-                this.width / 2 - 130, 58, 0xAAAAAA, false);
-        if (this.macros.isEmpty()) {
-            g.drawCenteredString(this.font, "マクロがありません", this.width / 2, this.height / 2,
-                    0xFF8888);
-            g.drawCenteredString(this.font, "書式: 「時刻 コマンド:引数」 例) 0 Notch:5 / 200 Notch:-8 / 300 Door:Door_OpenLeft",
-                    this.width / 2, this.height / 2 + 16, 0x888888);
-        }
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
     }
 }

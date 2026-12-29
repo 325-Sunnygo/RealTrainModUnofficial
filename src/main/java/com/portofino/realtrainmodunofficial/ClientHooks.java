@@ -35,11 +35,6 @@ public final class ClientHooks {
         invokeClient("openMovingMachineScreen", new Class<?>[]{BlockPos.class}, pos);
     }
 
-    /** Open NPC model selection. */
-    public static void openNpcModelScreen(int entityId) {
-        invokeClient("openNpcModelScreen", new Class<?>[]{int.class}, entityId);
-    }
-
     /** Open NPC item model selection. */
     public static void openNpcItemModelScreen(boolean offHand) {
         invokeClient("openNpcItemModelScreen", new Class<?>[]{boolean.class}, offHand);
@@ -55,18 +50,11 @@ public final class ClientHooks {
         invokeClient("openDecorationEditScreen", new Class<?>[]{});
     }
 
-    /** Open NPC trade screen. */
-    public static void openNpcTradeScreen(int entityId) {
-        invokeClient("openNpcTradeScreen", new Class<?>[]{int.class}, entityId);
-    }
-
-
 
     /** Open painter settings. */
     public static void openPainterSettingsScreen(ItemStack stack, boolean offHand) {
         invokeClient("openPainterSettingsScreen", new Class<?>[]{ItemStack.class, boolean.class}, stack, offHand);
     }
-
 
     /** Open miniature settings for held stack. */
     public static void openMiniatureSettingsScreen(ItemStack stack, boolean offHand) {
@@ -109,8 +97,13 @@ public final class ClientHooks {
         invokeClient("openMarkerOffsetScreen", new Class<?>[]{Object.class}, marker);
     }
 
-    public static void openMarkerCantScreen(Object marker) {
-        invokeClient("openMarkerCantScreen", new Class<?>[]{Object.class}, marker);
+    /** マーカーアイテムの高さ設定 */
+    public static void openMarkerItemScreen() {
+        invokeClient("openMarkerItemScreen", new Class<?>[]{});
+    }
+
+    public static void openRailMarkerScreen(Object marker) {
+        invokeClient("openRailMarkerScreen", new Class<?>[]{Object.class}, marker);
     }
 
     /** Open machine DataMap editor. */
@@ -147,11 +140,6 @@ public final class ClientHooks {
     /** Open train detector settings. */
     public static void openDetectorConfigScreen(BlockPos pos) {
         invokeClient("openDetectorConfigScreen", new Class<?>[]{BlockPos.class}, pos);
-    }
-
-    /** Open ticket vendor screen. */
-    public static void openTicketVendorScreen(BlockPos pos) {
-        invokeClient("openTicketVendorScreen", new Class<?>[]{BlockPos.class}, pos);
     }
 
     public static void openRailroadSignScreen(BlockPos pos) {

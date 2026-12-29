@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-public record StationNamePayload(BlockPos pos, String name) implements CustomPacketPayload {
+public record StationNamePayload(BlockPos pos, String name, int width, int height, int depth) implements CustomPacketPayload {
 
     public static final Type<StationNamePayload> TYPE = new Type<>(
         ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "station_name"));
@@ -20,6 +20,9 @@ public record StationNamePayload(BlockPos pos, String name) implements CustomPac
         StreamCodec.composite(
             BlockPos.STREAM_CODEC, StationNamePayload::pos,
             ByteBufCodecs.stringUtf8(256), StationNamePayload::name,
+            ByteBufCodecs.VAR_INT, StationNamePayload::width,
+            ByteBufCodecs.VAR_INT, StationNamePayload::height,
+            ByteBufCodecs.VAR_INT, StationNamePayload::depth,
             StationNamePayload::new);
 
     @Override
@@ -37,6 +40,9 @@ public record StationNamePayload(BlockPos pos, String name) implements CustomPac
                 return;
             }
             if (player.level().getBlockEntity(payload.pos()) instanceof TileEntityStation station) {
+                station.width = payload.width();
+                station.height = payload.height();
+                station.depth = payload.depth();
                 station.setStationName(payload.name());
             }
         });

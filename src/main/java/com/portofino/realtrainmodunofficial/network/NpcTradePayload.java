@@ -1,39 +1,32 @@
 package com.portofino.realtrainmodunofficial.network;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
-import com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems;
+import com.portofino.realtrainmodunofficial.menu.NpcMenu;
+import io.netty.buffer.ByteBuf;
 import jp.ngt.rtm.entity.npc.EntityNPC;
 import jp.ngt.rtm.entity.npc.Menu;
 import jp.ngt.rtm.entity.npc.MenuEntry;
-import jp.ngt.rtm.item.ItemMoney;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import java.util.Map;
-import java.util.TreeMap;
-
-public record NpcTradePayload(int entityId, int action, int menuIndex, int count, int price)
-        implements CustomPacketPayload {
+/** 開いている NPC 画面での売買。menu は持ち主がお品書きを書き換えるときだけ使う。 */
+public record NpcTradePayload(int action, int index, int count, String menu) implements CustomPacketPayload {
+    public static final int TRADE = 0;
+    public static final int SET_MENU = 1;
 
     public static final Type<NpcTradePayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "npc_trade"));
+        ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "npc_trade"));
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, NpcTradePayload> STREAM_CODEC = StreamCodec.of(
-            (buf, p) -> {
-                buf.writeVarInt(p.entityId());
-                buf.writeVarInt(p.action());
-                buf.writeVarInt(p.menuIndex());
-                buf.writeVarInt(p.count());
-                buf.writeVarInt(p.price());
-            },
-            buf -> new NpcTradePayload(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-                buf.readVarInt(), buf.readVarInt()));
+    public static final StreamCodec<ByteBuf, NpcTradePayload> STREAM_CODEC = StreamCodec.composite(
+        ByteBufCodecs.VAR_INT, NpcTradePayload::action,
+        ByteBufCodecs.VAR_INT, NpcTradePayload::index,
+        ByteBufCodecs.VAR_INT, NpcTradePayload::count,
+        ByteBufCodecs.STRING_UTF8, NpcTradePayload::menu,
+        NpcTradePayload::new);
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -42,155 +35,26 @@ public record NpcTradePayload(int entityId, int action, int menuIndex, int count
 
     public static void handleOnServer(NpcTradePayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer player)) {
+            if (!(context.player() instanceof ServerPlayer player)
+                    || !(player.containerMenu instanceof NpcMenu container) || !container.stillValid(player)) {
                 return;
             }
-            if (!(player.level().getEntity(payload.entityId()) instanceof EntityNPC npc)) {
+            EntityNPC npc = container.findNpc(player.level());
+            if (payload.action() == SET_MENU) {
+                if (npc.isOwnedBy(player)) {
+                    npc.setMenu(payload.menu());
+                }
                 return;
             }
-            EntityNPC.Role role = npc.getRole();
-            Menu menu = new Menu(npc.getMenu(), role, player.registryAccess());
-            switch (payload.action()) {
-                case 0 -> {   // 買う (salesperson が売る)
-                    MenuEntry entry = menu.get(payload.menuIndex());
-                    int count = Math.max(1, payload.count());
-                    if (role != EntityNPC.Role.SALESPERSON || entry == null || count > entry.maxCount) {
-                        return;
-                    }
-                    int total = entry.price * count;
-                    if (pay(player, total)) {
-                        ItemStack out = entry.item.copy();
-                        out.setCount(entry.item.getCount() * count);
-                        give(player, out);
-                    } else {
-                        player.displayClientMessage(
-                            net.minecraft.network.chat.Component.translatable("gui.npc.can_not_buy"), true);
-                    }
-                }
-                case 1 -> {   // 売る (buyer が買い取る)
-                    MenuEntry entry = menu.get(payload.menuIndex());
-                    int count = Math.max(1, payload.count());
-                    if (role != EntityNPC.Role.BUYER || entry == null || count > entry.maxCount) {
-                        return;
-                    }
-                    int need = entry.item.getCount() * count;
-                    if (removeItems(player, entry.item, need)) {
-                        payOut(player, entry.price * count);
-                    } else {
-                        player.displayClientMessage(
-                            net.minecraft.network.chat.Component.translatable("gui.npc.can_not_sell"), true);
-                    }
-                }
-                case 2 -> {   // 登録 (メインハンドの品を price で)
-                    if (!player.equals(npc.getOwner())) {
-                        return;
-                    }
-                    ItemStack held = player.getMainHandItem();
-                    if (held.isEmpty() || payload.price() <= 0) {
-                        return;
-                    }
-                    menu.add(new MenuEntry(held.copy(), payload.price()));
-                    npc.setMenu(menu.toNbtString(player.registryAccess()));
-                }
-                case 3 -> {   // 削除
-                    if (!player.equals(npc.getOwner())) {
-                        return;
-                    }
-                    menu.remove(payload.menuIndex());
-                    npc.setMenu(menu.toNbtString(player.registryAccess()));
-                }
-                default -> {
+            Menu menu = new Menu(npc.getMenu(), npc.getRole(), player.registryAccess());
+            if (npc.getRole() == EntityNPC.Role.BUYER) {
+                container.sell(player, menu);
+            } else if (npc.getRole() == EntityNPC.Role.SALESPERSON) {
+                MenuEntry entry = menu.get(payload.index());
+                if (entry != null && payload.count() > 0 && payload.count() <= entry.maxCount) {
+                    container.buy(player, entry, payload.count());
                 }
             }
         });
-    }
-
-    /** player total */
-    public static int countMoney(net.minecraft.world.entity.player.Player player) {
-        int total = 0;
-        for (int i = 0; i < player.getInventory().getContainerSize(); ++i) {
-            ItemStack stack = player.getInventory().getItem(i);
-            if (stack.getItem() instanceof ItemMoney money) {
-                total += ItemMoney.MoneyType.getPrice(money.variant) * stack.getCount();
-            }
-        }
-        return total;
-    }
-
-    /** price from return */
-    private static boolean pay(ServerPlayer player, int price) {
-        int total = countMoney(player);
-        if (total < price) {
-            return false;
-        }
-        // return ( avoid)
-        int collected = 0;
-        for (int i = 0; i < player.getInventory().getContainerSize() && collected < price; ++i) {
-            ItemStack stack = player.getInventory().getItem(i);
-            if (stack.getItem() instanceof ItemMoney money) {
-                collected += ItemMoney.MoneyType.getPrice(money.variant) * stack.getCount();
-                player.getInventory().setItem(i, ItemStack.EMPTY);
-            }
-        }
-        if (collected > price) {
-            payOut(player, collected - price);
-        }
-        return true;
-    }
-
-    /** amount pass (large from) */
-    private static void payOut(ServerPlayer player, int amount) {
-        TreeMap<Integer, Item> denominations = new TreeMap<>();
-        for (var entry : RealTrainModUnofficialItems.MONEY_ITEMS.entrySet()) {
-            if (entry.getValue().get() instanceof ItemMoney money) {
-                denominations.put((int) ItemMoney.MoneyType.getPrice(money.variant), money);
-            }
-        }
-        for (Map.Entry<Integer, Item> entry : denominations.descendingMap().entrySet()) {
-            int value = entry.getKey();
-            if (value <= 0) {
-                continue;
-            }
-            int count = amount / value;
-            amount -= count * value;
-            while (count > 0) {
-                int stackCount = Math.min(count, 64);
-                give(player, new ItemStack(entry.getValue(), stackCount));
-                count -= stackCount;
-            }
-        }
-    }
-
-    /** entry.item same need if false */
-    private static boolean removeItems(ServerPlayer player, ItemStack sample, int need) {
-        int have = 0;
-        for (int i = 0; i < player.getInventory().getContainerSize(); ++i) {
-            ItemStack stack = player.getInventory().getItem(i);
-            if (ItemStack.isSameItemSameComponents(stack, sample)) {
-                have += stack.getCount();
-            }
-        }
-        if (have < need) {
-            return false;
-        }
-        int remaining = need;
-        for (int i = 0; i < player.getInventory().getContainerSize() && remaining > 0; ++i) {
-            ItemStack stack = player.getInventory().getItem(i);
-            if (ItemStack.isSameItemSameComponents(stack, sample)) {
-                int take = Math.min(remaining, stack.getCount());
-                stack.shrink(take);
-                remaining -= take;
-                if (stack.isEmpty()) {
-                    player.getInventory().setItem(i, ItemStack.EMPTY);
-                }
-            }
-        }
-        return true;
-    }
-
-    private static void give(ServerPlayer player, ItemStack stack) {
-        if (!player.getInventory().add(stack)) {
-            player.drop(stack, false);
-        }
     }
 }

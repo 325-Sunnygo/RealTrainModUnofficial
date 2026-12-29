@@ -26,7 +26,7 @@ public class ChangeOffsetScreen extends RtmScreen {
 
     @Override
     protected void init() {
-        int x = this.width - 70 - 30;
+        int x = this.width - 70;
         this.fieldOffsetX = addNumberField(x, 20, (float) blockEntity.getRenderOffset().x);
         this.fieldOffsetY = addNumberField(x, 50, (float) blockEntity.getRenderOffset().y);
         this.fieldOffsetZ = addNumberField(x, 80, (float) blockEntity.getRenderOffset().z);
@@ -35,13 +35,13 @@ public class ChangeOffsetScreen extends RtmScreen {
         this.fieldYaw = addNumberField(x, 170, blockEntity.getAdjustYaw());
         this.fieldScale = addNumberField(x, 200, blockEntity.getAdjustScale());
 
-        addRenderableWidget(Button.builder(Component.literal("適用して閉じる"), b -> {
+        addRenderableWidget(Button.builder(Component.translatable("gui.applyDone"), b -> {
             send();
             onClose();
         }).bounds(this.width / 2 - 158, this.height - 28, 100, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("適用"), b -> send())
+        addRenderableWidget(Button.builder(Component.translatable("gui.apply"), b -> send())
                 .bounds(this.width / 2 - 50, this.height - 28, 100, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("キャンセル"), b -> onClose())
+        addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
                 .bounds(this.width / 2 + 58, this.height - 28, 100, 20).build());
     }
 
@@ -53,7 +53,7 @@ public class ChangeOffsetScreen extends RtmScreen {
     }
 
     private static String trim(float v) {
-        return v == (long) v ? String.valueOf((long) v) : String.valueOf(v);
+        return String.valueOf(v);
     }
 
     private float parse(EditBox box, float fallback) {
@@ -69,7 +69,7 @@ public class ChangeOffsetScreen extends RtmScreen {
                 blockEntity.getBlockPos(),
                 parse(fieldOffsetX, 0), parse(fieldOffsetY, 0), parse(fieldOffsetZ, 0),
                 parse(fieldRoll, 0), parse(fieldPitch, 0), parse(fieldYaw, 0),
-                parse(fieldScale, 1)));
+                net.minecraft.util.Mth.clamp(parse(fieldScale, 1), 0.01F, 10.0F)));
     }
 
     @Override

@@ -49,6 +49,12 @@ public final class RealTrainModUnofficialClientModEvents {
     public static void registerScreens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
         event.register(RealTrainModUnofficialMenus.WORK_BENCH.get(),
             com.portofino.realtrainmodunofficial.client.screen.WorkBenchScreen::new);
+        event.register(RealTrainModUnofficialMenus.RAIL_WORK_BENCH.get(),
+            com.portofino.realtrainmodunofficial.client.screen.WorkBenchScreen::new);
+        event.register(RealTrainModUnofficialMenus.RAIL_ITEM.get(),
+            com.portofino.realtrainmodunofficial.client.screen.RailItemScreen::new);
+        event.register(RealTrainModUnofficialMenus.TICKET_VENDOR.get(),
+            com.portofino.realtrainmodunofficial.client.screen.TicketVendorScreen::new);
         event.register(RealTrainModUnofficialMenus.NPC.get(),
             com.portofino.realtrainmodunofficial.client.screen.NpcScreen::new);
     }
