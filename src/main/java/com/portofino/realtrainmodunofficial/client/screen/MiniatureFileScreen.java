@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.network.MiniatureFiles;
 import com.portofino.realtrainmodunofficial.network.MiniatureLoadPayload;
 import net.minecraft.client.gui.GuiGraphics;
@@ -95,8 +96,8 @@ public class MiniatureFileScreen extends RtmScreen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
-        g.drawCenteredString(this.font, this.title, this.width / 2, 14, 0xFFFFFF);
-        g.drawCenteredString(this.font,
+        PlainText.centered(g, this.font, this.title, this.width / 2, 14, 0xFFFFFF);
+        PlainText.centered(g, this.font,
             Component.literal(MiniatureFiles.dir().toString()), this.width / 2, 24, 0x808080);
     }
 

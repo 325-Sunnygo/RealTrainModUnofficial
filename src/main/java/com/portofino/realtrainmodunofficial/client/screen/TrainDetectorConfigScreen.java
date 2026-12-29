@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
 import com.portofino.realtrainmodunofficial.network.ConfigureDetectorPayload;
 import net.minecraft.client.gui.GuiGraphics;
@@ -105,20 +106,20 @@ public class TrainDetectorConfigScreen extends RtmScreen {
 
         int cx = this.width / 2;
         int top = this.height / 2 - 50;
-        graphics.drawCenteredString(this.font, this.title, cx, top - 44, 0xFFFFFF);
+        PlainText.centered(graphics, this.font, this.title, cx, top - 44, 0xFFFFFF);
 
         // current state ( fromsync )
         boolean onRail = blockEntity.isDetectorTrainOnRail();
-        graphics.drawCenteredString(this.font, Component.translatable(onRail
+        PlainText.centered(graphics, this.font, Component.translatable(onRail
                         ? "screen.realtrainmodunofficial.train_detector.detected"
                         : "screen.realtrainmodunofficial.train_detector.clear"),
                 cx, top - 30, onRail ? 0xFF5555 : 0x55FF55);
 
-        graphics.drawCenteredString(this.font, "X", cx - 85, top - 12, 0xAAAAAA);
-        graphics.drawCenteredString(this.font, "Y", cx - 5, top - 12, 0xAAAAAA);
-        graphics.drawCenteredString(this.font, "Z", cx + 75, top - 12, 0xAAAAAA);
+        PlainText.centered(graphics, this.font, "X", cx - 85, top - 12, 0xAAAAAA);
+        PlainText.centered(graphics, this.font, "Y", cx - 5, top - 12, 0xAAAAAA);
+        PlainText.centered(graphics, this.font, "Z", cx + 75, top - 12, 0xAAAAAA);
 
-        graphics.drawCenteredString(this.font,
+        PlainText.centered(graphics, this.font,
                 Component.translatable("screen.realtrainmodunofficial.train_detector.hint"),
                 cx, top + 98, 0x999999);
     }

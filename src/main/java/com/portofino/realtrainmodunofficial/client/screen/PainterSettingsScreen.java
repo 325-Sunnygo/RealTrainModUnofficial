@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.item.PainterItem;
 import com.portofino.realtrainmodunofficial.network.PainterSettingsPayload;
 import net.minecraft.client.gui.GuiGraphics;
@@ -96,7 +97,7 @@ public class PainterSettingsScreen extends RtmScreen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         int hw = this.width / 2;
-        g.drawCenteredString(this.font, this.title, hw, 20, 0xFFFFFF);
+        PlainText.centered(g, this.font, this.title, hw, 20, 0xFFFFFF);
         label(g, hw - 24, 50, "gui.realtrainmodunofficial.painter.block");
         label(g, hw - 24, 74, "gui.realtrainmodunofficial.painter.size");
     }

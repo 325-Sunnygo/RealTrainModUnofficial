@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
 import com.portofino.realtrainmodunofficial.client.model.MqoModelLoader;
 import com.portofino.realtrainmodunofficial.client.signboard.FontImage;
@@ -462,11 +463,11 @@ public class SignboardScreen extends RtmScreen {
 
         if (selected != null) {
             int px = this.width - PANEL_W + 5;
-            graphics.drawString(this.font, "Color            Style", px, 91, 0xFFFFFF);
-            graphics.drawString(this.font, "Height        Width", px, 121, 0xFFFFFF);
-            graphics.drawString(this.font, "PosU          PosV", px, 151, 0xFFFFFF);
-            graphics.drawString(this.font, "AnimeType   Speed", px, 181, 0xFFFFFF);
-            graphics.drawString(this.font, "StationSetting", px, 211, 0xFFFFFF);
+            PlainText.draw(graphics, this.font, "Color            Style", px, 91, 0xFFFFFF);
+            PlainText.draw(graphics, this.font, "Height        Width", px, 121, 0xFFFFFF);
+            PlainText.draw(graphics, this.font, "PosU          PosV", px, 151, 0xFFFFFF);
+            PlainText.draw(graphics, this.font, "AnimeType   Speed", px, 181, 0xFFFFFF);
+            PlainText.draw(graphics, this.font, "StationSetting", px, 211, 0xFFFFFF);
         }
     }
 

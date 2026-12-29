@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.item.MarkerItem;
 import com.portofino.realtrainmodunofficial.network.MarkerItemPayload;
 import net.minecraft.client.Minecraft;
@@ -61,6 +62,6 @@ public class MarkerItemScreen extends RtmScreen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
-        g.drawCenteredString(this.font, "Rail Height", this.width - 70, 10, 0xFFFFFF);
+        PlainText.centered(g, this.font, "Rail Height", this.width - 70, 10, 0xFFFFFF);
     }
 }

@@ -1,5 +1,6 @@
 package jp.apple.appleextended.client;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import jp.apple.appleextended.TrainModelBlockEntity;
 import jp.apple.appleextended.TrainModelPayload;
 import net.minecraft.client.gui.GuiGraphics;
@@ -67,7 +68,7 @@ final class TrainModelOffsetScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         for (int i = 0; i < LABELS.length; i++) {
-            graphics.drawString(this.font, LABELS[i], this.width - 10 - this.font.width(LABELS[i]), 10 + 30 * i, 0xFFFFFF);
+            PlainText.draw(graphics, this.font, LABELS[i], this.width - 10 - this.font.width(LABELS[i]), 10 + 30 * i, 0xFFFFFF);
         }
     }
 

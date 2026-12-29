@@ -134,7 +134,7 @@ public final class DropdownButton extends Button {
                     g.fill(this.x, top - 2, right - BAR, top + 8, 0xFF808080);
                     g.fill(this.x + 1, top - 1, right - BAR - 1, top + 7, 0xFF000000);
                 }
-                g.drawCenteredString(font, this.owner.options.get(i), this.x + (this.width - BAR) / 2, top - 1, 0xFFFFFF);
+                PlainText.centered(g, font, this.owner.options.get(i), this.x + (this.width - BAR) / 2, top - 1, 0xFFFFFF);
             }
             int max = this.maxScroll();
             if (max > 0) {

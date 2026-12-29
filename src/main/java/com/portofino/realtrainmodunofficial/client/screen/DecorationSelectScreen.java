@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.client.renderer.DecorationRenderer;
 import jp.ngt.rtm.block.decoration.DecorationModel;
 import jp.ngt.rtm.block.decoration.DecorationStore;
@@ -159,7 +160,7 @@ public class DecorationSelectScreen extends RtmScreen {
                     x + this.mode.cellSize / 2, y + this.mode.cellSize / 2, s,
                     20.0F, 45.0F + rotation);
                 // model
-                graphics.drawString(this.font, this.models.get(i).name, x, y + this.mode.cellSize - 8, 0xFFFFFF);
+                PlainText.draw(graphics, this.font, this.models.get(i).name, x, y + this.mode.cellSize - 8, 0xFFFFFF);
             }
         }
     }

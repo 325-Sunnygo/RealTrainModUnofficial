@@ -53,13 +53,27 @@ public final class StaticMesh {
     public static final class Writer {
         private final VertexConsumer target;
 
-        private Writer(VertexConsumer target) {
+        private final float[] litColor;
+
+        private Writer(VertexConsumer target, float[] litColor) {
             this.target = target;
+            this.litColor = litColor;
+        }
+
+        private static int lit(float base, float factor, float light) {
+            return Math.min(255, Math.round(Math.round(255.0F * base) * factor * light));
         }
 
         public void vertex(float x, float y, float z, float u, float v, float nx, float ny, float nz) {
+            int r = 255, g = 255, b = 255;
+            if (this.litColor != null) {
+                float factor = InteriorLighting.factor(x, y, z, nx, ny, nz);
+                r = lit(this.litColor[0], factor, InteriorLighting.red());
+                g = lit(this.litColor[1], factor, InteriorLighting.green());
+                b = lit(this.litColor[2], factor, InteriorLighting.blue());
+            }
             this.target.addVertex(x, y, z)
-                .setColor(255, 255, 255, 255)
+                .setColor(r, g, b, 255)
                 .setUv(u, v)
                 .setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(0)
@@ -71,6 +85,46 @@ public final class StaticMesh {
     private boolean failed;
     /** 影 mod の頂点形式で作った物。0 = 四角形、1 = 三角形 */
     private VertexBuffer[] shaderPackBuffers;
+
+    /** 室内灯の色を頂点色に焼いた物。灯具の配置ごとに 1 つ、虹色は色が変わった時だけ作り直す。 */
+    private static final int MAX_LIT = 4;
+    private java.util.ArrayDeque<Lit> litMeshes;
+    /** この物自身が焼き込み用の時だけ非 null (材質の色) */
+    private float[] litColor;
+
+    private record Lit(float[] positions, boolean white, float red, float green, float blue, StaticMesh mesh) {
+    }
+
+    /** 今の室内灯で照らしたメッシュ。base は材質の色で、飽和の前に掛ける。 */
+    public StaticMesh litByInterior(float baseRed, float baseGreen, float baseBlue) {
+        float[] positions = InteriorLighting.positions();
+        float red = InteriorLighting.red();
+        float green = InteriorLighting.green();
+        float blue = InteriorLighting.blue();
+        boolean white = red == 1.0F && green == 1.0F && blue == 1.0F;
+        if (this.litMeshes == null) {
+            this.litMeshes = new java.util.ArrayDeque<>();
+        }
+        for (java.util.Iterator<Lit> it = this.litMeshes.iterator(); it.hasNext(); ) {
+            Lit lit = it.next();
+            if (lit.white != white || !java.util.Arrays.equals(lit.positions, positions)) {
+                continue;
+            }
+            if (lit.red == red && lit.green == green && lit.blue == blue) {
+                return lit.mesh;
+            }
+            lit.mesh.close();
+            it.remove();
+            break;
+        }
+        if (this.litMeshes.size() >= MAX_LIT) {
+            this.litMeshes.removeFirst().mesh.close();
+        }
+        StaticMesh mesh = new StaticMesh();
+        mesh.litColor = new float[]{baseRed, baseGreen, baseBlue};
+        this.litMeshes.addLast(new Lit(positions.clone(), white, red, green, blue, mesh));
+        return mesh;
+    }
 
     /** 影 mod 使用中は世界の描画だけ。UV のずらしは頂点に焼く必要があるので対象外。 */
     public static boolean usable() {
@@ -202,7 +256,7 @@ public final class StaticMesh {
         try (ByteBufferBuilder memory = new ByteBufferBuilder(1 << 16)) {
             BufferBuilder builder = new BufferBuilder(memory,
                 mode, DefaultVertexFormat.NEW_ENTITY);
-            source.emit(new Writer(builder));
+            source.emit(new Writer(builder, this.litColor));
             MeshData mesh = builder.build();
             if (mesh == null) {
                 return null;
@@ -235,6 +289,10 @@ public final class StaticMesh {
                 }
             }
             this.shaderPackBuffers = null;
+        }
+        if (this.litMeshes != null) {
+            this.litMeshes.forEach(lit -> lit.mesh.close());
+            this.litMeshes = null;
         }
         this.failed = false;
     }

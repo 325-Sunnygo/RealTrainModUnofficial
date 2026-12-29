@@ -95,14 +95,14 @@ public final class TrainHudOverlay {
 
         drawCentered(g, font, String.valueOf(getSpeed(train)), k - 136, h - 11);
         drawCentered(g, font, String.valueOf(getBrake(train)), k - 176, h - 11);
-        g.drawString(font, String.valueOf(time), k + 130, h - 40, GREEN);
-        g.drawString(font, getTime(), k + 130, h - 30, GREEN);
+        g.drawString(font, String.valueOf(time), k + 130, h - 40, GREEN, false);
+        g.drawString(font, getTime(), k + 130, h - 30, GREEN, false);
     }
 
     /** 32x32 の針を中心で回す。 */
     /** 黒い窓は 32 ドット幅。桁数で寄らないよう中央に置く。 */
     private static void drawCentered(GuiGraphics g, Font font, String text, int centerX, int y) {
-        g.drawString(font, text, centerX - font.width(text) / 2, y, GREEN);
+        g.drawString(font, text, centerX - font.width(text) / 2, y, GREEN, false);
     }
 
     private static void drawNeedle(GuiGraphics g, ResourceLocation texture, int x, int y, int u, float rotation) {

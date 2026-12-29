@@ -93,11 +93,14 @@ public final class VehicleGuiScripts {
         }
 
         public void drawString(String s, int x, int y, int color) {
-            this.graphics.drawString(this.font, s == null ? "" : s, x, y, color, true);
+            this.graphics.drawString(this.font, s == null ? "" : s, x, y, color,
+                com.portofino.realtrainmodunofficial.client.screen.widget.PlainText.shadowReadable(color));
         }
 
         public void drawCenteredString(String s, int x, int y, int color) {
-            this.graphics.drawCenteredString(this.font, s == null ? "" : s, x, y, color);
+            String text = s == null ? "" : s;
+            this.graphics.drawString(this.font, text, x - this.font.width(text) / 2, y, color,
+                com.portofino.realtrainmodunofficial.client.screen.widget.PlainText.shadowReadable(color));
         }
 
         /** GuiScreen.drawRect */
@@ -187,12 +190,15 @@ public final class VehicleGuiScripts {
 
         /** GuiScreen.drawString(FontRenderer, String, int */
         public void drawString(Object fontRenderer, String s, int x, int y, int color, boolean shadow) {
-            this.graphics.drawString(this.font, s == null ? "" : s, x, y, color, shadow);
+            this.graphics.drawString(this.font, s == null ? "" : s, x, y, color,
+                shadow && com.portofino.realtrainmodunofficial.client.screen.widget.PlainText.shadowReadable(color));
         }
 
         /** Gui.drawCenteredString(FontRenderer, String, i */
         public void drawCenteredString(Object fontRenderer, String s, int x, int y, int color) {
-            this.graphics.drawCenteredString(this.font, s == null ? "" : s, x, y, color);
+            String text = s == null ? "" : s;
+            this.graphics.drawString(this.font, text, x - this.font.width(text) / 2, y, color,
+                com.portofino.realtrainmodunofficial.client.screen.widget.PlainText.shadowReadable(color));
         }
 
         /** Gui.drawHorizontalLine(int x1, int x2, int y) */
@@ -226,7 +232,8 @@ public final class VehicleGuiScripts {
             }
 
             public int drawStringWithShadow(String s, int x, int y, int color) {
-                this.graphics.drawString(this.font, s == null ? "" : s, x, y, color, true);
+                this.graphics.drawString(this.font, s == null ? "" : s, x, y, color,
+                com.portofino.realtrainmodunofficial.client.screen.widget.PlainText.shadowReadable(color));
                 return x + this.getStringWidth(s);
             }
 

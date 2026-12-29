@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
 import com.portofino.realtrainmodunofficial.network.ChangeOffsetPayload;
 import net.minecraft.client.gui.GuiGraphics;
@@ -76,13 +77,13 @@ public class ChangeOffsetScreen extends RtmScreen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         int x = this.width - 70;
-        graphics.drawCenteredString(this.font, "Offset X", x, 10, 0xFFFFFF);
-        graphics.drawCenteredString(this.font, "Offset Y", x, 40, 0xFFFFFF);
-        graphics.drawCenteredString(this.font, "Offset Z", x, 70, 0xFFFFFF);
-        graphics.drawCenteredString(this.font, "Rotation Roll", x, 100, 0xFFFFFF);
-        graphics.drawCenteredString(this.font, "Rotation Pitch", x, 130, 0xFFFFFF);
-        graphics.drawCenteredString(this.font, "Rotation Yaw", x, 160, 0xFFFFFF);
-        graphics.drawCenteredString(this.font, "Scale", x, 190, 0xFFFFFF);
+        PlainText.centered(graphics, this.font, "Offset X", x, 10, 0xFFFFFF);
+        PlainText.centered(graphics, this.font, "Offset Y", x, 40, 0xFFFFFF);
+        PlainText.centered(graphics, this.font, "Offset Z", x, 70, 0xFFFFFF);
+        PlainText.centered(graphics, this.font, "Rotation Roll", x, 100, 0xFFFFFF);
+        PlainText.centered(graphics, this.font, "Rotation Pitch", x, 130, 0xFFFFFF);
+        PlainText.centered(graphics, this.font, "Rotation Yaw", x, 160, 0xFFFFFF);
+        PlainText.centered(graphics, this.font, "Scale", x, 190, 0xFFFFFF);
     }
 
     @Override

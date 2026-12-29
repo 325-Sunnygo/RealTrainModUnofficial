@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.network.MiniatureSettingsPayload;
 import jp.ngt.mcte.item.ItemMiniature;
 import jp.ngt.ngtlib.block.NGTObject;
@@ -133,7 +134,7 @@ public class MiniatureSettingsScreen extends RtmScreen {
 
         int hw = this.width / 2;
         int h = 40;
-        g.drawCenteredString(this.font, this.title, hw, 16, 0xFFFFFF);
+        PlainText.centered(g, this.font, this.title, hw, 16, 0xFFFFFF);
 
         // right input (original same left )
         drawLabel(g, hw - 30, h, "gui.realtrainmodunofficial.miniature.scale");

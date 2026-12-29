@@ -1,5 +1,6 @@
 package jp.apple.appleextended.client;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import jp.apple.appleextended.SounderBlockEntity;
 import jp.apple.appleextended.SounderPayload;
 import net.minecraft.client.gui.GuiGraphics;
@@ -76,10 +77,10 @@ final class SounderScreen extends RtmScreen {
         super.render(graphics, mouseX, mouseY, partialTick);
         int x = this.width / 2 - 120;
         int y = this.height / 2 - 50;
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, y - 20, 0xFFFFFF);
-        graphics.drawString(this.font, fileName(this.sound), x + 130, y + 31, 0xFFFFFF);
+        PlainText.centered(graphics, this.font, this.title, this.width / 2, y - 20, 0xFFFFFF);
+        PlainText.draw(graphics, this.font, fileName(this.sound), x + 130, y + 31, 0xFFFFFF);
         if (this.redstoneSwitch) {
-            graphics.drawString(this.font, fileName(this.soundOff), x + 130, y + 56, 0xFFFFFF);
+            PlainText.draw(graphics, this.font, fileName(this.soundOff), x + 130, y + 56, 0xFFFFFF);
         }
     }
 

@@ -1,5 +1,6 @@
 package jp.apple.appleextended.client;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -118,16 +119,16 @@ final class SoundSelectScreen extends RtmScreen {
         super.render(graphics, mouseX, mouseY, partialTick);
         int center = this.width / 2;
         int rows = this.rows();
-        graphics.drawCenteredString(this.font, this.title, center, 15, 0xFFFFFF);
+        PlainText.centered(graphics, this.font, this.title, center, 15, 0xFFFFFF);
         graphics.fill(center - 105, TOP - 5, center + 105, TOP + rows * ROW + 5, 0xFF404040);
         for (int i = 0; i < rows && this.scroll + i < this.filtered.size(); i++) {
             int y = TOP + i * ROW;
             boolean hovered = mouseX >= center - 100 && mouseX <= center + 100 && mouseY >= y && mouseY < y + ROW;
-            graphics.drawString(this.font, this.font.plainSubstrByWidth(this.filtered.get(this.scroll + i), 200),
+            PlainText.draw(graphics, this.font, this.font.plainSubstrByWidth(this.filtered.get(this.scroll + i), 200),
                 center - 100, y, hovered ? 0xFFFF00 : 0xFFFFFF);
         }
         if (this.filtered.isEmpty() && !this.search.getValue().isEmpty()) {
-            graphics.drawCenteredString(this.font, "Not found. Click here to use raw ID.", center, TOP + 10, 0xAAAAAA);
+            PlainText.centered(graphics, this.font, "Not found. Click here to use raw ID.", center, TOP + 10, 0xAAAAAA);
         }
         if (this.maxScroll() > 0) {
             int y = TOP + this.scroll * (rows * ROW - 10) / this.maxScroll();

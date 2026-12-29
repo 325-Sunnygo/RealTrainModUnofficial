@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.client.renderer.DecorationRenderer;
 import com.portofino.realtrainmodunofficial.network.DecorationRegisterPayload;
 import jp.ngt.rtm.block.decoration.DecorationModel;
@@ -440,7 +441,7 @@ public class DecorationEditScreen extends RtmScreen {
         buffer.endBatch();
 
         // texture
-        graphics.drawString(this.font, this.selectedFace.texture == null ? "-" : this.selectedFace.texture,
+        PlainText.draw(graphics, this.font, this.selectedFace.texture == null ? "-" : this.selectedFace.texture,
             30, this.height - 96, 0xA0A0A0);
 
         // : right rotation (original position )

@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.network.SignalConverterPayload;
 import jp.ngt.rtm.electric.SignalConverterType;
 import jp.ngt.rtm.electric.TileEntitySignalConverter;
@@ -126,14 +127,14 @@ public class SignalConverterScreen extends RtmScreen {
         int hw = this.width / 2;
         // Legacy behavior.
         if (this.type == SignalConverterType.RSIn) {
-            graphics.drawCenteredString(this.font, "Output signal level", hw, 30, 0xFFFFFF);
-            graphics.drawCenteredString(this.font, "RS_ON", hw, 45, 0xFFFFFF);
-            graphics.drawCenteredString(this.font, "RS_OFF", hw, 85, 0xFFFFFF);
+            PlainText.centered(graphics, this.font, "Output signal level", hw, 30, 0xFFFFFF);
+            PlainText.centered(graphics, this.font, "RS_ON", hw, 45, 0xFFFFFF);
+            PlainText.centered(graphics, this.font, "RS_OFF", hw, 85, 0xFFFFFF);
         } else if (this.type == SignalConverterType.RSOut) {
-            graphics.drawCenteredString(this.font, "Input signal level", hw, 40, 0xFFFFFF);
+            PlainText.centered(graphics, this.font, "Input signal level", hw, 40, 0xFFFFFF);
         } else if (this.type == SignalConverterType.Wireless) {
-            graphics.drawCenteredString(this.font, "Channel", hw, 45, 0xFFFFFF);
-            graphics.drawCenteredString(this.font, "Chunk Load Range", hw, 85, 0xFFFFFF);
+            PlainText.centered(graphics, this.font, "Channel", hw, 45, 0xFFFFFF);
+            PlainText.centered(graphics, this.font, "Chunk Load Range", hw, 85, 0xFFFFFF);
         }
     }
 

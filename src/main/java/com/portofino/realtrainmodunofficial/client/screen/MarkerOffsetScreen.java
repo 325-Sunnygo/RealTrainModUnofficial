@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.network.MarkerAnchorPayload;
 import jp.ngt.rtm.rail.TileEntityMarker;
 import jp.ngt.rtm.rail.util.RailPosition;
@@ -117,10 +118,10 @@ public class MarkerOffsetScreen extends RtmScreen {
         super.render(graphics, mouseX, mouseY, partialTick);
         int cx = this.width / 2;
         int cy = this.height / 2;
-        graphics.drawCenteredString(this.font, this.title, cx, cy - 70, 0xFFFFFF);
-        graphics.drawString(this.font, "X", cx - 105, cy - 39, 0xFFFFFF);
-        graphics.drawString(this.font, "Y", cx - 105, cy - 14, 0xFFFFFF);
-        graphics.drawString(this.font, "Z", cx - 105, cy + 11, 0xFFFFFF);
+        PlainText.centered(graphics, this.font, this.title, cx, cy - 70, 0xFFFFFF);
+        PlainText.draw(graphics, this.font, "X", cx - 105, cy - 39, 0xFFFFFF);
+        PlainText.draw(graphics, this.font, "Y", cx - 105, cy - 14, 0xFFFFFF);
+        PlainText.draw(graphics, this.font, "Z", cx - 105, cy + 11, 0xFFFFFF);
         graphics.drawString(this.font,
                 Component.translatable("screen.realtrainmodunofficial.marker_offset.hint"),
                 cx - 105, cy + 62, 0xA0A0A0, false);

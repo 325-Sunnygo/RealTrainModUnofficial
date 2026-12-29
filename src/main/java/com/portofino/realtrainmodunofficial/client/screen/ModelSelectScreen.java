@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.portofino.realtrainmodunofficial.client.PackButtonTextureCache;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
@@ -203,7 +204,7 @@ public class ModelSelectScreen extends RtmScreen {
         super.render(g, mouseX, mouseY, pt);
 
         if (filtered.isEmpty()) {
-            g.drawCenteredString(font, Component.translatable("screen.realtrainmodunofficial.no_models"),
+            PlainText.centered(g, font, Component.translatable("screen.realtrainmodunofficial.no_models"),
                 LIST_LEFT + BTN_W / 2, cy + 12, 0xAAAAAA);
         }
     }

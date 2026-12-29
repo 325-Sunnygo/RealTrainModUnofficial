@@ -3972,12 +3972,10 @@ public final class MqoModelLoader {
                                            boolean translucent, GroupPredicate groupFilter, GroupTransform groupTransform,
                                            Object entity) {
             boolean useCull = shouldCullModelFaces(entity);
-            boolean shaderPack = com.portofino.realtrainmodunofficial.client.ShaderCompat.active();
             // 影に室内灯の色は出ない。
             boolean interior = com.portofino.realtrainmodunofficial.client.render.InteriorLighting.isActive()
                 && !com.portofino.realtrainmodunofficial.client.ShaderCompat.shadowPass();
-            if (gpuMeshUsable(overlay) && (!translucent || gpuBlendUsable())
-                    && (!interior || !shaderPack && com.portofino.realtrainmodunofficial.client.render.InteriorLighting.fitsShader())) {
+            if (gpuMeshUsable(overlay) && (!translucent || gpuBlendUsable())) {
                 float[] tint = new float[4];
                 for (Run run : this.bodyRunsFor(selectedBatches, translucent, groupFilter, groupTransform)) {
                     if (run.transformed) {
@@ -4023,16 +4021,22 @@ public final class MqoModelLoader {
             Batch head = run.head;
             com.portofino.realtrainmodunofficial.client.render.LegacyColorBuffer.modulate(buffer,
                 head.baseColorR, head.baseColorG, head.baseColorB, head.baseAlpha, tint);
-            if (interior && (tint[0] != 1.0F || tint[1] != 1.0F || tint[2] != 1.0F)) {
-                // 灯具の色は頂点色として 1.0 で飽和する。着色材質では掛ける順が変わるため CPU 側で計算する。
-                return false;
+            com.portofino.realtrainmodunofficial.client.render.StaticMesh mesh = run.mesh;
+            if (interior && (com.portofino.realtrainmodunofficial.client.ShaderCompat.active()
+                    || !com.portofino.realtrainmodunofficial.client.render.InteriorLighting.fitsShader()
+                    || tint[0] != 1.0F || tint[1] != 1.0F || tint[2] != 1.0F)) {
+                // 灯具の色は頂点色として 1.0 で飽和するので、材質の色まで掛けて焼き、外側の色だけを後から掛ける。
+                mesh = run.mesh.litByInterior(head.baseColorR, head.baseColorG, head.baseColorB);
+                com.portofino.realtrainmodunofficial.client.render.LegacyColorBuffer.modulate(buffer,
+                    1.0F, 1.0F, 1.0F, head.baseAlpha, tint);
+                interior = false;
             }
             RenderType type = vehicleOwner(entity) || com.portofino.realtrainmodunofficial.client.ShaderCompat.active()
                 ? bodyRenderType(head, buffer, translucent, cull, true, entity)
                 : com.portofino.realtrainmodunofficial.client.render.LegacyRenderTypes.mesh(head.texture, translucent, cull);
             com.portofino.realtrainmodunofficial.client.render.InteriorLighting.useShader(interior);
             try {
-                return run.mesh.draw(run, type, poseStack, packedLight, tint[0], tint[1], tint[2], tint[3]);
+                return mesh.draw(run, type, poseStack, packedLight, tint[0], tint[1], tint[2], tint[3]);
             } finally {
                 com.portofino.realtrainmodunofficial.client.render.InteriorLighting.useShader(false);
             }

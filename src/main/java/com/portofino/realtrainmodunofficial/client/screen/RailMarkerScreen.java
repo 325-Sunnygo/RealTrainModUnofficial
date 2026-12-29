@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.network.MarkerAnchorPayload;
 import jp.ngt.rtm.rail.RTMRailBlocks;
 import jp.ngt.rtm.rail.TileEntityMarker;
@@ -70,7 +71,7 @@ public class RailMarkerScreen extends RtmScreen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         for (int i = 0; i < LABELS.length; i++) {
-            g.drawCenteredString(this.font, LABELS[i], this.width - 70, 10 + i * 30, 0xFFFFFF);
+            PlainText.centered(g, this.font, LABELS[i], this.width - 70, 10 + i * 30, 0xFFFFFF);
         }
     }
 

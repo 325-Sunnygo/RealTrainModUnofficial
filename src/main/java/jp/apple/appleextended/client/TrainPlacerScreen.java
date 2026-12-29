@@ -1,5 +1,6 @@
 package jp.apple.appleextended.client;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.item.TrainItem;
 import jp.apple.appleextended.FormationCar;
 import jp.apple.appleextended.TrainPlacerBlockEntity;
@@ -122,8 +123,8 @@ final class TrainPlacerScreen extends RtmScreen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(this.font, this.title, this.left() + 10, this.top() + 8, 0xFFFFFF);
-        graphics.drawString(this.font, this.cars.size() + " / " + FormationCar.MAX_CARS + " 両",
+        PlainText.draw(graphics, this.font, this.title, this.left() + 10, this.top() + 8, 0xFFFFFF);
+        PlainText.draw(graphics, this.font, this.cars.size() + " / " + FormationCar.MAX_CARS + " 両",
             this.left() + PANEL_W - 60, this.top() + 8, 0xAAAAAA);
     }
 

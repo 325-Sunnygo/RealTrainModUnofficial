@@ -19,7 +19,7 @@ public final class ColoredButton extends Button {
     @Override
     protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         g.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height, this.color);
-        g.drawCenteredString(Minecraft.getInstance().font, this.getMessage(),
+        PlainText.centered(g, Minecraft.getInstance().font, this.getMessage(),
             this.getX() + this.width / 2, this.getY() + (this.height - 8) / 2, this.textColor);
     }
 }

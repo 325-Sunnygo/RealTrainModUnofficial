@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.network.MovingMachinePayload;
 import jp.ngt.rtm.block.BlockMovingMachine;
 import jp.ngt.rtm.block.tileentity.TileEntityMovingMachine;
@@ -88,7 +89,7 @@ public class MovingMachineScreen extends RtmScreen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         for (int i = 0; i < LABELS.length; i++) {
-            g.drawString(this.font, LABELS[i], this.width / 2 + 10, 50 + i * 24, 0xFFFFFF);
+            PlainText.draw(g, this.font, LABELS[i], this.width / 2 + 10, 50 + i * 24, 0xFFFFFF);
         }
     }
 

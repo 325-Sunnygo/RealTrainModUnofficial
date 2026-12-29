@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
 import com.portofino.realtrainmodunofficial.network.ConfigureSpeakerPayload;
 import net.minecraft.client.gui.GuiGraphics;
@@ -116,7 +117,7 @@ public class SpeakerScreen extends RtmScreen {
             if (y > this.height) {
                 break;
             }
-            graphics.drawString(this.font, (i + 1) + " : " + speaker.getSpeakerSound(i + 1), 20, y, 0xFFFFFF);
+            PlainText.draw(graphics, this.font, (i + 1) + " : " + speaker.getSpeakerSound(i + 1), 20, y, 0xFFFFFF);
         }
     }
 

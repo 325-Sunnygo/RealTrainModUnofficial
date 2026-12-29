@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.client.PackButtonTextureCache;
 import com.portofino.realtrainmodunofficial.menu.WorkBenchMenu;
 import com.portofino.realtrainmodunofficial.network.WorkBenchRailPayload;
@@ -256,7 +257,7 @@ public class WorkBenchScreen extends RtmContainerScreen<WorkBenchMenu> {
                 rail == null ? null : PackButtonTextureCache.request(rail.getButtonTexture());
             if (texture == null) {
                 super.renderWidget(g, mouseX, mouseY, partialTick);
-                g.drawCenteredString(WorkBenchScreen.this.font, rail == null ? "" : rail.getDisplayName(),
+                PlainText.centered(g, WorkBenchScreen.this.font, rail == null ? "" : rail.getDisplayName(),
                     this.getX() + this.width / 2, this.getY() + 12, 0xFFFFFF);
             } else {
                 g.blit(texture.location(), this.getX(), this.getY(), this.width, this.height, 0.0F, 0.0F, 1, 1, 1, 1);

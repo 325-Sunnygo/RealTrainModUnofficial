@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.network.StationNamePayload;
 import jp.ngt.rtm.block.tileentity.TileEntityStation;
 import net.minecraft.client.Minecraft;
@@ -62,7 +63,7 @@ public class StationCoreScreen extends RtmScreen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         for (int i = 0; i < LABELS.length; i++) {
-            g.drawString(this.font, LABELS[i], this.width / 2 - 80, 66 + i * 24, 0xFFFFFF);
+            PlainText.draw(g, this.font, LABELS[i], this.width / 2 - 80, 66 + i * 24, 0xFFFFFF);
         }
     }
 }
