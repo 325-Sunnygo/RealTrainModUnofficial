@@ -69,6 +69,11 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
         }
     }
 
+    /** 編成へ渡す扉の値は進行方向が基準。後ろ向きの車両で操作したときは左右を入れ替える。 */
+    private static byte toFormationDoor(jp.ngt.rtm.entity.train.EntityTrainBase train, int state) {
+        return (byte) (train.getTrainDirection() == 0 ? state : (state & 1) << 1 | state >> 1 & 1);
+    }
+
     /** jp.ngt.rtm.entity.train.EntityTrainBase for processing (P… */
     private static void handleRtmTrain(jp.ngt.rtm.entity.train.EntityTrainBase train,
                                        ServerPlayer player, String action, int value) {
@@ -92,20 +97,13 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
             }
             // ↑↓ key ★ position ( )
             case "reverser_up", "reverser_down" -> {
-                if (train.getNotch() == train.getEmergencyBrakeNotch()) {
-                    var dirType = jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Direction;
-                    boolean flip = (train.getCabDirection() & 1) != (train.getTrainDirection() & 1);
-                    byte front = flip
-                            ? jp.ngt.rtm.entity.train.util.TrainState.Direction_Back.data
-                            : jp.ngt.rtm.entity.train.util.TrainState.Direction_Front.data;
-                    byte back = flip
-                            ? jp.ngt.rtm.entity.train.util.TrainState.Direction_Front.data
-                            : jp.ngt.rtm.entity.train.util.TrainState.Direction_Back.data;
-                    byte target = action.equals("reverser_up") ? front : back;
-                    if (train.getTrainStateData(dirType.id) != target) {
-                        train.setTrainStateData(dirType.id, target);
-                        train.playReversalSound(player);
-                    }
+                var dirType = jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Direction;
+                int next = train.getTrainStateData(dirType.id) + (action.equals("reverser_up") ? -1 : 1);
+                if (next >= dirType.min && next <= dirType.max) {
+                    train.setTrainStateData(dirType.id, (byte) next);
+                    train.playReversalSound(player);
+                    player.sendSystemMessage(net.minecraft.network.chat.Component.literal("direction: "
+                        + jp.ngt.rtm.entity.train.util.TrainState.getState(dirType.id, (byte) next).stateName));
                 }
             }
             case "toggle_door" -> {
@@ -119,7 +117,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
             case "toggle_door_left" -> {
                 byte data = train.getTrainStateData(doorType.id);
                 boolean dir = (train.getCabDirection() & 1) == 0;
-                byte next = (byte) (data ^ (dir ? 1 : 2));
+                byte next = toFormationDoor(train, data ^ (dir ? 1 : 2));
                 train.setTrainStateData(doorType.id, next);
                 jp.ngt.rtm.entity.npc.macro.MacroRecorder.recDoor(player,
                         jp.ngt.rtm.entity.train.util.TrainState.getState(doorType.id, next));
@@ -127,7 +125,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
             case "toggle_door_right" -> {
                 byte data = train.getTrainStateData(doorType.id);
                 boolean dir = (train.getCabDirection() & 1) == 0;
-                byte next = (byte) (data ^ (dir ? 2 : 1));
+                byte next = toFormationDoor(train, data ^ (dir ? 2 : 1));
                 train.setTrainStateData(doorType.id, next);
                 jp.ngt.rtm.entity.npc.macro.MacroRecorder.recDoor(player,
                         jp.ngt.rtm.entity.train.util.TrainState.getState(doorType.id, next));

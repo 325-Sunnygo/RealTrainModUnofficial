@@ -398,6 +398,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         this.entityData.set(DATA_BYTE_ARRAY, nbt.getString("byteArray"));
         this.entityData.set(DATA_CAB_DIR, nbt.getByte("cabDir"));
         this.setModelName(nbt.getString("modelName"));
+        this.updateCollisionSize();
         // from sync /
         this.entityData.set(DATA_YAW, this.getYRot());
         this.entityData.set(DATA_PITCH, this.getXRot());
@@ -410,8 +411,11 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         int size = nbt.getInt("FormationSize");
         FormationManager fm = FormationManager.getInstance(this.level().isClientSide);
         Formation f0 = fm.getFormation(id);
-        if (f0 == null) {
-            if (nbt.contains("FormationId")) {
+        if (f0 == null || pos < 0 || pos >= f0.size()) {
+            if (f0 != null) {
+                // 読み込まれていない間に編成が短くなった
+                this.formation = fm.createNewFormation(this);
+            } else if (nbt.contains("FormationId")) {
                 this.formation = fm.createNewFormation(this, id, pos, dir, size);
             } else {
                 this.formation = fm.createNewFormation(this);
@@ -425,6 +429,9 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     @Override
     public void remove(RemovalReason reason) {
         super.remove(reason);
+        if (this.level().isClientSide && this.formation != null) {
+            this.formation.forgetTrain(this);
+        }
         // chunk ( chunk )
         if (!this.level().isClientSide && this.chunkLoaderLastChunk != Long.MIN_VALUE) {
             com.portofino.realtrainmodunofficial.world.TrainChunkLoader.release(this, this.chunkLoaderLastChunk);
@@ -577,6 +584,9 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     /** client: formation from Formation */
     private void applyClientFormationData(String data) {
         if (data == null || data.isEmpty()) {
+            if (this.formation != null) {
+                this.formation.forgetTrain(this);
+            }
             this.formation = null;
             return;
         }
@@ -601,6 +611,9 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         }
         FormationManager fm = FormationManager.getInstance(true);
         Formation f = fm.getFormation(id);
+        if (this.formation != null && this.formation != f) {
+            this.formation.forgetTrain(this);
+        }
         if (f == null) {
             // formation 1 client
             this.formation = fm.createNewFormation(this, id, pos, dir, size);
@@ -1044,6 +1057,12 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
 
     protected InteractionResult interactTrain(EntityBogie bogie, Player player) {
         if (!this.level().isClientSide) {
+            // 本家 riddenByEntity: 他の人が運転台にいる車両は操作できない (座席の客は数えない)
+            for (Entity rider : this.getPassengers()) {
+                if (rider != player && !this.hasSeat(rider)) {
+                    return InteractionResult.SUCCESS;
+                }
+            }
             int id1 = bogie.getBogieId();
             net.minecraft.world.item.ItemStack itemstack = player.getMainHandItem();
             // バールは本家と同じ。レンチは連結モードと自動連結だけで、連結解除はしない。
@@ -1225,6 +1244,49 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     public void setBogie(int id, EntityBogie bogie) {
         this.bogieController.setBogie(id, bogie);
         this.entityData.set(id == 0 ? DATA_BOGIE0 : DATA_BOGIE1, bogie.getId());
+        if (this.collisionWidth > 0.0F) {
+            bogie.setBogieSize(this.collisionWidth, TRAIN_HEIGHT);
+        }
+    }
+
+    /** サーバー側の当たり判定の幅。0 = 既定 */
+    private float collisionWidth;
+
+    @Override
+    public void onModelChanged() {
+        super.onModelChanged();
+        this.updateCollisionSize();
+    }
+
+    /** 台車間や車体が短い車両は当たり判定も小さくする (本家 onModelChanged) */
+    private void updateCollisionSize() {
+        if (this.level().isClientSide) {
+            return;
+        }
+        TrainConfig cfg = this.getConfig();
+        float[][] pos = cfg.getBogiePos();
+        float half = Math.abs(pos[0][2] - pos[1][2]) * 0.5F;
+        float body = (float) (cfg.trainDistance / 3.0D * 2.0D);
+        float width = Math.min(TRAIN_WIDTH, Math.min(half, body));
+        if (width <= 0.0F) {
+            width = TRAIN_WIDTH;
+        }
+        if (width != this.collisionWidth) {
+            this.collisionWidth = width;
+            this.refreshDimensions();
+        }
+        for (int i = 0; i < 2; i++) {
+            EntityBogie bogie = this.bogieController.getBogie(i);
+            if (bogie != null) {
+                bogie.setBogieSize(width, TRAIN_HEIGHT);
+            }
+        }
+    }
+
+    @Override
+    public net.minecraft.world.entity.EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose) {
+        return this.collisionWidth <= 0.0F ? super.getDimensions(pose)
+            : net.minecraft.world.entity.EntityDimensions.scalable(this.collisionWidth, TRAIN_HEIGHT);
     }
 
     

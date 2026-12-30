@@ -34,6 +34,7 @@ public class RealTrainModUnofficialClient {
     @SubscribeEvent
     static void onLoggingOut(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
         com.portofino.realtrainmodunofficial.client.ServerPackClient.end();
+        jp.ngt.rtm.entity.train.util.FormationManager.getInstance(true).clearFormations();
         com.portofino.realtrainmodunofficial.client.mirror.MirrorRenderer.clear();
         com.portofino.realtrainmodunofficial.client.signboard.FontImage.clearCache();
     }

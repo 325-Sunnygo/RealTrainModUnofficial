@@ -139,6 +139,11 @@ public class RailMapBasic extends RailMap {
         return this.getRailPos(ratio);
     }
 
+    /** getRailPos と同じ値を out へ書く (毎 tick の探索で配列を作らないため) */
+    public final void getRailPos(double ratio, double[] out) {
+        this.lineHorizontal.getPoint(ratio, out);
+    }
+
     public double[] getRailPos(double ratio) {
         return this.lineHorizontal.getPoint(ratio);
     }

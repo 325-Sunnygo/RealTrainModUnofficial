@@ -1,5 +1,6 @@
 package jp.kaiz.kaizpatch.rtm.rail.util;
 
+import jp.ngt.rtm.entity.train.util.LegacyBogieSearch;
 import jp.ngt.rtm.rail.*;
 import jp.ngt.rtm.rail.util.*;
 import net.minecraft.world.level.Level;
@@ -14,12 +15,7 @@ public final class RailTransitionResolver {
         if(split<=0)return 0;
         if(previous<0 || previous>split)return map.getNearlestPoint(split,x,z);
         int margin=Math.max(1,(int)Math.ceil((Math.abs(movement)+0.25)*360));
-        int nearest=previous;double best=Double.MAX_VALUE;
-        for(int i=Math.max(0,previous-margin);i<=Math.min(split,previous+margin);i++) {
-            double[] point=map.getRailPos(split,i);double dx=x-point[1],dz=z-point[0],d=dx*dx+dz*dz;
-            if(d<best) {best=d;nearest=i;}
-        }
-        return nearest;
+        return LegacyBogieSearch.nearestIndex(map,split,Math.max(0,previous-margin),Math.min(split,previous+margin),previous,x,z);
     }
     public static TileEntityLargeRailCore keepCurrentSectionCore(TileEntityLargeRailCore current,TileEntityLargeRailCore located) {
         return current!=null && current!=located && current.isSameLogicalRail(located)?current:located;

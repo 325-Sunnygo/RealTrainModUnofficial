@@ -73,7 +73,37 @@ public final class LegacyRailAndAlphaRegression {
         check(jp.ngt.rtm.entity.train.util.LegacyBogieSearch.trailingIndex(line,10,8,10,64,new double[]{0,64,0},10)==10,"trailing bogie can select final rail endpoint");
         check(jp.ngt.rtm.entity.train.util.LegacyBogieSearch.trailingIndex(line,10,10,10,64,new double[]{0,64,0},10)==10,"single-point endpoint interval does not reset index to zero");
         check(jp.ngt.rtm.entity.train.util.LegacyBogieSearch.trailingIndex(line,10,0,2,64,new double[]{0,64,10},10)==0,"reverse endpoint remains selectable");
+        compareBogieSearch();
         System.out.println("Legacy rail/alpha regressions: "+checks+" passed");
+    }
+    /** 読み飛ばす探索が、本家の総当たりと同じ番号を返すこと */
+    private static void compareBogieSearch() {
+        var random=new java.util.Random(7);
+        int wrong=0;
+        for(int n=0;n<3000;n++) {
+            double length=8+random.nextDouble()*90;
+            var a=jp.ngt.rtm.rail.util.RailPosition.free(0,64,0,random.nextInt(8)*45,0,0);
+            var b=jp.ngt.rtm.rail.util.RailPosition.free((random.nextDouble()-0.5)*length,64,length,random.nextInt(8)*45,0,0);
+            jp.ngt.rtm.rail.util.RailMap map=new jp.ngt.rtm.rail.util.RailMapBasic(a,b,1);
+            if(n%4==0)map=new jp.kaiz.kaizpatch.rtm.rail.util.RailMapSection((jp.ngt.rtm.rail.util.RailMapBasic)map,a,b,0.2,0.7);
+            int split=(int)(map.getLength()*360);
+            int prev=random.nextInt(split+1),inc=(int)((random.nextDouble()*1.5+0.25)*360);
+            int min=Math.max(0,prev-inc),max=Math.min(split,prev+inc);
+            double distance=2+random.nextDouble()*16;
+            double[] f=map.getRailPos(split,Math.min(split,Math.max(0,prev+(int)(distance*360)*(random.nextBoolean()?1:-1))));
+            double[] front={f[1],64+random.nextDouble(),f[0]};
+            int best=min;double error=Double.POSITIVE_INFINITY;
+            for(int i=min;i<=max;i++) {
+                double[] p=map.getRailPos(split,i);double dx=p[1]-front[0],dy=64-front[1],dz=p[0]-front[2];
+                double c=Math.abs(dx*dx+dy*dy+dz*dz-distance*distance);if(c<error) {error=c;best=i;}
+            }
+            if(best!=jp.ngt.rtm.entity.train.util.LegacyBogieSearch.trailingIndex(map,split,min,max,64,front,distance))wrong++;
+            double[] q=map.getRailPos(split,prev);double x=q[1]+random.nextDouble()-0.5,z=q[0]+random.nextDouble()-0.5;
+            best=prev;error=Double.MAX_VALUE;
+            for(int i=min;i<=max;i++) {double[] p=map.getRailPos(split,i);double dx=x-p[1],dz=z-p[0],c=dx*dx+dz*dz;if(c<error) {error=c;best=i;}}
+            if(best!=jp.ngt.rtm.entity.train.util.LegacyBogieSearch.nearestIndex(map,split,min,max,prev,x,z))wrong++;
+        }
+        check(wrong==0,"bogie search equals brute force, mismatches="+wrong);
     }
     private static void checkFullSwitchScript(String file) throws Exception {
         String source;

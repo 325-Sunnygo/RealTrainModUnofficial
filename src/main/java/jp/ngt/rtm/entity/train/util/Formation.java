@@ -140,6 +140,12 @@ public class Formation {
     /** */
     private void reverse() {
         NGTUtil.reverse(this.entries);
+        // 並びを逆にしたら各車両の向きも逆になる
+        for (FormationEntry entry : this.entries) {
+            if (entry != null) {
+                entry.dir ^= 1;
+            }
+        }
     }
 
     private void addAll(FormationEntry[] par1) {
@@ -322,7 +328,9 @@ public class Formation {
                 FormationEntry e = ents[i];
                 if (e != null && e.train != null) {
                     EntityTrainBase train = e.train;
-                    if (train != par2 && train.getTrainStateData(TrainStateType.State_Direction.id) != TrainState.Direction_Center.data) {
+                    if (train == par2) {
+                        train.setTrainStateData_NoSync(id, data);
+                    } else if (train.getTrainStateData(TrainStateType.State_Direction.id) != TrainState.Direction_Center.data) {
                         train.setTrainStateData_NoSync(id, TrainState.Direction_Center.data);
                     }
                 }
@@ -330,14 +338,12 @@ public class Formation {
         } else if (id == TrainStateType.State_Door.id) {
             int stateR = data & 1;
             int stateL = (data >> 1) & 1;
-            FormationEntry control = this.getEntry(par2);
-            int refDir = (control == null) ? 0 : control.dir;
             for (int i = 0; i < len; i++) {
                 FormationEntry e = ents[i];
                 if (e == null || e.train == null) {
                     continue;
                 }
-                int data2 = (e.dir == refDir) ? (stateL << 1 | stateR) : (stateR << 1 | stateL);
+                int data2 = (e.train.getTrainDirection() == 0) ? (stateL << 1 | stateR) : (stateR << 1 | stateL);
                 e.train.setTrainStateData_NoSync(id, (byte) data2);
             }
         } else {
@@ -362,6 +368,23 @@ public class Formation {
             }
         }
         return false;
+    }
+
+    /** クライアント専用: 別の編成へ移った、または消えた車両を外す。空になった編成は捨てる。 */
+    public void forgetTrain(EntityTrainBase train) {
+        boolean empty = true;
+        for (int i = 0; i < this.entries.length; i++) {
+            FormationEntry entry = this.entries[i];
+            if (entry != null && entry.train == train) {
+                this.entries[i] = null;
+            } else if (entry != null) {
+                empty = false;
+            }
+        }
+        FormationManager manager = FormationManager.getInstance(this.isRemote);
+        if (empty && manager.getFormation(this.id) == this) {
+            manager.removeFormation(this.id);
+        }
     }
 
     public void sendPacket() {

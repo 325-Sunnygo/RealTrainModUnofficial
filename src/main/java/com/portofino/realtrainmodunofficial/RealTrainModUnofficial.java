@@ -263,6 +263,9 @@ public class RealTrainModUnofficial {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartingEvent.class,
              e ->
                 jp.ngt.rtm.block.decoration.DecorationStore.INSTANCE.loadModels(e.getServer()));
+        // 前のワールドの編成が残ると、もういない車両を次のワールドで動かしてしまう
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class,
+             e -> jp.ngt.rtm.entity.train.util.FormationManager.getInstance().clearFormations());
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.class,
              e -> {
                 if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) {

@@ -37,6 +37,9 @@ public class EntityBogie extends Entity {
             SynchedEntityData.defineId(EntityBogie.class, EntityDataSerializers.BYTE);
 
     private EntityTrainBase parentTrain;
+    /** 0 = 既定の大きさ */
+    private float bogieWidth;
+    private float bogieHeight;
     /** couplingpossible */
     public boolean isActivated = false;
     /** ≠ rotationYaw */
@@ -344,8 +347,17 @@ public class EntityBogie extends Entity {
 
     /** setBogieSize: bogie checksize */
     public void setBogieSize(float width, float height) {
-        this.setBoundingBox(this.getBoundingBox().inflate(0.0D));
-        this.refreshDimensions();
+        if (this.bogieWidth != width || this.bogieHeight != height) {
+            this.bogieWidth = width;
+            this.bogieHeight = height;
+            this.refreshDimensions();
+        }
+    }
+
+    @Override
+    public net.minecraft.world.entity.EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose) {
+        return this.bogieWidth <= 0.0F ? super.getDimensions(pose)
+            : net.minecraft.world.entity.EntityDimensions.scalable(this.bogieWidth, this.bogieHeight);
     }
 
     /** Lockable: vehicle */
@@ -522,46 +534,15 @@ public class EntityBogie extends Entity {
         AABB searchBox = new AABB(this.getX() - dis, this.getY() - EntityTrainBase.TRAIN_HEIGHT, this.getZ() - dis,
                         this.getX() + dis, this.getY() + EntityTrainBase.TRAIN_HEIGHT, this.getZ() + dis);
         List<Entity> list = this.level().getEntities(this, searchBox);
-        this.collideWithBumpingPost();
         return this.collideWithEntities(list);
     }
 
-    /** EntityBogie.collideWithBumpingPost */
-    private void collideWithBumpingPost() {
+    /** 台車の幅ではなく TRAIN_WIDTH で見る (短い車両も止めるため) */
+    private void collideWithBumpingPost(jp.ngt.rtm.entity.EntityBumpingPost entity) {
         EntityTrainBase train = this.getTrain();
-        // Legacy behavior.
-        if (train == null || train.getTrainDirection() != this.getBogieId() || train.getSpeed() == 0.0F) {
-            return;
-        }
-        final double range = 1.75D;
-        final double rangeSq = range * range;
-        final int r = Mth.ceil(range);
-        net.minecraft.core.BlockPos center = this.blockPosition();
-        int cx = center.getX(), cy = center.getY(), cz = center.getZ();
-        net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
-        for (int dx = -r; dx <= r; ++dx) {
-            int x = cx + dx;
-            for (int dy = -1; dy <= 2; ++dy) {
-                int y = cy + dy;
-                for (int dz = -r; dz <= r; ++dz) {
-                    pos.set(x, y, cz + dz);
-                    if (!(this.level().getBlockEntity(pos)
-                            instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity be)
-                            || be.getCategory()
-                                != com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCategory.BUMPING_POST) {
-                        continue;
-                    }
-                    // rail position block (x+0.5, y, z+0.5) …
-                    net.minecraft.world.phys.Vec3 offset = be.getRenderOffset();
-                    double px = pos.getX() + 0.5D + offset.x;
-                    double py = pos.getY() + offset.y;
-                    double pz = pos.getZ() + 0.5D + offset.z;
-                    if (this.distanceToSqr(px, py, pz) <= rangeSq) {
-                        train.stopTrain(true);
-                        return;
-                    }
-                }
-            }
+        double dis = NGTMath.pow((EntityTrainBase.TRAIN_WIDTH / 2.0F) + 0.375F, 2);
+        if (train != null && train.getTrainDirection() == this.getBogieId() && this.distanceToSqr(entity) <= dis) {
+            train.stopTrain(true);
         }
     }
 
@@ -578,6 +559,8 @@ public class EntityBogie extends Entity {
                         distanceSq = d0;
                     }
                 }
+            } else if (entity instanceof jp.ngt.rtm.entity.EntityBumpingPost post) {
+                this.collideWithBumpingPost(post);
             } else if (entity instanceof LivingEntity living) {
                 this.collideWithLiving(living);
             }
