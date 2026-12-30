@@ -33,7 +33,7 @@ public class ChangeOffsetScreen extends RtmScreen {
         this.fieldOffsetZ = addNumberField(x, 80, (float) blockEntity.getRenderOffset().z);
         this.fieldRoll = addNumberField(x, 110, blockEntity.getAdjustRoll());
         this.fieldPitch = addNumberField(x, 140, blockEntity.getAdjustPitch());
-        this.fieldYaw = addNumberField(x, 170, blockEntity.getAdjustYaw());
+        this.fieldYaw = addNumberField(x, 170, blockEntity.getRotationYaw());
         this.fieldScale = addNumberField(x, 200, blockEntity.getAdjustScale());
 
         addRenderableWidget(Button.builder(Component.translatable("gui.applyDone"), b -> {

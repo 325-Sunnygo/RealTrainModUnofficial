@@ -31,15 +31,19 @@ public class SignalPartsRenderer extends TileEntityPartsRenderer {
 
     /** TileEntitySignal.getRotationPitch */
     public float getPitch(Object tile) {
-        return tile instanceof InstalledObjectBlockEntity be ? be.getMountPitch() : 0.0F;
+        return tile instanceof InstalledObjectBlockEntity be ? be.getRotationPitch() : 0.0F;
     }
 
     /** TileEntitySignal.getRotationRoll */
     public float getRoll(Object tile) {
-        return tile instanceof InstalledObjectBlockEntity be ? be.getMountRoll() : 0.0F;
+        return tile instanceof InstalledObjectBlockEntity be ? be.getRotationRoll() : 0.0F;
     }
 
+    /** 信号機を付ける前のブロック */
     public net.minecraft.world.level.block.Block getBlock(Object tile) {
+        if (tile instanceof InstalledObjectBlockEntity signal && signal.getSignalOrigBlock() != null) {
+            return signal.getSignalOrigBlock().getBlock();
+        }
         if (tile instanceof BlockEntity be && be.getLevel() != null) {
             return be.getLevel().getBlockState(be.getBlockPos()).getBlock();
         }
@@ -48,6 +52,9 @@ public class SignalPartsRenderer extends TileEntityPartsRenderer {
 
     /** signal block opaque ( renderingcheck ) */
     public boolean isOpaqueCube(Object tile) {
+        if (tile instanceof InstalledObjectBlockEntity signal && signal.getSignalOrigBlock() != null) {
+            return signal.getSignalOrigBlock().canOcclude();
+        }
         if (tile instanceof BlockEntity be && be.getLevel() != null) {
             return be.getLevel().getBlockState(be.getBlockPos()).isSolidRender(be.getLevel(), be.getBlockPos());
         }

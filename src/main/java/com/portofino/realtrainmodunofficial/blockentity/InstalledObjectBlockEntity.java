@@ -533,6 +533,11 @@ public class InstalledObjectBlockEntity extends BlockEntity
         adjustRoll = tag.getFloat("AdjustRoll");
         adjustPitch = tag.getFloat("AdjustPitch");
         adjustYaw = tag.getFloat("AdjustYaw");
+        if (this.isSignal() && adjustYaw != 0.0F) {
+            // 以前は面の向きを 2 回足して描いていた。手で直してある信号機は、その見た目のまま引き継ぐ
+            this.signalBodyYaw = (adjustYaw + this.yaw * 2.0F) % 360.0F;
+            adjustYaw = 0.0F;
+        }
         adjustScale = tag.contains("AdjustScale") ? tag.getFloat("AdjustScale") : 1.0F;
         wireStart = tag.contains("WireStartX") ? new BlockPos(tag.getInt("WireStartX"), tag.getInt("WireStartY"), tag.getInt("WireStartZ")) : null;
         wireEnd = tag.contains("WireEndX") ? new BlockPos(tag.getInt("WireEndX"), tag.getInt("WireEndY"), tag.getInt("WireEndZ")) : null;
@@ -897,7 +902,11 @@ public class InstalledObjectBlockEntity extends BlockEntity
         this.offsetZ = offZ;
         this.adjustRoll = roll;
         this.adjustPitch = pitch;
-        this.adjustYaw = yawAdj;
+        if (this.isSignal()) {
+            this.signalBodyYaw = yawAdj % 360.0F;
+        } else {
+            this.adjustYaw = yawAdj;
+        }
         this.adjustScale = Math.max(0.01F, Math.min(10.0F, scale));
         setChanged();
         if (level != null && !level.isClientSide) {
@@ -936,7 +945,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return this.signalOrigTileNbt;
     }
 
-    /** TileEntitySignal.getRotation (= ) */
+    /** 灯器の向き。取り付けた面の向き (yaw) とは別に持つ。 */
     public float getSignalBodyYaw() {
         return this.signalBodyYaw;
     }
@@ -1234,13 +1243,17 @@ public class InstalledObjectBlockEntity extends BlockEntity
     /** The installed-object renderer already applies blo… */
     @Override
     public float getRotation() {
-        // Legacy behavior.
-        return this.yaw;
+        // 本家 TileEntitySignal: Yaw は灯器の向きで、面の向きは blockDirection
+        return this.isSignal() ? this.signalBodyYaw : this.yaw;
     }
 
     @Override
     public void setRotation(float rotation, boolean sync) {
-        this.yaw = rotation % 360.0F;
+        if (this.isSignal()) {
+            this.signalBodyYaw = rotation % 360.0F;
+        } else {
+            this.yaw = rotation % 360.0F;
+        }
         setChanged();
         if (sync && level != null && !level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
@@ -1274,7 +1287,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     @Override
     public float getRotationYaw() {
-        return this.adjustYaw;
+        return this.isSignal() ? this.signalBodyYaw : this.adjustYaw;
     }
 
     @Override
@@ -1296,7 +1309,11 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     @Override
     public void setRotationYaw(float yawAdj, boolean sync) {
-        this.adjustYaw = yawAdj % 360.0F;
+        if (this.isSignal()) {
+            this.signalBodyYaw = yawAdj % 360.0F;
+        } else {
+            this.adjustYaw = yawAdj % 360.0F;
+        }
         this.changed(sync);
     }
 
@@ -1393,9 +1410,9 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return this.getPos();
     }
 
-    /** Slanted placement is not implemented for installe… */
+    /** 本家 TileEntitySignal.getBlockDirection: 信号機を取り付けた面の向き */
     public float getBlockDirection() {
-        return 0.0F;
+        return this.isSignal() ? this.yaw : 0.0F;
     }
 
     public int getSignalChannel() {
