@@ -9,9 +9,8 @@ plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '0.9.0'
 }
 
-//別配布の移植 mod (別 jar): RTMU-WebCTC / RTMU-ATSAssistMod / RTMU-SignalControllerMod
-include 'webctc'
-include 'atsa'
-include 'signalcontroller'
+//追加 mod はそれぞれ別のリポジトリにあり、ここには含まれない。
+//このフォルダの直下に clone してある物だけを、一緒にビルドできるようにする。
+['webctc', 'atsa', 'signalcontroller', 'worldconverter'].findAll { file("${it}/build.gradle").isFile() }.each { include it }
 //乗客シミュレーションは RTMU 本体へ統合済み (旧 passenger サブプロジェクトは廃止)。
 //ソースは src/main/java/com/portofino/rtmupassenger/ にある。

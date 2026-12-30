@@ -122,10 +122,11 @@ cd RealTrainModUnofficial
 (cd fabric && ./gradlew assemble)  # Fabric
 ```
 
-- 本体 / Main : `build/libs`, `fabric/build/libs`
-- 追加mod / Add-ons : `(mod)/build/libs`, `(mod)/fabric/build/libs`
+jarは `build/libs` と `fabric/build/libs` にできます。<br>
+The jars are created in `build/libs` and `fabric/build/libs`.
 
-`(mod)` は `signalcontroller`、`atsa`、`webctc` です。
+追加modのコードはこのリポジトリには含まれません。ビルド方法は、それぞれのリポジトリをご覧ください。<br>
+Add-ons are not part of this repository. See each add-on's repository for how to build it.
 
 ## クレジット / Credits
 

@@ -54,6 +54,12 @@ build_err.txt
 # 乗客simは本体へ統合済み。旧サブプロジェクトはコミットしない
 passenger/
 
+# 追加 mod はそれぞれ別のリポジトリ。直下に clone してもコミットしない
+/webctc/
+/atsa/
+/signalcontroller/
+/worldconverter/
+
 # Runtime logs can contain local paths and player/server information.
 /logs/
 

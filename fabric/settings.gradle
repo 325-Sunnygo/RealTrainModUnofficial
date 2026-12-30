@@ -12,8 +12,8 @@ plugins {
 
 rootProject.name = 'RTMU-fabric'
 
-// アドオンは別 jar。それぞれのフォルダの fabric/ にビルド定義がある
-['webctc', 'atsa', 'signalcontroller'].each {
+// 追加 mod はそれぞれ別のリポジトリにある。RTMU の直下に clone してある物だけを読み込む
+['webctc', 'atsa', 'signalcontroller', 'worldconverter'].findAll { file("../${it}/fabric/build.gradle").isFile() }.each {
     include it
     project(":${it}").projectDir = file("../${it}/fabric")
 }
