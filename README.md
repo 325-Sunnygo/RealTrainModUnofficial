@@ -1,123 +1,143 @@
-<div align="center">
-
 # RealTrainModUnofficial
 
-**RealTrainMod (RTM) を Minecraft 1.21.1 で。非公式移植版**
+[![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-62b47a)](https://www.minecraft.net/)
+[![NeoForge](https://img.shields.io/badge/NeoForge-21.1%EF%BD%9E-e07a2e)](https://neoforged.net/)
+[![Fabric](https://img.shields.io/badge/Fabric-0.16.14%EF%BD%9E-c6a97a)](https://fabricmc.net/)
+[![Release](https://img.shields.io/github/v/release/325-Sunnygo/RealTrainModUnofficial?label=Release&color=2ea44f)](https://github.com/325-Sunnygo/RealTrainModUnofficial/releases/latest)
+[![Discord](https://img.shields.io/badge/Discord-Join-5865f2?logo=discord&logoColor=white)](https://discord.com/invite/q26nghFS3H)
 
-[![Release](https://img.shields.io/github/v/release/325-Sunnygo/RealTrainModUnofficial?style=for-the-badge&label=Download&color=2EA44F)](https://github.com/325-Sunnygo/RealTrainModUnofficial/releases/latest)
-![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-62B47A?style=for-the-badge)
-![NeoForge](https://img.shields.io/badge/NeoForge-21.1+-E07A2E?style=for-the-badge)
-![Fabric](https://img.shields.io/badge/Fabric-対応-C6A97A?style=for-the-badge)
-[![Discord](https://img.shields.io/badge/Discord-参加する-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/invite/q26nghFS3H)
+## 概要 / About
 
-[ダウンロード](https://github.com/325-Sunnygo/RealTrainModUnofficial/releases/latest) ・
-[導入方法](#導入方法) ・
-[追加 mod](#追加-mod) ・
-[不具合の報告](#不具合の報告)
+鉄道mod **RealTrainMod (RTM)** と、その改良版 **KaizPatchX** を Minecraft 1.21.1 向けに作り直した非公式の移植版です。<br>
+本家と同じ挙動のまま、軽く動くことを目指しています。NeoForge と Fabric の両方に対応しています。<br>
+<br>
+An unofficial port of the railway mod **RealTrainMod (RTM)** and its improved version **KaizPatchX**, rebuilt for Minecraft 1.21.1.<br>
+It aims to behave the same as the original while running light. Both NeoForge and Fabric are supported.<br>
+<br>
+配布を許可してくださった皆さまに、心より感謝いたします。<br>
+<br>
+このmodは Claude Code、Codex を使用して制作しています。<br>
+This mod was made using Claude Code and Codex.
 
-</div>
+## 注意事項 / Notice
 
----
+導入や更新の前に、**必ずワールドデータのバックアップを取ってください**。<br>
+このmodの使用によって生じた損害や損失について、作者は一切責任を負いません。<br>
+<br>
+**Make sure to back up your world data** before installing or updating this mod.<br>
+The author is not responsible for any damage or loss caused by using this mod.
 
-RTMU は、鉄道 mod **RealTrainMod** と、その改良版 **KaizPatchX** を Minecraft 1.21.1 向けに作り直した mod です。
-本家と同じ挙動のまま、軽く動くことを目指しています。
+RTMUは非公式の移植版です。本家の作者さまへのRTMUに関するお問い合わせはお控えください。<br>
+This is an unofficial port. Please do not contact the original authors about RTMU.
 
-配布を許可してくださった皆さまに、心より感謝いたします。
+## ダウンロード / Download
 
-> [!NOTE]
-> このmodは Claude Code、Codex を使用して制作しています。
+- [最新リリース / Latest Release](https://github.com/325-Sunnygo/RealTrainModUnofficial/releases/latest)
 
-## 特徴
+## 機能 / Features
 
-- **列車とレール** — マーカーで線路を敷き、列車を連結して運転できます。分岐、カント、勾配にも対応
-- **鉄道設備** — 信号機、踏切、架線、改札機、券売機、転轍機、列車検知器、スピーカーなど
-- **モデルパック対応** — 1.7.10 / 1.12.2 向けの RTM モデルパックを読み込めます
-- **スクリプト対応** — 本家と同じ Nashorn を同梱。別途の導入は不要です
-- **NeoForge / Fabric 両対応** — どちらも同じ内容です
-- **軽量化** — 描画とスクリプトの処理を作り直し、無駄な処理を減らしました
-- **AppleExtended のアイテム** — 一部の独自アイテムを収録
+### ● レール
 
-## 導入方法
+マーカーを置いて線路を敷きます。分岐、カント、勾配に対応しています<br>
+Lay tracks by placing markers. Switches, cant and slopes are supported.
 
-1. **1.21.1 用**の [NeoForge](https://neoforged.net/) か [Fabric](https://fabricmc.net/) を導入します。
-2. [最新版](https://github.com/325-Sunnygo/RealTrainModUnofficial/releases/latest)から、使うローダーに合う `.jar` をダウンロードします。
-3. **解凍せずに** `mods` フォルダへ入れます。
+### ● 列車
 
-| ローダー | ファイル | ほかに必要なもの |
-| :--- | :--- | :--- |
-| NeoForge | `realtrainmodunofficial-neoforge-x.x.x.jar` | なし |
-| Fabric | `realtrainmodunofficial-fabric-x.x.x.jar` | [Fabric API](https://modrinth.com/mod/fabric-api) |
+電車、気動車、貨物列車、タンク車を設置して運転します<br>
+Place and drive electric trains, diesel trains, freight cars and tankers.
 
-### モデルパックの追加
+連結するには、バールかレンチを持ってつなぎたい側の台車を右クリックし、連結モードにします。もう一度右クリックすると自動で連結しに行きます。
+連結済みの台車をバールで右クリックすると切り離します。
 
-モデルパックの `.zip` も、解凍せずに `mods` フォルダへ入れてください。
+### ● 鉄道設備
 
-> [!NOTE]
-> ほかの mod の機能を使うパックは、その mod がないと動かないことがあります。
+信号機、踏切、架線、碍子、改札機、券売機、転轍機、列車検知器、車止め、スピーカーなどを設置します<br>
+Place signals, crossing gates, wires, insulators, ticket gates, ticket vendors, point machines, train detectors, bumping posts, speakers and more.
 
-## 追加 mod
+### ● モデルパック
 
-必要なものだけ、RTMU と同じ `mods` フォルダへ入れてください。どれも NeoForge 版と Fabric 版があります。
+1.7.10 / 1.12.2向けのRTMモデルパックを読み込みます<br>
+Loads RTM model packs made for 1.7.10 and 1.12.2.
 
-| mod | 内容 |
-| :--- | :--- |
-| [SignalControllerMod](https://github.com/325-Sunnygo/RTMU-SignalControllerMod_1.21.1) | 閉塞信号を自動で制御 |
-| [ATSAssistMod](https://github.com/325-Sunnygo/RTMU-ATSAssistMod_1.21.1) | 地上子と保安装置 (ATC / TASC / ATO / ATS-Ps など) |
-| [WebCTC](https://github.com/325-Sunnygo/RTMU-WebCTC_1.21.1) | ブラウザから列車や信号の状態を確認・操作 |
+ほかのmodの機能を使うパックは、そのmodがないと動かないことがあります。
 
-> [!IMPORTANT]
-> SignalControllerMod は、以前は RTMU に内蔵されていました。**1.1.0 からは別の mod** です。
-> 使っているワールドでは、更新のときに一緒に入れてください。
+### ● スクリプト
 
-## 不具合の報告
+本家と同じNashornを内蔵しています。別途の導入は不要です<br>
+Nashorn, the same script engine as the original, is built in. No extra install is needed.
 
-不具合やご要望は [Discord サーバー](https://discord.com/invite/q26nghFS3H)へお願いします。次の情報があると調べやすくなります。
+### ● AppleExtendedのアイテム
 
-- RTMU のバージョンと、使っているローダー (NeoForge / Fabric)
-- 一緒に入れている mod とモデルパック
-- 起きたことと、その手順
-- クラッシュした場合は**クラッシュログ** (`crash-reports` フォルダ)
+車両ブロックやフォーメーションメーカーなど、一部の独自アイテムを収録しています<br>
+Includes some of the original items from AppleExtended, such as the Train Model Block and FormationMaker.
 
-> [!IMPORTANT]
-> クラッシュログがない場合、対応いたしかねます。
+## 追加mod / Add-ons
 
-<details>
-<summary><b>開発者向け: ビルド方法</b></summary>
+必要なものだけ、RTMUと同じ `mods` フォルダに入れてください。<br>
+Put only the ones you need into the same `mods` folder as RTMU.
 
-Java 21 が必要です。
+- [SignalControllerMod](https://github.com/325-Sunnygo/RTMU-SignalControllerMod_1.21.1) : 閉塞信号を自動で制御 / Automatic block signal control
+- [ATSAssistMod](https://github.com/325-Sunnygo/RTMU-ATSAssistMod_1.21.1) : 地上子と保安装置 / Ground units and train protection systems
+- [WebCTC](https://github.com/325-Sunnygo/RTMU-WebCTC_1.21.1) : ブラウザから列車や信号を確認・操作 / Monitor and control trains and signals from a browser
+
+SignalControllerModは、1.1.0から別のmodになりました。以前のRTMUで使っていたワールドでは、更新のときに一緒に入れてください。<br>
+SignalControllerMod has been a separate mod since 1.1.0. If your world used it in an older RTMU, install it together when you update.
+
+## 導入方法 / How to install
+
+1.21.1用の [NeoForge](https://neoforged.net/) か [Fabric](https://fabricmc.net/) を導入し、使うローダーに合う `.jar` を **解凍せずに** `mods` フォルダに入れます。<br>
+Install NeoForge or Fabric for 1.21.1, then put the `.jar` for your loader into the `mods` folder **without extracting it**.
+
+- NeoForge : `realtrainmodunofficial-neoforge-x.x.x.jar`
+- Fabric : `realtrainmodunofficial-fabric-x.x.x.jar` ※1
+
+モデルパックの `.zip` も、解凍せずに `mods` フォルダに入れてください。<br>
+Model pack `.zip` files also go into the `mods` folder without being extracted.
+
+※1:[Fabric API](https://modrinth.com/mod/fabric-api) も必要です。<br>
+[Fabric API](https://modrinth.com/mod/fabric-api) is also required.
+
+## 不具合の報告 / Bug reports
+
+[Discordサーバー](https://discord.com/invite/q26nghFS3H)へお願いします。次の情報を添えてください。<br>
+Please report on the [Discord server](https://discord.com/invite/q26nghFS3H) with the following information.
+
+- RTMUのバージョンとローダー / RTMU version and loader
+- 一緒に入れているmodとモデルパック / Other mods and model packs installed
+- 起きたことと、その手順 / What happened and how to reproduce it
+- クラッシュした場合は `crash-reports` フォルダのログ / The log in `crash-reports` if the game crashed
+
+クラッシュログがない場合、対応いたしかねます。<br>
+Crashes cannot be investigated without a crash log.
+
+## 開発 / Development
+
+Java 21が必要です。ソースは両ローダーで共用し、Fabricだけの部分は `fabric` フォルダにあります。<br>
+Java 21 is required. Both loaders share the same source, and Fabric-only code is in the `fabric` folder.
 
 ```sh
 git clone https://github.com/325-Sunnygo/RealTrainModUnofficial.git
 cd RealTrainModUnofficial
-./gradlew assemble              # NeoForge 版
-cd fabric && ./gradlew assemble  # Fabric 版
+./gradlew assemble                 # NeoForge
+(cd fabric && ./gradlew assemble)  # Fabric
 ```
 
-| | NeoForge | Fabric |
-| :--- | :--- | :--- |
-| RTMU 本体 | `build/libs` | `fabric/build/libs` |
-| 追加 mod | `(mod)/build/libs` | `(mod)/fabric/build/libs` |
+- 本体 / Main : `build/libs`, `fabric/build/libs`
+- 追加mod / Add-ons : `(mod)/build/libs`, `(mod)/fabric/build/libs`
 
-`(mod)` は `signalcontroller` / `atsa` / `webctc` です。
-ソースは両方で共用し、Fabric だけの部分は `fabric` フォルダにあります。
+`(mod)` は `signalcontroller`、`atsa`、`webctc` です。
 
-</details>
+## クレジット / Credits
 
-## クレジット
+- RealTrainMod / NGTLib : ngt5479
+- KaizPatchX : (c) Kaiz_JP and other authors 2021
+- AppleExtended : (c) Applepie and other authors 2026
+- fixRTM : (c) anatawa12 and other authors 2020
+- SignalControllerMod : masa300
+- E257系パック / E257 pack : fuyuzero
+- Nashorn : OpenJDK Nashorn contributors
+- 1.21.1への移植 / Port to 1.21.1 : [325-Sunnygo](https://github.com/325-Sunnygo)
 
-| プロジェクト | 作者 |
-| :--- | :--- |
-| **RealTrainMod / NGTLib** | `ngt5479` |
-| **KaizPatchX** | `(c) Kaiz_JP and other authors 2021` |
-| **AppleExtended / fixRTM** | `(c) Applepie and other authors 2026` / `(c) anatawa12 and other authors 2020` |
-| **SignalControllerMod** | `masa300` |
-| **E257系パック** | `fuyuzero` |
-| **Nashorn** | `OpenJDK Nashorn contributors` |
+## License
 
-1.21.1 への移植: [325-Sunnygo](https://github.com/325-Sunnygo)
-
-## ライセンス
-
-GNU LGPLv3 (追加条項あり)。詳しくは [LICENSE](LICENSE) をご覧ください。
-
-RTMU は非公式の移植版です。本家の作者さまへの RTMU に関するお問い合わせはお控えください。
+GNU LGPLv3 (追加条項あり / with additional terms). See [LICENSE](LICENSE) for details.
