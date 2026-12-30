@@ -68,7 +68,7 @@ def sharedJava = tasks.register('sharedJava', Sync) {
 sourceSets.main.java.srcDir(sharedJava)
 sourceSets.main.resources {
     srcDir new File(shared, 'resources')
-    exclude 'META-INF/**'
+    exclude 'META-INF/*.toml'
     exclude {
         it.file.path.startsWith(shared.path) && new File(projectDir, "src/main/resources/${it.relativePath}").isFile()
     }

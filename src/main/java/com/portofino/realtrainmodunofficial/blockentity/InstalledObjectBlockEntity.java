@@ -30,10 +30,9 @@ import java.util.Map;
 
 public class InstalledObjectBlockEntity extends BlockEntity
         implements jp.ngt.rtm.electric.TileEntityInsulator, jp.ngt.ngtlib.block.TileEntityPlaceable,
-                   jp.ngt.rtm.modelpack.IModelSelector {
-    /** BlockTurnstile.openGate: tile.setCount(30) — */
+                   jp.ngt.rtm.modelpack.IModelSelector, jp.ngt.rtm.electric.WiringNode {
+    /** BlockTurnstile.openGate: tile.setCount(30) */
     private static final int TICKET_GATE_OPEN_TICKS = 30;
-    private static final int TICKET_GATE_MOVE_TICKS = 12;
     private String definitionId = "";
     private String wireModel = "";
     private String category = InstalledObjectCategory.LIGHT.name();
@@ -41,8 +40,6 @@ public class InstalledObjectBlockEntity extends BlockEntity
     @SuppressWarnings("unused")
     private int signalLevel;
     // --- valuecache (definitionId from value every tick/ fra…
-    private transient String crossingLogicKey;
-    private transient boolean crossingLogicVal;
     private transient String brokenFluorescentKey;
     private transient boolean brokenFluorescentVal;
     private float yaw;
@@ -53,7 +50,6 @@ public class InstalledObjectBlockEntity extends BlockEntity
     // Legacy behavior.
     private int mountFace = -1;
     // Legacy behavior.
-    private int wireColor = 0xFFFFFF;
     // Legacy behavior.
     private float adjustRoll;
     private float adjustPitch;
@@ -81,32 +77,33 @@ public class InstalledObjectBlockEntity extends BlockEntity
     private int signalChannel = -1;
     // Legacy behavior.
     private int electricity;
-    private int prevConnectorInput = -1;
     /** Connection(DIRECT): block */
     private BlockPos directTarget;
-    /** TileEntityConnector.prevOutputSignal */
-    private int prevOutputSignal = Integer.MIN_VALUE;
-    private final Map<String, String> scriptData = new HashMap<>();
+    /** TileEntityConnector.prevOutputSignal / lastTopologyRevision */
+    private int prevOutputSignal = -1;
+    private long lastTopologyRevision = -1L;
+    /** TileEntityElectricalWiring.isActivated: 電線を張る相手を待っている */
+    private boolean wiringActivated;
+    /** 改札が開いている残り (本家 TileEntityTurnstile.count と meta 4) */
+    private int gateCount;
+    private boolean gateOpen;
+    /** RTMBlock.framework で置いた鉄骨 */
+    private boolean framework;
+    /** クライアントで動かし始めた後は、サーバーの途中の値で巻き戻さない */
+    private boolean simulated;
+    private Vec3 wireAttachPoint;
+    private net.minecraft.world.phys.AABB renderBox;
+    private final jp.ngt.rtm.modelpack.state.ResourceState resourceState =
+        new jp.ngt.rtm.modelpack.state.ResourceState(this, this::getModelName, this::getModelSet);
+    private InstalledObjectDefinition dataFormatterDefinition;
 
-    /** DataMap (scriptData) valueset */
-    public void putScriptData(String key, String value) {
-        if (key == null || key.isBlank()) {
-            return;
+    public jp.ngt.rtm.modelpack.state.ResourceState getResourceState() {
+        InstalledObjectDefinition definition = this.getDefinition();
+        if (definition != null && definition != this.dataFormatterDefinition) {
+            this.dataFormatterDefinition = definition;
+            definition.getDataFormatter().initDataMap(this.resourceState.getDataMap());
         }
-        this.scriptData.put(key, value == null ? "" : value);
-        this.setChanged();
-        if (this.level != null && !this.level.isClientSide()) {
-            this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
-        }
-    }
-
-    public Map<String, String> copyScriptData() {
-        return new HashMap<>(this.scriptData);
-    }
-
-    /** DataMapCompat same every tickvalue (powered ) savevalue */
-    public String getScriptDataValue(String key) {
-        return this.scriptData.getOrDefault(key, "");
+        return this.resourceState;
     }
 
     // ---- (original TileEntityFluorescent) ---- original dirF:…
@@ -144,10 +141,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     private static final String DEFAULT_TT_SETTING = "tt=tt_sample.csv,station=西京,track=-1";
     private static final RandomSource SIGN_RANDOM = RandomSource.create();
-    /** EntityTrainDetector: position from down 8 block torail */
-    private static final int DETECTOR_RAIL_SEARCH_DEPTH = 8;
-    /** interval(tick) every tick train */
-    private static final int DETECTOR_INTERVAL = 5;
+
 
     public InstalledObjectBlockEntity(BlockPos pos, BlockState blockState) {
         super(RealTrainModUnofficialBlockEntities.INSTALLED_OBJECT.get(), pos, blockState);
@@ -224,22 +218,75 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return this.scriptExecuter;
     }
 
-    /** TileEntityInsulator.wirePos ( ) */
+    /** 本家 TileEntityConnectorBase.wirePos (ブロック中心から) */
     @Override
     public jp.ngt.ngtlib.math.Vec3 getWirePos() {
-        // (INSULATOR)
-        InstalledObjectCategory cat = getCategory();
-        if (cat != InstalledObjectCategory.CONNECTOR_INPUT && cat != InstalledObjectCategory.CONNECTOR_OUTPUT
-                && cat != InstalledObjectCategory.INSULATOR) {
+        if (!this.isWiring() || this.getDefinition() == null) {
             return null;
         }
-        InstalledObjectDefinition def = InstalledObjectRegistry.getById(this.definitionId);
-        if (def == null) {
-            return null;
+        Vec3 p = this.getWireAttachPoint();
+        return new jp.ngt.ngtlib.math.Vec3(p.x - this.worldPosition.getX() - 0.5D,
+            p.y - this.worldPosition.getY() - 0.5D, p.z - this.worldPosition.getZ() - 0.5D);
+    }
+
+    /** 本家 updateWirePos + 座標。電線の付く位置。 */
+    public Vec3 getWireAttachPoint() {
+        if (this.wireAttachPoint == null) {
+            InstalledObjectDefinition def = this.getDefinition();
+            if (def == null) {
+                return Vec3.atCenterOf(this.worldPosition);
+            }
+            Vec3 pos = def.getWireAttachPos();
+            jp.ngt.ngtlib.math.Vec3 vec = new jp.ngt.ngtlib.math.Vec3(pos.x, pos.y, pos.z);
+            double centerY = 0.5D;
+            if (this.mountFace < 0 && this.mountPitch != 0.0F) {
+                // 旧版で斜めに置いた物
+                vec = vec.rotateAroundX(-this.mountPitch).rotateAroundY(180.0F - this.yaw);
+                centerY = 0.0D;
+            } else {
+                vec = switch (this.mountFace) {
+                    case 0 -> vec.rotateAroundZ(180.0F);
+                    case 2 -> vec.rotateAroundX(-90.0F).rotateAroundY(180.0F);
+                    case 3 -> vec.rotateAroundX(-90.0F);
+                    case 4 -> vec.rotateAroundX(-90.0F).rotateAroundY(-90.0F);
+                    case 5 -> vec.rotateAroundX(-90.0F).rotateAroundY(90.0F);
+                    default -> vec;
+                };
+                vec = vec.rotateAroundX(this.adjustPitch).rotateAroundY(this.adjustYaw).rotateAroundZ(this.adjustRoll);
+            }
+            this.wireAttachPoint = new Vec3(this.worldPosition.getX() + 0.5D + vec.getX() + this.offsetX,
+                this.worldPosition.getY() + centerY + vec.getY() + this.offsetY,
+                this.worldPosition.getZ() + 0.5D + vec.getZ() + this.offsetZ);
         }
-        net.minecraft.world.phys.Vec3 wp = def.getWireAttachPos();
-        // ★ modelcoordinates return
-        return wp == null ? null : new jp.ngt.ngtlib.math.Vec3(wp.x, wp.y, wp.z);
+        return this.wireAttachPoint;
+    }
+
+    @Override
+    public void setChanged() {
+        this.wireAttachPoint = null;
+        this.renderBox = null;
+        super.setChanged();
+    }
+
+    /** 描画範囲。接続か位置が変わった時だけ作り直す。 */
+    public net.minecraft.world.phys.AABB getRenderBox() {
+        if (this.renderBox == null) {
+            if (this.wireStart != null && this.wireEnd != null) {
+                this.renderBox = new net.minecraft.world.phys.AABB(Vec3.atCenterOf(this.wireStart),
+                    Vec3.atCenterOf(this.wireEnd)).inflate(2.0D);
+            } else {
+                net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(this.worldPosition).inflate(4.0D);
+                for (jp.ngt.rtm.electric.Connection c : this.connections) {
+                    if (!c.isRoot || !c.type.isVisible) {
+                        continue;
+                    }
+                    box = c.type == jp.ngt.rtm.electric.Connection.ConnectionType.TO_PLAYER ? box.inflate(128.0D)
+                        : box.minmax(new net.minecraft.world.phys.AABB(new BlockPos(c.x, c.y, c.z)).inflate(2.0D));
+                }
+                this.renderBox = box;
+            }
+        }
+        return this.renderBox;
     }
 
     /** NGTO Builder Wire compatibility: script setModelName (N… */
@@ -268,12 +315,8 @@ public class InstalledObjectBlockEntity extends BlockEntity
             }
             return;
         }
-        this.definitionId = def.getId();
-        this.category = def.getCategory().name();
-        setChanged();
-        if (level != null && !level.isClientSide) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-        }
+        this.setDefinition(def.getId(), def.getCategory(), this.yaw);
+        this.sync();
     }
 
     // ---- 1.7.10 srg (NGTO Builder script directly …
@@ -321,6 +364,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             this.connections.clear();
             this.connections.addAll(prevConnections);
         }
+        this.registerWiring();
         // 1.7.10 key (RTMU save )
         if (tag.contains("ModelName")) {
             this.applyScriptModelName(tag.getString("ModelName"));
@@ -399,7 +443,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             tag.putInt("DirectZ", directTarget.getZ());
         }
         // Legacy behavior.
-        tag.putInt("Color", wireColor);
+        tag.putInt("Color", this.resourceState.color);
         tag.putFloat("AdjustRoll", adjustRoll);
         tag.putFloat("AdjustPitch", adjustPitch);
         tag.putFloat("AdjustYaw", adjustYaw);
@@ -415,6 +459,12 @@ public class InstalledObjectBlockEntity extends BlockEntity
             tag.putInt("WireEndZ", wireEnd.getZ());
         }
         tag.putBoolean("Powered", powered);
+        if (gateOpen) {
+            tag.putInt("GateCount", gateCount);
+        }
+        if (framework) {
+            tag.putBoolean("Framework", true);
+        }
         tag.putInt("Electricity", electricity);
         tag.putInt("BarMoveCount", barMoveCount);
         tag.putInt("LightCount", lightCount);
@@ -428,11 +478,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         tag.putByte("FluorescentDir", fluorescentDir);
         tag.putBoolean("PointActivated", pointActivated);
         tag.putFloat("PointMove", pointMove);
-        if (!scriptData.isEmpty()) {
-            CompoundTag scriptDataTag = new CompoundTag();
-            scriptData.forEach(scriptDataTag::putString);
-            tag.put("ScriptData", scriptDataTag);
-        }
+        tag.put("State", this.getResourceState().writeToNBT());
         // : original ResourceStateSignboard samekey originalworld …
         if (!signTexts.isEmpty()) {
             ListTag list = new ListTag();
@@ -483,7 +529,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         mountRoll = tag.getFloat("MountRoll");
         mountFace = tag.contains("MountFace") ? tag.getInt("MountFace") : -1;
         // set original ResourceState.color (0xFFFFFF = )
-        wireColor = tag.contains("Color") ? tag.getInt("Color") : 0xFFFFFF;
+        this.resourceState.color = tag.contains("Color") ? tag.getInt("Color") : 0xFFFFFF;
         adjustRoll = tag.getFloat("AdjustRoll");
         adjustPitch = tag.getFloat("AdjustPitch");
         adjustYaw = tag.getFloat("AdjustYaw");
@@ -491,10 +537,17 @@ public class InstalledObjectBlockEntity extends BlockEntity
         wireStart = tag.contains("WireStartX") ? new BlockPos(tag.getInt("WireStartX"), tag.getInt("WireStartY"), tag.getInt("WireStartZ")) : null;
         wireEnd = tag.contains("WireEndX") ? new BlockPos(tag.getInt("WireEndX"), tag.getInt("WireEndY"), tag.getInt("WireEndZ")) : null;
         powered = tag.getBoolean("Powered");
+        isGettingPower = powered;
+        gateOpen = tag.contains("GateCount");
+        gateCount = tag.getInt("GateCount");
+        framework = tag.getBoolean("Framework");
+        wiringActivated = tag.getBoolean("isActivated");
         electricity = tag.getInt("Electricity");
-        barMoveCount = tag.getInt("BarMoveCount");
-        lightCount = tag.contains("LightCount") ? tag.getInt("LightCount") : -1;
-        tickCountOnActive = tag.getInt("TickCountOnActive");
+        if (!simulated) {
+            barMoveCount = tag.getInt("BarMoveCount");
+            lightCount = tag.contains("LightCount") ? tag.getInt("LightCount") : -1;
+            tickCountOnActive = tag.getInt("TickCountOnActive");
+        }
         // originalkey ( float) RTMU ("OffsetX" doubl…
         offsetX = tag.contains("offsetX") ? tag.getFloat("offsetX") : tag.getDouble("OffsetX");
         offsetY = tag.contains("offsetY") ? tag.getFloat("offsetY") : tag.getDouble("OffsetY");
@@ -507,16 +560,14 @@ public class InstalledObjectBlockEntity extends BlockEntity
         pointActivated = tag.getBoolean("PointActivated");
         // Legacy behavior.
         pointMove = tag.contains("PointMove") ? tag.getFloat("PointMove") : 24.0F;
-        scriptData.clear();
         if (tag.contains("ScriptData")) {
-            CompoundTag scriptDataTag = tag.getCompound("ScriptData");
-            for (String key : scriptDataTag.getAllKeys()) {
-                // 前のバージョンのスピーカーは独自のキーで保存していた
-                scriptData.put(key.startsWith("SpeakerSound") ? key.substring(12) : key, scriptDataTag.getString(key));
+            // 前の版は値を文字列だけで保存していた。スピーカーは独自のキー
+            CompoundTag old = tag.getCompound("ScriptData");
+            for (String key : old.getAllKeys()) {
+                this.resourceState.getDataMap().putUntyped(key.startsWith("SpeakerSound") ? key.substring(12) : key, old.getString(key));
             }
         }
-        // world defaultValues ( setkey only)
-        this.applyDefaultScriptData();
+        this.getResourceState().readFromNBT(tag.getCompound("State"));
         // Comment translated.
         signTexts.clear();
         if (tag.contains("Texts")) {
@@ -536,67 +587,160 @@ public class InstalledObjectBlockEntity extends BlockEntity
         directTarget = tag.contains("DirectX")
                 ? new BlockPos(tag.getInt("DirectX"), tag.getInt("DirectY"), tag.getInt("DirectZ"))
                 : null;
+        this.wireAttachPoint = null;
+        this.renderBox = null;
+        if (this.level != null && this.level.isClientSide) {
+            jp.ngt.rtm.electric.WireManager.INSTANCE.refresh(this);
+        }
     }
 
-    // ───── original TileEntityConnector ( output ) ─────
+    // ───── 本家 TileEntityConnector / TileEntityElectricalWiring ─────
 
-    public void setDirectTarget(BlockPos pos) {
-        this.directTarget = pos == null ? null : pos.immutable();
-        this.setChanged();
+    /** 碍子・入力コネクタ・出力コネクタ */
+    public boolean isWiring() {
+        InstalledObjectCategory cat = getCategory();
+        return cat == InstalledObjectCategory.INSULATOR || cat == InstalledObjectCategory.CONNECTOR_INPUT
+            || cat == InstalledObjectCategory.CONNECTOR_OUTPUT;
+    }
+
+    @Override
+    public Level wiringLevel() {
+        return this.level;
+    }
+
+    @Override
+    public BlockPos wiringPos() {
+        return this.worldPosition;
+    }
+
+    @Override
+    public boolean isEntityNode() {
+        return false;
+    }
+
+    @Override
+    public boolean isWiringActivated() {
+        return this.wiringActivated;
+    }
+
+    @Override
+    public void setWiringActivated(boolean activated) {
+        this.wiringActivated = activated;
+    }
+
+    @Override
+    public void wiringChanged() {
+        this.registerWiring();
+        this.changed(true);
+    }
+
+    @Override
+    public void applyToDirectConnection(jp.ngt.rtm.electric.Connection connection, int signal) {
+        if (getCategory() == InstalledObjectCategory.CONNECTOR_INPUT) {
+            this.sendToDevice(new BlockPos(connection.x, connection.y, connection.z), signal);
+        }
+    }
+
+    /** 旧版は直付けの相手を接続ではなく座標で持っていた */
+    @Override
+    public void onReceiveSignal(int signal) {
+        if (getCategory() == InstalledObjectCategory.CONNECTOR_INPUT && this.directConnection() == null) {
+            BlockPos target = this.getDirectTarget();
+            if (target != null) {
+                this.sendToDevice(target, signal);
+            }
+        }
+    }
+
+    private void sendToDevice(BlockPos target, int signal) {
+        BlockEntity be = this.level.isLoaded(target) ? this.level.getBlockEntity(target) : null;
+        if (be instanceof jp.ngt.rtm.electric.IProvideElectricity provider) {
+            provider.setElectricity(this.worldPosition.getX(), this.worldPosition.getY(), this.worldPosition.getZ(), signal);
+        } else if (be instanceof InstalledObjectBlockEntity io) {
+            if (io.isSignal() || io.isSpeaker()) {
+                io.setElectricity(signal);
+            }
+        } else if (be == null) {
+            var entity = jp.ngt.rtm.entity.EntityElectricalWiring.find(this.level, target);
+            if (entity != null) {
+                entity.setElectricity(signal);
+            }
+        }
+    }
+
+    private jp.ngt.rtm.electric.Connection directConnection() {
+        for (int i = 0; i < this.connections.size(); i++) {
+            if (this.connections.get(i).type == jp.ngt.rtm.electric.Connection.ConnectionType.DIRECT) {
+                return this.connections.get(i);
+            }
+        }
+        return null;
     }
 
     public BlockPos getDirectTarget() {
+        jp.ngt.rtm.electric.Connection direct = this.directConnection();
+        if (direct != null) {
+            return new BlockPos(direct.x, direct.y, direct.z);
+        }
         if (this.directTarget != null) {
             return this.directTarget;
         }
-        int face = this.getMountFace();
-        if (face < 0 || face >= net.minecraft.core.Direction.values().length) {
-            return null;
-        }
-        // = 1 front
-        return this.worldPosition.relative(net.minecraft.core.Direction.values()[face].getOpposite());
+        return this.mountFace < 0 || this.mountFace > 5 ? null
+            : this.worldPosition.relative(net.minecraft.core.Direction.from3DDataValue(this.mountFace).getOpposite());
     }
 
-    private int readAttachedElectricity() {
+    /** 本家 checkSignalOutput: 直付けの相手の値か配線が変わった時だけ流す。 */
+    private void checkSignalOutput() {
         BlockPos target = this.getDirectTarget();
-        if (this.level == null || target == null) {
-            return 0;
-        }
-        net.minecraft.world.level.block.entity.BlockEntity be = this.level.getBlockEntity(target);
-        if (be instanceof jp.ngt.rtm.electric.IProvideElectricity provider) {
-            return provider.getElectricity();
-        }
-        if (be instanceof InstalledObjectBlockEntity io) {
-            return io.getElectricity();
-        }
-        // ★original entity (EntityElectricalWiring: ATC/train / …
-        jp.ngt.rtm.entity.EntityElectricalWiring wiring =
-            jp.ngt.rtm.entity.EntityElectricalWiring.find(this.level, target);
-        if (wiring != null) {
-            return wiring.getElectricity();
-        }
-        return 0;
-    }
-
-    /** TileEntityConnector.sendElectricity (INPUT */
-    public void deliverToAttached(int levelValue) {
-        BlockPos target = this.getDirectTarget();
-        if (this.level == null || target == null) {
+        if (target == null || !this.level.isLoaded(target)) {
             return;
         }
-        net.minecraft.world.level.block.entity.BlockEntity be = this.level.getBlockEntity(target);
+        BlockEntity be = this.level.getBlockEntity(target);
+        int signal;
         if (be instanceof jp.ngt.rtm.electric.IProvideElectricity provider) {
-            provider.setElectricity(this.worldPosition.getX(), this.worldPosition.getY(),
-                this.worldPosition.getZ(), levelValue);
+            signal = provider.getElectricity();
         } else if (be instanceof InstalledObjectBlockEntity io) {
-            io.setElectricity(levelValue);
-        } else {
-            // Legacy behavior.
-            jp.ngt.rtm.entity.EntityElectricalWiring wiring =
-                    jp.ngt.rtm.entity.EntityElectricalWiring.find(this.level, target);
-            if (wiring != null) {
-                wiring.setElectricity(levelValue);
+            if (!io.isSignal() && !io.isSpeaker()) {
+                return;
             }
+            signal = 0;   // 本家 TileEntitySignal / TileEntitySpeaker.getElectricity
+        } else {
+            var entity = be == null ? jp.ngt.rtm.entity.EntityElectricalWiring.find(this.level, target) : null;
+            if (entity == null) {
+                return;
+            }
+            signal = entity.getElectricity();
+        }
+        var manager = jp.ngt.rtm.electric.ElectricalWiringManager.get(this.level);
+        if (signal != this.prevOutputSignal || manager.getTopologyRevision() != this.lastTopologyRevision) {
+            manager.propagateSignal(this, signal);
+            this.prevOutputSignal = signal;
+            this.lastTopologyRevision = manager.getTopologyRevision();
+        }
+    }
+
+    /** 本家 BlockElectricalWiring.breakBlock + invalidate */
+    public void onWiringBroken() {
+        if (this.level == null || this.level.isClientSide) {
+            return;
+        }
+        var manager = jp.ngt.rtm.electric.ElectricalWiringManager.get(this.level);
+        if (this.isWiring()) {
+            manager.propagateSignal(this, 0);
+        }
+        manager.onNodeRemoved(this.level, this.worldPosition);
+    }
+
+    private void registerWiring() {
+        if (this.level == null || this.level.isClientSide || this.isRemoved()) {
+            return;
+        }
+        if (getCategory() == InstalledObjectCategory.WIRE) {
+            if (this.wireStart != null && this.wireEnd != null) {
+                jp.ngt.rtm.electric.ElectricalWiringManager.get(this.level).addOldWire(this);
+            }
+        } else if (this.isWiring() || !this.connections.isEmpty()) {
+            jp.ngt.rtm.electric.ElectricalWiringManager.get(this.level).register(this);
         }
     }
 
@@ -607,33 +751,57 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+        CompoundTag tag = saveWithoutMetadata(registries);
+        tag.put("State", this.getResourceState().writeToNBT(true));
+        if (this.wiringActivated) {
+            tag.putBoolean("isActivated", true);
+        }
+        return tag;
     }
 
     public void setDefinition(String definitionId, InstalledObjectCategory category, float yaw) {
         this.definitionId = definitionId == null ? "" : definitionId;
         this.category = category == null ? InstalledObjectCategory.LIGHT.name() : category.name();
         this.yaw = yaw;
-        this.applyDefaultScriptData();
+        this.getResourceState();
+        setChanged();
+        this.registerWiring();
+        this.updatePower();
+        if (this.level != null) {
+            // 明るさは種類とモデルで決まる
+            this.level.getLightEngine().checkBlock(this.worldPosition);
+        }
+    }
+
+    /** 本家 BlockMachineBase.updateBlockState: 隣が変わった時だけ調べる。 */
+    public void updatePower() {
+        if (this.level != null && !this.level.isClientSide && this.isMachine()) {
+            boolean power = this.level.hasNeighborSignal(this.worldPosition);
+            if (this.powered != power) {
+                this.setPowered(power);
+                this.sync();
+                this.level.getLightEngine().checkBlock(this.worldPosition);
+            }
+        }
+    }
+
+    /** 本家 TileEntityMachineBase の子クラス */
+    public boolean isMachine() {
+        return switch (getCategory()) {
+            case CROSSING, LIGHT, POINT, TICKET_GATE, SPEAKER, TICKET_VENDOR, MECHANISM -> true;
+            default -> false;
+        };
+    }
+
+    public boolean isFramework() {
+        return this.framework;
+    }
+
+    public void setFramework(boolean framework) {
+        this.framework = framework;
         setChanged();
     }
 
-    /** ModelConfig.defaultValues DataMap (scriptDat */
-    private void applyDefaultScriptData() {
-        InstalledObjectDefinition def = this.getDefinition();
-        if (def == null) {
-            return;
-        }
-        for (InstalledObjectDefinition.DefaultValue dv : def.getDefaultValues()) {
-            if (this.scriptData.containsKey(dv.key())) {
-                continue;
-            }
-            String stored = "List".equalsIgnoreCase(dv.type())
-                ? String.join("|", dv.values())
-                : dv.value();
-            this.scriptData.put(dv.key(), stored);
-        }
-    }
 
     /** catenary model ID */
     public String getWireModelId() {
@@ -782,14 +950,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         this.wireStart = start;
         this.wireEnd = end;
         setChanged();
-        // register (original WireManager)
-        if (level != null && !level.isClientSide && start != null && end != null) {
-            jp.ngt.rtm.electric.WireManager.register(level, start, end);
-        }
-        // catenary up stopposition rendering client register
-        if (level != null && start != null && end != null) {
-            jp.ngt.rtm.electric.WireManager.INSTANCE.addWire(level, start, end);
-        }
+        this.registerWiring();
     }
 
     /** electric: signal */
@@ -818,13 +979,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         if (this.electricity != levelValue) {
             this.electricity = levelValue;
             setChanged();
-            if (level != null && !level.isClientSide) {
-                if (getCategory() == InstalledObjectCategory.CONNECTOR_OUTPUT) {
-                    // output update
-                    level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
-                }
-                level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-            }
+            this.sync();
         }
     }
 
@@ -843,13 +998,9 @@ public class InstalledObjectBlockEntity extends BlockEntity
     public void setPowered(boolean powered) {
         if (this.powered != powered) {
             this.powered = powered;
+            this.isGettingPower = powered;
             setChanged();
         }
-    }
-
-    /** input */
-    private boolean redstoneOn(Level level, BlockPos pos) {
-        return level.getBestNeighborSignal(pos) > 0;
     }
 
     public boolean isPowered() {
@@ -893,20 +1044,6 @@ public class InstalledObjectBlockEntity extends BlockEntity
     /** client: frame currentposition (0 .. */
     public int getSignCounter() {
         return signCounter;
-    }
-
-    /** renderingresult leftright state (scriptrenderingcache for) */
-    public long renderStateSignature() {
-        long h = 1125899906842597L;
-        for (Map.Entry<String, String> e : scriptData.entrySet()) {
-            h = 31L * h + e.getKey().hashCode();
-            h = 31L * h + (e.getValue() == null ? 0 : e.getValue().hashCode());
-        }
-        h = 31L * h + getSignal();
-        h = 31L * h + signCounter;
-        h = 31L * h + signFlicker;
-        h = 31L * h + Float.floatToIntBits(getRotation());
-        return h;
     }
 
     /** BlockSignBoard.getLightValue */
@@ -955,20 +1092,6 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
     }
 
-    /** EntityTrainDetector : down 8 block inner first */
-    private static boolean detectTrainOnRailBelow(Level level, BlockPos pos) {
-        for (int i = 0; i < DETECTOR_RAIL_SEARCH_DEPTH; i++) {
-            BlockPos p = pos.below(i);
-            if (!level.isLoaded(p)) {
-                continue;
-            }
-            if (level.getBlockEntity(p) instanceof jp.ngt.rtm.rail.TileEntityLargeRailBase rail) {
-                return rail.isTrainOnRail();
-            }
-        }
-        return false;
-    }
-
     /** result coordinates block reflect */
     private void applyDetectorOutput(Level level, boolean detected) {
         BlockPos target = detectorTarget;
@@ -992,19 +1115,20 @@ public class InstalledObjectBlockEntity extends BlockEntity
     }
 
     public boolean isTicketGateOpen() {
-        return getCategory() == InstalledObjectCategory.TICKET_GATE && powered;
+        return this.gateOpen;
     }
 
-    public void activateTicketGate() {
-        if (getCategory() != InstalledObjectCategory.TICKET_GATE) {
+    /** 本家 BlockTurnstile.openGate: 閉じている時だけ開く。 */
+    public void openGate() {
+        if (this.gateOpen || this.gateCount > 0) {
             return;
         }
-        powered = true;
-        tickCountOnActive = 0;
-        setChanged();
-        if (level != null && !level.isClientSide) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        if (!this.level.isClientSide) {
+            this.gateOpen = true;
+            this.gateCount = TICKET_GATE_OPEN_TICKS;
+            this.changed(true);
         }
+        this.onActivate();
     }
 
     public int getLightCount() {
@@ -1024,11 +1148,11 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     /** 本家 TileEntitySpeaker.setSound: DataMap に番号をキーにして入る */
     public void setSpeakerSound(int index, String sound) {
-        this.putScriptData(String.valueOf(index), sound);
+        this.getResourceState().getDataMap().setString(String.valueOf(index), sound, 3);
     }
 
     public String getSpeakerSound(int index) {
-        return this.getScriptDataValue(String.valueOf(index));
+        return this.getResourceState().getDataMap().getString(String.valueOf(index));
     }
 
     private void playSpeakerSound(int index) {
@@ -1044,11 +1168,6 @@ public class InstalledObjectBlockEntity extends BlockEntity
     /** Legacy RTM signal scripts read the current aspect… */
     public int getSignal() {
         return getLegacySignalState();
-    }
-
-    /** Legacy RTM signal scripts query a resource-state… */
-    public ResourceStateCompat getResourceState() {
-        return new ResourceStateCompat(this);
     }
 
     /** Legacy 1.7-style scripts sometimes access modelSe… */
@@ -1078,6 +1197,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
                         offset, bodyPos);
         if (def != null && set instanceof jp.ngt.rtm.modelpack.modelset.ModelSetScriptOnly scriptOnly) {
             var config = scriptOnly.getConfig();
+            scriptOnly.dataFormatter = def.getDataFormatter();
             config.machineType = def.getSubType();
             config.followRailAngle = def.isFollowRailAngle();
             config.smoothing = def.isSmoothing();
@@ -1140,6 +1260,137 @@ public class InstalledObjectBlockEntity extends BlockEntity
     @Override
     public float getOffsetZ() {
         return (float) this.offsetZ;
+    }
+
+    @Override
+    public float getRotationPitch() {
+        return this.adjustPitch;
+    }
+
+    @Override
+    public float getRotationRoll() {
+        return this.adjustRoll;
+    }
+
+    @Override
+    public float getRotationYaw() {
+        return this.adjustYaw;
+    }
+
+    @Override
+    public float getScale() {
+        return this.adjustScale;
+    }
+
+    @Override
+    public void setRotationPitch(float pitch, boolean sync) {
+        this.adjustPitch = pitch % 360.0F;
+        this.changed(sync);
+    }
+
+    @Override
+    public void setRotationRoll(float roll, boolean sync) {
+        this.adjustRoll = roll % 360.0F;
+        this.changed(sync);
+    }
+
+    @Override
+    public void setRotationYaw(float yawAdj, boolean sync) {
+        this.adjustYaw = yawAdj % 360.0F;
+        this.changed(sync);
+    }
+
+    @Override
+    public void setScale(float scale, boolean sync) {
+        this.adjustScale = scale;
+        this.changed(sync);
+    }
+
+    private void changed(boolean sync) {
+        setChanged();
+        if (sync) {
+            this.sync();
+        }
+    }
+
+    // ---- 本家の各 TileEntity にあるメソッド ----
+
+    /** TileEntityMachineBase.getPitch (サーチライト等の上下角) */
+    public float getPitch() {
+        return this.mountPitch;
+    }
+
+    /** TileEntityPoint */
+    public float getMove() {
+        return this.getPointMove();
+    }
+
+    public void setMove(float move) {
+        this.setPointMove(move);
+    }
+
+    public void setActivated(boolean activated) {
+        this.setPointActivated(activated);
+    }
+
+    /** TileEntityElectricalWiring (本家の綴りのまま) */
+    public java.util.List<jp.ngt.rtm.electric.Connection> getConnnectionList() {
+        return this.getConnectionList();
+    }
+
+    /** TileEntityFluorescent.dirF */
+    public byte getDirF() {
+        return this.fluorescentDir;
+    }
+
+    /** TileEntityFluorescent / TileEntityScaffold */
+    public void setDir(byte dir) {
+        if (getCategory() == InstalledObjectCategory.FLUORESCENT) {
+            this.setFluorescentDir(dir);
+        } else {
+            this.yaw = dir * 90.0F;
+            this.changed(true);
+        }
+    }
+
+    /** TileEntityPipe / TileEntitySignBoard */
+    public byte getDirection() {
+        return getCategory() == InstalledObjectCategory.PIPE ? (byte) this.getAttachedSide() : this.signDirection;
+    }
+
+    /** TileEntityTurnstile */
+    public boolean canThrough() {
+        return this.isTicketGateOpen();
+    }
+
+    /** TileEntitySpeaker */
+    public String getSound(int index) {
+        return this.getSpeakerSound(index);
+    }
+
+    public void setSound(int index, String sound) {
+        this.setSpeakerSound(index, sound);
+    }
+
+    /** TileEntitySignal */
+    public void setSignal(int value) {
+        this.setElectricity(value);
+    }
+
+    /** TileEntityMachineBase */
+    public void setGettingPower(boolean value) {
+        if (this.powered != value) {
+            this.setPowered(value);
+            this.sync();
+        }
+    }
+
+    public int[] getPos() {
+        return new int[]{this.getX(), this.getY(), this.getZ()};
+    }
+
+    public int[] getSelectorPos() {
+        return this.getPos();
     }
 
     /** Slanted placement is not implemented for installe… */
@@ -1245,7 +1496,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     /** (1.12 ) TileEntityPoint.isActivated */
     public boolean isActivated() {
-        return this.isPointActivated();
+        return this.isWiring() ? this.wiringActivated : this.isPointActivated();
     }
 
     public boolean isPointActivated() {
@@ -1295,7 +1546,22 @@ public class InstalledObjectBlockEntity extends BlockEntity
     /** Random decorative scale factor (used by RenderPal… */
     public float getRandomScale() { return 1.0F; }
 
+    private InstalledObjectDefinition cachedDefinition;
+    private String cachedDefinitionId;
+    private int cachedDefinitionRevision = -1;
+
     public InstalledObjectDefinition getDefinition() {
+        int revision = InstalledObjectRegistry.revision();
+        if (this.cachedDefinitionRevision != revision || !this.definitionId.equals(this.cachedDefinitionId)) {
+            this.cachedDefinition = this.lookupDefinition();
+            this.cachedDefinitionId = this.definitionId;
+            this.cachedDefinitionRevision = revision;
+            this.wireAttachPoint = null;
+        }
+        return this.cachedDefinition;
+    }
+
+    private InstalledObjectDefinition lookupDefinition() {
         InstalledObjectDefinition definition = InstalledObjectRegistry.getById(definitionId);
         if (definition != null && !definition.getId().equals(definitionId)) {
             // 旧 ID で保存された設置物。種別も本家の規則で決まった物に揃える。
@@ -1307,11 +1573,11 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     /** ResourceState.color */
     public int getWireColor() {
-        return wireColor;
+        return this.resourceState.color;
     }
 
     public void setWireColor(int color) {
-        this.wireColor = color;
+        this.resourceState.color = color;
         setChanged();
     }
 
@@ -1333,73 +1599,12 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return this.connections;
     }
 
-    /** setConnectionFrom: (root ) connection */
-    public void setConnectionFrom(int x, int y, int z, jp.ngt.rtm.electric.Connection.ConnectionType type,
-                                  String wireName) {
-        this.connections.removeIf(c -> c.x == x && c.y == y && c.z == z);
-        this.connections.add(new jp.ngt.rtm.electric.Connection(false, x, y, z, type, wireName));
-        setChanged();
-        if (level != null && !level.isClientSide) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-        }
-    }
-
-    /** connection ( ) delete entity connectionunregister from */
-    public void removeConnectionAt(int x, int y, int z) {
-        this.connections.removeIf(c -> c.x == x && c.y == y && c.z == z);
-        setChanged();
-        if (level != null && !level.isClientSide) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-        }
-    }
-
-    public void setConnectionTo(int x, int y, int z, Object connectionType, Object modelState) {
-        // Legacy behavior.
-        jp.ngt.rtm.electric.Connection.ConnectionType type =
-            connectionType instanceof jp.ngt.rtm.electric.Connection.ConnectionType ct
-                ? ct : jp.ngt.rtm.electric.Connection.ConnectionType.WIRE;
-        net.minecraft.core.BlockPos targetPos = new net.minecraft.core.BlockPos(x, y, z);
-        if (type == jp.ngt.rtm.electric.Connection.ConnectionType.NONE) {
-            // disconnect (original same): fromouter
-            this.connections.removeIf(c -> c.x == x && c.y == y && c.z == z);
-            if (level != null && level.getBlockEntity(targetPos)
-                    instanceof InstalledObjectBlockEntity target) {
-                target.connections.removeIf(c -> c.x == this.worldPosition.getX()
-                    && c.y == this.worldPosition.getY() && c.z == this.worldPosition.getZ());
-                target.setChanged();
-                if (!level.isClientSide) {
-                    level.sendBlockUpdated(target.worldPosition, target.getBlockState(),
-                        target.getBlockState(), 3);
-                }
-            }
-            setChanged();
-            if (level != null && !level.isClientSide) {
-                level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-                jp.ngt.rtm.electric.WireManager.unregister(level, this.worldPosition, targetPos);
-            }
-            return;
-        }
-        String wireModelId = null;
-        if (modelState instanceof com.portofino.realtrainmodunofficial.item.WireItem.WireModelState wms) {
-            wireModelId = wms.modelId;
-        } else if (modelState instanceof String s) {
-            wireModelId = s;
-        }
-        // Legacy behavior.
-        this.connections.removeIf(c -> c.x == x && c.y == y && c.z == z);
-        this.connections.add(new jp.ngt.rtm.electric.Connection(
-            true, x, y, z, type, wireModelId == null ? "" : wireModelId));
-        if (level != null && level.getBlockEntity(targetPos)
-                instanceof InstalledObjectBlockEntity target) {
-            target.setConnectionFrom(this.worldPosition.getX(), this.worldPosition.getY(),
-                this.worldPosition.getZ(), type, wireModelId == null ? "" : wireModelId);
-        }
-        setChanged();
-        if (level != null && !level.isClientSide) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-            // (WebCTC ) onLoad connection from register
-            jp.ngt.rtm.electric.WireManager.register(level, this.worldPosition, targetPos);
-        }
+    public boolean setConnectionTo(int x, int y, int z, Object connectionType, Object modelState) {
+        String wire = modelState instanceof com.portofino.realtrainmodunofficial.item.WireItem.WireModelState state
+            ? state.modelId : modelState instanceof String name ? name : "";
+        return this.connectTo(x, y, z,
+            connectionType instanceof jp.ngt.rtm.electric.Connection.ConnectionType type
+                ? type : jp.ngt.rtm.electric.Connection.ConnectionType.WIRE, wire);
     }
 
     /** (WebCTC signal API use */
@@ -1422,62 +1627,31 @@ public class InstalledObjectBlockEntity extends BlockEntity
         if (level instanceof ServerLevel serverLevel && isSignal()) {
             SignalNetworkSavedData.get(serverLevel).syncLoadedSignal(serverLevel, this);
         }
-        // (original WireManager) register
-        if (level != null && getCategory() == InstalledObjectCategory.WIRE
-                && wireStart != null && wireEnd != null) {
-            if (!level.isClientSide) {
-                jp.ngt.rtm.electric.WireManager.register(level, wireStart, wireEnd);
-            }
-            jp.ngt.rtm.electric.WireManager.INSTANCE.addWire(level, wireStart, wireEnd);
+        if (level == null || level.isClientSide) {
+            return;
         }
-        // connection (original ) register
-        if (level != null) {
-            for (jp.ngt.rtm.electric.Connection c : this.connections) {
-                if (!c.isRoot || c.type != jp.ngt.rtm.electric.Connection.ConnectionType.WIRE) {
-                    continue;
-                }
-                net.minecraft.core.BlockPos target = new net.minecraft.core.BlockPos(c.x, c.y, c.z);
-                if (!level.isClientSide) {
-                    jp.ngt.rtm.electric.WireManager.register(level, worldPosition, target);
-                }
-                jp.ngt.rtm.electric.WireManager.INSTANCE.addWire(level, worldPosition, target);
-            }
-        }
+        // 手に持った線は保存をまたがない
+        this.connections.removeIf(c -> c.type == jp.ngt.rtm.electric.Connection.ConnectionType.TO_PLAYER);
+        this.registerWiring();
     }
 
     @Override
     public void setRemoved() {
-        if (level != null && getCategory() == InstalledObjectCategory.WIRE
-                && wireStart != null && wireEnd != null) {
-            if (!level.isClientSide) {
-                jp.ngt.rtm.electric.WireManager.unregister(level, wireStart, wireEnd);
-            }
-            jp.ngt.rtm.electric.WireManager.INSTANCE.removeWire(level, wireStart, wireEnd);
-        }
-        // Legacy behavior.
-        if (level != null && !level.isClientSide && getCategory() == InstalledObjectCategory.ATC) {
-            setRailSignal(level, worldPosition, 0);
-        }
-        // connection (original ) unregister
         if (level != null) {
-            for (jp.ngt.rtm.electric.Connection c : this.connections) {
-                if (!c.isRoot || c.type != jp.ngt.rtm.electric.Connection.ConnectionType.WIRE) {
-                    continue;
+            if (level.isClientSide) {
+                jp.ngt.rtm.electric.WireManager.INSTANCE.remove(this);
+            } else {
+                var manager = jp.ngt.rtm.electric.ElectricalWiringManager.get(level);
+                if (this.wireStart != null && this.wireEnd != null) {
+                    manager.removeOldWire(this);
                 }
-                net.minecraft.core.BlockPos target = new net.minecraft.core.BlockPos(c.x, c.y, c.z);
-                if (!level.isClientSide) {
-                    jp.ngt.rtm.electric.WireManager.unregister(level, worldPosition, target);
+                manager.unregister(this);
+                if (getCategory() == InstalledObjectCategory.ATC) {
+                    setRailSignal(level, worldPosition, 0);
                 }
-                jp.ngt.rtm.electric.WireManager.INSTANCE.removeWire(level, worldPosition, target);
             }
         }
         super.setRemoved();
-    }
-
-    /** ATC up : down rail signal value */
-    private void emitAtcSignal(Level level, BlockPos pos) {
-        int value = Math.max(0, Math.min(15, this.electricity));
-        setRailSignal(level, pos, value);
     }
 
     /** entityimplementation category (ATC / train / ) */
@@ -1567,477 +1741,103 @@ public class InstalledObjectBlockEntity extends BlockEntity
     public boolean isGettingPower;
 
     public static void tick(Level level, BlockPos pos, BlockState state, InstalledObjectBlockEntity be) {
-        // Legacy behavior.
-        be.getDefinition();
-        be.isGettingPower = be.isPowered();
-        // ATS : signal (legacy value) signalLevel t…
-        if (be.getCategory() == InstalledObjectCategory.SIGNAL) {
-            be.signalLevel = be.getLegacySignalState();
-        }
-        // outer brightness client/server front …
-        if (be.getCategory() == InstalledObjectCategory.FLUORESCENT) {
-            tickFluorescentFlicker(level, pos, be);
-            return;
-        }
+        InstalledObjectCategory category = be.getCategory();
         if (level.isClientSide) {
-            // : original TileEntitySignBoard.update — frame
-            if (be.getCategory() == InstalledObjectCategory.SIGNBOARD) {
-                InstalledObjectDefinition signDef = be.getDefinition();
-                int period = signDef == null ? 1 : Math.max(1, signDef.getSignFrame() * signDef.getAnimationCycle());
-                be.signCounter = (be.signCounter + 1) % period;
-            }
-            if (be.getCategory() == InstalledObjectCategory.CROSSING) {
-                be.updateCrossingSound();
-            }
-            // lightweight optimization: ( / /catenary /signal etc. count) …
+            be.tickClient(level, pos, category);
             return;
         }
-        // Legacy behavior.
-        if (isLegacyEntityCategory(be.getCategory())) {
+        if (isLegacyEntityCategory(category)) {
             be.convertToInstalledEntity(level, pos);
             return;
         }
-        if (be.getCategory() == InstalledObjectCategory.ATC
-                && (be.getDefinition() == null || !be.getDefinition().hasServerScript())) {
-            be.emitAtcSignal(level, pos);
-            return;
+        InstalledObjectDefinition definition = be.getDefinition();
+        if (definition != null && definition.hasServerScript() && level instanceof ServerLevel serverLevel) {
+            be.signalLevel = be.electricity;
+            be.refreshScriptFields();
+            be.getScriptExecuter(serverLevel).execScript(be);
         }
-        if (be.getDefinition() != null && be.getDefinition().hasServerScript()) {
-            if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-                be.refreshScriptFields();
-                be.getScriptExecuter(serverLevel).execScript(be);
-            }
-            // ★ return
-            if (be.getCategory() == InstalledObjectCategory.TRAIN_DETECTOR) {
-                return;
-            }
-        }
-        // : original TileEntitySignBoard.update — state …
-        if (be.isSpeaker()) {
-            return;
-        }
-        if (be.getCategory() == InstalledObjectCategory.SIGNBOARD) {
-            InstalledObjectDefinition signDef = be.getDefinition();
-            int lightValue = signDef == null ? 0 : signDef.getLightValue();
-            boolean redstone = be.redstoneOn(level, pos);
-            if (be.powered != redstone) {
-                be.powered = redstone;
-                be.setChanged();
-            }
-            if (lightValue == -16) {
-                // Legacy behavior.
-                be.signFlicker = SIGN_RANDOM.nextInt(6) * 3;
-            }
-            int light = be.getSignboardLightEmission();
-            if (light != be.signLastLight) {
-                be.signLastLight = light;
-                level.getLightEngine().checkBlock(pos);
-            }
-            return;
-        }
-        // train : original EntityTrainDetector — down rail
-        if (be.getCategory() == InstalledObjectCategory.TRAIN_DETECTOR) {
-            if ((level.getGameTime() + pos.asLong()) % DETECTOR_INTERVAL != 0L) {
-                return;
-            }
-            boolean onRail = detectTrainOnRailBelow(level, pos);
-            if (be.detectorTrainOnRail != onRail) {
-                be.detectorTrainOnRail = onRail;
-                be.setChanged();
-                level.sendBlockUpdated(pos, state, state, 3);
-            }
-            // ★original EntityTrainDetector.getElectricity(): =STOP…
-            int detectLevel = onRail ? 0 : 5;
-            if (be.electricity != detectLevel) {
-                be.setElectricity(detectLevel);
-                be.setChanged();
-                level.sendBlockUpdated(pos, state, state, 3);
-            }
-            // state ( /chunk )
-            be.applyDetectorOutput(level, onRail);
-            return;
-        }
-        // ★original TileEntityConnector.checkSignalOutput: output …
-        if (be.getCategory() == InstalledObjectCategory.CONNECTOR_OUTPUT) {
-            int sig = be.readAttachedElectricity();
-            if (sig != be.prevOutputSignal) {
-                be.prevOutputSignal = sig;
-                be.setElectricity(sig);
-                jp.ngt.rtm.electric.WireManager.propagate(level, pos, sig);
-            }
-            return;
-        }
-        if (be.getCategory() == InstalledObjectCategory.CONNECTOR_INPUT) {
-            return;
-        }
-        if (be.getCategory() == InstalledObjectCategory.TICKET_GATE) {
-            boolean changed = false;
-            // Legacy behavior.
-            if (be.powered) {
-                if (be.barMoveCount < 90) {
-                    be.barMoveCount = Math.min(90, be.barMoveCount + Math.max(1, 90 / TICKET_GATE_MOVE_TICKS));
-                    changed = true;
-                }
-                be.tickCountOnActive++;
-                if (be.tickCountOnActive >= TICKET_GATE_OPEN_TICKS) {
-                    be.powered = false;
-                    be.tickCountOnActive = 0;
-                    changed = true;
-                }
-            } else {
-                if (be.barMoveCount > 0) {
-                    be.barMoveCount = Math.max(0, be.barMoveCount - Math.max(1, 90 / TICKET_GATE_MOVE_TICKS));
-                    changed = true;
+        switch (category) {
+            case CONNECTOR_OUTPUT -> be.checkSignalOutput();
+            case CROSSING -> be.tickCrossing();
+            case FLUORESCENT -> tickFluorescentFlicker(level, pos, be);
+            case SIGNBOARD -> be.tickSignboard(level, pos, definition);
+            case TICKET_GATE -> {
+                if (be.gateCount > 0) {
+                    --be.gateCount;
+                } else if (be.gateOpen) {
+                    be.gateOpen = false;
+                    be.changed(true);
                 }
             }
-            if (changed) {
-                be.setChanged();
-                level.sendBlockUpdated(pos, state, state, 3);
+            default -> {
             }
-            return;
         }
-        // ( color ): /rotation
-        if (be.getCategory() == InstalledObjectCategory.LIGHT) {
-            boolean redstone = be.redstoneOn(level, pos);
-            if (be.powered != redstone) {
-                be.powered = redstone;
-                be.setChanged();
-                level.sendBlockUpdated(pos, state, state, 3);
-                // light source powered (InstalledObjectBlock.getLigh…
-                level.getLightEngine().checkBlock(pos);
+    }
+
+    private void tickClient(Level level, BlockPos pos, InstalledObjectCategory category) {
+        if (this.wiringActivated) {
+            for (int i = 0; i < 3; i++) {
+                level.addParticle(net.minecraft.core.particles.DustParticleOptions.REDSTONE,
+                    pos.getX() + level.random.nextFloat(), pos.getY() + level.random.nextFloat(),
+                    pos.getZ() + level.random.nextFloat(), 0.0D, 0.0D, 0.0D);
             }
-            return;
         }
-        // server : crossing only
-        if (!be.shouldHandleCrossingLogic()) {
-            return;
-        }
-        // crossing receive every tick evaluate
-        boolean redstone = be.redstoneOn(level, pos);
-        boolean changed = false;
-        if (be.powered != redstone) {
-            be.powered = redstone;
-            changed = true;
-        }
-        if (be.powered) {
-            if (be.barMoveCount < 90) {
-                be.barMoveCount++;
-                changed = true;
+        switch (category) {
+            case CROSSING -> {
+                this.simulated = true;
+                this.tickCrossing();
+                this.updateCrossingSound();
             }
-            be.tickCountOnActive = (be.tickCountOnActive + 1) % 360;
-            int previousLight = be.lightCount;
-            if (be.lightCount < 0) {
-                be.lightCount = 0;
-            } else if (be.tickCountOnActive % 10 == 0) {
-                be.lightCount = (be.lightCount + 1) % 2;
+            case FLUORESCENT -> tickFluorescentFlicker(level, pos, this);
+            case SIGNBOARD -> {
+                InstalledObjectDefinition definition = this.getDefinition();
+                int period = definition == null ? 1
+                    : Math.max(1, definition.getSignFrame() * definition.getAnimationCycle());
+                this.signCounter = (this.signCounter + 1) % period;
             }
-            changed |= previousLight != be.lightCount;
+            default -> {
+            }
+        }
+    }
+
+    /** 本家 TileEntityCrossingGate.updateEntity。両側で同じ計算をするので途中の値は送らない。 */
+    private void tickCrossing() {
+        if (this.powered) {
+            if (this.barMoveCount < 90) {
+                ++this.barMoveCount;
+            }
+            this.tickCountOnActive = this.tickCountOnActive < 360 ? this.tickCountOnActive + 1 : 0;
+            if (this.tickCountOnActive % 10 == 0) {
+                this.lightCount = this.lightCount <= 0 ? 1 : 0;
+            }
         } else {
-            if (be.barMoveCount > 0) {
-                be.barMoveCount--;
-                changed = true;
+            if (this.barMoveCount > 0) {
+                --this.barMoveCount;
             }
-            if (be.tickCountOnActive != 0 || be.lightCount != -1) {
-                be.tickCountOnActive = 0;
-                be.lightCount = -1;
-                changed = true;
-            }
-        }
-        if (changed) {
-            be.setChanged();
-            level.sendBlockUpdated(pos, state, state, 3);
+            this.tickCountOnActive = 0;
+            this.lightCount = -1;
         }
     }
 
-    public static final class ResourceStateCompat {
-        private final InstalledObjectBlockEntity blockEntity;
-
-        public ResourceStateCompat(InstalledObjectBlockEntity blockEntity) {
-            this.blockEntity = blockEntity;
+    /** 本家 TileEntitySignBoard.updateEntity の明るさ */
+    private void tickSignboard(Level level, BlockPos pos, InstalledObjectDefinition definition) {
+        int lightValue = definition == null ? 0 : definition.getLightValue();
+        if (lightValue >= 0) {
+            return;
         }
-
-        public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getResourceSet() {
-            return blockEntity == null ? null : blockEntity.getModelSet();
+        if (lightValue == -16) {
+            this.signFlicker = SIGN_RANDOM.nextInt(6) * 3;
+        } else {
+            this.setPowered(level.hasNeighborSignal(pos));
         }
-
-        private DataMapCompat cachedDataMap;
-
-        public DataMapCompat getDataMap() {
-            if (this.cachedDataMap == null) {
-                this.cachedDataMap = new DataMapCompat(blockEntity);
-            }
-            return this.cachedDataMap;
-        }
-
-        public String getResourceName() {
-            return blockEntity == null ? "" : blockEntity.getModelName();
-        }
-    }
-
-    public static final class DataMapCompat {
-        private final InstalledObjectBlockEntity blockEntity;
-        private final Map<String, Object> values = new HashMap<>();
-
-        public DataMapCompat(InstalledObjectBlockEntity blockEntity) {
-            this.blockEntity = blockEntity;
-        }
-
-        private static boolean isBuiltInKey(String key) {
-            return switch (key) {
-                case "powered", "isPowered", "isGettingPower", "barMoveCount",
-                     "lightCount", "signal", "signalAspect", "yaw" -> true;
-                default -> false;
-            };
-        }
-
-        public boolean contains(String key) {
-            if (key == null || blockEntity == null) {
-                return values.containsKey(key);
-            }
-            return isBuiltInKey(key) || values.containsKey(key) || blockEntity.scriptData.containsKey(key);
-        }
-
-        public Object get(String key) {
-            if (key == null) {
-                return null;
-            }
-            if (blockEntity != null) {
-                switch (key) {
-                    case "powered": return blockEntity.isPowered() ? 1 : 0;
-                    case "isPowered":
-                    case "isGettingPower": return blockEntity.isPowered();
-                    case "barMoveCount": return blockEntity.getBarMoveCount();
-                    case "lightCount": return blockEntity.getLightCount();
-                    case "signal": return blockEntity.getSignal();
-                    case "signalAspect": return blockEntity.getLegacySignalState();
-                    case "yaw": return blockEntity.getYaw();
-                    default: break;
-                }
-            }
-            Object value = values.get(key);
-            if (value != null) {
-                return value;
-            }
-            return blockEntity == null ? null : blockEntity.scriptData.get(key);
-        }
-
-        public int getInt(String key) {
-            Object value = get(key);
-            if (value instanceof Number number) {
-                return number.intValue();
-            }
-            if (value instanceof Boolean bool) {
-                return bool ? 1 : 0;
-            }
-            if (value instanceof String string) {
-                try {
-                    return Integer.decode(string);
-                } catch (NumberFormatException ignored) {
-                    try {
-                        return (int) Math.round(Double.parseDouble(string));
-                    } catch (NumberFormatException ignoredAgain) {
-                    }
-                }
-            }
-            return 0;
-        }
-
-        public int getHex(String key) {
-            return getInt(key);
-        }
-
-        public double getDouble(String key) {
-            Object value = get(key);
-            if (value instanceof Number number) {
-                return number.doubleValue();
-            }
-            if (value instanceof Boolean bool) {
-                return bool ? 1.0D : 0.0D;
-            }
-            if (value instanceof String string) {
-                try {
-                    return Double.parseDouble(string);
-                } catch (NumberFormatException ignored) {
-                }
-            }
-            return 0.0D;
-        }
-
-        public jp.ngt.ngtlib.math.Vec3 getVec(String key) {
-            Object value = this.get(key);
-            if (value instanceof jp.ngt.ngtlib.math.Vec3 vec) {
-                return vec;
-            }
-            String text = value == null ? "" : String.valueOf(value);
-            Object parsed = parseVecLike(text);
-            return parsed instanceof jp.ngt.ngtlib.math.Vec3 vec ? vec : jp.ngt.ngtlib.math.Vec3.ZERO;
-        }
-
-        public void setVec(String key, jp.ngt.ngtlib.math.Vec3 value, int syncType) {
-            jp.ngt.ngtlib.math.Vec3 vec = value == null ? jp.ngt.ngtlib.math.Vec3.ZERO : value;
-            String text = vec.getX() + " " + vec.getY() + " " + vec.getZ();
-            values.put(key, vec);
-            if (blockEntity != null) {
-                blockEntity.scriptData.put(key, text);
-                blockEntity.setChanged();
+        int light = this.getSignboardLightEmission();
+        if (light != this.signLastLight) {
+            boolean first = this.signLastLight < 0;
+            this.signLastLight = light;
+            level.getLightEngine().checkBlock(pos);
+            if (lightValue != -16 && !first) {
+                this.sync();
             }
         }
-
-        public boolean getBoolean(String key) {
-            Object value = get(key);
-            if (value instanceof Boolean bool) {
-                return bool;
-            }
-            if (value instanceof Number number) {
-                return number.intValue() != 0;
-            }
-            if (value instanceof String string) {
-                return Boolean.parseBoolean(string) || "1".equals(string);
-            }
-            return false;
-        }
-
-        public String getString(String key) {
-            Object value = get(key);
-            return value == null ? "" : String.valueOf(value);
-        }
-
-        public void setBoolean(String key, boolean value, int syncType) {
-            values.put(key, value);
-            if (blockEntity != null) {
-                blockEntity.scriptData.put(key, Boolean.toString(value));
-                blockEntity.setChanged();
-            }
-        }
-
-        public void setInt(String key, int value, int syncType) {
-            values.put(key, value);
-            if (blockEntity != null) {
-                blockEntity.scriptData.put(key, Integer.toString(value));
-                blockEntity.setChanged();
-            }
-        }
-
-        public void setDouble(String key, double value, int syncType) {
-            values.put(key, value);
-            if (blockEntity != null) {
-                blockEntity.scriptData.put(key, Double.toString(value));
-                blockEntity.setChanged();
-            }
-        }
-
-        public void setString(String key, String value, int syncType) {
-            String safeValue = value == null ? "" : value;
-            values.put(key, safeValue);
-            if (blockEntity != null) {
-                blockEntity.scriptData.put(key, safeValue);
-                blockEntity.setChanged();
-            }
-        }
-
-        /** (1.12 ) DataMap: array */
-        public Object[] getArray(String key) {
-            Object value = get(key);
-            if (value instanceof Object[] arr) {
-                return arr;
-            }
-            if (value instanceof java.util.Collection<?> col) {
-                return col.toArray();
-            }
-            if (value instanceof String s && !s.isEmpty()) {
-                String[] parts = s.split("\\|");
-                Object[] out = new Object[parts.length];
-                for (int i = 0; i < parts.length; i++) {
-                    out[i] = parseVecLike(parts[i]);
-                }
-                return out;
-            }
-            return new Object[0];
-        }
-
-        public void setArray(String key, Object value, int syncType) {
-            Object stored = value;
-            if (value instanceof java.util.Collection<?> col) {
-                stored = col.toArray();
-            }
-            values.put(key, stored);
-            if (blockEntity != null) {
-                StringBuilder sb = new StringBuilder();
-                if (stored instanceof Object[] arr) {
-                    for (Object o : arr) {
-                        if (sb.length() > 0) {
-                            sb.append('|');
-                        }
-                        sb.append(o == null ? "" : o);
-                    }
-                } else if (stored != null) {
-                    sb.append(stored);
-                }
-                blockEntity.scriptData.put(key, sb.toString());
-                blockEntity.setChanged();
-            }
-        }
-
-        /** "x y z" Vec3 otherwise string return */
-        private static Object parseVecLike(String s) {
-            String[] n = s == null ? new String[0] : s.trim().split("\\s+");
-            if (n.length >= 3) {
-                try {
-                    return new jp.ngt.ngtlib.math.Vec3(
-                        Double.parseDouble(n[0]), Double.parseDouble(n[1]), Double.parseDouble(n[2]));
-                } catch (NumberFormatException ignored) {
-                    // numeric string
-                }
-            }
-            return s;
-        }
-
-        private void refresh() {
-            if (blockEntity == null) {
-                return;
-            }
-            values.put("powered", blockEntity.isPowered() ? 1 : 0);
-            values.put("isPowered", blockEntity.isPowered());
-            // Legacy behavior.
-            values.put("isGettingPower", blockEntity.isPowered());
-            values.put("barMoveCount", blockEntity.getBarMoveCount());
-            values.put("lightCount", blockEntity.getLightCount());
-            values.put("signal", blockEntity.getSignal());
-            values.put("signalAspect", blockEntity.getLegacySignalState());
-            values.put("yaw", blockEntity.getYaw());
-            blockEntity.scriptData.forEach(values::putIfAbsent);
-        }
-    }
-
-    private boolean shouldHandleCrossingLogic() {
-        // from definitionId same cache return ( servertick …
-        if (definitionId.equals(crossingLogicKey)) {
-            return crossingLogicVal;
-        }
-        if (getCategory() == InstalledObjectCategory.CROSSING) {
-            crossingLogicKey = definitionId;
-            crossingLogicVal = true;
-            return true;
-        }
-        InstalledObjectDefinition definition = getDefinition();
-        if (definition == null) {
-            return false;  // 定義未解決: まだキャッシュしない (登録が読めたら次tickで再計算)
-        }
-        String id = definition.getId() == null ? "" : definition.getId().toLowerCase(java.util.Locale.ROOT);
-        String name = definition.getDisplayName() == null ? "" : definition.getDisplayName().toLowerCase(java.util.Locale.ROOT);
-        String model = definition.getModelFile() == null ? "" : definition.getModelFile().toLowerCase(java.util.Locale.ROOT);
-        String sound = definition.getRunningSound() == null ? "" : definition.getRunningSound().toLowerCase(java.util.Locale.ROOT);
-        boolean result = id.contains("crossing")
-            || id.contains("fumikiri")
-            || name.contains("crossing")
-            || name.contains("fumikiri")
-            || model.contains("crossing")
-            || model.contains("fumikiri")
-            || sound.contains("crossing")
-            || sound.contains("fumikiri")
-            || sound.contains("toryanse");
-        crossingLogicKey = definitionId;
-        crossingLogicVal = result;
-        return result;
     }
 }

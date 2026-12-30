@@ -41,7 +41,7 @@ public final class LegacyRenderTypes extends RenderType {
     public static void register(RegisterShadersEvent event) throws IOException {
         event.registerShader(new ShaderInstance(event.getResourceProvider(),
                 ResourceLocation.fromNamespaceAndPath("realtrainmodunofficial","legacy_entity"),
-                DefaultVertexFormat.NEW_ENTITY), loaded -> { shader=loaded; TYPES.clear(); SHADER_TYPES.clear(); LegacyPointRenderType.reset(); });
+                DefaultVertexFormat.NEW_ENTITY), loaded -> { shader=loaded; lastMeshType=null; TYPES.clear(); SHADER_TYPES.clear(); LegacyPointRenderType.reset(); });
     }
 
     public static RenderType select(RenderType inherited, ResourceLocation texture, boolean blend, boolean cull,
@@ -69,9 +69,20 @@ public final class LegacyRenderTypes extends RenderType {
     /** StaticMesh 用。select と同じ見た目で、常に専用シェーダーを使う。 */
     public static RenderType mesh(ResourceLocation texture,boolean blend,boolean cull) {
         LegacyRenderState.Snapshot state=LegacyRenderState.playback();
-        if(state==null) state=new LegacyRenderState().snapshot();
-        return types().computeIfAbsent(new Key(texture,state,blend,cull,writesDepth(blend),VertexFormat.Mode.TRIANGLES,770,771,false,1F),LegacyRenderTypes::createState);
+        if(state==null) state=NO_STATE;
+        boolean write=writesDepth(blend);
+        if(lastMeshType!=null && lastMeshTexture==texture && lastMeshState==state && lastMeshFlags==(blend?1:0)+(cull?2:0)+(write?4:0)) return lastMeshType;
+        RenderType type=types().computeIfAbsent(new Key(texture,state,blend,cull,write,VertexFormat.Mode.TRIANGLES,770,771,false,1F),LegacyRenderTypes::createState);
+        if(!com.portofino.realtrainmodunofficial.client.ShaderCompat.active()) {
+            lastMeshType=type; lastMeshTexture=texture; lastMeshState=state; lastMeshFlags=(blend?1:0)+(cull?2:0)+(write?4:0);
+        }
+        return type;
     }
+    private static final LegacyRenderState.Snapshot NO_STATE=new LegacyRenderState().snapshot();
+    private static RenderType lastMeshType;
+    private static ResourceLocation lastMeshTexture;
+    private static LegacyRenderState.Snapshot lastMeshState;
+    private static int lastMeshFlags;
 
     public static RenderType vehicle(RenderType inherited,ResourceLocation texture,boolean blend,boolean cull,boolean depthWrite,VertexFormat.Mode mode) {
         return vehicle(inherited,texture,blend,cull,depthWrite,mode,1F);

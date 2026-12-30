@@ -63,12 +63,24 @@ public class MachineConfigScreen extends RtmScreen {
             this.type = definition == null ? "Text" : this.isList ? definition.elementType() : definition.type();
             if (this.isList) {
                 List<String> initial = current == null ? definition.values()
-                    : current.isEmpty() ? List.of() : Arrays.asList(current.split("\\|", -1));
+                    : fromJson(current);
                 this.values = new ArrayList<>(initial);
             } else {
                 String initial = current != null || definition == null ? current : definition.value();
                 this.values = new ArrayList<>(List.of(initial == null ? "" : initial));
             }
+        }
+
+        private static List<String> fromJson(String text) {
+            List<String> values = new ArrayList<>();
+            com.google.gson.JsonParser.parseString(text).getAsJsonArray().forEach(value -> values.add(value.getAsString()));
+            return values;
+        }
+
+        static String toJson(List<String> values) {
+            com.google.gson.JsonArray array = new com.google.gson.JsonArray();
+            values.forEach(array::add);
+            return array.toString();
         }
 
         boolean is(String name) {
@@ -330,7 +342,7 @@ public class MachineConfigScreen extends RtmScreen {
             if (this.error != null) {
                 return;
             }
-            values.put(entry.field.key(), String.join("|", entry.values));
+            values.put(entry.field.key(), entry.isList ? Entry.toJson(entry.values) : entry.values.getFirst());
         }
         this.sender.accept(values);
         this.onClose();

@@ -4,6 +4,8 @@ import com.portofino.realtrainmodunofficial.cargo.CargoDefinition;
 import jp.ngt.rtm.entity.RTMEntities;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
@@ -19,7 +21,8 @@ import java.util.List;
 
 /** jp.ngt.rtm.entity.train.parts.EntityConta */
 public class EntityContainer extends EntityCargoWithModel implements Container {
-    public static final int SLOTS = 6 * 7;
+    public static final int SLOTS = 6 * 9;
+    public static final int STACK_LIMIT = 1024;
 
     private final NonNullList<ItemStack> containerSlots = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
 
@@ -40,13 +43,35 @@ public class EntityContainer extends EntityCargoWithModel implements Container {
     protected void readCargoFromNBT(CompoundTag nbt) {
         super.readCargoFromNBT(nbt);
         this.containerSlots.clear();
-        ContainerHelper.loadAllItems(nbt, this.containerSlots, this.registryAccess());
+        ListTag list = nbt.getList("Items", Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag tag = list.getCompound(i);
+            int slot = tag.getByte("Slot");
+            if (slot >= 0 && slot < SLOTS) {
+                ItemStack stack = ItemStack.parseOptional(this.registryAccess(), tag);
+                if (!stack.isEmpty() && tag.contains("StackCount")) {
+                    stack.setCount(Math.min(tag.getInt("StackCount"), STACK_LIMIT));
+                }
+                this.containerSlots.set(slot, stack);
+            }
+        }
     }
 
     @Override
     protected void writeCargoToNBT(CompoundTag nbt) {
         super.writeCargoToNBT(nbt);
-        ContainerHelper.saveAllItems(nbt, this.containerSlots, true, this.registryAccess());
+        ListTag list = new ListTag();
+        for (int i = 0; i < SLOTS; i++) {
+            ItemStack stack = this.containerSlots.get(i);
+            if (!stack.isEmpty()) {
+                CompoundTag tag = new CompoundTag();
+                tag.putByte("Slot", (byte) i);
+                // 1.21 のアイテムは 99 個までしか保存できないので、個数は別に持つ
+                tag.putInt("StackCount", stack.getCount());
+                list.add(stack.copyWithCount(1).save(this.registryAccess(), tag));
+            }
+        }
+        nbt.put("Items", list);
     }
 
     /** processInitialInteract: item right up */
@@ -60,18 +85,11 @@ public class EntityContainer extends EntityCargoWithModel implements Container {
         ItemStack held = player.getItemInHand(hand);
         if (this.isIndependent && held.getItem() instanceof jp.ngt.rtm.item.ItemCargo
             && jp.ngt.rtm.item.ItemCargo.getVariant(held) == 0) {
-            if (!this.level().isClientSide()) {
-                this.stackOnTop(player, held);
-            }
-            return InteractionResult.sidedSuccess(this.level().isClientSide());
+            return this.stackOnTop(player, hand, held);
         }
 
-        // Legacy behavior.
+        // 本家は攻撃した人のいないダメージを渡すので、バールでは壊れない (中も開かない)
         if (this.isIndependent && held.is(com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.CROWBAR_ITEM.get())) {
-            if (!this.level().isClientSide()) {
-                this.dropCargoItem();
-                this.discard();
-            }
             return InteractionResult.sidedSuccess(this.level().isClientSide());
         }
 
@@ -79,36 +97,44 @@ public class EntityContainer extends EntityCargoWithModel implements Container {
             return InteractionResult.SUCCESS;
         }
         player.openMenu(new net.minecraft.world.SimpleMenuProvider(
-            (id, inv, p) -> new net.minecraft.world.inventory.ChestMenu(
-                net.minecraft.world.inventory.MenuType.GENERIC_9x6, id, inv, this, 6),
+            (id, inv, p) -> new com.portofino.realtrainmodunofficial.menu.CargoContainerMenu(id, inv, this),
             net.minecraft.network.chat.Component.translatable(
                 "entity.realtrainmodunofficial.rtm_container")));
         return InteractionResult.CONSUME;
     }
 
-    /** up up height new */
-    private void stackOnTop(Player player, ItemStack held) {
-        double d0 = 1.5D;
-        double d1 = 256.0D;
-        List<Entity> list = this.level().getEntities(player,
-            new AABB(this.getX() - d0, this.getY(), this.getZ() - d0,
-                this.getX() + d0, this.getY() + d1, this.getZ() + d0));
-        EntityContainer top = this;
-        for (Entity entity : list) {
-            if (entity instanceof EntityContainer other && other.getY() > top.getY()) {
+    /** 上にすき間なく積まれている物があれば一番上へ、無ければこの上に置く */
+    private InteractionResult stackOnTop(Player player, InteractionHand hand, ItemStack held) {
+        float height = heightOf(this.getDefinition());
+        CargoDefinition heldModel = com.portofino.realtrainmodunofficial.cargo.CargoRegistry.getById(
+            jp.ngt.rtm.item.ItemCargo.getModelId(held));
+        double bottom = this.getY() + height;
+        EntityCargo top = null;
+        for (Entity entity : this.level().getEntities(player, new AABB(this.getX() - 1.5D, bottom, this.getZ() - 1.5D,
+                this.getX() + 1.5D, bottom + heightOf(heldModel), this.getZ() + 1.5D))) {
+            if (entity != this && entity instanceof EntityCargo other && other.isIndependent
+                    && (top == null || other.getY() > top.getY())) {
                 top = other;
             }
         }
-        CargoDefinition def = top.getDefinition();
-        float height = def == null ? 2.5F : def.getContainerHeight();
+        // 下向きには渡さない (互いに渡し合って終わらなくなる)
+        if (top != null && top.getY() > this.getY()) {
+            return top.interact(player, hand);
+        }
+        if (!this.level().isClientSide()) {
+            EntityContainer cargo = new EntityContainer(this.level());
+            cargo.initPlaced(held.copyWithCount(1));
+            cargo.moveTo(this.getX(), bottom, this.getZ(), this.getYRot(), 0.0F);
+            cargo.setModelId(jp.ngt.rtm.item.ItemCargo.getModelId(held));
+            cargo.readCargoFromItem();
+            this.level().addFreshEntity(cargo);
+            held.shrink(1);
+        }
+        return InteractionResult.sidedSuccess(this.level().isClientSide());
+    }
 
-        EntityContainer cargo = new EntityContainer(this.level());
-        cargo.initPlaced(held.copy());
-        cargo.moveTo(top.getX(), top.getY() + height, top.getZ(), top.getYRot(), 0.0F);
-        cargo.setModelId(jp.ngt.rtm.item.ItemCargo.getModelId(held));
-        cargo.readCargoFromItem();
-        this.level().addFreshEntity(cargo);
-        held.shrink(1);
+    private static float heightOf(CargoDefinition definition) {
+        return definition == null ? 2.5F : definition.getContainerHeight();
     }
 
     // ───── Container ─────
@@ -126,6 +152,16 @@ public class EntityContainer extends EntityCargoWithModel implements Container {
             }
         }
         return true;
+    }
+
+    @Override
+    public int getMaxStackSize() {
+        return STACK_LIMIT;
+    }
+
+    @Override
+    public int getMaxStackSize(ItemStack stack) {
+        return STACK_LIMIT;
     }
 
     @Override
@@ -162,7 +198,7 @@ public class EntityContainer extends EntityCargoWithModel implements Container {
 
     @Override
     public boolean stillValid(Player player) {
-        return this.isAlive() && player.distanceToSqr(this) <= 64.0D;
+        return this.isAlive() && player.distanceToSqr(this) < 64.0D;
     }
 
     @Override

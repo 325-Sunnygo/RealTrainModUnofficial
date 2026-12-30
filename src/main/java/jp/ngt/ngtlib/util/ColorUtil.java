@@ -74,4 +74,9 @@ public final class ColorUtil {
     private static int correct(int p) {
         return Math.min(p, 0xFF);
     }
+
+    /** (1.12.2) 加算合成 */
+    public static int add(int src, int dst) {
+        return encode(correct(getR(src) + getR(dst)), correct(getG(src) + getG(dst)), correct(getB(src) + getB(dst)));
+    }
 }

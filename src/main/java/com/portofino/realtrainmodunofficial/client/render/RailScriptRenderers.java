@@ -287,7 +287,7 @@ public final class RailScriptRenderers {
         }
     }
 
-    /** スクリプトは内容が変わる物だけ毎フレーム、止まっている分岐は 1 tick に 1 回だけ実行し、結果はメッシュにまとめる。 */
+    /** スクリプトは内容が変わる物だけ毎フレーム、止まっている分岐は 1 tick に 1 回だけ実行する。 */
     private static void drawDynamic(TileEntityLargeRailCore core, int index, Part part, Scripted scripted,
                                     float partialTick, PoseStack poseStack, MultiBufferSource buffer,
                                     int packedLight, int packedOverlay) {
@@ -315,11 +315,7 @@ public final class RailScriptRenderers {
         if (recorder == null || !recorder.hasGeometry()) {
             return;
         }
-        int key = 31 * GLRecorder.mixKey(recorder.contentKey()) + packedLight;
-        if (recorder.isViewDependent() || !ObjectMeshCache.draw(part, core, poseStack, buffer, key,
-                captured -> replay(recorder, new PoseStack(), captured, packedLight, packedOverlay, part.model))) {
-            replay(recorder, poseStack, buffer, packedLight, packedOverlay, part.model);
-        }
+        replay(recorder, poseStack, buffer, packedLight, packedOverlay, part.model);
     }
 
     private static void replay(GLRecorder recorder, PoseStack poseStack, MultiBufferSource buffer,

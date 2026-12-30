@@ -37,6 +37,10 @@ public final class RailPosition {
     public float constLimitWN;
     public double offsetX, offsetY, offsetZ;
 
+    /** (1.12.2) 点に付けたスクリプト */
+    public String scriptName;
+    public String scriptArgs;
+
     public double posX;
     public double posY;
     public double posZ;
@@ -133,6 +137,10 @@ public final class RailPosition {
         rp.offsetY = nbt.getDouble("OffsetY");
         rp.offsetZ = nbt.getDouble("OffsetZ");
         rp.anchorManual = nbt.getBoolean("A_Manual");
+        if (nbt.contains("Script")) {
+            rp.scriptName = nbt.getString("Script");
+            rp.scriptArgs = nbt.getString("Args");
+        }
         // ペンマーカーの点は posX/posY/posZ が一次情報なので、init より先に復元して f…
         if (nbt.getBoolean("FreePos")) {
             rp.freePos = true;
@@ -165,6 +173,10 @@ public final class RailPosition {
         if (this.offsetY != 0.0D) nbt.putDouble("OffsetY", this.offsetY);
         if (this.offsetZ != 0.0D) nbt.putDouble("OffsetZ", this.offsetZ);
         nbt.putBoolean("A_Manual", this.anchorManual);
+        if (this.hasScript()) {
+            nbt.putString("Script", this.scriptName);
+            nbt.putString("Args", this.scriptArgs == null ? "" : this.scriptArgs);
+        }
         if (this.freePos) {
             nbt.putBoolean("FreePos", true);
             nbt.putDouble("PosX", this.posX);
@@ -236,5 +248,9 @@ public final class RailPosition {
     @Override
     public int hashCode() {
         return this.blockX ^ this.blockZ << 8 ^ this.blockY << 16;
+    }
+
+    public boolean hasScript() {
+        return this.scriptName != null && !this.scriptName.isEmpty();
     }
 }

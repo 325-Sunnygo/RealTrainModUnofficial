@@ -73,6 +73,29 @@ public class InstalledObjectDefinition {
     public java.util.List<DefaultValue> getDefaultValues() {
         return this.defaultValues;
     }
+
+    private jp.ngt.rtm.modelpack.state.DataFormatter dataFormatter;
+
+    /** 本家 ModelSetBase.dataFormatter: defaultValues の初期値と制限 */
+    public jp.ngt.rtm.modelpack.state.DataFormatter getDataFormatter() {
+        if (this.dataFormatter == null) {
+            this.dataFormatter = new jp.ngt.rtm.modelpack.state.DataFormatter(this.defaultValues.stream().map(value -> {
+                var init = new jp.ngt.rtm.modelpack.cfg.ResourceConfig.DMInitValue();
+                init.type = value.type();
+                init.elementType = value.elementType();
+                init.key = value.key();
+                init.value = value.value();
+                init.values = value.values().isEmpty() && value.value() != null ? null : value.values().toArray(String[]::new);
+                init.minItems = value.minItems();
+                init.maxItems = value.maxItems();
+                init.suggestions = value.suggestions().isEmpty() ? null : value.suggestions().toArray(String[]::new);
+                init.minmax = value.minmax().length == 0 ? null : value.minmax();
+                init.pattern = value.pattern().isEmpty() ? null : value.pattern().toArray(String[]::new);
+                return init;
+            }).toArray(jp.ngt.rtm.modelpack.cfg.ResourceConfig.DMInitValue[]::new));
+        }
+        return this.dataFormatter;
+    }
     // Model culling; false disables culling.
     private boolean doCulling = false;
     // Rotate by metadata.
@@ -207,6 +230,29 @@ public class InstalledObjectDefinition {
         }
         this.deflectionCoefficient = Math.max(0.0F, deflectionCoefficient);
         this.lengthCoefficient = Math.max(0.0F, lengthCoefficient);
+    }
+
+    private float wireYOffset;
+    private int brightnessOff;
+    private int brightnessOn;
+
+    /** WireConfig.yOffset: 架線の高さの補正 */
+    public float getWireYOffset() {
+        return this.wireYOffset;
+    }
+
+    public void setWireYOffset(float yOffset) {
+        this.wireYOffset = yOffset;
+    }
+
+    /** MachineConfig.brightness: {赤石入力なし, あり} */
+    public int getBrightness(boolean powered) {
+        return powered ? this.brightnessOn : this.brightnessOff;
+    }
+
+    public void setBrightness(int off, int on) {
+        this.brightnessOff = Math.clamp(off, 0, 15);
+        this.brightnessOn = Math.clamp(on, 0, 15);
     }
 
     public Vec3 getWireAttachPos() {

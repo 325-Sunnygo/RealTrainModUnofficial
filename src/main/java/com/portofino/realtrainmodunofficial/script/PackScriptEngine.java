@@ -23,9 +23,21 @@ import java.io.UncheckedIOException;
 public final class PackScriptEngine extends AbstractScriptEngine implements Invocable, Compilable {
     private static final class Shared {
         static final NashornScriptEngineFactory FACTORY = new NashornScriptEngineFactory();
-        static final NashornScriptEngine ENGINE = (NashornScriptEngine) FACTORY.getScriptEngine(
-            new String[]{"-doe", "--language=es6"}, PackScriptEngine.class.getClassLoader());
+        static final NashornScriptEngine ENGINE = create();
         static final CompiledScript BOOTSTRAP;
+
+        /** Nashorn は追加のリンカー (LegacyLinkerExporter) を、このスレッドのクラスローダーから探す */
+        private static NashornScriptEngine create() {
+            Thread thread = Thread.currentThread();
+            ClassLoader previous = thread.getContextClassLoader();
+            ClassLoader own = PackScriptEngine.class.getClassLoader();
+            thread.setContextClassLoader(own);
+            try {
+                return (NashornScriptEngine) FACTORY.getScriptEngine(new String[]{"-doe", "--language=es6"}, own);
+            } finally {
+                thread.setContextClassLoader(previous);
+            }
+        }
 
         static {
             try {

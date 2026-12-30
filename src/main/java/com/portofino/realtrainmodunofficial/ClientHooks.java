@@ -90,6 +90,11 @@ public final class ClientHooks {
         invokeClient("openEntityModelSelectScreen", new Class<?>[]{Object.class}, vehicle);
     }
 
+    public static boolean isLeftControlDown() {
+        return FMLEnvironment.dist == Dist.CLIENT
+            && com.portofino.realtrainmodunofficial.client.ClientHooksClient.isLeftControlDown();
+    }
+
     /** Open offset adjustment GUI. */
     public static void openChangeOffsetScreen(Object blockEntity) {
         invokeClient("openChangeOffsetScreen", new Class<?>[]{Object.class}, blockEntity);

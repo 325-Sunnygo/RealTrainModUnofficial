@@ -71,16 +71,17 @@ public class Connection {
         if (level == null) {
             return null;
         }
-        // TO_PLAYER x entity ID (original {eID, -1, 0} …
+        // 線を手に持っている間だけ有効
         net.minecraft.world.entity.Entity e = level.getEntity(this.x);
-        return e instanceof net.minecraft.world.entity.player.Player p ? p : null;
+        return e instanceof net.minecraft.world.entity.player.Player p
+            && p.getMainHandItem().getItem() instanceof com.portofino.realtrainmodunofficial.item.WireItem ? p : null;
     }
 
     /** isAvailable: connection exists */
     public boolean isAvailable(Object world) {
         return switch (this.type) {
             case WIRE, TO_ENTITY -> this.getElectricalWiring(world) != null;
-            case DIRECT -> this.getIProvideElectricity(world) != null;
+            case DIRECT -> true;
             case TO_PLAYER -> this.getPlayer(world) != null;
             case NONE -> false;
         };
@@ -105,6 +106,20 @@ public class Connection {
     @Override
     public int hashCode() {
         return (this.x * 31 + this.y) * 31 + this.z;
+    }
+
+    private jp.ngt.rtm.modelpack.state.ResourceState resourceState;
+
+    /** (1.12.2) ワイヤーのモデル */
+    public jp.ngt.rtm.modelpack.state.ResourceState getResourceState() {
+        if (this.resourceState == null) {
+            this.resourceState = new jp.ngt.rtm.modelpack.state.ResourceState(() -> this.wireName);
+        }
+        return this.resourceState;
+    }
+
+    public String getModelName() {
+        return this.wireName;
     }
 
     public void writeToNBT(net.minecraft.nbt.CompoundTag nbt) {

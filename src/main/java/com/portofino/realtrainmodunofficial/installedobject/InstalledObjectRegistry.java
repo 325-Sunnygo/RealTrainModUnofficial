@@ -15,7 +15,14 @@ public final class InstalledObjectRegistry {
     private static final Map<InstalledObjectCategory, List<InstalledObjectDefinition>> BY_CATEGORY =
         new EnumMap<>(InstalledObjectCategory.class);
 
+    /** 定義を入れ替えるたびに増える。設置物が引いた定義を覚えておくため。 */
+    private static volatile int revision;
+
     private InstalledObjectRegistry() {
+    }
+
+    public static int revision() {
+        return revision;
     }
 
     public static void setDefinitions(List<InstalledObjectDefinition> definitions) {
@@ -40,6 +47,7 @@ public final class InstalledObjectRegistry {
         for (List<InstalledObjectDefinition> list : BY_CATEGORY.values()) {
             list.sort(Comparator.comparing(InstalledObjectDefinition::getDisplayName, String.CASE_INSENSITIVE_ORDER));
         }
+        revision++;
     }
 
     public static InstalledObjectDefinition getById(String id) {

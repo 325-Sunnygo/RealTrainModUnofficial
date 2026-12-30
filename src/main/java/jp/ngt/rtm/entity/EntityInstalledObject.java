@@ -22,7 +22,6 @@ public abstract class EntityInstalledObject extends Entity
     private final jp.ngt.rtm.modelpack.state.ResourceState state;
     private final jp.ngt.rtm.modelpack.ScriptExecuter executer = new jp.ngt.rtm.modelpack.ScriptExecuter();
     /** defaultValues apply ID */
-    private String defaultsAppliedFor;
 
     /** rotationRoll (rendering ) */
     public float rotationRoll;
@@ -44,7 +43,7 @@ public abstract class EntityInstalledObject extends Entity
 
     protected EntityInstalledObject(EntityType<?> type, Level level) {
         super(type, level);
-        this.state = new jp.ngt.rtm.modelpack.state.ResourceState(this::getModelName, this::getModelSet);
+        this.state = new jp.ngt.rtm.modelpack.state.ResourceState(this, this::getModelName, this::getModelSet);
         this.noCulling = true;
         // Legacy behavior.
         this.setNoGravity(true);
@@ -86,7 +85,6 @@ public abstract class EntityInstalledObject extends Entity
         com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition def =
                 com.portofino.realtrainmodunofficial.installedobject.InstalledObjectRegistry.getById(this.getModelId());
         String key = "machine:" + (def == null ? "" : def.getId());
-        this.applyDefinitionDefaults(def);
         float[] offset = null;
         float[] bodyPos = null;
         if (def != null) {
@@ -105,6 +103,7 @@ public abstract class EntityInstalledObject extends Entity
                         offset, bodyPos);
         if (def != null && set instanceof jp.ngt.rtm.modelpack.modelset.ModelSetScriptOnly scriptOnly) {
             var config = scriptOnly.getConfig();
+            scriptOnly.dataFormatter = def.getDataFormatter();
             config.machineType = def.getSubType();
             config.followRailAngle = def.isFollowRailAngle();
             config.smoothing = def.isSmoothing();
@@ -137,45 +136,18 @@ public abstract class EntityInstalledObject extends Entity
         return true;
     }
 
-    /** ModelSetMachine.dataFormatter.initDataMap : */
-    private void applyDefinitionDefaults(
-            com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition def) {
-        if (def == null || def.getId().equals(this.defaultsAppliedFor)) {
-            return;
-        }
-        this.defaultsAppliedFor = def.getId();
-        var dataMap = this.state.getDataMap();
-        for (var value : def.getDefaultValues()) {
-            if (value == null || value.key() == null || dataMap.contains(value.key())) {
-                continue;
-            }
-            try {
-                switch (value.type() == null ? "" : value.type()) {
-                    case "Int" -> dataMap.setInt(value.key(), Integer.parseInt(value.value()), 0);
-                    case "Double" -> dataMap.setDouble(value.key(), Double.parseDouble(value.value()), 0);
-                    case "Boolean" -> dataMap.setBoolean(value.key(), Boolean.parseBoolean(value.value()), 0);
-                    case "Hex" -> dataMap.setHex(value.key(), Integer.decode(value.value()), 0);
-                    case "Vec" -> {
-                        String[] p = value.value().trim().split("\\s+");
-                        if (p.length >= 3) {
-                            dataMap.setVec(value.key(), new jp.ngt.ngtlib.math.Vec3(
-                                    Double.parseDouble(p[0]), Double.parseDouble(p[1]),
-                                    Double.parseDouble(p[2])), 0);
-                        }
-                    }
-                    case "List" -> dataMap.setArray(value.key(), value.values().toArray(), 0);
-                    default -> dataMap.setString(value.key(), value.value() == null ? "" : value.value(), 0);
-                }
-            } catch (RuntimeException ignored) {
-            }
-        }
-    }
-
     public jp.ngt.rtm.modelpack.ScriptExecuter getScriptExecuter() {
         return this.executer;
     }
 
+    private com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition dataFormatterDefinition;
+
     public jp.ngt.rtm.modelpack.state.ResourceState getResourceState() {
+        var definition = com.portofino.realtrainmodunofficial.installedobject.InstalledObjectRegistry.getById(this.getModelId());
+        if (definition != null && definition != this.dataFormatterDefinition) {
+            this.dataFormatterDefinition = definition;
+            definition.getDataFormatter().initDataMap(this.state.getDataMap());
+        }
         return this.state;
     }
 
@@ -259,7 +231,7 @@ public abstract class EntityInstalledObject extends Entity
     public void writeSpawnData(net.minecraft.network.RegistryFriendlyByteBuf buffer) {
         CompoundTag tag = new CompoundTag();
         tag.putString("ModelName", this.getModelId());
-        tag.put("State", this.getResourceState().writeToNBT());
+        tag.put("State", this.getResourceState().writeToNBT(true));
         tag.putFloat("RotationRoll", this.rotationRoll);
         tag.putDouble("PositionX", this.getX());
         tag.putDouble("PositionY", this.getY());

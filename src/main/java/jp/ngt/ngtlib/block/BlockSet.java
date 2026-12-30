@@ -7,7 +7,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** jp.ngt.ngtlib.block.BlockSet 1.21 */
-public class BlockSet {
+public class BlockSet implements Comparable<BlockSet> {
     public static final BlockSet AIR = new BlockSet(Blocks.AIR, 0);
 
     public final int x;
@@ -105,5 +105,35 @@ public class BlockSet {
     @Override
     public String toString() {
         return "BlockSet[" + BuiltInRegistries.BLOCK.getKey(this.block) + "]";
+    }
+
+    @Override
+    public int compareTo(BlockSet other) {
+        int order = Integer.compare(BuiltInRegistries.BLOCK.getId(this.block), BuiltInRegistries.BLOCK.getId(other.block));
+        return order != 0 ? order : Byte.compare(this.metadata, other.metadata);
+    }
+
+    /** (1.12.2) */
+    public static BlockSet toBlockSet(net.minecraft.core.BlockPos pos) {
+        return new BlockSet(pos.getX(), pos.getY(), pos.getZ(), null, 0);
+    }
+
+    public net.minecraft.core.BlockPos toBlockPos() {
+        return new net.minecraft.core.BlockPos(this.x, this.y, this.z);
+    }
+
+    public BlockState toBlockState() {
+        return this.metadata != 0 && this.state == this.block.defaultBlockState()
+            ? jp.ngt.mccompat.init.Blocks.stateFor(this.block, this.metadata) : this.state;
+    }
+
+    public static BlockSet getBlockSet(Object world, int x, int y, int z, boolean savePos) {
+        net.minecraft.world.level.Level level = BlockUtil.toLevel(world);
+        net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(x, y, z);
+        BlockState state = level.getBlockState(pos);
+        net.minecraft.world.level.block.entity.BlockEntity tile = level.getBlockEntity(pos);
+        CompoundTag tag = tile == null ? null : tile.saveWithFullMetadata(level.registryAccess());
+        return new BlockSet(savePos ? x : 0, savePos ? y : -1, savePos ? z : 0, state.getBlock(),
+            jp.ngt.mccompat.init.Blocks.metaOf(state), tag, state);
     }
 }

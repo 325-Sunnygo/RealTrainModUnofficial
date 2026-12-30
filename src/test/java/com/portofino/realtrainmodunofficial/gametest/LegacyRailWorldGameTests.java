@@ -184,14 +184,10 @@ public final class LegacyRailWorldGameTests {
 
         engine.eval("var callbackCreate=processRequest(testEntity,testHost,{action:'create',start:start,end:end});");
         helper.assertTrue("ok".equals(engine.get("callbackCreate")),"SRBX processRequest create returned "+engine.get("callbackCreate"));
-        var payload=new com.portofino.realtrainmodunofficial.network.CarScriptDataSyncPayload(entity.getId(),new HashMap<>(entity.scriptDataMap()));
-        var buffer=io.netty.buffer.Unpooled.buffer();
-        try {
-            var codec=com.portofino.realtrainmodunofficial.network.CarScriptDataSyncPayload.STREAM_CODEC;
-            codec.encode(buffer,payload);var decoded=codec.decode(buffer);
-            var replica=com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.CAR.get().create(level);replica.applyScriptDataSync(decoded.data());
-            helper.assertTrue(decoded.data().containsKey("builder1CreatedAsNormalCrossing") && replica.scriptDataMap().equals(entity.scriptDataMap()),"actual SRBX DataMap packet round trip changed data");
-        } finally {buffer.release();}
+        var replica=com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.CAR.get().create(level);
+        replica.getResourceState().readFromNBT(entity.getResourceState().writeToNBT(true));
+        helper.assertTrue(replica.getResourceState().getDataMap().contains("builder1CreatedAsNormalCrossing")
+                && replica.getResourceState().getArg().equals(entity.getResourceState().getArg()),"actual SRBX DataMap round trip changed data");
         engine.eval("var callbackUndo=processRequest(testEntity,testHost,{action:'undo'});");
         helper.assertTrue("undo_ok".equals(engine.get("callbackUndo")),"SRBX processRequest undo returned "+engine.get("callbackUndo"));
         engine.eval("var moving=testApi.createBuilderRail(testWorld,testHost,start,end,[],undefined,testProperty,false,true,false,undefined,undefined,true);var movingCore=testWorld.func_147438_o(moving.undoCore[0],moving.undoCore[1],moving.undoCore[2]);var originalMovePoints=testApi.getEditableRailPositions(movingCore);var originalMoveStart=[originalMovePoints[0].posX,originalMovePoints[0].posY,originalMovePoints[0].posZ],originalMoveEnd=[originalMovePoints[1].posX,originalMovePoints[1].posY,originalMovePoints[1].posZ];var shifted=testApi.copyRailPositions(originalMovePoints);for(var i=0;i<2;i++)shifted[i].movePos(8,0,0);var movedStart=testApi.splitPointFromRailPosition(shifted[0],24,0),movedEnd=testApi.splitPointFromRailPosition(shifted[1],24,0);var moveStatus=testApi.moveBuilderRail(movingCore,moving.undoKey,originalMoveStart,originalMoveEnd,movedStart,movedEnd,testHost,true);");

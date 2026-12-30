@@ -2,6 +2,9 @@ package jp.ngt.ngtlib.renderer.model;
 
 /** jp.ngt.ngtlib.renderer.model.TextureSet ( */
 public class TextureSet {
+    /** (1.12.2) */
+    public boolean doLighting = true;
+
     public Material material;
     /** emissivetexture (***_light0/1/2.png) null */
     public jp.ngt.mccompat.ResourceLocation[] subTextures;

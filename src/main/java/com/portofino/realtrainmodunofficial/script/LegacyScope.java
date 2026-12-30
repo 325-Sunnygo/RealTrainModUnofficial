@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.script;
 
+import com.portofino.realtrainmodunofficial.script.legacy.LegacyType;
 import jdk.dynalink.beans.StaticClass;
 import org.openjdk.nashorn.api.scripting.AbstractJSObject;
 
@@ -89,6 +90,9 @@ public final class LegacyScope {
             Class<?> clazz = staticClass.getRepresentedClass();
             return LEGACY_SIMPLE_NAMES.getOrDefault(clazz.getName(), clazz.getSimpleName());
         }
+        if (type instanceof LegacyType legacy) {
+            return legacy.simpleName();
+        }
         return String.valueOf(type);
     }
 
@@ -109,6 +113,13 @@ public final class LegacyScope {
         LegacyTileType tile = LegacyTileType.find(fqn);
         if (tile != null) {
             return tile;
+        }
+        Object minecraft = LegacyType.find(fqn);
+        if (minecraft != null) {
+            if (minecraft instanceof StaticClass type) {
+                LEGACY_SIMPLE_NAMES.putIfAbsent(type.getRepresentedClass().getName(), fqn.substring(fqn.lastIndexOf('.') + 1));
+            }
+            return minecraft;
         }
         String actual = LegacyClassNames.BY_FQN.getOrDefault(fqn, fqn);
         try {

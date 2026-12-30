@@ -47,6 +47,8 @@ public final class RealTrainModUnofficialClientModEvents {
     /** */
     @SubscribeEvent
     public static void registerScreens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
+        event.register(RealTrainModUnofficialMenus.CARGO_CONTAINER.get(),
+            net.minecraft.client.gui.screens.inventory.ContainerScreen::new);
         event.register(RealTrainModUnofficialMenus.WORK_BENCH.get(),
             com.portofino.realtrainmodunofficial.client.screen.WorkBenchScreen::new);
         event.register(RealTrainModUnofficialMenus.RAIL_WORK_BENCH.get(),

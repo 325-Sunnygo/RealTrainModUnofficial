@@ -178,4 +178,9 @@ public class TrainConfig extends VehicleBaseConfig implements IConfigWithType {
     public String getSubType() {
         return this.trainType;
     }
+
+    /** (1.12.2) この車両にあるノッチか */
+    public boolean isNotchInRange(int notch) {
+        return notch < 0 ? -notch <= this.deccelerations.length - 1 : notch <= this.maxSpeed.length;
+    }
 }

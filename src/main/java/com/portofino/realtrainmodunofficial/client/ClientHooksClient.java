@@ -16,6 +16,12 @@ import net.neoforged.api.distmarker.OnlyIn;
 public final class ClientHooksClient {
     private ClientHooksClient() {
     }
+
+    public static boolean isLeftControlDown() {
+        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(),
+            org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL);
+    }
+
     public static void openPainterSettingsScreen(ItemStack stack, boolean offHand) {
         net.minecraft.client.Minecraft.getInstance().setScreen(
             new com.portofino.realtrainmodunofficial.client.screen.PainterSettingsScreen(
@@ -99,9 +105,19 @@ public final class ClientHooksClient {
             return;
         }
         mc.setScreen(new com.portofino.realtrainmodunofficial.client.screen.MachineConfigScreen(
-            def, be.copyScriptData(),
+            def, formValues(def, be.getResourceState().getDataMap()),
             values -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                 new com.portofino.realtrainmodunofficial.network.SetBlockDataMapPayload(pos, values))));
+    }
+
+    private static java.util.Map<String, String> formValues(
+            com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition def,
+            jp.ngt.rtm.modelpack.state.DataMap dataMap) {
+        java.util.Map<String, String> values = new java.util.HashMap<>();
+        for (var field : def.getCustomForm().fields()) {
+            values.put(field.key(), dataMap.getValueText(field.key()));
+        }
+        return values;
     }
 
     public static void openAppleScreen(Object blockEntity) {
@@ -125,13 +141,8 @@ public final class ClientHooksClient {
         if (def == null || def.getCustomForm() == null) {
             return;
         }
-        entity.getModelSet();
-        java.util.Map<String, String> values = new java.util.HashMap<>();
-        for (var field : def.getCustomForm().fields()) {
-            values.put(field.key(), entity.getResourceState().getDataMap().getValueText(field.key()));
-        }
         Minecraft.getInstance().setScreen(new com.portofino.realtrainmodunofficial.client.screen.MachineConfigScreen(
-            def, values,
+            def, formValues(def, entity.getResourceState().getDataMap()),
             edited -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                 new com.portofino.realtrainmodunofficial.network.SetEntityDataMapPayload(entity.getId(), edited))));
     }

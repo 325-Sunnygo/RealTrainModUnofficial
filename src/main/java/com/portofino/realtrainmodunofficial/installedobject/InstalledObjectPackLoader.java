@@ -521,6 +521,9 @@ public final class InstalledObjectPackLoader {
                 1
             );
             def.setActivateSound(getString(obj, "sound_OnActivate"));
+            if (obj.has("brightness") && obj.get("brightness").isJsonArray() && obj.getAsJsonArray("brightness").size() >= 2) {
+                def.setBrightness(obj.getAsJsonArray("brightness").get(0).getAsInt(), obj.getAsJsonArray("brightness").get(1).getAsInt());
+            }
             if (category == InstalledObjectCategory.SIGNAL) {
                 // Legacy behavior.
                 JsonObject modelPartsFixture = getObject(obj, "modelPartsFixture");
@@ -535,6 +538,7 @@ public final class InstalledObjectPackLoader {
                 float deflection = parseFloat(obj, "deflectionCoefficient", 0.0F);
                 float lengthCoef = parseFloat(obj, "lengthCoefficient", 0.0F);
                 def.setWireParams(sectionLength, deflection, lengthCoef);
+                def.setWireYOffset(parseFloat(obj, "yOffset", 0.0F));
             }
             // Legacy behavior.
             def.setCustomIconTexture(firstNonBlank(getString(obj, "customIconTexture"),
@@ -565,9 +569,9 @@ public final class InstalledObjectPackLoader {
                     }
                     def.getDefaultValues().add(new InstalledObjectDefinition.DefaultValue(
                         getString(dv, "type"), getString(dv, "elementType"), dvKey,
-                        getString(dv, "value"), strings(dv, "values"),
+                        dv.has("value") ? getString(dv, "value") : null, strings(dv, "values"),
                         dv.has("minItems") ? dv.get("minItems").getAsInt() : 0,
-                        dv.has("maxItems") ? dv.get("maxItems").getAsInt() : 64,
+                        dv.has("maxItems") ? dv.get("maxItems").getAsInt() : jp.ngt.rtm.modelpack.state.DataTypeHandlers.DEFAULT_MAX_LIST_ITEMS,
                         strings(dv, "suggestions"),
                         strings(dv, "minmax").stream().mapToDouble(Double::parseDouble).toArray(),
                         strings(dv, "pattern")));

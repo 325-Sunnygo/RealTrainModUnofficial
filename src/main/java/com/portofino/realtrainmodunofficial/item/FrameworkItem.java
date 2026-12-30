@@ -53,8 +53,8 @@ public class FrameworkItem extends Item {
         }
         BlockPos placePos = context.getClickedPos().relative(context.getClickedFace());
         BlockState state = level.getBlockState(placePos);
-        if (!state.canBeReplaced()) {
-            return InteractionResult.FAIL;
+        if (!state.isAir()) {
+            return InteractionResult.sidedSuccess(level.isClientSide());
         }
         if (!level.isClientSide()) {
             level.setBlock(placePos,
@@ -63,11 +63,11 @@ public class FrameworkItem extends Item {
                 // Legacy behavior.
                 blockEntity.setDefinition(definition.getId(),
                     InstalledObjectCategory.OVERHEAD_LINE_POLE, 0.0F);
-                blockEntity.setRenderOffset(0.0D, 0.0D, 0.0D);
+                blockEntity.setFramework(true);
                 level.sendBlockUpdated(placePos, blockEntity.getBlockState(),
                     blockEntity.getBlockState(), 3);
             }
-            jp.ngt.rtm.RTMSoundTypes.playPlace(level, placePos, net.minecraft.world.level.block.SoundType.STONE);
+            jp.ngt.rtm.RTMSoundTypes.playPlace(level, placePos, jp.ngt.rtm.RTMSoundTypes.METAL2);
             if (!player.getAbilities().instabuild) {
                 context.getItemInHand().shrink(1);
             }

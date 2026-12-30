@@ -49,7 +49,7 @@ public class BlockSignalConverter extends BaseEntityBlock {
 
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide) {
+        if (level.isClientSide || state.getValue(TYPE) != SignalConverterType.RSIn.id) {
             return null;
         }
         return createTickerHelper(type,
@@ -80,26 +80,30 @@ public class BlockSignalConverter extends BaseEntityBlock {
 
     @Override
     protected boolean isSignalSource(BlockState state) {
-        return state.getValue(TYPE) == SignalConverterType.RSOut.id;
+        return true;
     }
 
     @Override
     protected int getSignal(BlockState state, net.minecraft.world.level.BlockGetter getter, BlockPos pos, net.minecraft.core.Direction direction) {
-        if (state.getValue(TYPE) == SignalConverterType.RSOut.id
-                && getter.getBlockEntity(pos) instanceof TileEntitySignalConverter converter) {
-            // Legacy behavior.
-            return converter.getRSOutput();
-        }
-        return 0;
+        return getter.getBlockEntity(pos) instanceof TileEntitySignalConverter converter ? converter.getRSOutput() : 0;
+    }
+
+    /** 本家は種類 (メタデータ) に関係なく番号 0 を落とす */
+    @Override
+    protected java.util.List<net.minecraft.world.item.ItemStack> getDrops(BlockState state,
+            net.minecraft.world.level.storage.loot.LootParams.Builder params) {
+        return java.util.List.of(new net.minecraft.world.item.ItemStack(
+            com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.SIGNAL_CONVERTER_ITEM.get()));
     }
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos, boolean isMoving) {
-        // RSIn (tick up)
-        if (!level.isClientSide && state.getValue(TYPE) == SignalConverterType.RSIn.id
-                && level.getBlockEntity(pos) instanceof TileEntitySignalConverter converter) {
-            TileEntitySignalConverter.tick(level, pos, state, converter);
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
+        if (!state.is(newState.getBlock()) && level instanceof net.minecraft.server.level.ServerLevel server) {
+            if (state.getValue(TYPE) == SignalConverterType.Wireless.id) {
+                com.portofino.realtrainmodunofficial.world.WirelessChunkLoader.set(server, pos, 0);
+            }
+            ElectricalWiringManager.get(level).onNodeRemoved(level, pos);
         }
-        super.neighborChanged(state, level, pos, block, fromPos, isMoving);
+        super.onRemove(state, level, pos, newState, isMoving);
     }
 }

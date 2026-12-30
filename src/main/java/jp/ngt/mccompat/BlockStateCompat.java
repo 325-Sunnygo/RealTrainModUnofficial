@@ -34,7 +34,7 @@ public final class BlockStateCompat {
     public Map<String, MetaValue> func_177228_b() {
         Map<String, MetaValue> map = new LinkedHashMap<>();
         map.put("meta", new MetaValue(
-                this.state == null ? 0 : jp.ngt.mccompat.init.Blocks.colorMeta(this.state.getBlock())));
+                this.state == null ? 0 : jp.ngt.mccompat.init.Blocks.metaOf(this.state)));
         return map;
     }
 

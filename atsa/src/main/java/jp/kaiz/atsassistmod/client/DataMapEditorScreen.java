@@ -42,7 +42,7 @@ public class DataMapEditorScreen extends Screen {
 
     private void reload() {
         lines.clear();
-        Map<String, Object> entries = train.getResourceState().getDataMap().getEntries();
+        Map<String, ?> entries = train.getResourceState().getDataMap().getEntries();
         entries.entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
                 .forEach(e -> lines.add(e.getKey() + " = " + e.getValue()));

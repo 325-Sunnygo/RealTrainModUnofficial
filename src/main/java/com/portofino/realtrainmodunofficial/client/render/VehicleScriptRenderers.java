@@ -862,10 +862,16 @@ public final class VehicleScriptRenderers {
         jp.ngt.ngtlib.renderer.LegacyRenderState.Snapshot prevPlayback = jp.ngt.ngtlib.renderer.LegacyRenderState.playback();
         jp.ngt.ngtlib.renderer.LegacyRenderState.Snapshot lastState = prevPlayback;
         try(var matrices=new LegacyMatrixPlayback(poseStack,buffer)) {
+        StaticMesh.beginScope();
+        try {
         for (GLRecorder.Cmd cmd : rec.getCommands()) {
             if (cmd.state != lastState) {
                 jp.ngt.ngtlib.renderer.LegacyRenderState.setPlayback(cmd.state);
                 lastState = cmd.state;
+            }
+            switch (cmd.op) {
+                case COLOR_MASK, PROJECTION, DRAW_TEXT, RENDER_GUI_ITEM, RENDER_ITEM, DRAW_TESS, RENDER_BLOCK -> StaticMesh.closeRun();
+                default -> { }
             }
             switch (cmd.op) {
                 case PUSH -> {
@@ -982,6 +988,9 @@ public final class VehicleScriptRenderers {
                     }
                 }
             }
+        }
+        } finally {
+            StaticMesh.endScope();
         }
         } finally {
             if (lastState != prevPlayback) {
@@ -1168,6 +1177,14 @@ public final class VehicleScriptRenderers {
         float[] flat;
         long verifiedTick = Long.MIN_VALUE;
         final StaticMesh mesh = new StaticMesh();
+        private FlatGroupSource source;
+
+        FlatGroupSource source(boolean smoothing) {
+            if (this.source == null || this.source.flat() != this.flat || this.source.smoothing() != smoothing) {
+                this.source = new FlatGroupSource(this.flat, smoothing);
+            }
+            return this.source;
+        }
     }
 
     /** drawModelGroup for vertexcache (smoothing/flat separated, verified at most once per tick) */
@@ -1246,11 +1263,23 @@ public final class VehicleScriptRenderers {
         boolean normalPass = legacyPass == RenderPass.NORMAL.id;
         boolean cull = MqoModelLoader.shouldCullModelFaces(null);
         boolean blend = !normalPass;
+        boolean vehicle = legacyPass < 2
+            && com.portofino.realtrainmodunofficial.client.DeferredTranslucentRenderer.currentVehicle() != null;
+        if (!vehicle && overlay == net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY
+                && !com.portofino.realtrainmodunofficial.client.ShaderCompat.active()
+                && !MqoModelLoader.captureMode) {
+            float[] tint = new float[4];
+            LegacyColorBuffer.modulate(buffer, colR, colG, colB, colA, tint);
+            if (entry.mesh.draw(entry.source(smoothing), LegacyRenderTypes.mesh(tex, blend, cull),
+                    poseStack, light, tint[0], tint[1], tint[2], tint[3])) {
+                return;
+            }
+        }
         var mode=com.portofino.realtrainmodunofficial.client.model.LegacyIrisGeometry.useTriangles(com.portofino.realtrainmodunofficial.client.ShaderCompat.active(), smoothing) ? com.mojang.blaze3d.vertex.VertexFormat.Mode.TRIANGLES : com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS;
         RenderType groupType = LegacyRenderTypes.select(
             cull ? RtmuRenderTypes.entityCutoutTriangles(tex) : RtmuRenderTypes.entityCutoutNoCullTriangles(tex),
             tex,blend,cull,true,mode);
-        if (legacyPass < 2 && com.portofino.realtrainmodunofficial.client.DeferredTranslucentRenderer.currentVehicle() != null) {
+        if (vehicle) {
             groupType = LegacyRenderTypes.vehicle(groupType,tex,blend,cull,true,
                 mode,LegacyColorBuffer.alpha(buffer,(int)(colA*255))/255F);
         }
@@ -1263,14 +1292,13 @@ public final class VehicleScriptRenderers {
                 && !MqoModelLoader.captureMode) {
             float[] tint = new float[4];
             LegacyColorBuffer.modulate(buffer, colR, colG, colB, colA, tint);
-            boolean vehicle = legacyPass < 2
-                && com.portofino.realtrainmodunofficial.client.DeferredTranslucentRenderer.currentVehicle() != null;
-            if (entry.mesh.draw(new FlatGroupSource(flat, smoothing),
+            if (entry.mesh.draw(entry.source(smoothing),
                     vehicle || com.portofino.realtrainmodunofficial.client.ShaderCompat.active() ? groupType : LegacyRenderTypes.mesh(tex, blend, cull),
                     poseStack, light, tint[0], tint[1], tint[2], tint[3])) {
                 return;
             }
         }
+        StaticMesh.closeRun();
         MqoModelLoader.verticesQueued = true;
         VertexConsumer vc = LegacyShaderAttributes.wrap(buffer.getBuffer(groupType));
         PoseStack.Pose pose = poseStack.last();

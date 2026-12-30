@@ -49,9 +49,6 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         return this.soundUpdater;
     }
     private boolean attemptedServerScriptLoad;
-    private final java.util.Map<String, String> scriptData = new java.util.HashMap<>();
-    /** server flag!=0 value every tick client */
-    private boolean scriptDataDirty;
     /** sync (player front ) */
     private int lastPassengerSyncVehicleId = -1;
 
@@ -141,21 +138,19 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
             setVehicleId(tag.getString("VehicleId"));
         }
         if (tag.contains("ScriptData")) {
-            CompoundTag sd = tag.getCompound("ScriptData");
-            for (String key : sd.getAllKeys()) {
-                scriptData.put(key, sd.getString(key));
+            // 前の版は値を文字列だけで保存していた
+            CompoundTag old = tag.getCompound("ScriptData");
+            for (String key : old.getAllKeys()) {
+                this.resourceState.getDataMap().putUntyped(key, old.getString(key));
             }
         }
+        this.getResourceState().readFromNBT(tag.getCompound("State"));
     }
 
     @Override
     protected void addAdditionalSaveData(@NotNull CompoundTag tag) {
         tag.putString("VehicleId", getVehicleId());
-        if (!scriptData.isEmpty()) {
-            CompoundTag sd = new CompoundTag();
-            scriptData.forEach(sd::putString);
-            tag.put("ScriptData", sd);
-        }
+        tag.put("State", this.getResourceState().writeToNBT());
     }
 
     @Override
@@ -187,27 +182,13 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         this.entityData.set(DATA_VEHICLE_ID, id == null ? "" : id);
     }
 
-    public String getScriptDataValue(String key) {
-        return scriptData.getOrDefault(key, "");
-    }
-
-    public void setScriptDataValue(String key, String value) {
-        if (key == null || key.isBlank()) return;
-        String v = value == null ? "" : value;
-        String prev = scriptData.put(key, v);
-        if (!v.equals(prev)) {
-            scriptDataDirty = true;
-        }
-    }
-
-    /** →clientsync scriptData apply (client ) */
-    public void applyScriptDataSync(java.util.Map<String, String> data) {
-        if (data == null) return;
-        scriptData.putAll(data);
-    }
-
-    public java.util.Map<String, String> scriptDataMap() {
-        return scriptData;
+    /** 今の色と DataMap を、この車を見始めたプレイヤーへ渡す */
+    @Override
+    public void startSeenByPlayer(net.minecraft.server.level.ServerPlayer player) {
+        super.startSeenByPlayer(player);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+            new com.portofino.realtrainmodunofficial.network.VehicleStatePayload(
+                this.getId(), this.getResourceState().writeToNBT(true)));
     }
 
     private void ensureServerScriptLoaded() {
@@ -219,7 +200,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
 
     /** API: script from entity.getResourceState() */
     private final jp.ngt.rtm.modelpack.state.ResourceState resourceState =
-        new jp.ngt.rtm.modelpack.state.ResourceState(this::getScriptResourceName, this::getModelSet, new ScriptDataMap(this));
+        new jp.ngt.rtm.modelpack.state.ResourceState(this, this::getScriptResourceName, this::getModelSet);
 
     private jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> dataFormatterSet;
 
@@ -240,162 +221,6 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         }
         String name = def.getDisplayName();
         return name == null ? "" : name;
-    }
-
-    /** sendfailure 1 key 1 */
-    private static final java.util.Set<String> WARNED_SEND_FAILURE =
-        java.util.concurrent.ConcurrentHashMap.newKeySet();
-
-    /** DataMap CarEntity scriptData */
-    public static final class ScriptDataMap extends jp.ngt.rtm.modelpack.state.DataMap {
-        private final CarEntity car;
-
-        public ScriptDataMap(CarEntity car) {
-            this.car = car;
-        }
-
-        @Override
-        public String getString(String key) {
-            return car == null ? "" : car.getScriptDataValue(key);
-        }
-
-        @Override
-        public boolean getBoolean(String key) {
-            String v = getString(key);
-            return "true".equalsIgnoreCase(v) || "1".equals(v);
-        }
-
-        @Override
-        public int getInt(String key) {
-            try { return Integer.parseInt(getString(key)); } catch (Exception e) { return 0; }
-        }
-
-        @Override
-        public double getDouble(String key) {
-            try { return Double.parseDouble(getString(key)); } catch (Exception e) { return 0.0; }
-        }
-
-        @Override
-        public int getHex(String key) {
-            try { return Integer.decode(getString(key)); }
-            catch (Exception e) {
-                try { return (int) Math.round(Double.parseDouble(getString(key))); }
-                catch (Exception ignored) { return 0; }
-            }
-        }
-
-        @Override
-        public jp.ngt.ngtlib.math.Vec3 getVec(String key) {
-            String[] parts = getString(key).trim().split("\\s+");
-            if (parts.length >= 3) {
-                try {
-                    return new jp.ngt.ngtlib.math.Vec3(
-                            Double.parseDouble(parts[0]), Double.parseDouble(parts[1]), Double.parseDouble(parts[2]));
-                } catch (NumberFormatException ignored) {
-                }
-            }
-            return jp.ngt.ngtlib.math.Vec3.ZERO;
-        }
-
-        @Override
-        public Object[] getArray(String key) {
-            String value = getString(key);
-            return value.isEmpty() ? new Object[0] : value.split("\\|", -1);
-        }
-
-        @Override
-        public void setHex(String key, int value, int flag) {
-            apply(key, Integer.toString(value), flag);
-        }
-
-        @Override
-        public void setVec(String key, jp.ngt.ngtlib.math.Vec3 value, int flag) {
-            apply(key, value == null ? "0.0 0.0 0.0"
-                    : value.getX() + " " + value.getY() + " " + value.getZ(), flag);
-        }
-
-        @Override
-        public void setArray(String key, Object value, int flag) {
-            Object stored = value instanceof java.util.Collection<?> col ? col.toArray() : value;
-            if (stored instanceof Object[] array) {
-                StringBuilder sb = new StringBuilder();
-                for (Object element : array) {
-                    if (sb.length() > 0) sb.append('|');
-                    sb.append(element == null ? "" : element);
-                }
-                apply(key, sb.toString(), flag);
-            } else {
-                apply(key, stored == null ? "" : stored.toString(), flag);
-            }
-        }
-
-        @Override
-        public String getArg() {
-            if (car == null) return "";
-            StringBuilder sb = new StringBuilder();
-            for (java.util.Map.Entry<String, String> entry : car.scriptData.entrySet()) {
-                if (sb.length() > 0) sb.append(',');
-                sb.append(entry.getKey()).append("=(String)").append(entry.getValue());
-            }
-            return sb.toString();
-        }
-
-        @Override
-        public void setArg(String arg, boolean overwrite) {
-            if (arg == null || arg.isEmpty() || car == null) return;
-            for (String part : arg.split(",")) {
-                int eq = part.indexOf('=');
-                if (eq <= 0) continue;
-                String key = part.substring(0, eq);
-                if (!overwrite && car.scriptData.containsKey(key)) continue;
-                String value = part.substring(eq + 1);
-                if (value.startsWith("(") && value.indexOf(')') > 0) {
-                    value = value.substring(value.indexOf(')') + 1);
-                }
-                apply(key, value, 0);
-            }
-        }
-
-        @Override
-        public void setString(String key, String value, int flag) {
-            apply(key, value == null ? "" : value, flag);
-        }
-
-        @Override
-        public void setBoolean(String key, boolean value, int flag) {
-            apply(key, Boolean.toString(value), flag);
-        }
-
-        @Override
-        public void setInt(String key, int value, int flag) {
-            apply(key, Integer.toString(value), flag);
-        }
-
-        @Override
-        public void setDouble(String key, double value, int flag) {
-            apply(key, Double.toString(value), flag);
-        }
-
-        /** write client syncFlag!=0 value */
-        private void apply(String key, String value, int flag) {
-            if (car == null) {
-                return;
-            }
-            car.setScriptDataValue(key, value);
-            if ((flag & jp.ngt.rtm.modelpack.state.DataMap.SYNC_FLAG) != 0 && car.level().isClientSide()) {
-                try {
-                    net.neoforged.neoforge.network.PacketDistributor.sendToServer(
-                        new com.portofino.realtrainmodunofficial.network.CarScriptDataPayload(car.getId(), key, value));
-                } catch (Throwable e) {
-                    // ★ failure client server …
-                    if (WARNED_SEND_FAILURE.add(key)) {
-                        com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
-                            "[RTMU] スクリプトデータをサーバーへ送れませんでした key={} 長さ={}: {}",
-                            key, value == null ? 0 : value.length(), e.toString());
-                    }
-                }
-            }
-        }
     }
 
     // ===== RTM 1.12.2 MCP compatibilitymethod (SRB3 script directly…
@@ -579,6 +404,9 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         this.field_70177_z = getYRot();
         this.field_70125_A = getXRot();
         this.field_70173_aa = this.tickCount;
+        this.field_70165_t = getX();
+        this.field_70163_u = getY();
+        this.field_70161_v = getZ();
         // fronttick position value up front (rendering proceeddirection for)
         this.field_70142_S = this.xOld;
         this.field_70137_T = this.yOld;
@@ -653,13 +481,6 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
                         && (mx != before.x || my != before.y || mz != before.z)) {
                     this.setDeltaMovement(mx, my, mz);
                 }
-            }
-            // player original player (mc1710 RTMAp…
-            if (scriptDataDirty && !scriptData.isEmpty()) {
-                scriptDataDirty = false;
-                net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
-                    this, new com.portofino.realtrainmodunofficial.network.CarScriptDataSyncPayload(
-                        this.getId(), new java.util.HashMap<>(scriptData)));
             }
         }
 
@@ -811,6 +632,130 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         double signed = (m.x * forward.x + m.z * forward.z) < 0 ? -horizontal : horizontal;
         if (WHEEL_RADIUS > 1.0E-5F) {
             this.wheelRotation += (float) (signed / WHEEL_RADIUS);
+            this.wheelRotationL = this.wheelRotationR = this.wheelRotation;
         }
+    }
+
+    // ---- 本家 EntityVehicleBase / EntityVehicle の公開フィールドとメソッド ----
+
+    public static final int MAX_SEAT_ROTATION = 45;
+    public static final int MAX_DOOR_MOVE = 60;
+    public static final int MAX_PANTOGRAPH_MOVE = 40;
+
+    /** 本家 EntityVehicle は座席を前向きに固定する */
+    public int seatRotation = -MAX_SEAT_ROTATION;
+    public int rollsignAnimation;
+    public int rollsignV;
+    public int doorMoveL;
+    public int doorMoveR;
+    public int pantograph_F;
+    public int pantograph_B;
+    public float wheelRotationL;
+    public float wheelRotationR;
+
+    /** 引数無しにすると seatRotation フィールドがスクリプトから読めなくなる (EntityVehicleBase と同じ) */
+    public float getSeatRotation(Object... unused) {
+        return (float) this.seatRotation / (float) MAX_SEAT_ROTATION;
+    }
+
+    public float getRollsignAnimation() {
+        return (float) this.rollsignAnimation / 16.0F;
+    }
+
+    public void setRollsignAnimation(int par1) {
+        this.rollsignV = par1 * 16;
+    }
+
+    /** 1.12.2 本家は状態を DataMap に種類の名前で持つ */
+    public byte getVehicleState(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType type) {
+        if (type == null) {
+            return 0;
+        }
+        int value = this.getResourceState().getDataMap().getInt(stateKey(type));
+        return (byte) net.minecraft.util.Mth.clamp(value, type.min, type.max);
+    }
+
+    public void setVehicleState(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType type, byte data) {
+        if (type != null) {
+            this.getResourceState().getDataMap().setInt(stateKey(type),
+                net.minecraft.util.Mth.clamp(data, type.min, type.max), 3);
+        }
+    }
+
+    public void syncVehicleState(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType type, byte data) {
+        this.setVehicleState(type, data);
+    }
+
+    public byte getTrainStateData(int id) {
+        return this.getVehicleState(jp.ngt.rtm.entity.train.util.TrainState.getStateType(id));
+    }
+
+    public void setTrainStateData(int id, byte data) {
+        this.setVehicleState(jp.ngt.rtm.entity.train.util.TrainState.getStateType(id), data);
+    }
+
+    private static String stateKey(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType type) {
+        return type == jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_TrainDir ? "Direction"
+            : type == jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Direction ? "Role" : type.name().substring("State_".length());
+    }
+
+    /** 自動車は編成を組まない */
+    public jp.ngt.rtm.entity.train.util.Formation getFormation() {
+        return null;
+    }
+
+    public void setSpeed(float par1) {
+        this.speed = par1;
+        if (!this.level().isClientSide) {
+            this.publishSpeed();
+        }
+    }
+
+    public float getVehicleSpeed() {
+        return this.getSpeed();
+    }
+
+    public float getRoll() {
+        return this.rotationRoll;
+    }
+
+    public void setRoll(float par1) {
+        this.rotationRoll = par1;
+    }
+
+    public void setRollAndSpeed(float speed, float roll) {
+        this.rotationRoll = roll;
+    }
+
+    public float getMoveDir() {
+        return 1.0F;
+    }
+
+    public float getVehicleYOffset() {
+        return 0.0F;
+    }
+
+    public boolean isOnGround() {
+        return this.onGround();
+    }
+
+    public int[] getPos() {
+        return new int[]{this.getId(), -1, 0};
+    }
+
+    public int[] getSelectorPos() {
+        return this.getPos();
+    }
+
+    public String getDefaultName() {
+        return "CV33";
+    }
+
+    public boolean shouldUseInteriorLight() {
+        return jp.ngt.ngtlib.util.NGTUtil.getLightValue(this.level(), net.minecraft.util.Mth.floor(this.getX()),
+            net.minecraft.util.Mth.floor(this.getY() + 0.5D), net.minecraft.util.Mth.floor(this.getZ())) < 7;
+    }
+
+    public void setUpDown(int par1) {
     }
 }

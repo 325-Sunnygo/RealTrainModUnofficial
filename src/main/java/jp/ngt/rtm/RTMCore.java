@@ -33,7 +33,29 @@ public final class RTMCore {
 
     /** send packet ( model use) */
     public static final int PacketSize = 512;
+    public static final int PACKET_SIZE = 512;
+    public static final int BUILD_NO = 43;
+    public static final String USE_RAZER = "useRazer";
+    public static final String USE_GUN = "useGun";
+    public static final String USE_CANNON = "useCannon";
     public static final int ATOMIC_BOM_META = 2;
+
+    // 1.12.2 本家では RTMCore にある設定値。スクリプトからは RTMCore.smoothing のように読める
+    public static boolean getSmoothing() { return RTMConfig.smoothing; }
+    public static float getTrainSoundVol() { return RTMConfig.trainSoundVol; }
+    public static float getGunSoundVol() { return RTMConfig.gunSoundVol; }
+    public static short getRailGeneratingDistance() { return RTMConfig.railGeneratingDistance; }
+    public static short getRailGeneratingHeight() { return RTMConfig.railGeneratingHeight; }
+    public static short getMarkerDisplayDistance() { return RTMConfig.markerDisplayDistance; }
+
+    public static boolean getGunBreakBlock() { return RTMConfig.gunBreakBlock; }
+    public static boolean getDeleteBat() { return RTMConfig.deleteBat; }
+    public static boolean getUseServerModelPack() { return RTMConfig.useServerModelPack; }
+    public static boolean getVersionCheck() { return RTMConfig.versionCheck; }
+    public static int getMirrorTextureSize() { return RTMConfig.mirrorTextureSize; }
+    public static byte getMirrorRenderingFrequency() { return RTMConfig.mirrorRenderingFrequency; }
+    public static int getConnectorSearchRange() { return 128; }
+    public static jp.ngt.ngtlib.NGTCore.NetworkWrapper getNETWORK_WRAPPER() { return jp.ngt.ngtlib.NGTCore.NETWORK_WRAPPER; }
 
     // GUI ID original reference script for value
     public static short guiIdSelectEntityModel = 0;
@@ -57,6 +79,17 @@ public final class RTMCore {
     public static short guiIdSpeaker = 18;
     public static short guiIdCamera = 19;
     public static short guiIdChangeOffset = 20;
+
+    public static short guiIdMarkerItemSettings = 21;
+    public static short guiIdDataForm = 22;
+    public static short guiIdSelectTileEntityTexture = 23;
+    public static short guiIdSelectItemTexture = 24;
+    public static short guiIdSignboard = 25;
+    public static short guiIdConvertModel = 26;
+    public static short guiIdDecoration = 27;
+
+    /** (本家では mod 本体) */
+    public static final RTMCore instance = new RTMCore();
 
     private RTMCore() {
     }

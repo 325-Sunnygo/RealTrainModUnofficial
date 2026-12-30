@@ -146,52 +146,127 @@ public final class StaticMesh {
             return false;
         }
         Matrix4f local = pose.last().pose();
-        int properties = local.properties();
-        boolean identity = (properties & Matrix4fc.PROPERTY_IDENTITY) != 0;
-        boolean rotated = !identity && (properties & Matrix4fc.PROPERTY_TRANSLATION) == 0;
-
-        // 法線はモデル空間のまま GPU に渡すので、光源の方をモデル空間へ回す。
-        Vector3f[] savedLights = null;
-        if (rotated) {
-            savedLights = RailDrawQueue.currentShaderLights();
-            if (savedLights == null) {
+        if (openType != type || openInterior != InteriorLightUniforms.current()) {
+            closeRun();
+            if (!openRun(type)) {
                 return false;
             }
-            INVERSE_ROTATION.set(pose.last().normal()).transpose();
-            RenderSystem.setShaderLights(
-                INVERSE_ROTATION.transform(new Vector3f(savedLights[0])),
-                INVERSE_ROTATION.transform(new Vector3f(savedLights[1])));
         }
-        boolean tinted = red != 1.0F || green != 1.0F || blue != 1.0F || alpha != 1.0F;
-        float[] savedColor = tinted ? RenderSystem.getShaderColor().clone() : null;
         try {
-            if (tinted) {
-                RenderSystem.setShaderColor(red, green, blue, alpha);
-            }
-            type.setupRenderState();
-            try {
-                ShaderInstance shader = RenderSystem.getShader();
-                if (shader == null) {
-                    return false;
-                }
-                Matrix4f modelView = identity
-                    ? RenderSystem.getModelViewMatrix()
-                    : MODEL_VIEW.set(RenderSystem.getModelViewMatrix()).mul(local);
-                this.buffer.bind();
-                GL30.glVertexAttribI2i(LIGHT_ATTRIBUTE, packedLight & 0xFFFF, packedLight >>> 16 & 0xFFFF);
-                this.buffer.drawWithShader(modelView, RenderSystem.getProjectionMatrix(), shader);
-                VertexBuffer.unbind();
-                return true;
-            } finally {
-                type.clearRenderState();
-            }
+            return this.drawInRun(type, pose, local, packedLight, red, green, blue, alpha);
         } finally {
-            if (savedColor != null) {
-                RenderSystem.setShaderColor(savedColor[0], savedColor[1], savedColor[2], savedColor[3]);
+            if (scopes == 0) {
+                closeRun();
             }
-            if (savedLights != null) {
-                RenderSystem.setShaderLights(savedLights[0], savedLights[1]);
-            }
+        }
+    }
+
+    private boolean drawInRun(RenderType type, PoseStack pose, Matrix4f local, int packedLight,
+                              float red, float green, float blue, float alpha) {
+        boolean moved = (local.properties() & Matrix4fc.PROPERTY_TRANSLATION) == 0;
+        if (moved && openLights == null) {
+            closeRun();
+            return false;
+        }
+        ShaderInstance shader = openShader;
+        MODEL_VIEW.set(RenderSystem.getModelViewMatrix()).mul(local);
+        if (!openApplied) {
+            shader.setDefaultUniforms(type.mode(), MODEL_VIEW, RenderSystem.getProjectionMatrix(),
+                net.minecraft.client.Minecraft.getInstance().getWindow());
+            shader.apply();
+            openApplied = true;
+        } else if (shader.MODEL_VIEW_MATRIX != null) {
+            shader.MODEL_VIEW_MATRIX.set(MODEL_VIEW);
+            shader.MODEL_VIEW_MATRIX.upload();
+        }
+        // 法線はモデル空間のまま GPU に渡すので、光源の方をモデル空間へ回す。
+        if (moved || openLightsMoved) {
+            INVERSE_ROTATION.set(pose.last().normal()).transpose();
+            uploadLight(shader.LIGHT0_DIRECTION, 0);
+            uploadLight(shader.LIGHT1_DIRECTION, 1);
+            openLightsMoved = moved;
+        }
+        if (red == 1.0F && green == 1.0F && blue == 1.0F && alpha == 1.0F) {
+            float[] base = RenderSystem.getShaderColor();
+            red = base[0];
+            green = base[1];
+            blue = base[2];
+            alpha = base[3];
+        }
+        if (shader.COLOR_MODULATOR != null
+                && (red != openColor[0] || green != openColor[1] || blue != openColor[2] || alpha != openColor[3])) {
+            shader.COLOR_MODULATOR.set(red, green, blue, alpha);
+            shader.COLOR_MODULATOR.upload();
+            openColor[0] = red;
+            openColor[1] = green;
+            openColor[2] = blue;
+            openColor[3] = alpha;
+        }
+        this.buffer.bind();
+        GL30.glVertexAttribI2i(LIGHT_ATTRIBUTE, packedLight & 0xFFFF, packedLight >>> 16 & 0xFFFF);
+        this.buffer.draw();
+        return true;
+    }
+
+    // ---- 同じ材質が続く間は、シェーダーとテクスチャの設定をやり直さない。描く順番は変えない。
+
+    private static final Vector3f LIGHT = new Vector3f();
+    private static final float[] openColor = new float[4];
+    private static int scopes;
+    private static RenderType openType;
+    private static ShaderInstance openShader;
+    private static Vector3f[] openLights;
+    private static float[] openInterior;
+    private static boolean openApplied;
+    private static boolean openLightsMoved;
+
+    /** この間は、続けて描く同じ材質の設定を使い回す。StaticMesh 以外で描く前には {@link #closeRun} を呼ぶこと。 */
+    static void beginScope() {
+        scopes++;
+    }
+
+    static void endScope() {
+        closeRun();
+        scopes--;
+    }
+
+    private static boolean openRun(RenderType type) {
+        type.setupRenderState();
+        ShaderInstance shader = RenderSystem.getShader();
+        if (shader == null) {
+            type.clearRenderState();
+            return false;
+        }
+        openType = type;
+        openShader = shader;
+        openLights = RailDrawQueue.currentShaderLights();
+        openInterior = InteriorLightUniforms.current();
+        openApplied = false;
+        openLightsMoved = false;
+        float[] color = RenderSystem.getShaderColor();
+        System.arraycopy(color, 0, openColor, 0, 4);
+        return true;
+    }
+
+    /** 使い回していた設定を元へ戻す */
+    public static void closeRun() {
+        if (openType == null) {
+            return;
+        }
+        RenderType type = openType;
+        openType = null;
+        VertexBuffer.unbind();
+        if (openApplied) {
+            openShader.clear();
+        }
+        openShader = null;
+        type.clearRenderState();
+    }
+
+    private static void uploadLight(com.mojang.blaze3d.shaders.Uniform uniform, int index) {
+        if (uniform != null) {
+            uniform.set(INVERSE_ROTATION.transform(LIGHT.set(openLights[index])));
+            uniform.upload();
         }
     }
 
@@ -243,10 +318,14 @@ public final class StaticMesh {
             return true;
         }
         if (this.failed) {
+            closeRun();
             return false;
         }
         this.buffer = this.upload(source, VertexFormat.Mode.TRIANGLES);
         this.failed |= this.buffer == null;
+        if (this.failed) {
+            closeRun();
+        }
         return !this.failed;
     }
 

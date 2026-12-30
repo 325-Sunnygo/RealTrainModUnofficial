@@ -101,24 +101,7 @@ public class CarItem extends Item {
         if (dataMap == null || dataMap.isBlank()) {
             return;
         }
-        for (String entry : dataMap.split(",")) {
-            int eq = entry.indexOf('=');
-            if (eq <= 0) {
-                continue;
-            }
-            String key = entry.substring(0, eq).trim();
-            String value = entry.substring(eq + 1).trim();
-            // "(type)"
-            if (value.startsWith("(")) {
-                int close = value.indexOf(')');
-                if (close >= 0) {
-                    value = value.substring(close + 1);
-                }
-            }
-            if (!key.isEmpty()) {
-                car.setScriptDataValue(key, value);
-            }
-        }
+        car.getResourceState().setArg(dataMap, true);
     }
 
     @Override

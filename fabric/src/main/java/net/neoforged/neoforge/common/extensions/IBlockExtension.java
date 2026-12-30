@@ -23,6 +23,15 @@ public interface IBlockExtension {
         return state.getSoundType();
     }
 
+    default float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion) {
+        return ((net.minecraft.world.level.block.Block) this).getExplosionResistance();
+    }
+
+    default boolean isLadder(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos,
+                             net.minecraft.world.entity.LivingEntity entity) {
+        return state.is(net.minecraft.tags.BlockTags.CLIMBABLE);
+    }
+
     /** 置いた物だけ場所ごとに決める。ほかのブロックには触らない。 */
     static net.minecraft.world.level.block.SoundType soundTypeAt(net.minecraft.world.level.block.SoundType original, BlockState state,
             net.minecraft.world.level.LevelReader level, BlockPos pos, net.minecraft.world.entity.Entity entity) {

@@ -48,8 +48,8 @@ public record SetBlockDataMapPayload(BlockPos pos, Map<String, String> values) i
     public static void handleOnServer(SetBlockDataMapPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player().level().getBlockEntity(payload.pos())
-                    instanceof InstalledObjectBlockEntity be) {
-                payload.values().forEach(be::putScriptData);
+                    instanceof InstalledObjectBlockEntity be && context.player().canInteractWithBlock(payload.pos(), 4.0D)) {
+                payload.values().forEach(be.getResourceState().getDataMap()::setValueText);
             }
         });
     }

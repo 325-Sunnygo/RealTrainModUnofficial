@@ -39,7 +39,6 @@ public final class MachineScriptRenderers {
     public static void invalidateAll() {
         CACHE.clear();
         ScriptModels.invalidateAll();
-        ObjectMeshCache.clear();
     }
 
     private MachineScriptRenderers() {
@@ -261,32 +260,10 @@ public final class MachineScriptRenderers {
                     }
                     return true;
                 }
-                this.draw(steps, target, poseStack, buffer, packedLight, packedOverlay, model);
+                steps.forEach(step -> this.replay(step, poseStack, buffer, packedLight, packedOverlay, model));
                 return true;
             } finally {
                 DeferredTranslucentRenderer.setCurrentVehicle(previous);
-            }
-        }
-
-        /** 毎フレーム変わらないパスは 1 つのメッシュにまとめ、カメラ角度で変わる光だけを直接描く。 */
-        private void draw(List<Step> steps, Object target, PoseStack poseStack, MultiBufferSource buffer,
-                          int packedLight, int packedOverlay, MqoModelLoader.MqoModel model) {
-            List<Step> fixed = steps.stream().filter(step -> !step.recorder.isViewDependent()).toList();
-            int key = packedLight;
-            for (Step step : fixed) {
-                key = 31 * key + GLRecorder.mixKey(step.recorder.contentKey() + step.pass * 31 + step.material);
-            }
-            boolean baked = target != null && !fixed.isEmpty() && ObjectMeshCache.draw(target, target, poseStack, buffer, key, captured -> {
-                PoseStack local = new PoseStack();
-                fixed.forEach(step -> this.replay(step, local, captured, packedLight, packedOverlay, model));
-            });
-            if (!baked) {
-                fixed.forEach(step -> this.replay(step, poseStack, buffer, packedLight, packedOverlay, model));
-            }
-            for (Step step : steps) {
-                if (step.recorder.isViewDependent()) {
-                    this.replay(step, poseStack, buffer, packedLight, packedOverlay, model);
-                }
             }
         }
     }

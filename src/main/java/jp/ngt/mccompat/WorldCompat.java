@@ -12,7 +12,9 @@ public class WorldCompat {
     public final MapStorageCompat field_72988_C;
     public static final class ProviderCompat {
         public final int field_76574_g;
-        ProviderCompat(Level level) {field_76574_g=level.dimension().equals(Level.NETHER)?-1:level.dimension().equals(Level.END)?1:0;}
+        private final Level level;
+        public Level level() {return level;}
+        ProviderCompat(Level level) {this.level=level;field_76574_g=level.dimension().equals(Level.NETHER)?-1:level.dimension().equals(Level.END)?1:0;}
     }
     public static final class MapStorageCompat {
         private final net.minecraft.server.level.ServerLevel level;
@@ -30,7 +32,7 @@ public class WorldCompat {
     public ChunkProviderCompat func_72863_F() {return new ChunkProviderCompat(level);}
     public static final class ChunkProviderCompat {
         private final Level world;
-        ChunkProviderCompat(Level world) {this.world=world;}
+        public ChunkProviderCompat(Level world) {this.world=world;}
         public boolean func_73149_a(int x,int z) {return world.hasChunk(x,z);}
         public ChunkCompat func_73154_d(int x,int z) {return new ChunkCompat(world.getChunk(x,z));}
     }
@@ -296,7 +298,7 @@ public class WorldCompat {
                 && be.getMountFace() >= 0) {
             return be.getMountFace();
         }
-        return jp.ngt.mccompat.init.Blocks.colorMeta(this.level.getBlockState(pos).getBlock());
+        return jp.ngt.mccompat.init.Blocks.metaOf(this.level.getBlockState(pos));
     }
 
     /** func_147471_g = markBlockForUpdate */

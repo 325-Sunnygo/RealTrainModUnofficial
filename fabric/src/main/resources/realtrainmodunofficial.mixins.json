@@ -15,7 +15,9 @@
     "ItemMixin",
     "ServerEntityMixin",
     "BlockSoundEntityMixin",
-    "BlockSoundFallMixin"
+    "BlockSoundFallMixin",
+    "ExplosionResistanceMixin",
+    "LadderMixin"
   ],
   "client": [
     "BlockSoundHitMixin",

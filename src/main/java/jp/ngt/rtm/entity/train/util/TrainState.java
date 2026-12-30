@@ -28,9 +28,12 @@ public enum TrainState {
     public final int id;
     public final byte data;
     public final String stateName;
+    /** (1.12.2) */
+    public final TrainStateType type;
 
     TrainState(int par1, int par2, String par3) {
         this.id = par1;
+        this.type = TrainStateType.get(par1);
         this.data = (byte) par2;
         this.stateName = par3;
     }
@@ -89,6 +92,35 @@ public enum TrainState {
             this.stateName = par2;
             this.min = (byte) par3;
             this.max = (byte) par4;
+        }
+
+        // ---- 1.12.2 本家の TrainStateType にあるメソッド ----
+
+        public static TrainStateType get(int id) {
+            for (TrainStateType type : values()) {
+                if (type.id == id) {
+                    return type;
+                }
+            }
+            return State_TrainDir;
+        }
+
+        /** ノッチは車両の減速段数・加速段数で決まる */
+        public byte getMin(jp.ngt.rtm.entity.vehicle.EntityVehicleBase<?> vehicle) {
+            return this == State_Notch && vehicle instanceof jp.ngt.rtm.entity.train.EntityTrainBase train
+                    ? (byte) train.getEmergencyBrakeNotch() : this.min;
+        }
+
+        public byte getMax(jp.ngt.rtm.entity.vehicle.EntityVehicleBase<?> vehicle) {
+            return this == State_Notch && vehicle instanceof jp.ngt.rtm.entity.train.EntityTrainBase train
+                    && train.getConfig() != null && train.getConfig().accelerateions != null
+                    ? (byte) train.getConfig().accelerateions.length : this.max;
+        }
+
+        public byte clap(byte value, jp.ngt.rtm.entity.vehicle.EntityVehicleBase<?> vehicle) {
+            byte low = this.getMin(vehicle);
+            byte high = this.getMax(vehicle);
+            return value < low ? low : value > high ? high : value;
         }
 
         // ---- originalscriptcompatibility ---- original script TrainStat…

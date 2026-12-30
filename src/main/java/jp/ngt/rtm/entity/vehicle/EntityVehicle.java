@@ -313,4 +313,26 @@ public abstract class EntityVehicle extends Entity {
     protected AABB makeBoundingBox() {
         return super.makeBoundingBox();
     }
+
+    // ---- 本家 EntityVehicle のメソッド ----
+
+    public float getSpeed() {
+        return (float) this.speed;
+    }
+
+    public void setSpeed(float par1) {
+        this.speed = par1;
+    }
+
+    public float getRoll() {
+        return this.rotationRoll;
+    }
+
+    public void setRoll(float par1) {
+        this.rotationRoll = par1;
+    }
+
+    public boolean isOnGround() {
+        return this.onGround();
+    }
 }

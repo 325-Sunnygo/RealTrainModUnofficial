@@ -181,4 +181,13 @@ public final class NGTRenderHelper {
         }
         return buffer;
     }
+
+    /** (1.12.2) */
+    public static void addVertexWithMatrix(float x, float y, float z, float u, float v, Object tessellator, FloatBuffer matrix, int index) {
+        int i = index << 4;
+        ((NGTTessellator) tessellator).addVertexWithUV(
+            x * matrix.get(i) + y * matrix.get(i + 4) + z * matrix.get(i + 8) + matrix.get(i + 12),
+            x * matrix.get(i + 1) + y * matrix.get(i + 5) + z * matrix.get(i + 9) + matrix.get(i + 13),
+            x * matrix.get(i + 2) + y * matrix.get(i + 6) + z * matrix.get(i + 10) + matrix.get(i + 14), u, v);
+    }
 }

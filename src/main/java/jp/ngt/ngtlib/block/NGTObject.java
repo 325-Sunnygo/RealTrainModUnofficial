@@ -305,4 +305,8 @@ public class NGTObject {
         }
         return obj;
     }
+
+    public boolean isValidPos(int x, int y, int z) {
+        return x >= 0 && x < this.xSize && y >= 0 && y < this.ySize && z >= 0 && z < this.zSize;
+    }
 }

@@ -1,6 +1,5 @@
 package jp.ngt.mccompat.block;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 
 /** 1.7.10 net.minecraft.block.Block static … */
 public final class Block {
@@ -18,14 +17,14 @@ public final class Block {
     /** func_149682_b = getIdFromBlock */
     public static int func_149682_b(Object block) {
         if (block instanceof net.minecraft.world.level.block.Block b) {
-            return BuiltInRegistries.BLOCK.getId(b);
+            return jp.ngt.mccompat.LegacyBlockIds.id(b);
         }
         return 0;
     }
 
     /** func_149729_e = getBlockById */
     public static net.minecraft.world.level.block.Block func_149729_e(int id) {
-        return BuiltInRegistries.BLOCK.byId(id);
+        return jp.ngt.mccompat.LegacyBlockIds.block(id);
     }
 
     /** func_149742_c = canPlaceBlockAt(world, x, y, z) */

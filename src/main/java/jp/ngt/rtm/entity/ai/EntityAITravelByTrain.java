@@ -153,7 +153,7 @@ public class EntityAITravelByTrain extends Goal {
             boolean arrived = npc.getNavigation().isDone();
             if (arrived && this.useTicket()) {
                 if (npc.level().getBlockEntity(this.targetBlockPos) instanceof InstalledObjectBlockEntity be) {
-                    be.activateTicketGate();
+                    be.openGate();
                 }
                 this.openedTurnstile = true;
                 return false;

@@ -1,7 +1,6 @@
 package com.portofino.realtrainmodunofficial.item;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlocks;
-import com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents;
 import com.portofino.realtrainmodunofficial.ClientHooks;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCategory;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition;
@@ -78,37 +77,93 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        // model (original Input01/Output01) —
-        if (category == InstalledObjectCategory.CONNECTOR_INPUT
-                || category == InstalledObjectCategory.CONNECTOR_OUTPUT) {
-            return InteractionResultHolder.pass(player.getItemInHand(hand));
-        }
         if (level.isClientSide) {
             ClientHooks.openInstalledObjectSelectScreen(player, player.getItemInHand(hand), category);
         }
         return InteractionResultHolder.success(player.getItemInHand(hand));
     }
 
-    /** default (Input01/Output01 category ) */
-    private static InstalledObjectDefinition findDefaultConnector(InstalledObjectCategory category) {
-        String defaultName = switch (category) {
-            case CONNECTOR_INPUT -> "input01";
-            case SCAFFOLD -> "scaffold01";
-            case STAIR -> "scaffoldstair01";
-            default -> "output01";
+    /** 本家 IstlObjType.defaultModel: 選ばずに置いた時のモデル */
+    @javax.annotation.Nullable
+    static InstalledObjectDefinition defaultDefinition(InstalledObjectCategory category) {
+        String name = switch (category) {
+            case FLUORESCENT -> "Fluorescent01";
+            case PLANT -> "Tree01";
+            case INSULATOR -> "Insulator01";
+            case PIPE -> "Pipe01";
+            case CROSSING -> "CrossingGate01L";
+            case CONNECTOR_INPUT -> "Input01";
+            case CONNECTOR_OUTPUT -> "Output01";
+            case ATC -> "ATC_01";
+            case TRAIN_DETECTOR -> "TrainDetector_01";
+            case TICKET_GATE -> "Turnstile01";
+            case BUMPING_POST -> "BumpingPost_Type2";
+            case OVERHEAD_LINE_POLE -> "LinePole01";
+            case POINT -> "Point01M";
+            case TICKET_VENDOR -> "Vendor01";
+            case LIGHT -> "SearchLight01";
+            case STAIR -> "ScaffoldStair01";
+            case SCAFFOLD -> "Scaffold01";
+            case SPEAKER -> "Speaker01";
+            case TRANSPONDER -> "Transponder_01";
+            case SIGNAL -> "4colorB";
+            case WIRE -> "BasicWireBlack";
+            case SIGNBOARD -> "SignBoard_ngt_a01";
+            case FLAG -> "flag_RTM3Anniversary";
+            case RAILROAD_SIGN -> "rrs_01";
+            default -> "";
         };
-        InstalledObjectDefinition fallback = null;
-        for (InstalledObjectDefinition def : InstalledObjectRegistry.getByCategory(category)) {
-            if (fallback == null) {
-                fallback = def;
-            }
-            // ID "category:pack:name" for check
-            String id = def.getId().toLowerCase(java.util.Locale.ROOT);
-            if (id.endsWith(":" + defaultName) || id.equals(defaultName)) {
-                return def;
-            }
+        InstalledObjectDefinition def = InstalledObjectRegistry.getByBareName(name, category);
+        if (def != null && def.getCategory() == category) {
+            return def;
         }
-        return fallback;
+        List<InstalledObjectDefinition> all = InstalledObjectRegistry.getByCategory(category);
+        return all.isEmpty() ? null : all.get(0);
+    }
+
+    private static final String OFFSET_KEY = "RtmOffset";
+
+    /** 本家 ItemWithModel.copyOffsetToItemStack (左 Ctrl + ピック) */
+    public static void copyOffset(InstalledObjectBlockEntity be, ItemStack stack) {
+        net.minecraft.nbt.CompoundTag offset = new net.minecraft.nbt.CompoundTag();
+        offset.putFloat("offsetX", be.getOffsetX());
+        offset.putFloat("offsetY", be.getOffsetY());
+        offset.putFloat("offsetZ", be.getOffsetZ());
+        offset.putFloat("yaw", be.getRotationYaw());
+        offset.putFloat("roll", be.getRotationRoll());
+        offset.putFloat("pitch", be.getRotationPitch());
+        offset.putFloat("scale", be.getScale());
+        offset.putFloat("rotation", be.getYaw());
+        net.minecraft.world.item.component.CustomData.update(
+            net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack, tag -> tag.put(OFFSET_KEY, offset));
+    }
+
+    private static net.minecraft.nbt.CompoundTag offsetOf(ItemStack stack) {
+        var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        return data == null || !data.contains(OFFSET_KEY) ? null : data.copyTag().getCompound(OFFSET_KEY);
+    }
+
+    /** 本家 ItemWithModel.applyOffsetToTileEntity */
+    private static void applyOffset(ItemStack stack, InstalledObjectBlockEntity be) {
+        net.minecraft.nbt.CompoundTag offset = offsetOf(stack);
+        if (offset == null) {
+            return;
+        }
+        be.setOffset(offset.getFloat("offsetX"), offset.getFloat("offsetY"), offset.getFloat("offsetZ"), false);
+        be.setRotationYaw(offset.getFloat("yaw"), false);
+        be.setRotationRoll(offset.getFloat("roll"), false);
+        be.setRotationPitch(offset.getFloat("pitch"), false);
+        be.setScale(offset.getFloat("scale"), false);
+        // 本家は設置時の向きと調整の yaw が同じ値。向きを別に持つ物へは写さない。
+        if (be.isMachine() || be.getCategory() == InstalledObjectCategory.PLANT) {
+            be.setRotation(offset.getFloat("rotation"), false);
+        }
+    }
+
+    @Override
+    public boolean isFoil(ItemStack stack) {
+        String dataMap = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedDataMap(stack);
+        return offsetOf(stack) != null || dataMap != null && !dataMap.isBlank() || super.isFoil(stack);
     }
 
     /** rail (train ) */
@@ -193,11 +248,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
 
     public static void applyDataMap(String dataMap,
                                     com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity blockEntity) {
-        for (String[] entry : jp.ngt.rtm.modelpack.state.DataMap.convertArg(dataMap)) {
-            if (entry != null && entry.length >= 3) {
-                blockEntity.putScriptData(entry[0], entry[2]);
-            }
-        }
+        blockEntity.getResourceState().setArg(dataMap, true);
     }
 
     /** block : scriptData (DataMap) color */
@@ -212,10 +263,6 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         }
         blockEntity.setWireColor(
                 com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedColor(stack));
-    }
-
-    private boolean isScaffold() {
-        return category == InstalledObjectCategory.SCAFFOLD || category == InstalledObjectCategory.STAIR;
     }
 
     private static float honkeRotation(net.minecraft.world.entity.player.Player player) {
@@ -271,61 +318,51 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         if (player == null) {
             return InteractionResult.PASS;
         }
-        // CUSTOM_DATA from ( world …
         String selectedId = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedModelId(stack);
         InstalledObjectDefinition definition = InstalledObjectRegistry.getById(selectedId);
         if (definition == null || definition.getCategory() != category) {
-            // originaldefaultmodel (Input01/Output01) —
-            if (category == InstalledObjectCategory.CONNECTOR_INPUT
-                    || category == InstalledObjectCategory.CONNECTOR_OUTPUT) {
-                definition = findDefaultConnector(category);
-                if (definition == null) {
-                    if (!level.isClientSide) {
-                        player.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                                "コネクタのモデル (Input01/Output01) が見つかりません"), true);
-                    }
-                    return InteractionResult.FAIL;
-                }
-            } else if (isScaffold() && (definition = findDefaultConnector(category)) != null) {
-                // 本家 getDefaultModelName: 選ばずに置くと Scaffold01 / ScaffoldStair01
-                selectedId = definition.getId();
-            } else {
-                if (level.isClientSide) {
-                    ClientHooks.openInstalledObjectSelectScreen(player, stack, category);
-                }
-                return InteractionResult.sidedSuccess(level.isClientSide);
+            definition = defaultDefinition(category);
+            if (definition == null) {
+                return InteractionResult.FAIL;
             }
         }
+        // 本家は置けない時もクリックを使う (モデル選択を開かない)
+        InteractionResult refused = InteractionResult.sidedSuccess(level.isClientSide);
 
         net.minecraft.core.Direction clickedFace = context.getClickedFace();
         boolean signal = category == InstalledObjectCategory.SIGNAL;
         // ★original ItemSignal: block signal ( )
         if (signal && clickedFace.getAxis().isVertical()) {
-            return InteractionResult.PASS;
+            return refused;
         }
         // Legacy behavior.
         boolean topOnly = category == InstalledObjectCategory.CROSSING
                 || category == InstalledObjectCategory.POINT
                 || category == InstalledObjectCategory.TICKET_VENDOR;
         if (topOnly && clickedFace != net.minecraft.core.Direction.UP) {
-            return InteractionResult.PASS;
+            return refused;
         }
         BlockPos placePos = signal
                 ? context.getClickedPos()
                 : context.getClickedPos().relative(clickedFace);
         BlockState state = level.getBlockState(placePos);
-        if (!signal && !state.canBeReplaced()) {
-            return InteractionResult.FAIL;
+        // 空気の所にだけ置ける
+        if (!signal && !state.isAir()) {
+            return refused;
         }
-        // 本家は空気の所にだけ置ける
-        if (isScaffold() && !state.isAir()) {
-            return InteractionResult.sidedSuccess(level.isClientSide);
+        // 本家 ItemRailroadSign: 横の面では何もしない
+        if (category == InstalledObjectCategory.RAILROAD_SIGN && clickedFace.getAxis().isHorizontal()) {
+            return InteractionResult.PASS;
         }
-        // Legacy behavior.
-        if (signal
-                && level.getBlockEntity(placePos) instanceof InstalledObjectBlockEntity existing
-                && existing.getCategory() == InstalledObjectCategory.SIGNAL) {
-            return InteractionResult.FAIL;
+        // 本家 IBlockConnective: コネクタはコネクタ・碍子・信号機・信号変換器・スピーカーにだけ付く
+        boolean connector = category == InstalledObjectCategory.CONNECTOR_INPUT
+                || category == InstalledObjectCategory.CONNECTOR_OUTPUT;
+        if (connector && !jp.ngt.rtm.electric.ElectricalWiringManager.isConnective(level, context.getClickedPos())) {
+            return refused;
+        }
+        if (signal && level.getBlockEntity(placePos) instanceof InstalledObjectBlockEntity existing
+                && existing.isSignal()) {
+            return refused;
         }
         // (crossing etc. common)
         float placeYaw = player.getYRot();
@@ -356,7 +393,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
                 : null;
         // Legacy behavior.
         if (railMounted && (clickedFace != net.minecraft.core.Direction.UP || railSnap == null)) {
-            return InteractionResult.PASS;
+            return refused;
         }
         // ★original : /
         if (railSnap != null) {
@@ -408,6 +445,14 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
             if (signal && level.getBlockEntity(placePos)
                     instanceof net.minecraft.world.level.block.entity.BlockEntity old) {
                 signalOrigTileNbt = old.saveWithFullMetadata(level.registryAccess());
+                if (old instanceof InstalledObjectBlockEntity wiring) {
+                    if (wiring.isWiring()) {
+                        wiring.onWiringBroken();
+                    }
+                    // 同じブロックなので、架線柱の位置や拡大率が信号機に残らないよう作り直す
+                    level.removeBlockEntity(placePos);
+                    level.setBlockEntity(new InstalledObjectBlockEntity(placePos, state));
+                }
             }
             level.setBlock(placePos, RealTrainModUnofficialBlocks.INSTALLED_OBJECT.get().defaultBlockState(), 3);
             if (level.getBlockEntity(placePos) instanceof InstalledObjectBlockEntity blockEntity) {
@@ -442,7 +487,8 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
                     // ★original ItemInstalledObject: block DIRECT…
                     if (category == InstalledObjectCategory.CONNECTOR_INPUT
                             || category == InstalledObjectCategory.CONNECTOR_OUTPUT) {
-                        blockEntity.setDirectTarget(context.getClickedPos());
+                        blockEntity.connectTo(context.getClickedPos().getX(), context.getClickedPos().getY(),
+                            context.getClickedPos().getZ(), jp.ngt.rtm.electric.Connection.ConnectionType.DIRECT, "");
                     }
                     if (category == InstalledObjectCategory.SIGNBOARD) {
                         // Legacy behavior.
@@ -454,6 +500,10 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
                     blockEntity.setRenderOffset(0.0D, 0.0D, 0.0D);
                 } else {
                     blockEntity.setRenderOffset(0.0D, 0.0D, 0.0D);
+                }
+                if (category != InstalledObjectCategory.PIPE && category != InstalledObjectCategory.FLAG
+                        && category != InstalledObjectCategory.SPEAKER && category != InstalledObjectCategory.RAILROAD_SIGN) {
+                    applyOffset(stack, blockEntity);
                 }
                 level.sendBlockUpdated(placePos, blockEntity.getBlockState(), blockEntity.getBlockState(), 3);
             }
@@ -496,7 +546,17 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
             String name = def != null ? def.getDisplayName() : selectedId;
             lines.add(Component.translatable("tooltip.realtrainmodunofficial.model.selected", name).withStyle(ChatFormatting.GRAY));
         } else {
-            lines.add(Component.translatable("tooltip.realtrainmodunofficial.model.none").withStyle(ChatFormatting.DARK_GRAY));
+            InstalledObjectDefinition def = defaultDefinition(category);
+            lines.add(def == null
+                ? Component.translatable("tooltip.realtrainmodunofficial.model.none").withStyle(ChatFormatting.DARK_GRAY)
+                : Component.literal(def.getBareName()).withStyle(ChatFormatting.GRAY));
+        }
+        String dataMap = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedDataMap(stack);
+        if (dataMap != null && !dataMap.isBlank()) {
+            lines.add(Component.literal("(+DataMap)").withStyle(ChatFormatting.DARK_PURPLE));
+        }
+        if (offsetOf(stack) != null) {
+            lines.add(Component.literal("(+Offset)").withStyle(ChatFormatting.DARK_PURPLE));
         }
     }
 

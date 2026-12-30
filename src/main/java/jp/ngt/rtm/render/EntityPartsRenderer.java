@@ -18,4 +18,9 @@ public abstract class EntityPartsRenderer extends PartsRenderer {
     public net.minecraft.world.level.Level getWorld(Object entity) {
         return entity instanceof Entity e ? e.level() : null;
     }
+
+    /** (1.12.2) */
+    public boolean onGround(Object entity) {
+        return !(entity instanceof Entity e) || e.onGround();
+    }
 }

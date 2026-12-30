@@ -189,7 +189,134 @@ public final class Keyboard {
             case KEY_RCONTROL -> GLFW.GLFW_KEY_RIGHT_CONTROL;
             case KEY_LMENU -> GLFW.GLFW_KEY_LEFT_ALT;
             case KEY_RMENU -> GLFW.GLFW_KEY_RIGHT_ALT;
+            case KEY_LBRACKET -> GLFW.GLFW_KEY_LEFT_BRACKET;
+            case KEY_RBRACKET -> GLFW.GLFW_KEY_RIGHT_BRACKET;
+            case KEY_SEMICOLON -> GLFW.GLFW_KEY_SEMICOLON;
+            case KEY_APOSTROPHE -> GLFW.GLFW_KEY_APOSTROPHE;
+            case KEY_GRAVE -> GLFW.GLFW_KEY_GRAVE_ACCENT;
+            case KEY_BACKSLASH -> GLFW.GLFW_KEY_BACKSLASH;
+            case KEY_COMMA -> GLFW.GLFW_KEY_COMMA;
+            case KEY_PERIOD -> GLFW.GLFW_KEY_PERIOD;
+            case KEY_SLASH -> GLFW.GLFW_KEY_SLASH;
+            case KEY_MULTIPLY -> GLFW.GLFW_KEY_KP_MULTIPLY;
+            case KEY_CAPITAL -> GLFW.GLFW_KEY_CAPS_LOCK;
+            case KEY_NUMLOCK -> GLFW.GLFW_KEY_NUM_LOCK;
+            case KEY_SCROLL -> GLFW.GLFW_KEY_SCROLL_LOCK;
+            case KEY_SUBTRACT -> GLFW.GLFW_KEY_KP_SUBTRACT;
+            case KEY_ADD -> GLFW.GLFW_KEY_KP_ADD;
+            case KEY_DECIMAL -> GLFW.GLFW_KEY_KP_DECIMAL;
+            case KEY_NUMPADEQUALS -> GLFW.GLFW_KEY_KP_EQUAL;
+            case KEY_NUMPADENTER -> GLFW.GLFW_KEY_KP_ENTER;
+            case KEY_DIVIDE -> GLFW.GLFW_KEY_KP_DIVIDE;
+            case KEY_SYSRQ -> GLFW.GLFW_KEY_PRINT_SCREEN;
+            case KEY_PAUSE -> GLFW.GLFW_KEY_PAUSE;
+            case KEY_HOME -> GLFW.GLFW_KEY_HOME;
+            case KEY_PRIOR -> GLFW.GLFW_KEY_PAGE_UP;
+            case KEY_END -> GLFW.GLFW_KEY_END;
+            case KEY_NEXT -> GLFW.GLFW_KEY_PAGE_DOWN;
+            case KEY_INSERT -> GLFW.GLFW_KEY_INSERT;
+            case KEY_LMETA -> GLFW.GLFW_KEY_LEFT_SUPER;
+            case KEY_RMETA -> GLFW.GLFW_KEY_RIGHT_SUPER;
+            case KEY_APPS -> GLFW.GLFW_KEY_MENU;
+            case KEY_F1 -> GLFW.GLFW_KEY_F1;
+            case KEY_F2 -> GLFW.GLFW_KEY_F2;
+            case KEY_F3 -> GLFW.GLFW_KEY_F3;
+            case KEY_F4 -> GLFW.GLFW_KEY_F4;
+            case KEY_F5 -> GLFW.GLFW_KEY_F5;
+            case KEY_F6 -> GLFW.GLFW_KEY_F6;
+            case KEY_F7 -> GLFW.GLFW_KEY_F7;
+            case KEY_F8 -> GLFW.GLFW_KEY_F8;
+            case KEY_F9 -> GLFW.GLFW_KEY_F9;
+            case KEY_F10 -> GLFW.GLFW_KEY_F10;
+            case KEY_F11 -> GLFW.GLFW_KEY_F11;
+            case KEY_F12 -> GLFW.GLFW_KEY_F12;
+            case KEY_F13 -> GLFW.GLFW_KEY_F13;
+            case KEY_F14 -> GLFW.GLFW_KEY_F14;
+            case KEY_F15 -> GLFW.GLFW_KEY_F15;
+            case KEY_F16 -> GLFW.GLFW_KEY_F16;
+            case KEY_F17 -> GLFW.GLFW_KEY_F17;
+            case KEY_F18 -> GLFW.GLFW_KEY_F18;
+            case KEY_F19 -> GLFW.GLFW_KEY_F19;
+            case KEY_NUMPAD0 -> GLFW.GLFW_KEY_KP_0;
+            case KEY_NUMPAD1 -> GLFW.GLFW_KEY_KP_1;
+            case KEY_NUMPAD2 -> GLFW.GLFW_KEY_KP_2;
+            case KEY_NUMPAD3 -> GLFW.GLFW_KEY_KP_3;
+            case KEY_NUMPAD4 -> GLFW.GLFW_KEY_KP_4;
+            case KEY_NUMPAD5 -> GLFW.GLFW_KEY_KP_5;
+            case KEY_NUMPAD6 -> GLFW.GLFW_KEY_KP_6;
+            case KEY_NUMPAD7 -> GLFW.GLFW_KEY_KP_7;
+            case KEY_NUMPAD8 -> GLFW.GLFW_KEY_KP_8;
+            case KEY_NUMPAD9 -> GLFW.GLFW_KEY_KP_9;
             default -> -1;
         };
     }
+
+    // LWJGL 2 の残りのキー
+    public static final int EVENT_SIZE = 18, CHAR_NONE = 0, KEY_LBRACKET = 26, KEY_RBRACKET = 27;
+    public static final int KEY_SEMICOLON = 39, KEY_APOSTROPHE = 40, KEY_GRAVE = 41, KEY_BACKSLASH = 43;
+    public static final int KEY_COMMA = 51, KEY_PERIOD = 52, KEY_SLASH = 53, KEY_MULTIPLY = 55;
+    public static final int KEY_CAPITAL = 58, KEY_F1 = 59, KEY_F2 = 60, KEY_F3 = 61;
+    public static final int KEY_F4 = 62, KEY_F5 = 63, KEY_F6 = 64, KEY_F7 = 65;
+    public static final int KEY_F8 = 66, KEY_F9 = 67, KEY_F10 = 68, KEY_NUMLOCK = 69;
+    public static final int KEY_SCROLL = 70, KEY_NUMPAD7 = 71, KEY_NUMPAD8 = 72, KEY_NUMPAD9 = 73;
+    public static final int KEY_SUBTRACT = 74, KEY_NUMPAD4 = 75, KEY_NUMPAD5 = 76, KEY_NUMPAD6 = 77;
+    public static final int KEY_ADD = 78, KEY_NUMPAD1 = 79, KEY_NUMPAD2 = 80, KEY_NUMPAD3 = 81;
+    public static final int KEY_NUMPAD0 = 82, KEY_DECIMAL = 83, KEY_F11 = 87, KEY_F12 = 88;
+    public static final int KEY_F13 = 100, KEY_F14 = 101, KEY_F15 = 102, KEY_F16 = 103;
+    public static final int KEY_F17 = 104, KEY_F18 = 105, KEY_KANA = 112, KEY_F19 = 113;
+    public static final int KEY_CONVERT = 121, KEY_NOCONVERT = 123, KEY_YEN = 125, KEY_NUMPADEQUALS = 141;
+    public static final int KEY_CIRCUMFLEX = 144, KEY_AT = 145, KEY_COLON = 146, KEY_UNDERLINE = 147;
+    public static final int KEY_KANJI = 148, KEY_STOP = 149, KEY_AX = 150, KEY_UNLABELED = 151;
+    public static final int KEY_NUMPADENTER = 156, KEY_SECTION = 167, KEY_NUMPADCOMMA = 179, KEY_DIVIDE = 181;
+    public static final int KEY_SYSRQ = 183, KEY_FUNCTION = 196, KEY_PAUSE = 197, KEY_HOME = 199;
+    public static final int KEY_PRIOR = 201, KEY_END = 207, KEY_NEXT = 209, KEY_INSERT = 210;
+    public static final int KEY_CLEAR = 218, KEY_LMETA = 219, KEY_LWIN = 219, KEY_RMETA = 220;
+    public static final int KEY_RWIN = 220, KEY_APPS = 221, KEY_POWER = 222, KEY_SLEEP = 223;
+    public static final int KEYBOARD_SIZE = 256;
+
+    /** GLFW の番号から LWJGL 2 の番号へ。無ければ 0 */
+    public static int fromGlfw(int glfwKey) {
+        for (int key = 1; key < KEYBOARD_SIZE; key++) {
+            if (toGlfw(key) == glfwKey) {
+                return key;
+            }
+        }
+        return KEY_NONE;
+    }
+
+    /** 名前 ("SPACE" など) から番号へ */
+    public static int getKeyIndex(String name) {
+        try {
+            return Keyboard.class.getField("KEY_" + name).getInt(null);
+        } catch (ReflectiveOperationException e) {
+            return KEY_NONE;
+        }
+    }
+
+    public static int getKeyCount() { return KEYBOARD_SIZE; }
+
+    public static void create() { }
+
+    public static void destroy() { }
+
+    public static void poll() { }
+
+    public static void enableRepeatEvents(boolean enable) { }
+
+    public static boolean areRepeatEventsEnabled() { return false; }
+
+    // 押した瞬間の一覧は画面側が使い切っているので、常に空
+    public static boolean next() { return false; }
+
+    public static int getNumKeyboardEvents() { return 0; }
+
+    public static int getEventKey() { return KEY_NONE; }
+
+    public static char getEventCharacter() { return 0; }
+
+    public static boolean getEventKeyState() { return false; }
+
+    public static long getEventNanoseconds() { return System.nanoTime(); }
+
+    public static boolean isRepeatEvent() { return false; }
 }

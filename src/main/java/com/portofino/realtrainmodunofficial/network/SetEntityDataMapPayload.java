@@ -36,7 +36,6 @@ public record SetEntityDataMapPayload(int entityId, Map<String, String> values) 
             if (context.player().level().getEntity(payload.entityId()) instanceof EntityInstalledObject entity
                     && context.player().canInteractWithEntity(entity, 4.0D)) {
                 apply(entity, payload.values());
-                PacketDistributor.sendToPlayersTrackingEntity(entity, payload);
             }
         });
     }

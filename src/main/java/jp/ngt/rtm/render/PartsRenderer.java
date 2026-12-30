@@ -525,6 +525,13 @@ public class PartsRenderer implements com.portofino.realtrainmodunofficial.clien
         }
     }
 
+    /** (1.12.2) */
+    public void playSound(Object entity, String name, double posX, double posY, double posZ,
+                          float volume, float pitch, boolean distanceDelay) {
+        jp.ngt.ngtlib.util.MCWrapperClient.playSound(this.getWorld(entity), name, posX, posY, posZ,
+                volume, pitch, distanceDelay);
+    }
+
     public void debug(String msg, Object... args) {
         jp.ngt.ngtlib.io.NGTLog.debug(msg, args);
     }

@@ -443,4 +443,9 @@ public class TileEntityMarker extends BlockEntity {
         boolean data = state.get(this.markerState);
         return String.format("%s : %s", state.toString(), data ? "ON" : "OFF");
     }
+
+    /** (1.7.10) 0〜15 */
+    public void setMarkerHeight(int height) {
+        this.getMarkerRP().setHeight((byte) Math.max(0, Math.min(15, height)));
+    }
 }

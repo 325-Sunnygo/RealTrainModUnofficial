@@ -21,6 +21,20 @@ public final class MovingObjectPosition {
     /** typeOfHit: 0=MISS(TILE?), block onlygenerate */
     public final String typeOfHit = "BLOCK";
 
+    /** typeOfHit */
+    public MovingObjectType field_72313_a = MovingObjectType.BLOCK;
+    /** entityHit */
+    public net.minecraft.world.entity.Entity field_72308_g;
+
+    /** 1.7.10 の MovingObjectPosition.MovingObjectType、1.12.2 の RayTraceResult.Type */
+    public enum MovingObjectType {MISS, BLOCK, ENTITY}
+
+    public MovingObjectPosition(net.minecraft.world.phys.EntityHitResult hit) {
+        this(new BlockHitResult(hit.getLocation(), net.minecraft.core.Direction.UP, hit.getEntity().blockPosition(), false));
+        this.field_72313_a = MovingObjectType.ENTITY;
+        this.field_72308_g = hit.getEntity();
+    }
+
     public MovingObjectPosition(BlockHitResult hit) {
         this.field_72311_b = hit.getBlockPos().getX();
         this.field_72312_c = hit.getBlockPos().getY();
@@ -39,7 +53,7 @@ public final class MovingObjectPosition {
         if (hit instanceof BlockHitResult bhr && hit.getType() == HitResult.Type.BLOCK) {
             return new MovingObjectPosition(bhr);
         }
-        return null;
+        return hit instanceof net.minecraft.world.phys.EntityHitResult entity ? new MovingObjectPosition(entity) : null;
     }
 
     /** 1.7.10 Vec3 compatibility (xCoord/yCoord/zCoord SRG ) */

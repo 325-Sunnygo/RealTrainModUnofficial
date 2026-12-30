@@ -72,7 +72,7 @@ public class CarControlScreen extends RtmScreen {
 
     /** value write (syncFlag=1 → server sync) */
     private void set(int index, int value) {
-        this.car.getResourceState().getDataMap().setInt("Button" + index, value, 1);
+        this.car.getResourceState().getDataMap().setInt("Button" + index, value, 3);
     }
 
     @Override

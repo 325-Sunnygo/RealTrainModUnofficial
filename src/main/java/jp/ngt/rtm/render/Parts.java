@@ -76,6 +76,10 @@ public class Parts {
     }
 
     /** originalignoreMatId: materialID ignore false */
+    /** (1.12.2) 当たり判定から外す指定。設置物と車両の判定は箱で行うので影響しない */
+    public void ignoreCollision(boolean ignore) {
+    }
+
     public boolean ignoreMatId(PartsRenderer renderer) {
         return false;
     }

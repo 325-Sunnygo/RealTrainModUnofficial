@@ -265,4 +265,16 @@ public final class NGTMath {
     public static byte clamp(byte value, byte min, byte max) {
         return (byte) NGTMath.clamp((int) value, min, max);
     }
+
+    /** (1.12.2) */
+    public static double sigmoidLegacy(double x, double c) {
+        if (x <= 0.0D) {
+            return 0.0D;
+        }
+        if (x >= 1.0D) {
+            return 1.0D;
+        }
+        double f = (x - 0.5D) * c;
+        return (f / Math.sqrt(1.0D + f * f) + 1.0D) * 0.5D;
+    }
 }

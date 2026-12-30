@@ -75,6 +75,8 @@ public final class GLHelper {
         if(stack.isEmpty()) COMPILATIONS.remove();
     }
 
+    public static boolean isGLList(int list) { return GL_LISTS.containsKey(list); }
+
     public static void callList(DisplayList list) { if(list!=null) callList(list.value); }
 
     public static void callList(int list) {
@@ -145,5 +147,19 @@ public final class GLHelper {
     /** Compile, link and validate source strings in the… */
     public static int getShaderProgram(String vsh, String fsh) {
         return LegacyShaderProgram.create(vsh,fsh);
+    }
+
+    /** (1.12.2) 深度の値から実際の距離を求める */
+    public static double getRealDistance(double distance) {
+        double near = 0.05D;
+        double far = net.minecraft.client.Minecraft.getInstance().gameRenderer.getDepthFar();
+        return 2.0D * near * far / (far + near - (2.0D * distance - 1.0D) * (far - near));
+    }
+
+    /** (1.12.2) 明るさのなめらかな補間。こちらでは描画側が常に行う */
+    public static void beginLightGradientState() {
+    }
+
+    public static void endLightGradientState() {
     }
 }

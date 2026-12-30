@@ -80,10 +80,8 @@ public final class RailDrawQueue {
             com.portofino.realtrainmodunofficial.client.ShaderCompat.refresh();
             if (com.portofino.realtrainmodunofficial.client.ShaderCompat.epoch() != prevEpoch) {
                 RailScriptRenderers.clearRenderCaches();
-                ObjectMeshCache.clear();
             }
             // フレーム開始時のリセット処理をここに一本化
-            ObjectMeshCache.beginFrame();
             RailScriptRenderers.beginFrame();
             VehicleScriptRenderers.beginLevelRender();
             return;

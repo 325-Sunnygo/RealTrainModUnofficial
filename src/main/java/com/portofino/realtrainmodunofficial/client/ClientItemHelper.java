@@ -275,9 +275,9 @@ public final class ClientItemHelper {
             com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity blockEntity) {
         net.minecraft.core.BlockPos pos = blockEntity.getBlockPos();
         Minecraft.getInstance().setScreen(new SelectTextureScreen(
-            Component.translatable(getInstalledObjectTitleKey(InstalledObjectCategory.RAILROAD_SIGN)),
-            InstalledObjectCategory.RAILROAD_SIGN,
-            InstalledObjectRegistry.getByCategory(InstalledObjectCategory.RAILROAD_SIGN),
+            Component.translatable(getInstalledObjectTitleKey(blockEntity.getCategory())),
+            blockEntity.getCategory(),
+            InstalledObjectRegistry.getByCategory(blockEntity.getCategory()),
             id -> PacketDistributor.sendToServer(
                 new com.portofino.realtrainmodunofficial.network.SetObjectModelPayload(pos, id))));
     }

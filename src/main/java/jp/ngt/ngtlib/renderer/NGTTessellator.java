@@ -51,6 +51,17 @@ public final class NGTTessellator implements IRenderer {
         this.a = alpha / 255.0F;
     }
 
+    /** (1.12.2) 0〜255 */
+    public void setColor(int red, int green, int blue, int alpha) {
+        this.setColorRGBA(Math.max(0, Math.min(255, red)), Math.max(0, Math.min(255, green)),
+                Math.max(0, Math.min(255, blue)), Math.max(0, Math.min(255, alpha)));
+    }
+
+    /** (1.12.2) */
+    public void resetTranslation() {
+        this.setTranslation(0.0D, 0.0D, 0.0D);
+    }
+
     public void setColorRGBA_I(int color, int alpha) {
         this.setColorRGBA((color >>> 16) & 0xFF, (color >>> 8) & 0xFF, color & 0xFF, alpha);
     }

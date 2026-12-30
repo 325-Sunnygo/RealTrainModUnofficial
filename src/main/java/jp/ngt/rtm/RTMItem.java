@@ -36,6 +36,37 @@ public final class RTMItem {
     public static Item bumpingPost;
     public static Item miniature;
 
+    public static Item handgun;
+    public static Item rifle;
+    public static Item autoloading_rifle;
+    public static Item sniper_rifle;
+    public static Item smg;
+    public static Item amr;
+    public static Item magazine_handgun;
+    public static Item magazine_rifle;
+    public static Item magazine_alr;
+    public static Item magazine_sr;
+    public static Item magazine_smg;
+    public static Item magazine_amr;
+    public static Item bullet;
+    public static Item nvd;
+    public static Item iron_hacksaw;
+    public static Item paddle;
+    public static Item coke;
+    public static Item bellows;
+    public static Item camera;
+    public static Item bogie;
+    public static Item mirror;
+    public static Item ticketBook;
+    public static Item material;
+    public static Item itemMotorman;
+    public static Item itemCargo;
+    public static Item bucketLiquid;
+    public static Item money;
+    public static Item steel_ingot;
+    public static Item paintTool;
+    public static Item decoration_block;
+
     static {
         try {
             itemLargeRail = com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.RAIL_ITEM.get();
@@ -51,7 +82,37 @@ public final class RTMItem {
             itemPipe = com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.PIPE_ITEM.get();
             icCard = com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.IC_CARD_ITEM.get();
             wrench = com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.WRENCH_ITEM.get();
-            ticket = com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.TICKET_VENDOR_ITEM.get();
+            ticket = com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.TICKET_ITEM.get();
+            handgun = find("handgun");
+            rifle = find("rifle");
+            autoloading_rifle = find("autoloading_rifle");
+            sniper_rifle = find("sniper_rifle");
+            smg = find("smg");
+            amr = find("amr");
+            magazine_handgun = find("magazine_handgun");
+            magazine_rifle = find("magazine_rifle");
+            magazine_alr = find("magazine_alr");
+            magazine_sr = find("magazine_sr");
+            magazine_smg = find("magazine_smg");
+            magazine_amr = find("magazine_amr");
+            bullet = find("bullet");
+            nvd = find("nvd");
+            iron_hacksaw = find("iron_hacksaw");
+            paddle = find("paddle");
+            coke = find("coke");
+            bellows = find("bellows");
+            camera = find("camera");
+            bogie = find("bogie");
+            mirror = find("mirror");
+            ticketBook = find("ticket_book");
+            material = find("material_shaft");
+            itemMotorman = find("motorman");
+            itemCargo = find("item_cargo");
+            bucketLiquid = find("bucket_liquid");
+            money = find("money_0");
+            steel_ingot = find("ingot_steel");
+            paintTool = find("painter");
+            decoration_block = find("item_decoration");
             signboard = com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.SIGNBOARD_ITEM.get();
             speaker = com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.SPEAKER_ITEM.get();
             turnstile = com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.TICKET_GATE_ITEM.get();
@@ -65,5 +126,10 @@ public final class RTMItem {
         } catch (Throwable t) {
             jp.ngt.ngtlib.io.NGTLog.debug("[RTMItem] item statics not ready: " + t);
         }
+    }
+
+    private static Item find(String name) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("realtrainmodunofficial", name));
     }
 }

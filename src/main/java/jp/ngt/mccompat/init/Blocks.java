@@ -96,6 +96,11 @@ public final class Blocks {
         if (meta <= 0) {
             return block.defaultBlockState();
         }
+        int id = jp.ngt.mccompat.LegacyBlockIds.id(block);
+        net.minecraft.world.level.block.state.BlockState legacy = jp.ngt.mccompat.LegacyBlockIds.state(id, meta);
+        if (legacy != null) {
+            return legacy;
+        }
         String path = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getPath();
         if (path.startsWith("white_")) {
             String colored = COLORS_16[meta & 15] + path.substring("white".length());
@@ -107,6 +112,12 @@ public final class Blocks {
             }
         }
         return block.defaultBlockState();
+    }
+
+    /** getBlockMetadata: 昔からあるブロックは当時の値、RTM などは色だけ */
+    public static int metaOf(net.minecraft.world.level.block.state.BlockState state) {
+        int index = jp.ngt.mccompat.LegacyBlockIds.index(state);
+        return index >= 0 ? index & 15 : colorMeta(state.getBlock());
     }
 
     private static void decodeColor(Block block) {
@@ -128,7 +139,8 @@ public final class Blocks {
             }
         } catch (Exception ignored) {
         }
-        CANON.put(block, base);
+        Block legacy = jp.ngt.mccompat.LegacyBlockIds.canonical(block);
+        CANON.put(block, legacy == null ? base : legacy);
         META.put(block, meta);
     }
 }

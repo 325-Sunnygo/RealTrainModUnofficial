@@ -31,4 +31,21 @@ public final class NGTJson {
     public static String getJsonFromObject(Object object) {
         return GSON.toJson(object);
     }
+
+    public static String readFromJson(java.io.File file) {
+        try {
+            return java.nio.file.Files.readString(file.toPath());
+        } catch (java.io.IOException e) {
+            NGTLog.debug("[NGTJson] " + e);
+            return "";
+        }
+    }
+
+    public static void writeToJson(String json, java.io.File file) {
+        try {
+            java.nio.file.Files.writeString(file.toPath(), json);
+        } catch (java.io.IOException e) {
+            NGTLog.debug("[NGTJson] " + e);
+        }
+    }
 }

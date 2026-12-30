@@ -35,8 +35,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
     @Override
     public void render(InstalledObjectBlockEntity blockEntity, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        InstalledObjectDefinition definition = InstalledObjectRegistry.getById(blockEntity.getDefinitionId());
-        // Legacy behavior.
+        InstalledObjectDefinition definition = blockEntity.getDefinition();
         boolean drewConnectionWire = renderConnectionWires(blockEntity, partialTick, poseStack, buffer, packedLight, packedOverlay);
         if (definition == null) {
             return;
@@ -175,9 +174,6 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         }
     }
 
-
-
-
     private static final class CachedSignalBase {
         net.minecraft.nbt.CompoundTag origTag;
         net.minecraft.world.level.Level level;
@@ -240,8 +236,9 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         }
         Level level = blockEntity.getLevel();
         Vec3 fromWorld = resolveWireAttachPoint(level, blockEntity.getBlockPos());
+        net.minecraft.world.entity.player.Player holder = target == null ? connection.getPlayer(level) : null;
         Vec3 toWorld = target != null ? resolveWireAttachPoint(level, target)
-            : playerHandPos(connection.getPlayer(level), partialTick);
+            : holder == null ? null : playerHandPos(holder, partialTick);
         if (fromWorld == null || toWorld == null) {
             return;
         }
@@ -333,98 +330,22 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         return definition != null && definition.getModelFile() != null && !definition.getModelFile().isBlank();
     }
 
-    /** connection coordinates null */
+    /** 電線の端の位置。まだ読み込まれていなければ null。 */
     public static Vec3 resolveWireAttachPoint(Level level, BlockPos pos) {
-        if (level != null) {
-            jp.ngt.rtm.entity.EntityElectricalWiring entityEndpoint =
-                    jp.ngt.rtm.entity.EntityElectricalWiring.find(level, pos);
-            if (entityEndpoint != null) {
-                return new Vec3(entityEndpoint.getPreciseRenderPosX(),
-                        entityEndpoint.getPreciseRenderPosY(), entityEndpoint.getPreciseRenderPosZ());
-            }
+        if (level == null) {
+            return null;
         }
-        if (level != null && level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity endpoint) {
-            InstalledObjectDefinition endpointDef = InstalledObjectRegistry.getById(endpoint.getDefinitionId());
-            if (endpointDef != null) {
-                // ★ (original TileEntityConnectorBase.wirePos)
-                jp.ngt.ngtlib.math.Vec3 tileWirePos = endpoint.getWirePos();
-                Vec3 wp = tileWirePos != null
-                    ? new Vec3(tileWirePos.getX(), tileWirePos.getY(), tileWirePos.getZ())
-                    : endpointDef.getWireAttachPos();
-
-                // ★ ( catenary )
-                if (endpoint.getMountFace() >= 0 || endpoint.getMountPitch() == 0.0F) {
-                    int face = endpoint.getMountFace() >= 0 ? endpoint.getMountFace() : 1;
-                    jp.ngt.ngtlib.math.Vec3 rotated = rotateWirePosByMountFace(
-                        new jp.ngt.ngtlib.math.Vec3(wp.x, wp.y, wp.z), face);
-                    return Vec3.atLowerCornerOf(pos)
-                        .add(0.5D, 0.5D, 0.5D)
-                        .add(endpoint.getRenderOffset())
-                        .add(rotated.getX(), rotated.getY(), rotated.getZ());
-                }
-
-                // (train etc.) model center + (180-yaw) …
-                Vec3 tilted = rotateX(new Vec3(wp.x, wp.y, wp.z), endpoint.getMountPitch());
-                Vec3 rotated = rotateY(tilted, 180.0D - endpoint.getYaw());
-                return Vec3.atLowerCornerOf(pos)
-                    .add(0.5D, 0.0D, 0.5D)
-                    .add(endpoint.getRenderOffset())
-                    .add(rotated);
-            }
+        net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
+        if (be instanceof InstalledObjectBlockEntity endpoint) {
+            return endpoint.getDefinition() == null ? null : endpoint.getWireAttachPoint();
         }
-        // convert etc. block ( )
-        if (level != null && level.getBlockEntity(pos) != null) {
-            return Vec3.atCenterOf(pos);
+        jp.ngt.rtm.entity.EntityElectricalWiring entity = jp.ngt.rtm.entity.EntityElectricalWiring.find(level, pos);
+        if (entity != null) {
+            return new Vec3(entity.getPreciseRenderPosX(), entity.getPreciseRenderPosY(), entity.getPreciseRenderPosZ());
         }
-        // ( ) — original getConnectedTarget …
-        return null;
+        // 旧版で電線を直接つないだ信号変換器
+        return be != null ? Vec3.atCenterOf(pos) : null;
     }
-
-    /** TileEntityConnectorBase.updateWirePos */
-    private static jp.ngt.ngtlib.math.Vec3 rotateWirePosByMountFace(jp.ngt.ngtlib.math.Vec3 vec, int face) {
-        switch (face) {
-            case 0:
-                return vec.rotateAroundZ(180.0F);
-            case 2:
-                return vec.rotateAroundX(-90.0F).rotateAroundY(180.0F);
-            case 3:
-                return vec.rotateAroundX(-90.0F);
-            case 4:
-                return vec.rotateAroundX(-90.0F).rotateAroundY(-90.0F);
-            case 5:
-                return vec.rotateAroundX(-90.0F).rotateAroundY(90.0F);
-            case 1:
-            default:
-                return vec;
-        }
-    }
-
-    private static Vec3 rotateY(Vec3 vec, double degrees) {
-        if (vec == null || vec.equals(Vec3.ZERO)) {
-            return Vec3.ZERO;
-        }
-        double radians = Math.toRadians(degrees);
-        double cos = Math.cos(radians);
-        double sin = Math.sin(radians);
-        return new Vec3(vec.x * cos + vec.z * sin, vec.y, vec.z * cos - vec.x * sin);
-    }
-
-    // Axis.XP.rotationDegrees same +X right rotation(rendering connection …
-    private static Vec3 rotateX(Vec3 vec, double degrees) {
-        if (degrees == 0.0D || vec == null || vec.equals(Vec3.ZERO)) {
-            return vec == null ? Vec3.ZERO : vec;
-        }
-        double radians = Math.toRadians(degrees);
-        double cos = Math.cos(radians);
-        double sin = Math.sin(radians);
-        return new Vec3(vec.x, vec.y * cos - vec.z * sin, vec.y * sin + vec.z * cos);
-    }
-
-
-
-
-
-
 
     /** GuiChangeOffset (scale → roll → pitch → y */
     private static void applyAdjustments(PoseStack poseStack, InstalledObjectBlockEntity be) {
@@ -761,21 +682,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
 
     @Override
     public @NotNull AABB getRenderBoundingBox(InstalledObjectBlockEntity blockEntity) {
-        if (blockEntity.getCategory() == InstalledObjectCategory.WIRE && blockEntity.getWireStart() != null && blockEntity.getWireEnd() != null) {
-            Vec3 a = Vec3.atCenterOf(blockEntity.getWireStart());
-            Vec3 b = Vec3.atCenterOf(blockEntity.getWireEnd());
-            return new AABB(a, b).inflate(2.0D);
-        }
-        AABB box = new AABB(blockEntity.getBlockPos()).inflate(4.0D);
-        // connection (original ) catenary: root connection to
-        java.util.List<jp.ngt.rtm.electric.Connection> connections = blockEntity.getConnectionList();
-        for (int i = 0; i < connections.size(); i++) {
-            jp.ngt.rtm.electric.Connection c = connections.get(i);
-            if (c.isRoot && c.type.isVisible) {
-                box = box.minmax(new AABB(new BlockPos(c.x, c.y, c.z)).inflate(2.0D));
-            }
-        }
-        return box;
+        return blockEntity.getRenderBox();
     }
 
     /** 架線は設置物のセクションの外まで伸びるので、線を持つ物だけ AABB で判定する。 */

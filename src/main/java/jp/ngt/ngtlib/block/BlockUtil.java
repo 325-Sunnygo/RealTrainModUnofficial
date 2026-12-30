@@ -153,4 +153,15 @@ public final class BlockUtil {
         return array;
     }
 
+    /** (1.12.2) */
+    public static boolean isAir(Object world, int x, int y, int z) {
+        return toLevel(world).getBlockState(new net.minecraft.core.BlockPos(x, y, z)).isAir();
+    }
+
+    /** (1.12.2) 壊した時の音を鳴らす */
+    public static void playBlockBreakSound(Object world, net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.Block block, int meta) {
+        net.minecraft.world.level.Level level = toLevel(world);
+        net.minecraft.world.level.block.SoundType sound = jp.ngt.mccompat.init.Blocks.stateFor(block, meta).getSoundType();
+        level.playSound(null, pos, sound.getBreakSound(), net.minecraft.sounds.SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
+    }
 }

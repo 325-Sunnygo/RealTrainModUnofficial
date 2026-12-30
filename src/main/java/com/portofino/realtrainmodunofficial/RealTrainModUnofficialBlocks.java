@@ -28,7 +28,7 @@ public class RealTrainModUnofficialBlocks {
     public static final DeferredBlock<jp.ngt.rtm.electric.BlockSignalConverter> SIGNAL_CONVERTER
         = BLOCKS.register("signal_converter", () -> new jp.ngt.rtm.electric.BlockSignalConverter(
             net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()
-                .strength(1.5F).sound(net.minecraft.world.level.block.SoundType.STONE)));
+                .strength(0.0F).requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.STONE)));
 
     // ───── original RTM_ block (RTMBlock.init same ) ───…
 

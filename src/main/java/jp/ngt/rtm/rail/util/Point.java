@@ -46,7 +46,7 @@ public final class Point {
         }
         // 描画の partialTick 補間用に、この tick の変化前の値を控えておく。
         this.prevMoveCount = this.moveCount;
-        boolean powered = this.rpRoot.checkRSInput(level);
+        boolean powered = this.isReversed(level);
         if (powered) {
             if (this.moveCount < MAX_COUNT) {
                 ++this.moveCount;
@@ -71,11 +71,90 @@ public final class Point {
         if (this.branchDir == RailDir.NONE || this.rmBranch == null) {
             return this.rmMain;
         }
-        return this.rpRoot.checkRSInput(level) ? this.rmBranch : this.rmMain;
+        return this.isReversed(level) ? this.rmBranch : this.rmMain;
     }
 
     /** スクリプト互換オーバーロード。 SRB3 の描画スクリプトは nearestPoint.getAc… */
     public RailMap getActiveRailMap(Object levelLike) {
         return getActiveRailMap(jp.ngt.ngtlib.block.BlockUtil.toLevel(levelLike));
+    }
+
+    private float crossAngle;
+    private int crossPosMain = -1;
+    private int crossPosBranch = -1;
+
+    /** (1.12.2) 本線と分岐線の内側レールが交わる所の角度。getCrossPos を呼ぶと決まる */
+    public float getCrossAngle() {
+        return this.crossAngle;
+    }
+
+    /** (1.12.2) 本線と分岐線の内側レールが交わる位置 */
+    public int getCrossPos(float hGauge, int splitM, int splitB, boolean isMain) {
+        if (this.rmBranch == null) {
+            return 0;
+        }
+        boolean left = this.branchDir == RailDir.LEFT;
+        boolean right = this.branchDir == RailDir.RIGHT;
+        float vxM = (this.mainDirIsPositive ? left : right) ? hGauge : -hGauge;
+        float vxB = (this.branchDirIsPositive ? right : left) ? hGauge : -hGauge;
+        double[][] branch = new double[splitB + 1][];
+        float[] branchYaw = new float[splitB + 1];
+        for (int j = 0; j <= splitB; ++j) {
+            branchYaw[j] = this.rmBranch.getRailYaw(splitB, j);
+            branch[j] = offset(this.rmBranch.getRailPos(splitB, j), vxB, branchYaw[j]);
+        }
+        int indexM = 0;
+        int indexB = 0;
+        double nearest = Double.MAX_VALUE;
+        for (int i = 0; i <= splitM; ++i) {
+            float yaw = this.rmMain.getRailYaw(splitM, i);
+            double[] main = offset(this.rmMain.getRailPos(splitM, i), vxM, yaw);
+            for (int j = 0; j <= splitB; ++j) {
+                double dx = main[0] - branch[j][0];
+                double dz = main[1] - branch[j][1];
+                double distance = dx * dx + dz * dz;
+                if (distance < nearest) {
+                    nearest = distance;
+                    indexM = i;
+                    indexB = j;
+                    this.crossAngle = net.minecraft.util.Mth.wrapDegrees(yaw - branchYaw[j]) % 90.0F;
+                }
+            }
+        }
+        return isMain ? indexM : indexB;
+    }
+
+    private static double[] offset(double[] pos, float x, float yaw) {
+        jp.ngt.ngtlib.math.Vec3 vec = new jp.ngt.ngtlib.math.Vec3(x, 0.0D, 0.0D).rotateAroundY(yaw);
+        return new double[]{pos[1] + vec.getX(), pos[0] + vec.getZ()};
+    }
+
+    public int getCrossPosMain(float hGauge, int splitM, int splitB) {
+        if (this.crossPosMain < 0) {
+            this.crossPosMain = this.getCrossPos(hGauge, splitM, splitB, true);
+        }
+        return this.crossPosMain;
+    }
+
+    public int getCrossPosBranch(float hGauge, int splitM, int splitB) {
+        if (this.crossPosBranch < 0) {
+            this.crossPosBranch = this.getCrossPos(hGauge, splitM, splitB, false);
+        }
+        return this.crossPosBranch;
+    }
+
+    /** (1.12.2) スクリプトからの転換。null の間は RS 入力に従う */
+    private Boolean forcedReversed;
+
+    public void setForcedReversed(Boolean reversed) {
+        this.forcedReversed = reversed;
+    }
+
+    public Boolean getForcedReversed() {
+        return this.forcedReversed;
+    }
+
+    private boolean isReversed(Level level) {
+        return this.forcedReversed != null ? this.forcedReversed : this.rpRoot.checkRSInput(level);
     }
 }

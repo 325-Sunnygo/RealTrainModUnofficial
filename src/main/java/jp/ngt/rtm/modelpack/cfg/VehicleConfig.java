@@ -41,6 +41,11 @@ public class VehicleConfig extends VehicleBaseConfig implements IConfigWithType 
     private float[] pitchCoefficient;
     private float[] rollCoefficient;
     public boolean changeYawOnStopping;
+    /** (1.12.2) */
+    public float[] vibration = {0.0F, 0.0F};
+    public float hoveringSpeed;
+    public float[] gripPos;
+    public float connectionDistance;
 
     @Override
     public void init() {

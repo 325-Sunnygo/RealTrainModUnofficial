@@ -136,7 +136,7 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
     }
 
     private final jp.ngt.rtm.modelpack.state.ResourceState resourceState =
-            new jp.ngt.rtm.modelpack.state.ResourceState(this::getModelName, this::getModelSet);
+            new jp.ngt.rtm.modelpack.state.ResourceState(this, this::getModelName, this::getModelSet);
 
     private jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> dataFormatterSet;
 
@@ -328,6 +328,27 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
         this.roleDirty = true;
     }
 
+    /** 今の色と DataMap を、この NPC を見始めたプレイヤーへ渡す */
+    @Override
+    public void startSeenByPlayer(net.minecraft.server.level.ServerPlayer player) {
+        super.startSeenByPlayer(player);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                new com.portofino.realtrainmodunofficial.network.VehicleStatePayload(
+                        this.getId(), this.getResourceState().writeToNBT(true)));
+    }
+
+    public boolean isMotorman() {
+        return false;
+    }
+
+    public int[] getPos() {
+        return new int[]{this.getId(), -1, 0};
+    }
+
+    public int[] getSelectorPos() {
+        return this.getPos();
+    }
+
     // ───── save ─────
 
     @Override
@@ -335,6 +356,7 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
         super.addAdditionalSaveData(nbt);
         nbt.putString("ModelId", this.getModelId());
         nbt.putString("Menu", this.getMenu());
+        nbt.put("State", this.getResourceState().writeToNBT());
         nbt.put("Inventory", this.inventory.save(this.registryAccess()));
     }
 
@@ -343,6 +365,7 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
         super.readAdditionalSaveData(nbt);
         this.setModelId(nbt.getString("ModelId"));
         this.setMenu(nbt.getString("Menu"));
+        this.getResourceState().readFromNBT(nbt.getCompound("State"));
         this.inventory.load(nbt.getList("Inventory", 10), this.registryAccess());
     }
 

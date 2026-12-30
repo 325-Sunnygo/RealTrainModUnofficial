@@ -22,6 +22,10 @@ public abstract class ModelConfig extends ResourceConfig {
     public String guiTexture;
 
     public float[] renderAABB;
+    /** (1.12.2) */
+    public String[] collisionParts;
+    public String vertexShaderPath;
+    public String fragmentShaderPath;
 
     public String customIconTexture;
 

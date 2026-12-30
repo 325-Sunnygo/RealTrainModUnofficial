@@ -45,8 +45,12 @@ public class InstalledObjectEntityRenderer<T extends jp.ngt.rtm.entity.EntityIns
             net.minecraft.core.BlockPos target =
                     connection.type == jp.ngt.rtm.electric.Connection.ConnectionType.TO_PLAYER
                     ? null : new net.minecraft.core.BlockPos(connection.x, connection.y, connection.z);
+            var holder = target == null ? connection.getPlayer(wiring.level()) : null;
+            if (target == null && holder == null) {
+                continue;
+            }
             Vec3 toWorld = target == null
-                    ? InstalledObjectBlockEntityRenderer.playerHandPos(connection.getPlayer(wiring.level()), partialTick)
+                    ? InstalledObjectBlockEntityRenderer.playerHandPos(holder, partialTick)
                     : InstalledObjectBlockEntityRenderer.resolveWireAttachPoint(wiring.level(), target);
             if (toWorld == null && target != null) {
                 toWorld = Vec3.atCenterOf(target);

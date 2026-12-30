@@ -160,7 +160,11 @@ public final class PlayerCompat {
         /** mainInventory (36 ) */
         public final ItemStackCompat[] field_70462_a = new ItemStackCompat[36];
 
+        /** 中身 */
+        public Player player;
+
         void refresh(Player player) {
+            this.player = player;
             this.field_70461_c = player.getInventory().selected;
             for (int i = 0; i < 36; i++) {
                 net.minecraft.world.item.ItemStack stack = player.getInventory().getItem(i);

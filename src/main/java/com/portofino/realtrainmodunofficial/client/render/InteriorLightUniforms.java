@@ -23,8 +23,13 @@ public final class InteriorLightUniforms {
         enabled = value;
     }
 
+    /** 今シェーダーへ渡すべき灯具。灯具の設定ごとに別の配列なので、同じ物かは参照で比べられる。 */
+    static float[] current() {
+        return enabled ? InteriorLighting.positions() : null;
+    }
+
     static void apply(ShaderInstance shader) {
-        float[] positions = enabled ? InteriorLighting.positions() : null;
+        float[] positions = current();
         int count = positions == null ? 0 : Math.min(MAX_LIGHTS, positions.length / 3);
         shader.safeGetUniform("LegacyInteriorCount").set(count);
         if (count == 0) {

@@ -12,7 +12,7 @@ import org.apache.logging.log4j.Logger;
 
 /** NGTLib jp.ngt.ngtlib.io.NGTLog */
 public final class NGTLog {
-    private static final Logger logger = LogManager.getLogger("NGT");
+    public static final Logger logger = LogManager.getLogger("NGT");
 
     private NGTLog() {
     }
@@ -61,5 +61,30 @@ public final class NGTLog {
     @OnlyIn(Dist.CLIENT)
     public static void showChatMessage(String message, Object... objects) {
         showChatMessage(Component.literal(String.format(message, objects)));
+    }
+
+    // ---- 1.12.2 の計測とトレース ----
+
+    private static final java.util.ArrayDeque<Long> START_TIMES = new java.util.ArrayDeque<>();
+
+    public static void trace(String par1, Object... par2) {
+        logger.trace(par2 == null || par2.length == 0 ? par1 : String.format(par1, par2));
+    }
+
+    public static synchronized void startTimer() {
+        START_TIMES.push(System.currentTimeMillis());
+    }
+
+    public static synchronized void stopTimer(String msg) {
+        if (START_TIMES.isEmpty()) {
+            debug("Timer is not started");
+        } else {
+            debug(msg + ":" + (System.currentTimeMillis() - START_TIMES.pop()) + "ms");
+        }
+    }
+
+    public static void resetTimer(String msg) {
+        stopTimer(msg);
+        startTimer();
     }
 }

@@ -112,6 +112,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
 
         this.readRailProperties(nbt);
         this.readRailData(nbt);
+        this.resourceState.dataMap.readFromNBT(nbt.getCompound("State"));
         // 同期・再読込時にキャッシュを無効化
         this.railmap = null;
         this.renderAABB = null;
@@ -148,6 +149,10 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
 
         this.writeRailProperties(nbt);
         this.writeRailData(nbt);
+        CompoundTag state = this.resourceState.dataMap.writeToNBT(true);
+        if (!state.getList("DataList", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty()) {
+            nbt.put("State", state);
+        }
     }
 
     public void writeRailProperties(CompoundTag nbt) {
@@ -510,8 +515,10 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
 
     /** 本家 TileEntityLargeRailCore.getResourceState。 */
     public ResourceStateCompat getResourceState() {
-        return new ResourceStateCompat(this);
+        return this.resourceState;
     }
+
+    private final ResourceStateCompat resourceState = new ResourceStateCompat(this);
 
     /** func_174877_v = getPos (1.12 の SRG 名)。 */
     public net.minecraft.core.BlockPos func_174877_v() {
@@ -522,8 +529,11 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
     public static final class ResourceStateCompat {
         private final TileEntityLargeRailCore rail;
 
+        public final jp.ngt.rtm.modelpack.state.DataMap dataMap = new jp.ngt.rtm.modelpack.state.DataMap();
+
         public ResourceStateCompat(TileEntityLargeRailCore rail) {
             this.rail = rail;
+            this.dataMap.setEntity(rail);
         }
 
         /** レールのモデル名 ("1067mm_PC" 等)。 */
@@ -535,8 +545,8 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
             return new ModelSetRailCompat(this.rail);
         }
 
-        public jp.ngt.rtm.modelpack.modelset.DataMapCompat getDataMap() {
-            return new jp.ngt.rtm.modelpack.modelset.DataMapCompat();
+        public jp.ngt.rtm.modelpack.state.DataMap getDataMap() {
+            return this.dataMap;
         }
     }
 
@@ -609,5 +619,89 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
     @Deprecated
     public float getSwitchProgress(float partialTick) {
         return 1.0F;
+    }
+
+    protected void invalidateRailMapCache() {
+        this.railmap = null;
+        this.renderAABB = null;
+        this.invalidateCollisionCache();
+    }
+
+    protected Block getBallastBlock() {
+        return RTMRailBlocks.LARGE_RAIL_BASE.get();
+    }
+
+    protected void reconcilePositionBlocks(RailPosition[] oldPositions, RailPosition[] newPositions) {
+    }
+
+    /** (1.12.2) レールをその場で引き直す。置けない時は元のまま false */
+    public boolean relocateRail(RailPosition[] newPositions) {
+        if (this.level == null || this.level.isClientSide() || !this.isLoaded() || newPositions == null) {
+            return false;
+        }
+        RailMap[] oldMaps = this.getAllRailMaps();
+        RailPosition[] oldPositions = this.railPositions;
+        java.util.Set<BlockPos> oldBlocks = new java.util.LinkedHashSet<>();
+        if (oldMaps != null) {
+            for (RailMap map : oldMaps) {
+                for (int[] pos : map.getRailBlockList(this.getProperty())) {
+                    oldBlocks.add(new BlockPos(pos[0], pos[1], pos[2]));
+                }
+            }
+        }
+        this.railPositions = newPositions;
+        this.invalidateRailMapCache();
+        RailMap[] newMaps = this.getAllRailMaps();
+        boolean placeable = newMaps != null && newMaps.length > 0;
+        for (int i = 0; placeable && i < newMaps.length; i++) {
+            placeable = newMaps[i].canPlaceRail(this.level, false, this.getProperty());
+        }
+        if (!placeable) {
+            this.railPositions = oldPositions;
+            this.invalidateRailMapCache();
+            return false;
+        }
+        for (BlockPos pos : oldBlocks) {
+            if (this.level.getBlockEntity(pos) instanceof TileEntityLargeRailBase rail && rail != this) {
+                TileEntityLargeRailCore owner = rail.getRailCore();
+                if (owner == null || owner == this) {
+                    this.level.removeBlockEntity(pos);
+                    this.level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+        }
+        int[] start = this.getStartPoint();
+        for (RailMap map : newMaps) {
+            map.setRail(this.level, this.getBallastBlock(), start[0], start[1], start[2], this.getProperty());
+        }
+        this.reconcilePositionBlocks(oldPositions, newPositions);
+        this.sendPacket();
+        return true;
+    }
+
+    /** (1.12.2) このレールを構成するコアの位置 */
+    public List<int[]> getRailGroupCorePositions() {
+        return java.util.Collections.singletonList(this.getStartPoint().clone());
+    }
+
+    public int[] getSelectorPos() {
+        return new int[]{this.worldPosition.getX(), this.worldPosition.getY(), this.worldPosition.getZ()};
+    }
+
+    public void updateResourceState() {
+        this.sendPacket();
+        this.shouldRerenderRail = true;
+    }
+
+    public boolean closeGui(Object state) {
+        return true;
+    }
+
+    public void readRailStates(Object nbt) {
+        this.readRailProperties(jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt));
+    }
+
+    public void writeRailStates(Object nbt) {
+        this.writeRailProperties(jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt));
     }
 }

@@ -200,4 +200,23 @@ public class Vec3 {
         return this.sub(other).length();
     }
 
+    /** (1.12.2) normal の側から見た角度 (-180〜180) */
+    public float getAngle360(Vec3 vec, Vec3 normal) {
+        double angle = NGTMath.toDegrees(this.getAngle(vec));
+        return NGTMath.wrapAngle((float) angle) * (this.crossProduct(vec).dotProduct(normal) >= 0.0D ? 1.0F : -1.0F);
+    }
+
+    /** (1.12.2) axis (単位ベクトル) まわりの回転 */
+    public Vec3 rotateAroundVec(Vec3 axis, float rotation) {
+        float rad = NGTMath.toRadians(rotation);
+        float sin = net.minecraft.util.Mth.sin(rad);
+        float cos = net.minecraft.util.Mth.cos(rad);
+        float n = 1.0F - cos;
+        double ax = axis.getX(), ay = axis.getY(), az = axis.getZ();
+        double x = this.getX(), y = this.getY(), z = this.getZ();
+        return new Vec3(
+                x * (cos + ax * ax * n) + y * (ax * ay * n - az * sin) + z * (az * ax * n + ay * sin),
+                x * (ax * ay * n + az * sin) + y * (cos + ay * ay * n) + z * (ay * az * n - ax * sin),
+                x * (az * ax * n - ay * sin) + y * (ay * az * n + ax * sin) + z * (cos + az * az * n));
+    }
 }

@@ -24,7 +24,7 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
     /** signal: convert value (RSOut result 0/1) */
     private int signal;
 
-    /** RSIn previousvalue */
+    /** 旧版の電線ブロックへ最後に流した値 */
     private int prevInputSignal = Integer.MIN_VALUE;
 
     public TileEntitySignalConverter(BlockPos pos, BlockState state) {
@@ -89,6 +89,8 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
         if (this.level != null && !this.level.isClientSide()) {
             if (this.getConverterType() == SignalConverterType.Wireless) {
                 this.registerWireless();   // 本家 updateAntennaList (チャンネル変更で入り直す)
+                com.portofino.realtrainmodunofficial.world.WirelessChunkLoader.set(
+                    (net.minecraft.server.level.ServerLevel) this.level, this.worldPosition, this.getChunkLoadRange());
             }
             // Legacy behavior.
             this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
@@ -160,7 +162,6 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
             case Decrement -> this.signal = level > 1 ? level - 1 : level;
             case Wireless -> {
                 // Legacy behavior.
-                this.signal = level;
                 if (this.level != null && !this.level.isClientSide()) {
                     broadcastWireless(this, level);
                 }
@@ -184,17 +185,21 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
         int out = be.getElectricity();
         if (out != be.prevInputSignal) {
             be.prevInputSignal = out;
-            WireManager.propagate(level, pos, out);
+            ElectricalWiringManager.get(level).propagateFromOldWire(level, pos, out);
         }
     }
 
     // ───── original TileEntitySC_Wireless ─────
 
-    /** ADAPTER_MAP key + */
-    private static final Map<String, Set<TileEntitySignalConverter>> WIRELESS_MAP = new ConcurrentHashMap<>();
-    /** RTMU */
+    /** 本家 ADAPTER_MAP: チャンネルだけで分け、ディメンションをまたいで届く */
+    private static final Map<Integer, Set<TileEntitySignalConverter>> WIRELESS_MAP = new ConcurrentHashMap<>();
     private static boolean broadcasting;
-    private String wirelessKey;
+    private Integer registeredChannel;
+
+    /** サーバー終了時 */
+    public static void clearWireless() {
+        WIRELESS_MAP.clear();
+    }
 
     /** getChannel: signalOnTrue (GUI up ) */
     public int getChannel() {
@@ -210,55 +215,36 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
         return this.getChunkLoadRange() > 0;
     }
 
-    private String wirelessMapKey() {
-        if (this.level == null) {
-            return null;
-        }
-        return this.level.dimension().location() + "#" + this.getChannel();
-    }
-
     private void registerWireless() {
-        String key = this.wirelessMapKey();
-        if (key == null) {
-            return;
-        }
-        if (this.wirelessKey != null && !this.wirelessKey.equals(key)) {
-            Set<TileEntitySignalConverter> old = WIRELESS_MAP.get(this.wirelessKey);
-            if (old != null) {
-                old.remove(this);
-            }
-        }
-        WIRELESS_MAP.computeIfAbsent(key, k -> ConcurrentHashMap.newKeySet()).add(this);
-        this.wirelessKey = key;
+        this.unregisterWireless();
+        this.registeredChannel = this.getChannel();
+        WIRELESS_MAP.computeIfAbsent(this.registeredChannel, k -> ConcurrentHashMap.newKeySet()).add(this);
     }
 
     private void unregisterWireless() {
-        if (this.wirelessKey != null) {
-            Set<TileEntitySignalConverter> set = WIRELESS_MAP.get(this.wirelessKey);
+        if (this.registeredChannel != null) {
+            Set<TileEntitySignalConverter> set = WIRELESS_MAP.get(this.registeredChannel);
             if (set != null) {
                 set.remove(this);
             }
-            this.wirelessKey = null;
+            this.registeredChannel = null;
         }
     }
 
-    /** setElectricity → setWirelessSignal */
-    private static void broadcastWireless(TileEntitySignalConverter sender, int level) {
-        if (broadcasting) {
-            return;
-        }
-        Set<TileEntitySignalConverter> set = WIRELESS_MAP.get(sender.wirelessMapKey());
-        if (set == null) {
+    /** 本家 setElectricity: 送信側も含めた同じチャンネルの全員が値を持つ。付いている出力コネクタが次の tick に読む。 */
+    private static void broadcastWireless(TileEntitySignalConverter sender, int signal) {
+        Set<TileEntitySignalConverter> set = WIRELESS_MAP.get(sender.getChannel());
+        if (set == null || broadcasting) {
             return;
         }
         broadcasting = true;
         try {
             for (TileEntitySignalConverter receiver : set) {
-                if (receiver == sender || receiver.isRemoved() || receiver.level == null) {
-                    continue;
+                receiver.signal = signal;
+                if (receiver != sender && receiver.level != null) {
+                    ElectricalWiringManager.get(receiver.level)
+                        .propagateFromOldWire(receiver.level, receiver.worldPosition, signal);
                 }
-                receiver.signal = level;   // 本家 setWirelessSignal 本家はここで終わり (受け手の getElectrici…
-                WireManager.propagate(receiver.level, receiver.worldPosition, level);
             }
         } finally {
             broadcasting = false;
@@ -306,5 +292,15 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
             }
             return EQUAL;
         }
+    }
+
+    /** (1.7.10) */
+    public void setComparator(ComparatorType par1) {
+        this.setSignalProp(this.signalOnTrue, this.signalOnFalse, par1);
+    }
+
+    /** (1.7.10) */
+    public void setSignalLevel(int par1, int par2) {
+        this.setSignalProp(par1, par2, this.comparator);
     }
 }

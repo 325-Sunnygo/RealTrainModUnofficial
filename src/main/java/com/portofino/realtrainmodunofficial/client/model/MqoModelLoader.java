@@ -3819,6 +3819,7 @@ public final class MqoModelLoader {
                             continue;
                         }
                     }
+                    com.portofino.realtrainmodunofficial.client.render.StaticMesh.closeRun();
                     for (Batch batch : run.parts) {
                         boolean quads = !LegacyIrisGeometry.useTriangles(
                             com.portofino.realtrainmodunofficial.client.ShaderCompat.active(), batch.hasVaryingNormals());
@@ -3984,6 +3985,7 @@ public final class MqoModelLoader {
                     }
                     try {
                         if (!drawRun(run, poseStack, buffer, packedLight, translucent, useCull, entity, interior, tint)) {
+                            com.portofino.realtrainmodunofficial.client.render.StaticMesh.closeRun();
                             for (Batch batch : run.parts) {
                                 emitBody(batch, poseStack, buffer, packedLight, overlay, translucent, useCull, entity);
                             }
@@ -3996,6 +3998,7 @@ public final class MqoModelLoader {
                 }
                 return;
             }
+            com.portofino.realtrainmodunofficial.client.render.StaticMesh.closeRun();
             for (Batch batch : orderForTransform(selectedBatches, groupTransform)) {
                 if (batch.vertexCount <= 0 || !drawnInPass(batch, translucent)
                         || (groupFilter != null && !groupFilter.shouldRender(batch.groupName))) {

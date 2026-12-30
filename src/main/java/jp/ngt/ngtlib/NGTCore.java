@@ -3,6 +3,11 @@ import jp.ngt.ngtlib.network.PacketNBT;
 /** Server-owned legacy NBT broadcasts using the orde… */
 public final class NGTCore {
     public static final NetworkWrapper NETWORK_WRAPPER=new NetworkWrapper();
+    public static final String MODID="NGTLib";
+    public static final int BUILD_NO=jp.ngt.rtm.RTMCore.BUILD_NO;
+    public static boolean debugLog;
+    public static String shaderModName="";
+    public static final String VERSION=jp.ngt.rtm.RTMCore.VERSION;
     private NGTCore() {}
     public static final class NetworkWrapper {
         public void sendToAll(PacketNBT packet) {

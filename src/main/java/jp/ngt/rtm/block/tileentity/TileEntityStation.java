@@ -78,4 +78,12 @@ public class TileEntityStation extends BlockEntity {
         this.maxHeight = this.level.getHeight(Heightmap.Types.WORLD_SURFACE, pos.getX(), pos.getZ()) - pos.getY();
     }
 
+    /** 本家 TileEntityStation の名前 */
+    public String getName() {
+        return this.getStationName();
+    }
+
+    public void setName(String par1) {
+        this.setStationName(par1);
+    }
 }

@@ -17,6 +17,25 @@ public final class Minecraft {
         public int func_78256_a(String text) {try {return net.minecraft.client.Minecraft.getInstance().font.width(text);}catch(Throwable ignored){return text.length()*6;}}
         public int func_78261_a(String text,float x,float y,int color) {return draw(text,x,y,color,true);}
         public int func_78276_b(String text,int x,int y,int color) {return draw(text,x,y,color,false);}
+        /** drawStringWithShadow / drawString (1.12.2) */
+        public int func_175063_a(String text,float x,float y,int color) {return draw(text,x,y,color,true);}
+        public int func_175065_a(String text,float x,float y,int color,boolean shadow) {return draw(text,x,y,color,shadow);}
+        public int func_85187_a(String text,int x,int y,int color,boolean shadow) {return draw(text,x,y,color,shadow);}
+        /** getCharWidth */
+        public int func_78263_a(char c) {return func_78256_a(String.valueOf(c));}
+        /** trimStringToWidth */
+        public String func_78269_a(String text,int width) {return net.minecraft.client.Minecraft.getInstance().font.plainSubstrByWidth(text,width);}
+        public String func_78262_a(String text,int width,boolean reverse) {return net.minecraft.client.Minecraft.getInstance().font.plainSubstrByWidth(text,width,reverse);}
+        /** listFormattedStringToWidth */
+        public java.util.List<String> func_78271_c(String text,int width) {
+            return net.minecraft.client.Minecraft.getInstance().font.getSplitter().splitLines(text,width,net.minecraft.network.chat.Style.EMPTY)
+                .stream().map(net.minecraft.network.chat.FormattedText::getString).toList();
+        }
+        /** drawSplitString / splitStringWidth */
+        public void func_78279_b(String text,int x,int y,int width,int color) {for(String line:func_78271_c(text,width)) {draw(line,x,y,color,false);y+=field_78288_b;}}
+        public int func_78267_b(String text,int width) {return field_78288_b*func_78271_c(text,width).size();}
+        /** FONT_HEIGHT */
+        public final int field_78288_b=9;
         private int draw(String text,float x,float y,int color,boolean shadow) {
             var r=jp.ngt.ngtlib.renderer.GLRecorder.active();if(r!=null)r.drawText(text,x,y,color,shadow);
             return (int)x+func_78256_a(text);

@@ -1,6 +1,5 @@
 package jp.ngt.rtm.modelpack.state;
 
-import java.util.Collections;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -13,13 +12,13 @@ public class ResourceState {
 
     /** public script state.dataMap directly */
     public DataMap dataMap = new DataMap();
-    private final Supplier<String> nameSupplier;
+    private Supplier<String> nameSupplier;
 
     /** ResourceState.getResourceSet return ModelSet */
     private final Supplier<? extends jp.ngt.rtm.modelpack.modelset.ModelSetBase<?>> resourceSetSupplier;
 
     /** ResourceState.exclusionParts: name */
-    private final Set<String> exclusionParts = ConcurrentHashMap.newKeySet();
+    public final Set<String> exclusionParts = ConcurrentHashMap.newKeySet();
 
     public ResourceState(Supplier<String> nameSupplier) {
         this(nameSupplier, () -> null);
@@ -31,18 +30,20 @@ public class ResourceState {
         this.resourceSetSupplier = resourceSetSupplier == null ? () -> null : resourceSetSupplier;
     }
 
-    /** DataMap outer from (CarEntity existing save scriptData… */
-    public ResourceState(Supplier<String> nameSupplier,
-                         Supplier<? extends jp.ngt.rtm.modelpack.modelset.ModelSetBase<?>> resourceSetSupplier,
-                         DataMap dataMap) {
+    /** owner: 値の同期先になるエンティティかブロック */
+    public ResourceState(Object owner, Supplier<String> nameSupplier,
+                         Supplier<? extends jp.ngt.rtm.modelpack.modelset.ModelSetBase<?>> resourceSetSupplier) {
         this(nameSupplier, resourceSetSupplier);
-        if (dataMap != null) {
-            this.dataMap = dataMap;
-        }
+        this.dataMap.setEntity(owner);
     }
 
     public net.minecraft.nbt.CompoundTag writeToNBT() {
-        net.minecraft.nbt.CompoundTag tag = this.dataMap.writeToNBT();
+        return this.writeToNBT(false);
+    }
+
+    /** all: 保存しない値も含める */
+    public net.minecraft.nbt.CompoundTag writeToNBT(boolean all) {
+        net.minecraft.nbt.CompoundTag tag = this.dataMap.writeToNBT(all);
         tag.putInt("Color", this.color);
         if (this.customName != null && !this.customName.isEmpty()) {
             tag.putString("CustomName", this.customName);
@@ -66,7 +67,7 @@ public class ResourceState {
 
     public void readFromNBT(net.minecraft.nbt.CompoundTag tag) {
         if (tag != null && !tag.isEmpty()) {
-            this.dataMap.readFromNBT(tag);
+            this.dataMap.readFromNBT(tag.contains("DataMap") ? tag.getCompound("DataMap") : tag);
             if (tag.contains("Color")) {
                 this.color = tag.getInt("Color");
             }
@@ -159,10 +160,25 @@ public class ResourceState {
 
     
     public Set<String> getExclusionParts() {
-        return this.exclusionParts.isEmpty() ? Set.of() : Collections.unmodifiableSet(this.exclusionParts);
+        return this.exclusionParts;
     }
 
     private static String normalize(String name) {
         return name.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /** (1.12.2) */
+    public int version = jp.ngt.rtm.RTMCore.BUILD_NO;
+
+    /** (1.12.2) モデル名を差し替える。持ち主側が決めている名前より優先する */
+    public void setResourceName(String name) {
+        if (name == null || name.isEmpty()) {
+            return;
+        }
+        if (this.dataMap.getEntity() instanceof jp.ngt.rtm.modelpack.IModelSelector selector) {
+            selector.setModelName(name);
+        } else {
+            this.nameSupplier = () -> name;
+        }
     }
 }

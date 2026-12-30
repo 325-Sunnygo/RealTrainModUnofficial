@@ -141,8 +141,6 @@ public final class WireScriptRenderers {
             net.minecraft.world.phys.Vec3 to;
         }
 
-        private record WireId(Object owner, net.minecraft.core.BlockPos target, Scripted script) {}
-
         /** 接続元 → 接続先ごとの記録。接続元が消えれば一緒に消える。 */
         private final Map<Object, Map<net.minecraft.core.BlockPos, Wire>> wires = new java.util.WeakHashMap<>();
 
@@ -173,7 +171,6 @@ public final class WireScriptRenderers {
 
             GLRecorder[] recorded = new GLRecorder[PASSES.length];
             boolean any = false;
-            int key = packedLight;
             for (int i = 0; i < PASSES.length; i++) {
                 if (i == 1 && !this.modelObject.light || i == 2 && !this.modelObject.alphaBlend) {
                     continue;
@@ -184,15 +181,10 @@ public final class WireScriptRenderers {
                 if (rec != null && rec.hasGeometry()) {
                     recorded[i] = rec;
                     any = true;
-                    key = 31 * key + GLRecorder.mixKey(rec.contentKey());
                 }
             }
             if (!any) {
                 return false;
-            }
-            if (target != null && ObjectMeshCache.draw(new WireId(owner, target, this), owner, poseStack, buffer, key,
-                        captured -> this.replay(recorded, new PoseStack(), captured, packedLight, packedOverlay, model))) {
-                return true;
             }
             this.replay(recorded, poseStack, buffer, packedLight, packedOverlay, model);
             return true;

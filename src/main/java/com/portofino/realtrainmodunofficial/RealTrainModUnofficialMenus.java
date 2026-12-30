@@ -13,6 +13,11 @@ public final class RealTrainModUnofficialMenus {
         DeferredRegister.create(BuiltInRegistries.MENU, RealTrainModUnofficial.MODID);
 
 
+    /** コンテナの中身 */
+    public static final DeferredHolder<MenuType<?>, MenuType<net.minecraft.world.inventory.ChestMenu>> CARGO_CONTAINER =
+        MENUS.register("cargo_container", () -> IMenuTypeExtension.create(
+            (id, inventory, data) -> new com.portofino.realtrainmodunofficial.menu.CargoContainerMenu(id, inventory)));
+
     /** RTM dedicated (5x5) ContainerRTMWorkBench */
     public static final DeferredHolder<MenuType<?>, MenuType<com.portofino.realtrainmodunofficial.menu.WorkBenchMenu>> WORK_BENCH =
         MENUS.register("work_bench", () -> IMenuTypeExtension.create(

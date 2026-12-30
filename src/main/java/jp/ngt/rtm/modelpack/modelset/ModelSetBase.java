@@ -14,7 +14,7 @@ public abstract class ModelSetBase<T> {
     protected final T cfg;
     private final boolean isDummyModel;
     /** ModelSetBase.dataFormatter: defaultValues Da */
-    public final jp.ngt.rtm.modelpack.state.DataFormatter dataFormatter;
+    public jp.ngt.rtm.modelpack.state.DataFormatter dataFormatter;
 
     /** serverscript (Server_*.js) instance */
     public ScriptEngine serverSE;

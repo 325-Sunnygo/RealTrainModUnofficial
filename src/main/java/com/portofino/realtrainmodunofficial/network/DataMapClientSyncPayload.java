@@ -2,41 +2,18 @@ package com.portofino.realtrainmodunofficial.network;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import java.util.HashMap;
-import java.util.Map;
-
-/** DataMap sync client → server direction */
-public record DataMapClientSyncPayload(int entityId, Map<String, String> data) implements CustomPacketPayload {
-
+/** DataMap の変更 (クライアント → サーバー)。サーバーが反映して全員へ返す */
+public record DataMapClientSyncPayload(DataMapChange change) implements CustomPacketPayload {
     public static final Type<DataMapClientSyncPayload> TYPE = new Type<>(
-        ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "data_map_client_sync")
-    );
+        ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "data_map_client_sync"));
 
-    public static final StreamCodec<ByteBuf, DataMapClientSyncPayload> STREAM_CODEC = StreamCodec.of(
-        (buf, payload) -> {
-            ByteBufCodecs.VAR_INT.encode(buf, payload.entityId());
-            ByteBufCodecs.VAR_INT.encode(buf, payload.data().size());
-            for (Map.Entry<String, String> entry : payload.data().entrySet()) {
-                ByteBufCodecs.STRING_UTF8.encode(buf, entry.getKey());
-                ByteBufCodecs.STRING_UTF8.encode(buf, entry.getValue());
-            }
-        },
-        buf -> {
-            int id = ByteBufCodecs.VAR_INT.decode(buf);
-            int size = ByteBufCodecs.VAR_INT.decode(buf);
-            Map<String, String> map = new HashMap<>(size);
-            for (int i = 0; i < size; i++) {
-                map.put(ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf));
-            }
-            return new DataMapClientSyncPayload(id, map);
-        }
-    );
+    public static final StreamCodec<ByteBuf, DataMapClientSyncPayload> STREAM_CODEC =
+        DataMapChange.STREAM_CODEC.map(DataMapClientSyncPayload::new, DataMapClientSyncPayload::change);
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -44,16 +21,6 @@ public record DataMapClientSyncPayload(int entityId, Map<String, String> data) i
     }
 
     public static void handleOnServer(DataMapClientSyncPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> {
-            if (context.player().level().getEntity(payload.entityId())
-                    instanceof jp.ngt.rtm.entity.vehicle.EntityVehicleBase<?> vehicle) {
-                // vehicle
-                if (!vehicle.hasPassenger(context.player())) {
-                    return;
-                }
-                var dataMap = vehicle.getResourceState().getDataMap();
-                payload.data().forEach(dataMap::applySyncedValue);
-            }
-        });
+        context.enqueueWork(() -> payload.change().apply(context.player().level()));
     }
 }

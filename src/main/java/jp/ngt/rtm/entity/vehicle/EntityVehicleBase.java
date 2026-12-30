@@ -91,7 +91,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     public final jp.ngt.rtm.modelpack.ScriptExecuter scriptExecuter = new jp.ngt.rtm.modelpack.ScriptExecuter();
 
     private final jp.ngt.rtm.modelpack.state.ResourceState resourceState =
-            new jp.ngt.rtm.modelpack.state.ResourceState(this::getResourceName, this::getResourceSetForScript);
+            new jp.ngt.rtm.modelpack.state.ResourceState(this, this::getResourceName, this::getResourceSetForScript);
 
     // Legacy behavior.
     protected final java.util.List<jp.ngt.rtm.entity.train.parts.EntityFloor> vehicleFloors = new java.util.ArrayList<>();
@@ -197,7 +197,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         this.wheelRotationL = (this.wheelRotationL + f0) % 360.0F;
     }
 
-    protected float getMoveDir() {
+    public float getMoveDir() {
         return 1.0F;
     }
 
@@ -461,6 +461,25 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         return this.resourceState;
     }
 
+    /** 今の色と DataMap を、この車両を見始めたプレイヤーへ渡す */
+    @Override
+    public void startSeenByPlayer(net.minecraft.server.level.ServerPlayer player) {
+        super.startSeenByPlayer(player);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, this.statePayload());
+    }
+
+    /** 色や名前を変えた後、見ている全員へ渡す */
+    public void broadcastResourceState() {
+        if (!this.level().isClientSide) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntity(this, this.statePayload());
+        }
+    }
+
+    private com.portofino.realtrainmodunofficial.network.VehicleStatePayload statePayload() {
+        return new com.portofino.realtrainmodunofficial.network.VehicleStatePayload(
+                this.getId(), this.getResourceState().writeToNBT(true));
+    }
+
     /** originalgetRoll: */
     public float getRoll() {
         return this.rotationRoll;
@@ -501,8 +520,12 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         return this.seatRotation;
     }
 
-    /** originalscriptcompatibility API: rotation -1.0 1.0 return */
-    public float getSeatRotation() {
+    /**
+     * 1.12.2 本家の getSeatRotation() (-1.0〜1.0)。
+     * 引数無しの getter にすると Nashorn がフィールドより優先し、1.7.10 本家どおり
+     * entity.seatRotation で -45〜45 を読むスクリプトが壊れるので、可変長引数で受ける。
+     */
+    public float getSeatRotation(Object... unused) {
         return (float) this.seatRotation / (float) MAX_SEAT_ROTATION;
     }
 
@@ -691,5 +714,25 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     @Override
     public boolean canBeCollidedWith() {
         return false;
+    }
+
+    // ---- 1.12.2 本家の EntityVehicleBase にあるメソッド ----
+
+    public int[] getSelectorPos() {
+        return this.getPos();
+    }
+
+    public float getVehicleYOffset() {
+        return 0.0F;
+    }
+
+    /** モデルや色を変えた後の反映 */
+    public void updateResourceState() {
+        this.onModelChanged();
+        this.broadcastResourceState();
+    }
+
+    public void syncData() {
+        this.updateResourceState();
     }
 }

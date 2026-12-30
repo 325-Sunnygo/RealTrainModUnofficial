@@ -232,13 +232,22 @@ public class RealTrainModUnofficial {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class, event -> {
             if (jp.ngt.rtm.RTMConfig.deleteBat && event.getEntity() instanceof net.minecraft.world.entity.ambient.Bat) event.setCanceled(true);
         });
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class, event ->
-            com.portofino.realtrainmodunofficial.modelpack.transfer.ServerPackSender.forget(event.getEntity().getUUID()));
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class, event -> {
+            com.portofino.realtrainmodunofficial.modelpack.transfer.ServerPackSender.forget(event.getEntity().getUUID());
+            if (event.getEntity().level() instanceof net.minecraft.server.level.ServerLevel level) {
+                jp.ngt.rtm.electric.ElectricalWiringManager.get(level).removePlayerConnections(event.getEntity());
+            }
+        });
         modEventBus.addListener(FMLCommonSetupEvent.class, this::commonSetup);
         modEventBus.addListener(RegisterPayloadHandlersEvent.class, this::registerNetwork);
         // Legacy behavior.
         modEventBus.addListener(net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent.class, event ->
-            event.register(com.portofino.realtrainmodunofficial.world.TrainChunkLoader.CONTROLLER));
+            {
+                event.register(com.portofino.realtrainmodunofficial.world.TrainChunkLoader.CONTROLLER);
+                event.register(com.portofino.realtrainmodunofficial.world.WirelessChunkLoader.CONTROLLER);
+            });
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class,
+            event -> com.portofino.realtrainmodunofficial.world.WirelessChunkLoader.start(event.getServer()));
 
         RealTrainModUnofficialBlocks.BLOCKS.register(modEventBus);
         jp.apple.appleextended.AppleExtended.register(modEventBus);
@@ -265,7 +274,11 @@ public class RealTrainModUnofficial {
                 jp.ngt.rtm.block.decoration.DecorationStore.INSTANCE.loadModels(e.getServer()));
         // 前のワールドの編成が残ると、もういない車両を次のワールドで動かしてしまう
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class,
-             e -> jp.ngt.rtm.entity.train.util.FormationManager.getInstance().clearFormations());
+             e -> {
+                jp.ngt.rtm.entity.train.util.FormationManager.getInstance().clearFormations();
+                jp.ngt.rtm.electric.ElectricalWiringManager.clearAll();
+                jp.ngt.rtm.electric.TileEntitySignalConverter.clearWireless();
+            });
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.class,
              e -> {
                 if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) {

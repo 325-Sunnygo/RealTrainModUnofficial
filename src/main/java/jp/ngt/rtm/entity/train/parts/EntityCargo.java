@@ -120,7 +120,7 @@ public abstract class EntityCargo extends EntityVehiclePart {
         if (this.isInvulnerableTo(source) || !this.isAlive()) {
             return false;
         }
-        if (source.getEntity() instanceof Player player) {
+        if (!source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION) && source.getEntity() instanceof Player player) {
             if (!this.level().isClientSide() && (this.isIndependent || this.getVehicle() == null)) {
                 this.discard();
                 if (!player.getAbilities().instabuild) {
@@ -157,7 +157,7 @@ public abstract class EntityCargo extends EntityVehiclePart {
     protected void dropCargoItem() {
         this.writeCargoToItem();
         if (!this.itemCargo.isEmpty()) {
-            this.spawnAtLocation(this.itemCargo);
+            this.spawnAtLocation(this.itemCargo, 1.0F);
         }
     }
 }

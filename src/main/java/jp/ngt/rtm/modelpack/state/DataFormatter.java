@@ -1,76 +1,91 @@
 package jp.ngt.rtm.modelpack.state;
 
+import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.rtm.modelpack.cfg.ResourceConfig;
+import jp.ngt.rtm.modelpack.cfg.ResourceConfig.DMInitValue;
 
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 
-/** jp.ngt.rtm.modelpack.state.DataFormatter (Kaiz */
+/** 本家 DataFormatter: defaultValues の初期値と、書き込まれる値の検査 */
 public final class DataFormatter {
-    private final ResourceConfig.DMInitValue[] initValues;
-    private final Map<String, String> typeMap = new HashMap<>();
+    static final DataFormatter EMPTY = new DataFormatter((ResourceConfig) null);
+
+    private final Map<String, DataType> typeMap = new HashMap<>();
+    private final Map<String, DMInitValue> definitionMap = new HashMap<>();
+    private final DMInitValue[] initValues;
 
     public DataFormatter(ResourceConfig config) {
-        if (config == null || config.defaultValues == null) {
-            this.initValues = new ResourceConfig.DMInitValue[0];
-        } else {
-            this.initValues = config.defaultValues;
-            for (ResourceConfig.DMInitValue value : config.defaultValues) {
-                if (value != null && value.key != null) {
-                    this.typeMap.put(value.key, value.type);
-                }
+        this(config == null ? null : config.defaultValues);
+    }
+
+    public DataFormatter(DMInitValue[] values) {
+        this.initValues = values == null ? new DMInitValue[0] : values;
+        for (DMInitValue value : this.initValues) {
+            DataType type = value == null || value.key == null ? null : DataType.getType(value.type);
+            if (type != null) {
+                this.typeMap.put(value.key, type);
+                this.definitionMap.put(value.key, value);
+                expandSuggestions(type, value);
             }
         }
     }
 
-    /** initDataMap: setkey value */
-    public void initDataMap(DataMap dataMap) {
-        if (dataMap == null) {
-            return;
+    private static void expandSuggestions(DataType type, DMInitValue value) {
+        if ((type == DataType.LIST ? DataEntryList.supportedElementType(value.elementType) : type) == DataType.BOOLEAN) {
+            value.suggestions = new String[]{"false", "true"};
+        } else if (value.suggestions != null && value.suggestions.length > 0 && "-value".equals(value.suggestions[0])
+                && value.minmax != null && value.minmax.length >= 2 && value.minmax[1] >= value.minmax[0]) {
+            int min = (int) value.minmax[0];
+            value.suggestions = java.util.stream.IntStream.rangeClosed(min, (int) value.minmax[1])
+                .mapToObj(String::valueOf).toArray(String[]::new);
         }
-        for (ResourceConfig.DMInitValue value : this.initValues) {
-            if (value == null || value.key == null || dataMap.contains(value.key)) {
+    }
+
+    /** まだ無いキーに初期値を入れる */
+    public void initDataMap(DataMap dataMap) {
+        dataMap.setFormatter(this);
+        int flag = DataMap.SAVE_FLAG | (dataMap.isClientSide() ? 0 : DataMap.SYNC_FLAG);
+        for (DMInitValue value : this.initValues) {
+            if (value == null || value.key == null) {
+                continue;
+            }
+            DataType type = DataType.getType(value.type);
+            if (type == null) {
+                NGTLog.debug("Failed to set value with invalid type : %s", value.key);
+                continue;
+            }
+            if (dataMap.contains(value.key)) {
+                dataMap.resolveUntyped(value.key, type, value);
                 continue;
             }
             try {
-                this.apply(dataMap, value);
-            } catch (RuntimeException ignored) {
-                // Legacy behavior.
+                dataMap.setEntry(value.key, DataTypeHandlers.createDefault(type, value, flag), flag);
+            } catch (RuntimeException e) {
+                NGTLog.debug("Failed to set value : %s=%s", value.key, value.value);
             }
         }
     }
 
-    private void apply(DataMap dataMap, ResourceConfig.DMInitValue value) {
-        String type = value.type == null ? "" : value.type.toLowerCase(Locale.ROOT);
-        String raw = value.value;
-        switch (type) {
-            case "boolean", "b" -> dataMap.setBoolean(value.key, Boolean.parseBoolean(raw), 0);
-            case "double", "d" -> dataMap.setDouble(value.key, Double.parseDouble(raw == null ? "0" : raw), 0);
-            case "int", "i" -> dataMap.setInt(value.key, Integer.parseInt(raw == null ? "0" : raw), 0);
-            case "string", "s" -> dataMap.setString(value.key, raw == null ? "" : raw, 0);
-            case "hex", "h" -> dataMap.setHex(value.key, raw == null ? 0 : Integer.decode(raw), 0);
-            case "vec", "v" -> {
-                String[] parts = raw == null ? new String[0] : raw.split(",");
-                double x = parts.length > 0 ? Double.parseDouble(parts[0].trim()) : 0.0D;
-                double y = parts.length > 1 ? Double.parseDouble(parts[1].trim()) : 0.0D;
-                double z = parts.length > 2 ? Double.parseDouble(parts[2].trim()) : 0.0D;
-                dataMap.setVec(value.key, new jp.ngt.ngtlib.math.Vec3(x, y, z), 0);
-            }
-            case "list", "l" -> {
-                if (value.values != null) {
-                    dataMap.setArray(value.key, value.values.clone(), 0);
-                } else if (raw != null && !raw.isEmpty()) {
-                    dataMap.setArray(value.key, raw.split(","), 0);
-                }
-            }
-            default -> {
-                // Legacy behavior.
-            }
-        }
+    public boolean check(String key, DataEntry<?> value) {
+        DMInitValue definition = this.definitionMap.get(key);
+        return definition == null || DataTypeHandlers.validateEntry(this.typeMap.get(key), value, definition) == null;
     }
 
-    public String getType(String key) {
-        return this.typeMap.get(key);
+    public DataTypeValidationResult parseAndValidate(String key, String rawValue, int flag) {
+        DMInitValue definition = this.definitionMap.get(key);
+        return definition == null ? new DataTypeValidationResult(null, "Missing data definition")
+            : DataTypeHandlers.parseAndValidate(this.typeMap.get(key), rawValue, definition, flag);
+    }
+
+    public IDataFilter getFilter(String key) {
+        DMInitValue definition = this.definitionMap.get(key);
+        return definition == null ? null
+            : data -> DataTypeHandlers.validateCandidate(this.typeMap.get(key), data, definition);
+    }
+
+    public String[] getSuggestions(String key) {
+        DMInitValue definition = this.definitionMap.get(key);
+        return definition == null ? null : definition.suggestions;
     }
 }

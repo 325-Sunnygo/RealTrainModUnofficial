@@ -180,4 +180,38 @@ public final class NGTRenderer {
 
     public static void renderEntityByRenderer(Object entity, float partialTicks, int pass) {
     }
+
+    /** (1.12.2) 線で描く直方体の頂点を足す */
+    public static void addFrame(Object target, float minX, float minY, float minZ, float width, float height, float depth) {
+        NGTTessellator tessellator = (NGTTessellator) target;
+        float[] xs = {minX, minX + width};
+        float[] ys = {minY, minY + height};
+        float[] zs = {minZ, minZ + depth};
+        for (int i = 0; i < 2; i++) {
+            for (int j = 0; j < 2; j++) {
+                tessellator.addVertex(xs[0], ys[i], zs[j]);
+                tessellator.addVertex(xs[1], ys[i], zs[j]);
+                tessellator.addVertex(xs[i], ys[0], zs[j]);
+                tessellator.addVertex(xs[i], ys[1], zs[j]);
+                tessellator.addVertex(xs[i], ys[j], zs[0]);
+                tessellator.addVertex(xs[i], ys[j], zs[1]);
+            }
+        }
+    }
+
+    /** (1.12.2) 外部の画面や画像を映す機能。こちらには無いので何も描かない */
+    public static void renderDesktop(float width, float height, boolean fitAspectRatio) {
+    }
+
+    public static void renderPicture(float width, float height, boolean fitAspectRatio, String url) {
+    }
+
+    public static void renderTweet(float width, float height, boolean fitAspectRatio, String keyword) {
+    }
+
+    public static void renderWebCamera(float width, float height, boolean fitAspectRatio, int cameraId) {
+    }
+
+    public static void renderEBB(float width, float height, boolean fitAspectRatio, String name, int resolution, int offsetU, int offsetV) {
+    }
 }

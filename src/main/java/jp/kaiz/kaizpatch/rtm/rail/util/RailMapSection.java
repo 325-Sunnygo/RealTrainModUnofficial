@@ -21,4 +21,7 @@ public final class RailMapSection extends RailMap {
         for(int i=0;i<=split;i++) {double[] p=getRailPos(split,i);double dx=x-p[1],dz=z-p[0],d=dx*dx+dz*dz;if(d<best) {best=d;nearest=i;}}
         return nearest;
     }
+    public RailMapBasic getSource() {return source;}
+    public double getStartRatio() {return startRatio;}
+    public double getEndRatio() {return endRatio;}
 }

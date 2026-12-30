@@ -458,4 +458,8 @@ public final class ModelPackManager {
     public void setModelFile(Object... args) {
     }
 
+    /** (1.12.2) */
+    public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getResourceSet(Object type, String name) {
+        return this.getModelSet(String.valueOf(type), name);
+    }
 }
