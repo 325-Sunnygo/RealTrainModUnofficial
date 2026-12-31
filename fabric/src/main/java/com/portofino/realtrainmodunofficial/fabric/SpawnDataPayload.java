@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 
-/** IEntityWithComplexSpawn の追加データ。 */
+/** 出現時の追加データ (S→C) */
 public record SpawnDataPayload(int entityId, byte[] data) implements CustomPacketPayload {
     public static final Type<SpawnDataPayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "spawn_data"));

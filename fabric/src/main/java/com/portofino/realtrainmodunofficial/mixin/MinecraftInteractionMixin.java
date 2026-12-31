@@ -10,18 +10,13 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * InputEvent.InteractionKeyMappingTriggered の発火点。
- * 攻撃・使用・アイテムピックのキー割り当てが引かれた瞬間に流れるイベントで、
- * 取り消すとその操作自体が起きない。
- */
+/** 攻撃・使用のイベント */
 @Mixin(Minecraft.class)
 public class MinecraftInteractionMixin {
 
-    // ★startAttack は boolean を返す (「実際に殴ったか」)。取り消すときは false を返す。
+    /** 取り消すなら false */
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void rtmu$attack(CallbackInfoReturnable<Boolean> cir) {
-        // button 0 = 攻撃。手はメインハンド固定 (バニラの攻撃はメインのみ)。
         if (post(0, InteractionHand.MAIN_HAND)) {
             cir.setReturnValue(false);
         }
@@ -41,7 +36,7 @@ public class MinecraftInteractionMixin {
         }
     }
 
-    /** @return true = 購読側が取り消した */
+    /** 取り消されたら true */
     private static boolean post(int button, InteractionHand hand) {
         InputEvent.InteractionKeyMappingTriggered event =
             new InputEvent.InteractionKeyMappingTriggered(button, hand);

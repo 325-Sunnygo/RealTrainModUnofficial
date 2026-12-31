@@ -1,16 +1,1 @@
-pluginManagement {
-    repositories {
-        gradlePluginPortal()
-        maven { url = 'https://maven.neoforged.net/releases' }
-    }
-}
-
-plugins {
-    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.9.0'
-}
-
-//追加 mod はそれぞれ別のリポジトリにあり、ここには含まれない。
-//このフォルダの直下に clone してある物だけを、一緒にビルドできるようにする。
-['webctc', 'atsa', 'signalcontroller', 'worldconverter'].findAll { file("${it}/build.gradle").isFile() }.each { include it }
-//乗客シミュレーションは RTMU 本体へ統合済み (旧 passenger サブプロジェクトは廃止)。
-//ソースは src/main/java/com/portofino/rtmupassenger/ にある。
+rootProject.name = 'RTMU'

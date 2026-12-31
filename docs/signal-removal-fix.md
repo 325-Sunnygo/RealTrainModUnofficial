@@ -6,7 +6,7 @@ NeoForge 1.21.1。ブロック削除中のonRemoveから元ブロックを再設
 
 ユーザーが自身で試すとの指示により、追加の実機テストは行わない。指示前に実施した隔離GameTestサーバーの3件は成功（クリエイティブの柱・配線保持、サバイバルの柱保持と1個ドロップ、別Block型の元ブロック復元）。クライアントでの見え方と連続クリックの確認はユーザーの試験に委ねる。
 
-GameTestはbuild/signal-gametestのみを使用。開発用音声・画像データのダウンロードは、サーバー試験には不要なので除外した。再実行する場合: Java 21で `./gradlew :runGameTestServer -x neoFormJoined1.21.1-20240808.144430DownloadAssets --no-parallel --max-workers=1 --no-configuration-cache`。
+GameTestはgradle/neoforge/build/signal-gametestのみを使用。開発用音声・画像データのダウンロードは、サーバー試験には不要なので除外した。再実行する場合: Java 21で `./gradlew -p gradle/neoforge :runGameTestServer -x neoFormJoined1.21.1-20240808.144430DownloadAssets --no-parallel --max-workers=1 --no-configuration-cache`。
 
 JAR生成成功。ランチャーへの自動配置は除外。テストクラスを配布JARへ含めない。
 

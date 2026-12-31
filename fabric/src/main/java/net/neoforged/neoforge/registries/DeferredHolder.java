@@ -4,7 +4,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.function.Supplier;
 
-/** シム: Fabric は登録が即時なので、生成済みインスタンスを保持するだけの Holder。 */
+/** 登録済みの物 */
 public class DeferredHolder<R, T extends R> implements Supplier<T> {
     private final ResourceLocation id;
     private final T value;
@@ -31,12 +31,11 @@ public class DeferredHolder<R, T extends R> implements Supplier<T> {
         return id;
     }
 
-    /** シム: Fabric では登録が即時なので常に束縛済み。 */
+    /** 常に true */
     public boolean isBound() {
         return true;
     }
 
-    /** 登録名。NeoForge の Holder API に合わせる。 */
     public net.minecraft.resources.ResourceLocation getKey() {
         return getId();
     }

@@ -1,7 +1,7 @@
 # 音システム KaizPatchX 互換メモ
 
 参照: `../reference/KaizPatchX-master/src/main/java/jp/ngt/rtm/sound/` と
-`src/main/resources/assets/rtm/sounds.json`、`ModelTrain_*.json` / `ModelVehicle_*.json`。
+`neoforge/src/main/resources/assets/rtm/sounds.json`、`ModelTrain_*.json` / `ModelVehicle_*.json`。
 
 ## 移植・修正したクラス
 

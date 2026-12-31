@@ -15,7 +15,7 @@ import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
-/** ブロックごとのデータから面を作るモデル。データは主スレッドで取った getRenderData の写しを使う。 */
+/** ブロックごとの値で形が変わるモデル */
 public interface IDynamicBakedModel extends BakedModel {
     List<BakedQuad> getQuads(BlockState state, Direction side, RandomSource random, ModelData data, RenderType renderType);
 

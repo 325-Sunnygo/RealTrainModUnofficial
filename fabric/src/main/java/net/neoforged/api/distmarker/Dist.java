@@ -1,6 +1,6 @@
 package net.neoforged.api.distmarker;
 
-/** NeoForge Dist の Fabric シム。 */
+/** サーバーか画面側か */
 public enum Dist {
     CLIENT,
     DEDICATED_SERVER;

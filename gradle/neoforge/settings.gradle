@@ -1,0 +1,23 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { url = 'https://maven.neoforged.net/releases' }
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.9.0'
+}
+
+rootProject.name = 'RTMU-neoforge'
+
+// 追加 mod
+['webctc', 'atsa', 'signalcontroller', 'worldconverter'].each { name ->
+    def directory = [file("../../addons/${name}/gradle/neoforge"), file("../../${name}/gradle/neoforge")].find {
+        new File(it, 'build.gradle').isFile()
+    }
+    if (directory != null) {
+        include name
+        project(":${name}").projectDir = directory
+    }
+}

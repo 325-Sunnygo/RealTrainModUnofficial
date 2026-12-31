@@ -22,8 +22,8 @@ eclipse
 run
 runs
 run-data
-# (例外) 同梱リソース: src/main/resources と bundled_pack_src は除外しない
-!src/main/resources/**
+# (例外) 同梱リソース: neoforge/src/main/resources と bundled_pack_src は除外しない
+!neoforge/src/main/resources/**
 !bundled_pack_src/**
 
 repo
@@ -34,7 +34,7 @@ repo
 # 本家 RTM の内蔵モデル (assets/minecraft/models/*.mqo) も jar に同梱するのでビルドに必須。
 # これが無いとクローンしてビルドした jar からモデルが丸ごと欠落し、
 # レール/列車/信号機/踏切/蛍光灯などの選択欄が空になる。
-!src/main/resources/**/*.mqo
+!neoforge/src/main/resources/**/*.mqo
 .DS_Store
 .vscode
 backups
@@ -43,7 +43,7 @@ dist
 vehicle_packs
 
 # 開発用ツールはGitHubへ出さない
-tools/
+/tools/
 __pycache__
 *.pyc
 
@@ -54,7 +54,8 @@ build_err.txt
 # 乗客simは本体へ統合済み。旧サブプロジェクトはコミットしない
 passenger/
 
-# 追加 mod はそれぞれ別のリポジトリ。直下に clone してもコミットしない
+# 追加 MOD は別リポジトリ。新旧の配置をともに除外する。
+/addons/
 /webctc/
 /atsa/
 /signalcontroller/
@@ -64,7 +65,8 @@ passenger/
 /logs/
 
 # (最終) 同梱リソースは全てコミットする — 後の除外ルールより優先させるため末尾に置く
-!src/main/resources/**
+!neoforge/src/main/resources/**
 !bundled_pack_src/**
-!src/main/resources/assets/realtrainmodunofficial/vehicle_packs/**
+!neoforge/src/main/resources/assets/realtrainmodunofficial/vehicle_packs/**
+!fabric/src/main/resources/**/*.mqo
 .DS_Store

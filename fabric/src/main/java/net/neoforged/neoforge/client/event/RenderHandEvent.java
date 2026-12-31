@@ -5,6 +5,7 @@ import net.minecraft.world.InteractionHand;
 import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.ICancellableEvent;
 
+/** 手 */
 public class RenderHandEvent extends Event implements ICancellableEvent {
     private final InteractionHand hand;
     private final PoseStack poseStack;

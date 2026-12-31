@@ -1,0 +1,63 @@
+package jp.ngt.mccompat.block;
+
+/** 旧 Block の static メソッド */
+public final class Block {
+    private Block() {
+    }
+
+    /** getBlockFromItem */
+    public static net.minecraft.world.level.block.Block func_149634_a(Object item) {
+        if (item instanceof net.minecraft.world.item.Item i) {
+            return net.minecraft.world.level.block.Block.byItem(i);
+        }
+        return net.minecraft.world.level.block.Blocks.AIR;
+    }
+
+    /** getIdFromBlock */
+    public static int func_149682_b(Object block) {
+        if (block instanceof net.minecraft.world.level.block.Block b) {
+            return jp.ngt.mccompat.LegacyBlockIds.id(b);
+        }
+        return 0;
+    }
+
+    /** getBlockById */
+    public static net.minecraft.world.level.block.Block func_149729_e(int id) {
+        return jp.ngt.mccompat.LegacyBlockIds.block(id);
+    }
+
+    /** canPlaceBlockAt */
+    public static boolean func_149742_c(Object block, Object world, double x, double y, double z) {
+        net.minecraft.world.level.block.Block b = asBlock(block);
+        net.minecraft.world.level.Level level = unwrapLevel(world);
+        if (b == null || level == null) {
+            return false;
+        }
+        net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(
+                net.minecraft.util.Mth.floor(x), net.minecraft.util.Mth.floor(y), net.minecraft.util.Mth.floor(z));
+        try {
+            return b.defaultBlockState().canSurvive(level, pos);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static boolean isLeaves(Object block, Object world, double x, double y, double z) {
+        net.minecraft.world.level.block.Block b = asBlock(block);
+        return b != null && b.defaultBlockState().is(net.minecraft.tags.BlockTags.LEAVES);
+    }
+
+    private static net.minecraft.world.level.block.Block asBlock(Object block) {
+        return block instanceof net.minecraft.world.level.block.Block b ? b : null;
+    }
+
+    private static net.minecraft.world.level.Level unwrapLevel(Object world) {
+        if (world instanceof jp.ngt.mccompat.WorldCompat w) {
+            return w.getLevel();
+        }
+        if (world instanceof net.minecraft.world.level.Level l) {
+            return l;
+        }
+        return null;
+    }
+}

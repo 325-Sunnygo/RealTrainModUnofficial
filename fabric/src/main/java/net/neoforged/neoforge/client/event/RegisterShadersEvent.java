@@ -9,13 +9,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * シム: コアシェーダーの登録。
- * 1.21.1 のバニラにはコアシェーダーを mod から足す仕組みが無い。
- */
+/** シェーダーの登録 */
 public class RegisterShadersEvent extends Event {
 
-    /** 登録したいシェーダー。NeoForge の new ShaderInstance(...) と同じ並びで受ける。 */
     public record Shader(Object resourceProvider, ResourceLocation id, VertexFormat format) {
     }
 
@@ -24,7 +20,6 @@ public class RegisterShadersEvent extends Event {
 
     private final List<Declaration> declarations = new ArrayList<>();
 
-    /** 実際の読み込みは Fabric が行う。 */
     public Object getResourceProvider() {
         return null;
     }
@@ -33,7 +28,6 @@ public class RegisterShadersEvent extends Event {
         this.declarations.add(new Declaration(shader.id(), shader.format(), sink));
     }
 
-    /** エントリポイントが Fabric へ流すために読む。 */
     public List<Declaration> getDeclarations() {
         return this.declarations;
     }

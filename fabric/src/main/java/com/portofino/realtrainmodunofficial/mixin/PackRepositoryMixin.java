@@ -8,16 +8,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * RTMU が実行時に生成するリソースパックをバニラの一覧へ差し込む。
- * NeoForge は AddPackFindersEvent でパックファインダを足せる。
- */
+/** 生成したリソースパックを一覧に足す */
 @Mixin(PackRepository.class)
 public class PackRepositoryMixin {
 
     @Inject(method = "reload", at = @At("HEAD"))
     private void rtmu$addPacks(CallbackInfo ci) {
-        // ここでは足すだけ。実際の反映は下の discoverPacks 側で行う。
+        // 反映は discoverPacks で
     }
 
     @Inject(method = "discoverAvailable", at = @At("RETURN"), cancellable = true)

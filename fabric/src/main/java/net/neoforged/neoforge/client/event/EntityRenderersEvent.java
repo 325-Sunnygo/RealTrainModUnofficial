@@ -8,10 +8,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.Event;
 
-/**
- * シム: 登録をバニラ/Fabric の登録ヘルパへ直接委譲する
- * (EntityRendererRegistry / BlockEntityRendererRegistry 相当)。
- */
+/** レンダラーの登録 */
 public abstract class EntityRenderersEvent extends Event {
 
     public static class RegisterRenderers extends EntityRenderersEvent {
@@ -20,10 +17,7 @@ public abstract class EntityRenderersEvent extends Event {
             net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(type, provider);
         }
 
-        /**
-         * NeoForge と同じく親クラス用のレンダラーを子の BlockEntityType へ登録できる形にする。
-         * (BlockEntityType<? extends T>)。
-         */
+        /** 親クラス用のレンダラーも登録できる */
         @SuppressWarnings({"unchecked", "rawtypes"})
         public <T extends BlockEntity> void registerBlockEntityRenderer(
                 BlockEntityType<? extends T> type, BlockEntityRendererProvider<T> provider) {

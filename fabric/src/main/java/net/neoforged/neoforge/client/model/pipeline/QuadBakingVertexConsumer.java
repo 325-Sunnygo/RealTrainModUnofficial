@@ -5,7 +5,7 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
 
-/** 頂点 4 つを DefaultVertexFormat.BLOCK の並びで BakedQuad にまとめる。 */
+/** 頂点 4 つを 1 面にまとめる */
 public final class QuadBakingVertexConsumer implements VertexConsumer {
     private static final int STRIDE = 8;
     private int[] data = new int[STRIDE * 4];
@@ -19,7 +19,7 @@ public final class QuadBakingVertexConsumer implements VertexConsumer {
     public void setDirection(Direction direction) { this.direction = direction; }
     public void setShade(boolean shade) { this.shade = shade; }
     public void setTintIndex(int tintIndex) { this.tintIndex = tintIndex; }
-    /** AO の有無は BakedModel.useAmbientOcclusion で決める。 */
+    /** AO は useAmbientOcclusion で決める */
     public void setHasAmbientOcclusion(boolean ambientOcclusion) { }
 
     private VertexConsumer put(int offset, int value) {

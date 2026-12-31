@@ -10,12 +10,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
-/** シム: NeoForge の送信ヘルパを Fabric Networking API へ写像。 */
+/** 送信 */
 public final class PacketDistributor {
     private PacketDistributor() {
     }
 
-    /** C2S 送信 (クライアント側から呼ぶ)。クライアント専用クラスは Bridge に隔離。 */
     public static void sendToServer(CustomPacketPayload payload, CustomPacketPayload... extra) {
         ClientSendBridge.send(payload);
     }

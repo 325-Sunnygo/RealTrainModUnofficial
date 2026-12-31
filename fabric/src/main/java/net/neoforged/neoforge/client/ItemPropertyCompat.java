@@ -9,7 +9,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
-/** バニラは 0〜1 に丸める関数しか受けないので、丸めない形で登録する。 */
+/** 0〜1 に丸めないアイテムプロパティ */
 public final class ItemPropertyCompat {
     private ItemPropertyCompat() {
     }

@@ -2,24 +2,19 @@ package com.portofino.realtrainmodunofficial.fabric;
 
 import net.neoforged.neoforge.common.NeoForge;
 
-/**
- * @EventBusSubscriber が付いたクラスの一覧。
- * NeoForge はアノテーションをロード時に走査して勝手に登録するが、Fabric にその仕組みは無い。
- * ★クライアント専用のものを共通側で触らないこと。
- */
+/** @EventBusSubscriber の付いたクラス */
 public final class RtmuSubscribers {
 
-    /** 共通 (サーバーでも読む)。 */
+    /** 両方 */
     private static final String[] COMMON = {
         "com.portofino.realtrainmodunofficial.TrainCommands",
         "jp.ngt.rtm.entity.RTMEntityAttributes",
     };
 
-    /** クライアント専用。 */
+    /** 画面側だけ */
     private static final String[] CLIENT = {
         "com.portofino.realtrainmodunofficial.RealTrainModUnofficialClient",
         "com.portofino.realtrainmodunofficial.RealTrainModUnofficialClientModEvents",
-        "com.portofino.realtrainmodunofficial.client.ActionPartsPicker",
         "com.portofino.realtrainmodunofficial.client.TrainControlKeyHandler",
         "com.portofino.realtrainmodunofficial.client.TrainHudOverlay",
         "com.portofino.realtrainmodunofficial.client.RtmViewMode",
@@ -43,10 +38,7 @@ public final class RtmuSubscribers {
         RtmuFabricInit.MOD_BUS.register(com.portofino.realtrainmodunofficial.RealTrainModUnofficialClient.class);
     }
 
-    /**
-     * ★どちらのバスに載せるかは注釈から読む。
-     * NeoForge にはバスが 2 本ある。
-     */
+    /** バスは注釈から読む */
     private static void register(String[] names) {
         for (String name : names) {
             try {
@@ -61,7 +53,7 @@ public final class RtmuSubscribers {
                     NeoForge.EVENT_BUS.register(clazz);
                 }
             } catch (Throwable t) {
-                // 1 つ落ちても他は生かす。黙って消えると原因が分からないので必ず出す。
+                // 失敗しても残りは登録する
                 com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.error(
                     "[RTMU/Fabric] イベント購読の登録に失敗: {}", name, t);
             }

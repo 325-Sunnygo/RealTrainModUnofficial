@@ -5,7 +5,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.HitResult;
 
-/** NeoForge が Entity に足しているメソッド。 */
+/** Entity に足すメソッド */
 public interface IEntityExtension {
     default void onAddedToLevel() {
     }
@@ -18,7 +18,7 @@ public interface IEntityExtension {
         return stack == null ? ItemStack.EMPTY : stack;
     }
 
-    /** 保存される追加データ。実体は EntityMixin。 */
+    /** 実体は EntityMixin */
     default CompoundTag getPersistentData() {
         throw new AssertionError("EntityMixin was not applied");
     }

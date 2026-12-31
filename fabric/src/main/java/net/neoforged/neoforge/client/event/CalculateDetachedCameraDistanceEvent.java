@@ -3,6 +3,7 @@ package net.neoforged.neoforge.client.event;
 import net.minecraft.client.Camera;
 import net.neoforged.bus.api.Event;
 
+/** 三人称の距離 */
 public class CalculateDetachedCameraDistanceEvent extends Event {
     private final Camera camera;
     private float distance;

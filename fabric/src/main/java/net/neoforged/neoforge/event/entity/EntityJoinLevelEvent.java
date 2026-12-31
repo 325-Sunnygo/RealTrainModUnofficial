@@ -4,6 +4,7 @@ import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.ICancellableEvent;
 
+/** エンティティの出現 */
 public class EntityJoinLevelEvent extends Event implements ICancellableEvent {
     private final Entity entity;
     private boolean canceled;

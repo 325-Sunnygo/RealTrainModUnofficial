@@ -3,6 +3,7 @@ package net.neoforged.neoforge.client.event;
 import net.minecraft.client.gui.GuiGraphics;
 import net.neoforged.bus.api.Event;
 
+/** HUD */
 public abstract class RenderGuiEvent extends Event {
     private final GuiGraphics guiGraphics;
     private final float partialTick;

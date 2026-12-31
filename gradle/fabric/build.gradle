@@ -1,0 +1,188 @@
+plugins {
+    id 'fabric-loom' version '1.10.5'
+    id 'java-library'
+}
+
+version = mod_version
+group = mod_group_id
+apply from: '../loader-inputs.gradle'
+
+def repository = file('../..')
+def fabricSources = new File(repository, 'fabric/src')
+def defaultPack = new File(repository, 'bundled_pack_src/E257_DefaultPack')
+
+sourceSets {
+    main {
+        java.setSrcDirs([new File(fabricSources, 'main/java')])
+        resources.setSrcDirs([new File(fabricSources, 'main/resources')])
+    }
+    test {
+        java.setSrcDirs([new File(fabricSources, 'test/java'), new File(repository, 'neoforge/src/test/java')])
+        resources.setSrcDirs([new File(fabricSources, 'test/resources')])
+    }
+}
+
+base {
+    archivesName = "${mod_id}-fabric"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        url = 'https://repo.codemc.org/repository/maven-public'
+        content { includeGroup 'com.logisticscraft' }
+    }
+}
+
+loom {
+    accessWidenerPath = new File(fabricSources, 'main/resources/realtrainmodunofficial.accesswidener')
+}
+
+dependencies {
+    implementation include('com.logisticscraft:occlusionculling:0.0.9-20261016.150747-1')
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    // 名前は NeoForge 版と同じ mojmap
+    mappings loom.officialMojangMappings()
+
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+    // ASM は Fabric Loader の物を使う
+    implementation "org.openjdk.nashorn:nashorn-core:${nashorn_version}"
+    include "org.openjdk.nashorn:nashorn-core:${nashorn_version}"
+    compileOnly "org.ow2.asm:asm:9.7"
+    compileOnly "org.ow2.asm:asm-util:9.7"
+
+    ['databind', 'core', 'annotations'].each {
+        implementation "com.fasterxml.jackson.core:jackson-${it}:2.15.2"
+        include "com.fasterxml.jackson.core:jackson-${it}:2.15.2"
+    }
+}
+
+// ソースは NeoForge 版と共用。同じパスの物は fabric/src を優先
+apply from: 'neoforge-to-fabric.gradle'
+
+// 標準パックを zip にして jar へ入れる
+def buildE257DefaultPack = tasks.register('buildE257DefaultPack', Zip) {
+    from defaultPack
+    archiveFileName = 'E257_DefaultPack.zip'
+    destinationDirectory = layout.buildDirectory.dir('generated_bundled_packs')
+}
+
+tasks.named('jar', Jar).configure {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    dependsOn buildE257DefaultPack
+    // LGPL-3.0 §4(b): GPL と LGPL の本文を添える
+    from('LICENSE') { rename { 'LICENSE_LGPL-3.0.txt' } }
+    from('COPYING') { rename { 'LICENSE_GPL-3.0.txt' } }
+    from(buildE257DefaultPack.flatMap { it.archiveFile }) {
+        into 'assets/realtrainmodunofficial/bundled_packs/vehicle'
+    }
+    from(new File(defaultPack, 'Readme.txt')) {
+        into 'assets/realtrainmodunofficial/bundled_packs/vehicle'
+        rename { 'E257_DefaultPack_Readme.txt' }
+    }
+}
+
+// 開発実行にも標準パックを置く (processResources では除外される)
+def installDevBundledPacks = tasks.register('installDevBundledPacks', Copy) {
+    dependsOn tasks.named('processResources')
+    from(buildE257DefaultPack.flatMap { it.archiveFile })
+    from(new File(defaultPack, 'Readme.txt')) {
+        rename { 'E257_DefaultPack_Readme.txt' }
+    }
+    into layout.buildDirectory.dir('resources/main/assets/realtrainmodunofficial/bundled_packs/vehicle')
+}
+tasks.named('classes').configure { dependsOn installDevBundledPacks }
+
+tasks.withType(ProcessResources).configureEach {
+    // NeoForge 版と同じ除外
+    exclude 'assets/rtm/models/**'
+    exclude 'assets/rtm/advancements/lay_rail.json'
+    exclude 'assets/rtm/advancements/drive_train.json'
+    exclude 'assets/rtm/textures/items/large_rail*.png'
+    exclude 'assets/rtm/textures/train/**'
+    exclude 'assets/realtrainmodunofficial/bundled_packs/**'
+    exclude 'assets/realtrainmodunofficial/vehicle_packs/**'
+    exclude 'assets/realtrainmodunofficial/models/car/**'
+    exclude 'assets/realtrainmodunofficial/textures/car/**'
+    exclude 'assets/realtrainmodunofficial/models/test-model.mqo'
+    exclude 'META-INF/neoforge.mods.toml'
+
+    var replaceProperties = [
+            minecraft_version    : minecraft_version,
+            fabric_loader_version: fabric_loader_version,
+            mod_id               : mod_id,
+            mod_name             : mod_name,
+            mod_license          : mod_license,
+            mod_version          : mod_version,
+            mod_authors          : mod_authors,
+            mod_description      : mod_description,
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['fabric.mod.json']) {
+        expand replaceProperties
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+    it.options.encoding = 'UTF-8'
+    it.options.compilerArgs += ['-nowarn', '-Xmaxerrs', '1000']
+}
+
+loom {
+    runs {
+        compatClient {
+            client()
+            runDir 'build/compat-client'
+        }
+        compatServer {
+            server()
+            runDir 'build/compat-server'
+            programArg '--nogui'
+        }
+    }
+}
+
+// 資源名は小文字にする
+tasks.named('processResources', ProcessResources).configure {
+    includeEmptyDirs = false
+    doFirst { task -> task.destinationDir.deleteDir() }
+    eachFile { details ->
+        if (details.path.startsWith('assets/')) details.path = details.path.toLowerCase(Locale.ROOT)
+    }
+    filesMatching(['assets/*/models/block/**/*.json', 'assets/*/models/item/**/*.json', 'assets/*/blockstates/**/*.json']) {
+        filter { String line ->
+            line.replaceAll(/"([^"\n]*[:\/][^"\n]*)"/) { all, value -> '"' + value.toLowerCase(Locale.ROOT) + '"' }
+        }
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    includeEmptyDirs = false
+    eachFile { details ->
+        if (details.path.startsWith('assets/')) details.path = details.path.toLowerCase(Locale.ROOT)
+    }
+}
+
+sourceSets.test.java {
+    exclude '**/gametest/**'
+    exclude '**/LegacyTextureUploadRegression.java'
+    exclude '**/LegacyE259ScriptRegression.java'
+    exclude '**/LegacyInventoryRegression.java'
+    exclude '**/LegacyExternalScriptRegression.java'
+    exclude '**/LegacyAsyncSelectionRegression.java'
+    exclude '**/LegacyProductionBlendRegression.java'
+}
+tasks.register('legacyScriptRegression', JavaExec) {
+    group='verification'
+    workingDir = repository
+    classpath=sourceSets.test.runtimeClasspath
+    mainClass='com.portofino.realtrainmodunofficial.script.LegacyRuntimeRegression'
+    dependsOn tasks.named('testClasses')
+}

@@ -1,0 +1,103 @@
+package com.portofino.realtrainmodunofficial.block;
+
+import com.mojang.serialization.MapCodec;
+import com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems;
+import com.portofino.realtrainmodunofficial.blockentity.MiniatureBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/** ミニチュア */
+public class MiniatureBlock extends BaseEntityBlock {
+
+    public static final MapCodec<MiniatureBlock> CODEC = simpleCodec(p -> new MiniatureBlock());
+
+    private static final VoxelShape SHAPE = Shapes.box(0.25D, 0.0D, 0.25D, 0.75D, 0.5D, 0.75D);
+
+    public MiniatureBlock() {
+        super(BlockBehaviour.Properties.of()
+            .mapColor(MapColor.METAL)
+            .strength(0.8F)
+            .sound(SoundType.STONE)
+            .noOcclusion()
+            .lightLevel(state -> 0)
+            .pushReaction(PushReaction.BLOCK));
+    }
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new MiniatureBlockEntity(pos, state);
+    }
+
+    @Override
+    protected RenderShape getRenderShape(BlockState state) {
+        return RenderShape.INVISIBLE;
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
+        return SHAPE;
+    }
+
+    @Override
+    protected boolean useShapeForLightOcclusion(BlockState state) {
+        return true;
+    }
+
+    @Override
+    public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof MiniatureBlockEntity be) {
+            return Math.max(0, Math.min(15, be.getLightValue()));
+        }
+        return 0;
+    }
+
+    @Override
+    public ItemStack getCloneItemStack(net.minecraft.world.level.LevelReader level, BlockPos pos, BlockState state) {
+        return createItem(level.getBlockEntity(pos));
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state,
+                                        net.minecraft.world.entity.player.Player player) {
+        if (!level.isClientSide && !player.isCreative()) {
+            ItemStack drop = createItem(level.getBlockEntity(pos));
+            if (!drop.isEmpty()) {
+                Block.popResource(level, pos, drop);
+            }
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    private static ItemStack createItem(BlockEntity be) {
+        ItemStack stack = new ItemStack(RealTrainModUnofficialItems.MINIATURE_ITEM.get());
+        if (be instanceof MiniatureBlockEntity mini) {
+            CompoundTag tag = mini.getMiniatureTag();
+            if (!tag.isEmpty()) {
+                stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+            }
+        }
+        return stack;
+    }
+}

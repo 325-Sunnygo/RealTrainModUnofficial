@@ -11,13 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Map;
 
-/**
- * 同じキーに複数の割り当てが乗っているとき、全部に届ける。
- * 直した症状
- * Fabric 版で前後に歩けない (左右にしか動けない)。
- * ALL.put(name, this);      // 名前 → 割り当て
- * MAP.put(this.key, this);  // ★キー → 割り当て。
- */
+/** 同じキーの割り当て全部に届ける */
 @Mixin(KeyMapping.class)
 public class KeyMappingMixin {
 
@@ -29,7 +23,7 @@ public class KeyMappingMixin {
     @Final
     private static Map<InputConstants.Key, KeyMapping> MAP;
 
-    /** 押した瞬間 (押下回数を増やす)。consumeClick 側が読む。 */
+    /** 押した回数 */
     @Inject(method = "click", at = @At("HEAD"))
     private static void rtmu$clickAll(InputConstants.Key key, CallbackInfo ci) {
         KeyMapping handledByVanilla = MAP.get(key);
@@ -42,7 +36,7 @@ public class KeyMappingMixin {
         }
     }
 
-    /** 押しっぱなしの状態。isDown 側が読む。 */
+    /** 押しっぱなし */
     @Inject(method = "set", at = @At("HEAD"))
     private static void rtmu$setAll(InputConstants.Key key, boolean held, CallbackInfo ci) {
         KeyMapping handledByVanilla = MAP.get(key);

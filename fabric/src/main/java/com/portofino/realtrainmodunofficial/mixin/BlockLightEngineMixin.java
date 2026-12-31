@@ -10,32 +10,26 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * 置いた物の明るさを「その場所ごと」に決められるようにする。
- * 直した症状
- * 赤色灯・ミラーボール・蛍光灯・看板が周りを照らさない。
- */
+/** 設置物の明るさを場所ごとに決める */
 @Mixin(BlockLightEngine.class)
 public abstract class BlockLightEngineMixin {
 
     @Inject(method = "getEmission", at = @At("RETURN"), cancellable = true)
     private void rtmu$dynamicEmission(long packedPos, BlockState state,
                                       CallbackInfoReturnable<Integer> cir) {
-        // RTMU のブロック以外は一切触らない (バニラの明るさ計算に負荷も影響も足さない)
+        // RTMU のブロックだけ
         if (!(state.getBlock()
                 instanceof com.portofino.realtrainmodunofficial.block.InstalledObjectBlock) && !(state.getBlock() instanceof com.portofino.realtrainmodunofficial.block.MiniatureBlock)) {
             return;
         }
         try {
-            // chunkSource は親クラス側のフィールドなのでアクセサ経由 (LightEngineAccessor 参照)
             LightChunkGetter chunkSource = ((LightEngineAccessor) (Object) this).rtmu$getChunkSource();
             BlockGetter level = chunkSource == null ? null : chunkSource.getLevel();
             if (level == null) {
                 return;
             }
             BlockPos pos = BlockPos.of(packedPos);
-            // ★getBlockEntity を使うこと。getExistingBlockEntity 相当が無いので、
-            // 読み込まれていない位置では null が返る。そのときはバニラの値のまま。
+            // 読み込み前なら null。標準の値のまま
             if (state.getBlock() instanceof com.portofino.realtrainmodunofficial.block.MiniatureBlock miniature) {
                 cir.setReturnValue(miniature.getLightEmission(state,level,pos));
                 return;
@@ -50,8 +44,7 @@ public abstract class BlockLightEngineMixin {
                 }
             }
         } catch (Throwable ignored) {
-            // 光源計算の内側なので握り潰す。明るさが 1 箇所ずれるより
-            // ワールドが壊れる方がはるかに重い。
+            // 光源計算は止めない
         }
     }
 }

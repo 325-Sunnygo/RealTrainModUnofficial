@@ -73,23 +73,23 @@ Includes some of the original items from AppleExtended, such as the Train Model 
 
 ## 追加mod / Add-ons
 
-必要なものだけ、RTMUと同じ `mods` フォルダに入れてください。<br>
-Put only the ones you need into the same `mods` folder as RTMU.
+各追加MODの共通JARはFabricとNeoForgeの両方に対応しています。使いたい追加MODのJARだけを、RTMU本体と同じ `mods` フォルダに入れてください。<br>
+Each add-on has its own universal JAR for Fabric and NeoForge. Place the JARs for the add-ons you want in the same `mods` folder as RTMU.
 
 - [SignalControllerMod](https://github.com/325-Sunnygo/RTMU-SignalControllerMod_1.21.1) : 閉塞信号を自動で制御 / Automatic block signal control
 - [ATSAssistMod](https://github.com/325-Sunnygo/RTMU-ATSAssistMod_1.21.1) : 地上子と保安装置 / Ground units and train protection systems
 - [WebCTC](https://github.com/325-Sunnygo/RTMU-WebCTC_1.21.1) : ブラウザから列車や信号を確認・操作 / Monitor and control trains and signals from a browser
+- [Worldconverter](https://github.com/325-Sunnygo/RTMU-Worldconverter_1.21.1) : 旧RTMワールドの変換 / Convert legacy RTM worlds
 
 SignalControllerModは、1.1.0から別のmodになりました。以前のRTMUで使っていたワールドでは、更新のときに一緒に入れてください。<br>
 SignalControllerMod has been a separate mod since 1.1.0. If your world used it in an older RTMU, install it together when you update.
 
 ## 導入方法 / How to install
 
-1.21.1用の [NeoForge](https://neoforged.net/) か [Fabric](https://fabricmc.net/) を導入し、使うローダーに合う `.jar` を **解凍せずに** `mods` フォルダに入れます。<br>
-Install NeoForge or Fabric for 1.21.1, then put the `.jar` for your loader into the `mods` folder **without extracting it**.
+1.21.1用の [NeoForge](https://neoforged.net/) か [Fabric](https://fabricmc.net/) を導入し、共通版の `.jar` を **解凍せずに** `mods` フォルダに入れます。<br>
+Install NeoForge or Fabric for 1.21.1, then put the universal `.jar` into the `mods` folder without extracting it.
 
-- NeoForge : `realtrainmodunofficial-neoforge-x.x.x.jar`
-- Fabric : `realtrainmodunofficial-fabric-x.x.x.jar` ※1
+- NeoForge / Fabric 共通版 / Universal : `realtrainmodunofficial-universal-x.x.x.jar`（Fabric ※1）
 
 モデルパックの `.zip` も、解凍せずに `mods` フォルダに入れてください。<br>
 Model pack `.zip` files also go into the `mods` folder without being extracted.
@@ -112,21 +112,23 @@ Crashes cannot be investigated without a crash log.
 
 ## 開発 / Development
 
-Java 21が必要です。ソースは両ローダーで共用し、Fabricだけの部分は `fabric` フォルダにあります。<br>
-Java 21 is required. Both loaders share the same source, and Fabric-only code is in the `fabric` folder.
+Java 21が必要です。NeoForge版と共通のソースは `neoforge/src/` にあり、Fabric専用のコードとリソースは `fabric/src/` にあります。<br>
+Java 21 is required. NeoForge and shared sources are in `neoforge/src/`. Fabric-specific code and resources are in `fabric/src/`.
 
 ```sh
 git clone https://github.com/325-Sunnygo/RealTrainModUnofficial.git
 cd RealTrainModUnofficial
-./gradlew assemble                 # NeoForge
-(cd fabric && ./gradlew assemble)  # Fabric
+./gradlew universalJar
 ```
 
-jarは `build/libs` と `fabric/build/libs` にできます。<br>
-The jars are created in `build/libs` and `fabric/build/libs`.
+各ローダーの設定は `gradle/neoforge/` と `gradle/fabric/` にあります。個別のGradleタスクには `-p` で対象フォルダを指定します。<br>
+The loader builds live in `gradle/neoforge/` and `gradle/fabric/`. Use `-p` with the corresponding directory for loader-specific tasks.
 
-追加modのコードはこのリポジトリには含まれません。ビルド方法は、それぞれのリポジトリをご覧ください。<br>
-Add-ons are not part of this repository. See each add-on's repository for how to build it.
+`universalJar`、`assemble`、`build` は本体と配置済みの追加MODをそれぞれ1本の共通JARとして `dist/` に出力します。追加MODごとのタスクは `atsaUniversalJar`、`signalcontrollerUniversalJar`、`webctcUniversalJar`、`worldconverterUniversalJar` です。<br>
+The `universalJar`, `assemble` and `build` tasks write one universal JAR per mod to `dist/`. Use `atsaUniversalJar`, `signalcontrollerUniversalJar`, `webctcUniversalJar` or `worldconverterUniversalJar` to package a specific add-on.
+
+追加MODは `addons/atsa/`、`addons/signalcontroller/`、`addons/webctc/`、`addons/worldconverter/` に配置します。各MODのソースは `neoforge/src/` と `fabric/src/`、ビルド設定は `gradle/neoforge/` と `gradle/fabric/` にあります。<br>
+Place the add-ons in `addons/atsa/`, `addons/signalcontroller/`, `addons/webctc/` and `addons/worldconverter/`. Each uses `neoforge/src/` and `fabric/src/` for sources, with build settings in `gradle/neoforge/` and `gradle/fabric/`.
 
 ## クレジット / Credits
 

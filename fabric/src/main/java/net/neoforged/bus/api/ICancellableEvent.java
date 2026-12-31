@@ -1,6 +1,6 @@
 package net.neoforged.bus.api;
 
-/** シム: NeoForge と同じく default メソッドで Event のフラグを操作する。 */
+/** 取り消せるイベント */
 public interface ICancellableEvent {
     default void setCanceled(boolean canceled) {
         ((Event) this).canceled = canceled;

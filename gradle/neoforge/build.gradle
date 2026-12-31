@@ -1,0 +1,411 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'com.gradleup.shadow' version '8.3.6'
+    id 'net.neoforged.gradle.userdev' version '7.0.192'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+apply from: '../loader-inputs.gradle'
+
+def repository = file('../..')
+def sources = new File(repository, 'neoforge/src')
+def defaultPack = new File(repository, 'bundled_pack_src/E257_DefaultPack')
+
+repositories {
+    mavenCentral()
+    maven {
+        url = 'https://repo.codemc.org/repository/maven-public'
+        content { includeGroup 'com.logisticscraft' }
+    }
+}
+
+base {
+    archivesName = "${mod_id}-neoforge"
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+sourceSets {
+    main {
+        java.setSrcDirs([new File(sources, 'main/java')])
+        resources.setSrcDirs([new File(sources, 'main/resources'), new File(sources, 'generated/resources')])
+    }
+    test {
+        java.setSrcDirs([new File(sources, 'test/java')])
+        resources.setSrcDirs([new File(sources, 'test/resources')])
+    }
+}
+
+runs {
+    configureEach {
+        systemProperty 'forge.logging.markers', 'REGISTRIES'
+
+        systemProperty 'forge.logging.console.level', 'debug'
+
+        modSource project.sourceSets.main
+        workingDirectory = new File(repository, "runs/${name}")
+    }
+
+    client {
+        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+    }
+
+    server {
+        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        argument '--nogui'
+    }
+
+    gameTestServer {
+        systemProperty 'rtmu.e259Pack', providers.gradleProperty('e259Pack').getOrElse('')
+        systemProperty 'rtmu.srbxPack', providers.gradleProperty('rtmuSrbxPack').getOrElse('')
+        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        modSource project.sourceSets.test
+        workingDirectory = project.file('build/signal-gametest')
+    }
+
+    data {
+        arguments.addAll '--mod', project.mod_id, '--all',
+            '--output', new File(sources, 'generated/resources').absolutePath,
+            '--existing', new File(sources, 'main/resources').absolutePath
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+    jsRuntime
+    embeddedScriptEngine
+}
+
+dependencies {
+    def occlusion = 'com.logisticscraft:occlusionculling:0.0.9-20261016.150747-1'
+    implementation(occlusion) { transitive = false }
+    jsRuntime(occlusion) { transitive = false }
+    implementation "net.neoforged:neoforge:${neo_version}"
+    // Nashorn は名前を変えた別 jar で同梱 (NeoForge の物とぶつかるため)
+    compileOnly "org.openjdk.nashorn:nashorn-core:${nashorn_version}"
+    embeddedScriptEngine("org.openjdk.nashorn:nashorn-core:${nashorn_version}") { transitive = false }
+
+    // NeoForge に無いので同梱
+    jsRuntime "com.fasterxml.jackson.core:jackson-databind:2.15.2"
+}
+
+// 標準パックを zip にして jar へ入れる
+def buildE257DefaultPack = tasks.register('buildE257DefaultPack', Zip) {
+    from defaultPack
+    archiveFileName = 'E257_DefaultPack.zip'
+    destinationDirectory = layout.buildDirectory.dir('generated_bundled_packs')
+}
+
+tasks.named('jar', Jar).configure {
+    archiveClassifier = 'unshaded'
+    destinationDirectory = layout.buildDirectory.dir('intermediates/rtmu')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    dependsOn buildE257DefaultPack
+    // 開発用
+    exclude 'com/portofino/realtrainmodunofficial/dev/**'
+    // LGPL-3.0 §4(b): GPL と LGPL の本文を添える
+    from(new File(repository, 'LICENSE')) {
+        rename { 'LICENSE_LGPL-3.0.txt' }
+    }
+    from(new File(repository, 'licenses/GPL-3.0.txt')) {
+        rename { 'LICENSE_GPL-3.0.txt' }
+    }
+    from(buildE257DefaultPack.flatMap { it.archiveFile }) {
+        into 'assets/realtrainmodunofficial/bundled_packs/vehicle'
+    }
+    // 展開先にも Readme を置く
+    from(new File(defaultPack, 'Readme.txt')) {
+        into 'assets/realtrainmodunofficial/bundled_packs/vehicle'
+        rename { 'e257_defaultpack_readme.txt' }
+    }
+}
+
+// 依存を取り込んだ配布用の jar
+tasks.named('shadowJar', com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar).configure {
+    dependsOn tasks.named('jar')
+    from { zipTree(tasks.named('jar').get().archiveFile.get().asFile) }
+    configurations = [project.configurations.jsRuntime]
+    archiveClassifier = ''
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    filesMatching('META-INF/services/**') { duplicatesStrategy = DuplicatesStrategy.INCLUDE }
+    mergeServiceFiles()
+    relocate 'com.fasterxml.jackson', 'com.portofino.realtrainmodunofficial.jackson'
+    relocate 'gnu.trove', 'com.portofino.realtrainmodunofficial.trove'
+    relocate 'com.logisticscraft.occlusionculling', 'com.portofino.realtrainmodunofficial.occlusion'
+    relocate 'org.mozilla.javascript', 'com.portofino.realtrainmodunofficial.mozilla'
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'module-info.class', '**/module-info.class'
+    exclude 'META-INF/versions/**/com/fasterxml/**'
+    exclude 'org/objectweb/**'
+}
+// Nashorn のパッケージ名を丸ごと変える
+def scriptEngineJar = tasks.register('scriptEngineJar') {
+    def original = project.files(project.configurations.embeddedScriptEngine)
+    def output = layout.buildDirectory.file("generated/jarjar/rtmu-nashorn-${nashorn_version}.jar")
+    inputs.files(original)
+    outputs.file(output)
+    doLast {
+        def rename = { String s ->
+            s.replace('org/openjdk/nashorn', 'com/portofino/rtmu/nashorn').replace('org.openjdk.nashorn', 'com.portofino.rtmu.nashorn')
+        }
+        def remapper = new org.objectweb.asm.commons.Remapper() {
+            String map(String name) { rename(name) }
+            String mapPackageName(String name) { rename(name) }
+            String mapModuleName(String name) { name == 'org.openjdk.nashorn' ? 'rtmu.nashorn' : name }
+            Object mapValue(Object value) { value instanceof String ? rename(value) : super.mapValue(value) }
+        }
+        def manifest = new java.util.jar.Manifest()
+        manifest.mainAttributes.putValue('Manifest-Version', '1.0')
+        manifest.mainAttributes.putValue('FMLModType', 'GAMELIBRARY')
+        def target = output.get().asFile
+        target.parentFile.mkdirs()
+        new java.util.jar.JarOutputStream(new FileOutputStream(target), manifest).withCloseable { out ->
+            new java.util.zip.ZipFile(original.singleFile).withCloseable { zip ->
+                zip.entries().findAll { !it.directory && it.name != 'META-INF/MANIFEST.MF' && it.name != 'META-INF/INDEX.LIST' }.each { entry ->
+                    byte[] bytes = zip.getInputStream(entry).withCloseable { it.readAllBytes() }
+                    if (entry.name.endsWith('.class')) {
+                        def writer = new org.objectweb.asm.ClassWriter(0)
+                        new org.objectweb.asm.ClassReader(bytes).accept(new org.objectweb.asm.commons.ClassRemapper(writer, remapper), 0)
+                        bytes = writer.toByteArray()
+                    } else {
+                        bytes = rename(new String(bytes, 'ISO-8859-1')).getBytes('ISO-8859-1')
+                    }
+                    def renamed = new java.util.zip.ZipEntry(rename(entry.name))
+                    renamed.time = 0L
+                    out.putNextEntry(renamed)
+                    out.write(bytes)
+                    out.closeEntry()
+                }
+            }
+        }
+    }
+}
+def scriptEngineMetadata = tasks.register('scriptEngineMetadata') {
+    def version = nashorn_version
+    def output = layout.buildDirectory.file('generated/jarjar/metadata.json')
+    inputs.property('version', version)
+    outputs.file(output)
+    doLast {
+        output.get().asFile.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([jars: [[
+            identifier: [group: 'com.portofino.rtmu', artifact: 'rtmu-nashorn'],
+            version   : [range: "[${version},)", artifactVersion: version],
+            path      : "META-INF/jarjar/rtmu-nashorn-${version}.jar",
+            isObfuscated: false]]]))
+    }
+}
+// shadow は中の jar をほどくので後から足す
+tasks.named('shadowJar').configure {
+    def engine = project.files(project.tasks.named("scriptEngineJar"))
+    def metadata = project.files(project.tasks.named("scriptEngineMetadata"))
+    relocate 'org.openjdk.nashorn', 'com.portofino.rtmu.nashorn'
+    dependsOn metadata, engine
+    inputs.files(engine).withPropertyName('scriptEngine')
+    inputs.files(metadata).withPropertyName('scriptEngineMetadata')
+    doLast { task ->
+        def target = URI.create('jar:' + task.archiveFile.get().asFile.toURI())
+        java.nio.file.FileSystems.newFileSystem(target, [:]).withCloseable { fs ->
+            def directory = fs.getPath('META-INF/jarjar')
+            java.nio.file.Files.createDirectories(directory)
+            (engine + metadata).each { file ->
+                java.nio.file.Files.copy(file.toPath(), directory.resolve(file.name),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
+    }
+}
+tasks.named('assemble').configure { dependsOn tasks.named('shadowJar') }
+
+tasks.named('jar').configure { finalizedBy tasks.named('shadowJar') }
+
+tasks.register('verifyRelocatedDependencies') {
+    def shadedArtifact = tasks.named('shadowJar').flatMap { it.archiveFile }
+    dependsOn tasks.named('shadowJar')
+    inputs.file(shadedArtifact)
+    doLast { task ->
+        def file = shadedArtifact.get().asFile
+        def zip = new java.util.zip.ZipFile(file)
+        try {
+            def names = zip.entries().collect { it.name }
+            if (!names.contains('com/portofino/realtrainmodunofficial/occlusion/OcclusionCullingInstance.class'))
+                throw new GradleException('Missing occlusion culling library')
+            if (names.any { it.contains('flywheel') })
+                throw new GradleException('Flywheel must not be shipped any more')
+            def bad = names.findAll { it.endsWith('.class') &&
+                (it.startsWith('com/fasterxml/jackson/') || it.startsWith('gnu/trove/') ||
+                 (it.startsWith('META-INF/versions/') && (it.contains('/com/fasterxml/') || it.contains('/realtrainmodunofficial/jackson/')))) }
+            if (!bad.empty) throw new GradleException("Unrelocated classes: ${bad.take(5)}")
+            if (!names.contains('com/portofino/realtrainmodunofficial/jackson/databind/ObjectMapper.class') ||
+                !names.contains('com/portofino/realtrainmodunofficial/trove/set/hash/TIntHashSet.class') ||
+                !names.contains('META-INF/services/com.portofino.realtrainmodunofficial.jackson.core.JsonFactory'))
+                throw new GradleException('Relocated classes or Jackson service descriptor missing')
+            if (!names.any { it.startsWith('META-INF/jarjar/rtmu-nashorn-') } || names.any { it.startsWith('org/openjdk/nashorn/') })
+                throw new GradleException('Embedded script engine missing or unpacked')
+            task.logger.lifecycle('Verified relocated Jackson, Trove and ServiceLoader metadata')
+        } finally { zip.close() }
+    }
+}
+tasks.named('check').configure { dependsOn tasks.named('verifyRelocatedDependencies') }
+
+// 同梱スクリプトの検査
+tasks.register('scriptPreflight', JavaExec) {
+    group = 'verification'
+    description = 'Loads every bundled script through the real Nashorn prelude and reports failures.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.portofino.realtrainmodunofficial.dev.ScriptPreflight'
+    dependsOn tasks.named('classes')
+    workingDir = repository
+    if (project.hasProperty('scriptDir')) args project.property('scriptDir')
+    if (project.hasProperty('scriptFilter')) args project.property('scriptFilter')
+}
+
+tasks.withType(ProcessResources).configureEach {
+    // 重複するモデルは入れない
+    exclude 'assets/rtm/models/**'
+    exclude 'assets/rtm/advancements/lay_rail.json'
+    exclude 'assets/rtm/advancements/drive_train.json'
+    exclude 'assets/rtm/textures/items/large_rail*.png'
+    exclude 'assets/rtm/textures/train/**'
+    exclude 'assets/realtrainmodunofficial/bundled_packs/**'
+    exclude 'assets/realtrainmodunofficial/vehicle_packs/**'
+    exclude 'assets/realtrainmodunofficial/models/car/**'
+    exclude 'assets/realtrainmodunofficial/textures/car/**'
+    exclude 'assets/realtrainmodunofficial/models/test-model.mqo'
+
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching(['META-INF/neoforge.mods.toml']) {
+        expand replaceProperties
+    }
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            url "file://${project.projectDir}/repo"
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}
+
+tasks.register('legacyScriptRegression', JavaExec) {
+    group = 'verification'
+    workingDir = repository
+    description = 'Checks legacy include, class lookup, and server callback semantics.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.portofino.realtrainmodunofficial.script.LegacyRuntimeRegression'
+    dependsOn tasks.named('testClasses')
+}
+
+tasks.register('legacyModelCorpus', JavaExec) {
+    group = 'verification'
+    description = 'Parses every locally available MQO/MQOZ model and checks polygon and normal validity.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.portofino.realtrainmodunofficial.script.LegacyModelCorpus'
+    dependsOn tasks.named('testClasses')
+    workingDir = repository
+}
+
+tasks.register('legacyInventoryRegression', JavaExec) {
+    group = 'verification'
+    description = 'Checks actual stack counts, inventory lookup, and deferred item rendering.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.portofino.realtrainmodunofficial.script.LegacyInventoryRegression'
+    dependsOn tasks.named('testClasses')
+    workingDir = repository
+}
+
+tasks.register('railwayMeshRegression', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.portofino.realtrainmodunofficial.client.render.gpu.RailwayMeshRegression'
+    dependsOn tasks.named('testClasses')
+}
+tasks.named('check').configure { dependsOn tasks.named('railwayMeshRegression') }
+
+tasks.register('legacyTextureUploadRegression', JavaExec) {
+    group = 'verification'
+    description = 'Checks actual Minecraft PNG decoding and GPU texture upload against the external source PNG.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.portofino.realtrainmodunofficial.client.render.LegacyTextureUploadRegression'
+    dependsOn tasks.named('testClasses')
+    jvmArgs '-XstartOnFirstThread'
+    systemProperty 'rtmu.e259Pack', providers.gradleProperty('e259Pack').getOrElse('')
+    if (providers.gradleProperty('legacyPackZip').isPresent()) {
+        args providers.gradleProperty('legacyPackZip').get()
+    } else {
+        dependsOn tasks.named('buildE257DefaultPack')
+        args layout.buildDirectory.file('generated_bundled_packs/E257_DefaultPack.zip').get().asFile.absolutePath,
+            'assets/minecraft/textures/DT64.png'
+    }
+}
+
+// 資源名は小文字にする (今の Minecraft は大文字を受けない)
+tasks.named('processResources', ProcessResources).configure {
+    includeEmptyDirs = false
+    doFirst { task -> task.destinationDir.deleteDir() }
+    eachFile { details ->
+        if (details.path.startsWith('assets/')) details.path = details.path.toLowerCase(Locale.ROOT)
+    }
+    filesMatching(['assets/*/models/block/**/*.json', 'assets/*/models/item/**/*.json', 'assets/*/blockstates/**/*.json']) {
+        filter { String line ->
+            line.replaceAll(/"([^"\n]*[:\/][^"\n]*)"/) { all, value -> '"' + value.toLowerCase(Locale.ROOT) + '"' }
+        }
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    includeEmptyDirs = false
+    eachFile { details ->
+        if (details.path.startsWith('assets/')) details.path = details.path.toLowerCase(Locale.ROOT)
+    }
+}
+
+tasks.register('legacyExternalScriptRegression', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.portofino.realtrainmodunofficial.script.LegacyExternalScriptRegression'
+    dependsOn tasks.named('testClasses')
+    maxHeapSize = '1G'
+    args providers.gradleProperty('legacyPackZip').getOrElse('')
+}
+
+tasks.register('legacyAsyncSelectionRegression', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.portofino.realtrainmodunofficial.script.LegacyAsyncSelectionRegression'
+    dependsOn tasks.named('testClasses')
+    maxHeapSize = '1G'
+    args providers.gradleProperty('legacyPackZip').getOrElse('')
+}

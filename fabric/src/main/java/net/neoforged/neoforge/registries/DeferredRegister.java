@@ -14,10 +14,7 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * シム: Fabric では登録タイミングの制約が無いため、register 呼び出しで
- * 即座にバニラ Registry へ登録する。register(IEventBus) は no-op。
- */
+/** その場で登録する */
 public class DeferredRegister<T> {
     private final Registry<T> registry;
     private final String namespace;
@@ -49,11 +46,6 @@ public class DeferredRegister<T> {
         return new Items(namespace);
     }
 
-    /**
-     * データコンポーネント用。NeoForge は専用サブクラスを返すので形を合わせる。
-     * 第 1 引数のレジストリキーは NeoForge 版の呼び出しに合わせて受けるだけで、
-     * 実体は常に BuiltInRegistries.DATA_COMPONENT_TYPE。
-     */
     public static DataComponents createDataComponents(
             ResourceKey<? extends Registry<net.minecraft.core.component.DataComponentType<?>>> key,
             String namespace) {
@@ -73,12 +65,12 @@ public class DeferredRegister<T> {
         return holder;
     }
 
-    /** 旧 ID で保存されたワールドを新しい ID として読ませる。 */
+    /** 旧 ID を読ませる */
     public void addAlias(ResourceLocation from, ResourceLocation to) {
         RegistryAliases.add(registry, from, to);
     }
 
-    /** Fabric では登録が即時のため、バス接続は不要。 */
+    /** 登録済みなので何もしない */
     public void register(IEventBus bus) {
     }
 
@@ -90,17 +82,12 @@ public class DeferredRegister<T> {
         return namespace;
     }
 
-    /** データコンポーネント特化型 (NeoForge の DeferredRegister.DataComponents 相当)。 */
     public static class DataComponents
             extends DeferredRegister<net.minecraft.core.component.DataComponentType<?>> {
         protected DataComponents(String namespace) {
             super(BuiltInRegistries.DATA_COMPONENT_TYPE, namespace);
         }
 
-        /**
-         * NeoForge の registerComponentType(name, builderOp) 相当。
-         * ビルダーを渡して型を組み立てさせる形なので、こちらで新しいビルダーを用意して渡す。
-         */
         @SuppressWarnings({"unchecked", "rawtypes"})
         public <D> DeferredHolder<net.minecraft.core.component.DataComponentType<?>,
                 net.minecraft.core.component.DataComponentType<D>> registerComponentType(
@@ -114,8 +101,6 @@ public class DeferredRegister<T> {
             return (DeferredHolder) DeferredHolder.of(id, type);
         }
     }
-
-    // ---- Blocks / Items 特化型 ----
 
     public static class Blocks extends DeferredRegister<Block> {
         protected Blocks(String namespace) {

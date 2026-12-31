@@ -2,7 +2,7 @@ package net.neoforged.bus.api;
 
 import java.util.function.Consumer;
 
-/** シム: 実装は ShimEventBus。addListener/register/post のみ提供。 */
+/** イベントバス */
 public interface IEventBus {
     <T extends Event> void addListener(Consumer<T> listener);
 

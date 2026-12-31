@@ -3,14 +3,14 @@ package net.neoforged.neoforge.network.handling;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.player.Player;
 
-/** シム: Fabric Networking のコンテキストを NeoForge 形に写像する。 */
+/** 受信の情報 */
 public interface IPayloadContext {
-    /** 受信側のプレイヤー (S2C ならクライアントプレイヤー、C2S なら送信者)。 */
+    /** S→C なら自分、C→S なら送信者 */
     Player player();
 
-    /** メインスレッドで実行する (Fabric 側で既にメインスレッドなら即時)。 */
+    /** メインスレッドで実行 */
     void enqueueWork(Runnable work);
 
-    /** 逆方向へ応答を送る。 */
+    /** 送り返す */
     void reply(CustomPacketPayload payload);
 }

@@ -18,30 +18,23 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
-/**
- * Fabric のクライアントエントリポイント。
- * NeoForge の @EventBusSubscriber(value = Dist.CLIENT) で拾っていたものを、
- * ここから Fabric のコールバックへ配線する。
- * ★クライアント専用クラスをここより上 (共通側) から参照しないこと。
- */
+/** Fabric の画面側の入口。NeoForge のイベントを流す */
 public class RtmuFabricClientInit implements ClientModInitializer {
 
-    /** 本描画中の視錐台。それ以外の描画 (鏡・影・GUI) では null。 */
+    /** 今の視錐台。鏡・影・GUI では null */
     public static net.minecraft.client.renderer.culling.Frustum frustum;
     private static boolean setupDone;
 
     @Override
     public void onInitializeClient() {
-        // @EventBusSubscriber(Dist.CLIENT) 相当
         RtmuSubscribers.registerClient();
 
-        // --- MOD バス: 起動時に 1 回 ---
-        // レンダラー登録・キーマッピング・クライアント初期化。順番は NeoForge と同じにする。
+        // NeoForge と同じ順に 1 回ずつ
         RtmuFabricInit.MOD_BUS.post(new EntityRenderersEvent.RegisterRenderers());
         RtmuFabricInit.MOD_BUS.post(new net.neoforged.neoforge.client.event.RegisterMenuScreensEvent());
         registerKeyMappings();
 
-        // ブロック/アイテムの色 (マーカーの赤・青など)。シムが直接 Fabric へ登録するので post だけ。
+        // ブロック・アイテムの色
         RtmuFabricInit.MOD_BUS.post(
             new net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Block());
         RtmuFabricInit.MOD_BUS.post(
@@ -55,7 +48,7 @@ public class RtmuFabricClientInit implements ClientModInitializer {
                         com.portofino.realtrainmodunofficial.RealTrainModUnofficial.MODID, "client_setup");
                 }
                 @Override public void onResourceManagerReload(net.minecraft.server.packs.resources.ResourceManager manager) {
-                    // NeoForge と同じく、最初の素材読み込みが済んだところで 1 回だけ初期化する
+                    // 最初の素材読み込みの後に 1 回
                     if (!setupDone) {
                         setupDone = true;
                         RtmuFabricInit.MOD_BUS.post(new FMLClientSetupEvent());
@@ -65,17 +58,13 @@ public class RtmuFabricClientInit implements ClientModInitializer {
         registerBakedModelHook();
         registerCustomItemRenderers();
 
-        // ★同梱パック・生成サウンドパック・外部建材パックの差し込み。
-        // これが無いとモデルもテクスチャも 1 つも出ない。
+        // 同梱パックなどを足す
         var packEvent = new net.neoforged.neoforge.event.AddPackFindersEvent(
             net.minecraft.server.packs.PackType.CLIENT_RESOURCES);
         RtmuFabricInit.MOD_BUS.post(packEvent);
         RtmuPackBridge.install(packEvent);
 
-        // コアシェーダー。
-        // NeoForge は RegisterShadersEvent、Fabric はこのコールバックで受ける。
-        // ★NeoForge は「自分で ShaderInstance を作って渡す」形だが、Fabric は
-        // 「名前と頂点フォーマットを預けて作ってもらう」形で、リソース提供者は表に出ない。
+        // シェーダー
         CoreShaderRegistrationCallback.EVENT.register(context -> {
             RegisterShadersEvent event = new RegisterShadersEvent();
             RtmuFabricInit.MOD_BUS.post(event);
@@ -89,14 +78,11 @@ public class RtmuFabricClientInit implements ClientModInitializer {
             }
         });
 
-        // --- GAME バス ---
+        // 毎 tick・毎フレーム
         ClientTickEvents.END_CLIENT_TICK.register(mc ->
             NeoForge.EVENT_BUS.post(new ClientTickEvent.Post()));
 
-        // ワールド描画の各段階。NeoForge の Stage と Fabric のイベントを対応付ける。
-        // ★名前が似ているだけで飛ぶ位置が違う。
-        // ★以前 AFTER_ENTITIES を AFTER_BLOCK_ENTITIES に当てていて、
-        // レールを溜める前に描画キューを吐いていた。
+        // 描画の段階の対応
         WorldRenderEvents.BEFORE_ENTITIES.register(ctx ->
             postStage(RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS, ctx));
         WorldRenderEvents.AFTER_ENTITIES.register(ctx ->
@@ -108,20 +94,18 @@ public class RtmuFabricClientInit implements ClientModInitializer {
         WorldRenderEvents.LAST.register(ctx ->
             postStage(RenderLevelStageEvent.Stage.AFTER_LEVEL, ctx));
 
-        // 画面。ポーズメニューへのボタン差し込み等はここで実際に足す。
+        // 画面にボタンを足す
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
             ScreenEvent.Init.Post event = new ScreenEvent.Init.Post(screen);
             NeoForge.EVENT_BUS.post(event);
             for (var listener : event.getAddedListeners()) {
-                // NeoForge は event.addListener で画面へ直接足す。Fabric は
-                // Screens.getButtons(screen) が窓口なので、Button だけそちらへ回す。
                 if (listener instanceof net.minecraft.client.gui.components.AbstractWidget widget) {
                     net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(screen).add(widget);
                 }
             }
         });
 
-        // 画面の上への追加描画 (モデル選択のプレビュー等)。
+        // 画面の上に描く
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) ->
             ScreenEvents.afterRender(screen).register((sc, graphics, mouseX, mouseY, delta) ->
                 NeoForge.EVENT_BUS.post(new ScreenEvent.Render.Post(sc, graphics, mouseX, mouseY, delta))));
@@ -157,7 +141,7 @@ public class RtmuFabricClientInit implements ClientModInitializer {
             "[RTMU/Fabric] クライアント初期化が完了しました");
     }
 
-    /** モデル JSON の render_type は NeoForge の拡張なので、同じ指定をここで行う。 */
+    /** JSON の render_type の代わり */
     private static void registerCutoutBlocks() {
         for (net.minecraft.world.level.block.Block block : net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
             var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block);
@@ -177,10 +161,7 @@ public class RtmuFabricClientInit implements ClientModInitializer {
         net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(block, layer);
     }
 
-    /**
-     * 焼き上がったモデルへの介入 (customIconTexture)。
-     * NeoForge は「全モデルの表」を一度に渡すが、Fabric は 1 個ずつしか渡さない。
-     */
+    /** Fabric はモデルを 1 個ずつ渡す */
     private static void registerBakedModelHook() {
         net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin.register(pluginContext ->
             pluginContext.modifyModelAfterBake().register((model, context) -> {
@@ -202,12 +183,7 @@ public class RtmuFabricClientInit implements ClientModInitializer {
             }));
     }
 
-    /**
-     * アイテムの独自描画 (ミニチュアの中身・customIconTexture のアイコン)。
-     * NeoForge はアイテム側の initializeClient を勝手に呼んで
-     * IClientItemExtensions#getCustomRenderer を拾う。
-     * ★描画器の生成は実際に描くときまで遅らせる。
-     */
+    /** アイテムの独自描画 */
     private static void registerCustomItemRenderers() {
         int registered = 0;
         for (net.minecraft.world.item.Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
@@ -238,10 +214,7 @@ public class RtmuFabricClientInit implements ClientModInitializer {
             "[RTMU/Fabric] アイテムの独自描画を {} 件登録しました", registered);
     }
 
-    /**
-     * RTMU のキー割り当てを Fabric へ登録する。
-     * ★集めるだけで登録し忘れていたことがある。
-     */
+    /** キーを Fabric へ登録 */
     private static void registerKeyMappings() {
         RegisterKeyMappingsEvent event = new RegisterKeyMappingsEvent();
         RtmuFabricInit.MOD_BUS.post(event);
@@ -250,7 +223,7 @@ public class RtmuFabricClientInit implements ClientModInitializer {
                 net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
                     .registerKeyBinding(mapping);
             } catch (Throwable t) {
-                // 1 つ失敗しても残りは登録する。黙って消えると原因が分からない
+                // 失敗しても残りは登録する
                 com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.error(
                     "[RTMU/Fabric] キー割り当ての登録に失敗: {}", mapping.getName(), t);
             }
@@ -259,7 +232,6 @@ public class RtmuFabricClientInit implements ClientModInitializer {
             "[RTMU/Fabric] キー割り当てを {} 件登録しました", event.getMappings().size());
     }
 
-    /** ワールド描画イベント 1 段ぶんを流す。 */
     private static void postStage(RenderLevelStageEvent.Stage stage,
                                   net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext ctx) {
         NeoForge.EVENT_BUS.post(new RenderLevelStageEvent(stage, ctx.matrixStack(),

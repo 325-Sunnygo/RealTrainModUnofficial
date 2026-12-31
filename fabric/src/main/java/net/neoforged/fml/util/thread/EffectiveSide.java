@@ -3,10 +3,7 @@ package net.neoforged.fml.util.thread;
 import net.neoforged.fml.LogicalSide;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
-/**
- * シム: 現在のスレッドが起動中サーバーのメインスレッドなら SERVER。
- * (NeoForge 実装もスレッド判定。描画/クライアントスレッドは CLIENT になる)
- */
+/** 今のスレッドの論理サイド */
 public final class EffectiveSide {
     private EffectiveSide() {
     }

@@ -14,10 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
-/**
- * 最小イベントバス。
- * post で「イベント型に代入可能なリスナー全部」へ配送する。
- */
+/** イベントを型で配る */
 public final class ShimEventBus implements IEventBus {
 
     private record Listener(Class<?> type, Consumer<Event> handler) {
@@ -29,8 +26,7 @@ public final class ShimEventBus implements IEventBus {
     @Override
     @SuppressWarnings("unchecked")
     public <T extends Event> void addListener(Consumer<T> listener) {
-        // 型引数はランタイム消去で取れない。
-        // RTMU では型明示版 or @SubscribeEvent 経由が大半。
+        // 型は実行時に取れない
         throw new UnsupportedOperationException(
             "型消去のため addListener(Consumer) は使えません。addListener(Class, Consumer) を使ってください");
     }

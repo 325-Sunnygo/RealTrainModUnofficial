@@ -4,7 +4,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.fml.ModContainer;
 
-/** シム: NeoForge 自動生成コンフィグ画面の代わりに親へ戻るだけの空画面。 */
+/** 設定画面の代わり。すぐ戻る */
 public class ConfigurationScreen extends Screen {
     private final Screen parent;
 

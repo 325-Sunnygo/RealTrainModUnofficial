@@ -13,12 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * ViewportEvent.ComputeCameraAngles と
- * CalculateDetachedCameraDistanceEvent の発火点。
- * 乗車時の視点追従 (揺れの補間・首振り) がこのイベントで角度を書き換えている。
- * ★CameraMixin は setup の TAIL でフリーカメラの位置を上書きする別物。
- */
+/** カメラの角度と距離のイベント */
 @Mixin(Camera.class)
 public abstract class CameraAnglesMixin {
 

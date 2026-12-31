@@ -1,0 +1,127 @@
+package com.portofino.realtrainmodunofficial.client.screen;
+
+import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
+import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
+import com.portofino.realtrainmodunofficial.network.ConfigureDetectorPayload;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/** 列車検知器の設定 */
+public class TrainDetectorConfigScreen extends RtmScreen {
+    private final InstalledObjectBlockEntity blockEntity;
+
+    private EditBox fieldX;
+    private EditBox fieldY;
+    private EditBox fieldZ;
+    private Button buttonMode;
+    private Button buttonEnabled;
+
+    private boolean placeOnDetect;
+    private boolean hasTarget;
+
+    public TrainDetectorConfigScreen(InstalledObjectBlockEntity blockEntity) {
+        super(Component.translatable("screen.realtrainmodunofficial.train_detector"));
+        this.blockEntity = blockEntity;
+        this.placeOnDetect = blockEntity.isDetectorPlaceOnDetect();
+        this.hasTarget = blockEntity.getDetectorTarget() != null;
+    }
+
+    @Override
+    protected void init() {
+        BlockPos target = blockEntity.getDetectorTarget();
+        BlockPos initial = target != null ? target : blockEntity.getBlockPos().below();
+
+        int cx = this.width / 2;
+        int top = this.height / 2 - 50;
+
+        fieldX = addCoordField(cx - 120, top, initial.getX());
+        fieldY = addCoordField(cx - 40, top, initial.getY());
+        fieldZ = addCoordField(cx + 40, top, initial.getZ());
+
+        buttonEnabled = addRenderableWidget(Button.builder(enabledLabel(), b -> {
+            hasTarget = !hasTarget;
+            buttonEnabled.setMessage(enabledLabel());
+        }).bounds(cx - 120, top + 34, 110, 20).build());
+
+        buttonMode = addRenderableWidget(Button.builder(modeLabel(), b -> {
+            placeOnDetect = !placeOnDetect;
+            buttonMode.setMessage(modeLabel());
+        }).bounds(cx + 10, top + 34, 110, 20).build());
+
+        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> {
+            send();
+            onClose();
+        }).bounds(cx - 120, top + 70, 110, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
+                .bounds(cx + 10, top + 70, 110, 20).build());
+    }
+
+    private Component enabledLabel() {
+        return Component.translatable(hasTarget
+                ? "screen.realtrainmodunofficial.train_detector.output_on"
+                : "screen.realtrainmodunofficial.train_detector.output_off");
+    }
+
+    private Component modeLabel() {
+        return Component.translatable(placeOnDetect
+                ? "screen.realtrainmodunofficial.train_detector.mode_place"
+                : "screen.realtrainmodunofficial.train_detector.mode_remove");
+    }
+
+    private EditBox addCoordField(int x, int y, int value) {
+        EditBox box = new EditBox(this.font, x, y, 70, 20, Component.empty());
+        box.setValue(String.valueOf(value));
+        box.setMaxLength(9);
+        box.setFilter(s -> s.isEmpty() || s.equals("-") || s.matches("-?\\d{0,8}"));
+        return addRenderableWidget(box);
+    }
+
+    private int parse(EditBox box, int fallback) {
+        try {
+            return Integer.parseInt(box.getValue().trim());
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    private void send() {
+        BlockPos self = blockEntity.getBlockPos();
+        BlockPos target = new BlockPos(
+                parse(fieldX, self.getX()),
+                parse(fieldY, self.below().getY()),
+                parse(fieldZ, self.getZ()));
+        PacketDistributor.sendToServer(new ConfigureDetectorPayload(self, hasTarget, target, placeOnDetect));
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+
+        int cx = this.width / 2;
+        int top = this.height / 2 - 50;
+        PlainText.centered(graphics, this.font, this.title, cx, top - 44, 0xFFFFFF);
+
+        boolean onRail = blockEntity.isDetectorTrainOnRail();
+        PlainText.centered(graphics, this.font, Component.translatable(onRail
+                        ? "screen.realtrainmodunofficial.train_detector.detected"
+                        : "screen.realtrainmodunofficial.train_detector.clear"),
+                cx, top - 30, onRail ? 0xFF5555 : 0x55FF55);
+
+        PlainText.centered(graphics, this.font, "X", cx - 85, top - 12, 0xAAAAAA);
+        PlainText.centered(graphics, this.font, "Y", cx - 5, top - 12, 0xAAAAAA);
+        PlainText.centered(graphics, this.font, "Z", cx + 75, top - 12, 0xAAAAAA);
+
+        PlainText.centered(graphics, this.font,
+                Component.translatable("screen.realtrainmodunofficial.train_detector.hint"),
+                cx, top + 98, 0x999999);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

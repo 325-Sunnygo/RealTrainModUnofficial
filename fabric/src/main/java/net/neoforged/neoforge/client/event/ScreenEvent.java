@@ -5,6 +5,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.ICancellableEvent;
 
+/** 画面 */
 public abstract class ScreenEvent extends Event {
     private final Screen screen;
 
@@ -16,7 +17,7 @@ public abstract class ScreenEvent extends Event {
         return screen;
     }
 
-    /** 画面が開く直前。setNewScreen で差し替え可能。 */
+    /** setNewScreen で差し替える */
     public static class Opening extends ScreenEvent implements ICancellableEvent {
         private final Screen currentScreen;
         private Screen newScreen;
@@ -42,7 +43,7 @@ public abstract class ScreenEvent extends Event {
 
     public abstract static class Init extends ScreenEvent {
 
-        /** この画面へ足したいウィジェット。エントリポイント側が画面へ差し込む。 */
+        /** 足すボタン */
         private final java.util.List<net.minecraft.client.gui.components.events.GuiEventListener> added =
             new java.util.ArrayList<>();
 
@@ -50,7 +51,6 @@ public abstract class ScreenEvent extends Event {
             super(screen);
         }
 
-        /** NeoForge の addListener 相当。 */
         public void addListener(net.minecraft.client.gui.components.events.GuiEventListener listener) {
             this.added.add(listener);
         }

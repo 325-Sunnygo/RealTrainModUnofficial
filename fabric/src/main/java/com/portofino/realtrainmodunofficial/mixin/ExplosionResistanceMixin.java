@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Optional;
 
-/** 設置物の爆破耐性は種類で違う */
+/** 設置物の爆発耐性を種類ごとに決める */
 @Mixin(ExplosionDamageCalculator.class)
 public abstract class ExplosionResistanceMixin {
     @Inject(method = "getBlockExplosionResistance", at = @At("HEAD"), cancellable = true)

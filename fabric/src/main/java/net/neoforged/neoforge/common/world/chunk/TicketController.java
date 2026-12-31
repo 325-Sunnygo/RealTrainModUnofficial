@@ -7,19 +7,16 @@ import net.minecraft.world.entity.Entity;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Fabric では所有エンティティごとにバニラの region ticket を保持する。
- * /forceload の永続設定を変更せず、複数車両が同じチャンクを共有できる。
- */
+/** チャンクを読み込み続ける */
 public class TicketController {
 
-    /** ワールドロード時に残っているチケットを検分するコールバック。 */
+    /** 残っていたチケットの確認 */
     @FunctionalInterface
     public interface LoadingValidationCallback {
         void validateTickets(ServerLevel level, TicketHelper helper);
     }
 
-    /** 残チケットの照会・削除。バニラに相当物が無いので空で応じる。 */
+    /** 何もしない */
     public static final class TicketHelper {
         public Map<UUID, Object> getEntityTickets() {
             return Map.of();

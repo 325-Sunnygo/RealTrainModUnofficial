@@ -10,7 +10,7 @@ import net.neoforged.neoforge.common.extensions.IBlockExtension;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** NeoForge の「場所ごとの SoundType」: 叩く音 */
+/** 場所ごとの音: 叩く */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class BlockSoundHitMixin {
     @ModifyExpressionValue(method = "continueDestroyBlock", at = @At(value = "INVOKE",

@@ -1,0 +1,92 @@
+package jp.ngt.rtm.entity.vehicle;
+
+import jp.ngt.rtm.entity.RTMEntities;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+/** 飛行機 */
+public class EntityPlane extends EntityVehicle {
+    public EntityPlane(EntityType<? extends EntityPlane> type, Level level) {
+        super(type, level);
+    }
+
+    public EntityPlane(Level level) {
+        this(RTMEntities.NGTO_PLANE.get(), level);
+    }
+
+    @Override
+    protected boolean shouldUpdateMotion() {
+        return true; // 空中でも操れる
+    }
+
+    @Override
+    protected void updateMotion(LivingEntity entity, float moveStrafe, float moveForward) {
+        this.speed += moveForward * ACCELERATION;
+        float f0 = -moveStrafe * YAW_COEFFICIENT;
+        f0 *= (float) (this.speed / MAX_SPEED);
+        f0 = Mth.clamp(f0, -MAX_YAW, MAX_YAW);
+        this.setYRot(this.getYRot() + f0);
+
+        this.speed = Mth.clamp((float) this.speed, 0.0F, MAX_SPEED);
+
+        if (this.speed > 0.0D) {
+            float target = entity.getXRot();
+            float step = PITCH_COEFFICIENT * (float) (this.speed / MAX_SPEED);
+            float dif = Mth.clamp(Mth.wrapDegrees(target - this.getXRot()), -step, step);
+            this.setXRot(this.getXRot() + dif);
+            if (this.onGround() && this.getXRot() > -1.0F) {
+                this.setXRot(0.0F); // 地上では機首上げだけ
+            }
+        }
+
+        Vec3 vec = this.getMotionVec();
+        double d0 = 0.05D * (1.0D - (this.speed / MAX_SPEED));
+        this.setDeltaMovement(vec.x, vec.y - d0, vec.z);
+
+        if (moveForward == 0.0F) {
+            this.speed *= FRICTION;
+        }
+        if (Math.abs(this.speed) < 0.001D) {
+            this.speed = 0.0D;
+            this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+        }
+
+        if (this.speed > 0.0D && !this.onGround()) {
+            this.rotationRoll = -moveStrafe * (float) (this.speed / MAX_SPEED) * -ROLL_COEFFICIENT;
+        } else {
+            this.rotationRoll *= 0.75F;
+        }
+        if (Math.abs(this.rotationRoll) < 0.01F) {
+            this.rotationRoll = 0.0F;
+        }
+    }
+
+    @Override
+    protected Vec3 getMotionVec() {
+        if ((this.onGround() && this.getXRot() < 0.0F) || this.isInWater()) {
+            return super.getMotionVec();
+        }
+        float yawRad = (float) Math.toRadians(this.getYRot());
+        float pitchRad = (float) Math.toRadians(this.getXRot());
+        double xz = Mth.cos(pitchRad) * this.speed;
+        return new Vec3(-Mth.sin(yawRad) * xz, -Mth.sin(pitchRad) * this.speed, Mth.cos(yawRad) * xz);
+    }
+
+    @Override
+    protected void updateFallState() {
+        if (this.speed == 0.0D) {
+            super.updateFallState();
+        }
+    }
+
+    @Override
+    protected void updateRotation() {
+        this.setXRot(this.getXRot() * 0.99F);
+        if (Math.abs(this.getXRot()) < 0.01F) {
+            this.setXRot(0.0F);
+        }
+    }
+}

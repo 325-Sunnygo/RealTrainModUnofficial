@@ -4,6 +4,7 @@ import net.minecraft.world.InteractionHand;
 import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.ICancellableEvent;
 
+/** 入力 */
 public abstract class InputEvent extends Event {
 
     public static class Key extends InputEvent {

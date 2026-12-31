@@ -6,6 +6,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.neoforged.bus.api.Event;
 
+/** コマンドの登録 */
 public class RegisterCommandsEvent extends Event {
     private final CommandDispatcher<CommandSourceStack> dispatcher;
     private final CommandBuildContext buildContext;

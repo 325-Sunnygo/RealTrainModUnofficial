@@ -3,6 +3,7 @@ package net.neoforged.fml.event.config;
 import net.neoforged.bus.api.Event;
 import net.neoforged.fml.config.ModConfig;
 
+/** 設定のイベント */
 public abstract class ModConfigEvent extends Event {
     private final ModConfig config;
 

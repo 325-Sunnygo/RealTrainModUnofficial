@@ -11,14 +11,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * RenderGuiLayerEvent.Pre の発火点 (ホットバーとクロスヘア)。
- * NeoForge は HUD を「層」に分けて各層の前後にイベントを流す。
- */
+/** HUD のイベント */
 @Mixin(Gui.class)
 public class GuiLayerMixin {
 
-    /** HUD 全体の手前 (スコープ・暗視装置・カメラの画面加工) */
+    /** HUD の手前 */
     @Inject(method = "render", at = @At("HEAD"))
     private void rtmu$beforeGui(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
         NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.client.event.RenderGuiEvent.Pre(
@@ -39,7 +36,7 @@ public class GuiLayerMixin {
         }
     }
 
-    /** @return true = 購読側が取り消した (描かない) */
+    /** 取り消されたら true */
     private static boolean post(GuiGraphics graphics, net.minecraft.resources.ResourceLocation name) {
         RenderGuiLayerEvent.Pre event = new RenderGuiLayerEvent.Pre(graphics, name);
         NeoForge.EVENT_BUS.post(event);

@@ -6,10 +6,7 @@ import net.neoforged.bus.api.Event;
 
 import java.util.Map;
 
-/**
- * シム: 焼き上がったモデルへの介入。
- * アイテムモデルを包み直すのに使う。
- */
+/** できたモデルの差し替え */
 public abstract class ModelEvent extends Event {
 
     public static class ModifyBakingResult extends ModelEvent {
@@ -19,7 +16,7 @@ public abstract class ModelEvent extends Event {
             this.models = models;
         }
 
-        /** 差し替え可能な表。entry.setValue(...) で置き換える。 */
+        /** setValue で差し替える */
         public Map<ModelResourceLocation, BakedModel> getModels() {
             return this.models;
         }

@@ -9,11 +9,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/**
- * シム: NeoForge の playToClient/playToServer を Fabric Networking API v1 へ写像。
- * - 型登録: PayloadTypeRegistry.playS2C/playC2S
- * - 受信: ServerPlayNetworking (C2S)。
- */
+/** 通信の登録口 */
 public class PayloadRegistrar {
 
     @FunctionalInterface
@@ -70,7 +66,7 @@ public class PayloadRegistrar {
             StreamCodec<? super RegistryFriendlyByteBuf, T> codec,
             PlayPayloadHandler<T> handler) {
         playToClient(type, codec, handler);
-        // playToClient で S2C 登録済み。C2S 側の型登録と受信を追加
+        // C→S も登録
         PayloadTypeRegistry.playC2S().register(type, codec);
         ServerPlayNetworking.registerGlobalReceiver(type, (payload, context) ->
             handler.handle(payload, new IPayloadContext() {

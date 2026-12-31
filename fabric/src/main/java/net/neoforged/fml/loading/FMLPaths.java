@@ -4,7 +4,7 @@ import net.fabricmc.loader.api.FabricLoader;
 
 import java.nio.file.Path;
 
-/** シム: Fabric Loader のパスへ委譲。 */
+/** フォルダーの場所 */
 public enum FMLPaths {
     GAMEDIR,
     MODSDIR,

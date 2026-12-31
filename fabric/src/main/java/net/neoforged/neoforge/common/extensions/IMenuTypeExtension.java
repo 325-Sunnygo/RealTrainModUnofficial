@@ -6,11 +6,7 @@ import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 
-/**
- * シム: NeoForge の「追加データ付き MenuType」を作るためのファクトリ。
- * NeoForge は IMenuTypeExtension.create((id, inv, buf) -> ...) で
- * 開くときに任意のデータを積める MenuType を作れる。
- */
+/** MenuType を作る */
 public interface IMenuTypeExtension<T extends AbstractContainerMenu> {
 
     @FunctionalInterface
@@ -19,8 +15,7 @@ public interface IMenuTypeExtension<T extends AbstractContainerMenu> {
     }
 
     static <T extends AbstractContainerMenu> MenuType<T> create(MenuSupplier<T> supplier) {
-        // 追加データはバニラの MenuType では渡らないので null を入れて呼ぶ。
-        // RTMU はメニューを開いた直後に専用ペイロードで内容を送るため、これで足りる。
+        // 追加データは専用の通信で送る
         return new MenuType<>((windowId, inv) -> supplier.create(windowId, inv, null),
             FeatureFlags.VANILLA_SET);
     }

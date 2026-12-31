@@ -8,7 +8,7 @@ import net.neoforged.bus.api.Event;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** シム: 集めた属性をエントリポイントが FabricDefaultAttributeRegistry へ回す。 */
+/** 体力などの登録 */
 public class EntityAttributeCreationEvent extends Event {
     private final Map<EntityType<? extends LivingEntity>, AttributeSupplier> attributes = new LinkedHashMap<>();
 

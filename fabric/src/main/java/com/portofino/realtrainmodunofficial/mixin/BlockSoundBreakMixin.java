@@ -10,7 +10,7 @@ import net.neoforged.neoforge.common.extensions.IBlockExtension;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** NeoForge の「場所ごとの SoundType」: 壊れる音 */
+/** 場所ごとの音: 壊す */
 @Mixin(LevelRenderer.class)
 public abstract class BlockSoundBreakMixin {
     @ModifyExpressionValue(method = "levelEvent", at = @At(value = "INVOKE",

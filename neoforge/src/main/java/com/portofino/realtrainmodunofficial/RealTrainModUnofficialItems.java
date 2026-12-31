@@ -1,0 +1,355 @@
+package com.portofino.realtrainmodunofficial;
+
+import com.portofino.realtrainmodunofficial.item.CarItem;
+import com.portofino.realtrainmodunofficial.item.CrowbarItem;
+import com.portofino.realtrainmodunofficial.item.IcCardItem;
+import com.portofino.realtrainmodunofficial.item.MiniatureItem;
+import com.portofino.realtrainmodunofficial.item.MarkerItem;
+import com.portofino.realtrainmodunofficial.item.RailItem;
+import com.portofino.realtrainmodunofficial.item.TrainItem;
+import com.portofino.realtrainmodunofficial.item.InstalledObjectItem;
+import com.portofino.realtrainmodunofficial.item.WireItem;
+import com.portofino.realtrainmodunofficial.item.RtmWrenchItem;
+import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCategory;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+/** アイテムの登録 */
+public class RealTrainModUnofficialItems {
+
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(RealTrainModUnofficial.MODID);
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> MIRROR_ITEM=ITEMS.register("mirror",()->new net.minecraft.world.item.BlockItem(RealTrainModUnofficialBlocks.MIRROR.get(),new net.minecraft.world.item.Item.Properties()));
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> MIRROR_CUBE_ITEM=ITEMS.register("mirror_cube",()->new net.minecraft.world.item.BlockItem(RealTrainModUnofficialBlocks.MIRROR_CUBE.get(),new net.minecraft.world.item.Item.Properties()));
+
+    public static final DeferredItem<InstalledObjectItem> CROSSING_GATE_ITEM = ITEMS.register(
+        "crossing_gate", () -> new InstalledObjectItem(InstalledObjectCategory.CROSSING)
+    );
+    public static final DeferredItem<MarkerItem> MARKER_ITEM = ITEMS.register(
+        "marker", () -> new MarkerItem(jp.ngt.rtm.rail.RTMRailBlocks.MARKER.get(), false)
+    );
+    public static final DeferredItem<MarkerItem> MARKER_STRAIGHT_ITEM = ITEMS.register(
+        "marker_straight", () -> new MarkerItem(jp.ngt.rtm.rail.RTMRailBlocks.MARKER_STRAIGHT.get(), false)
+    );
+    public static final DeferredItem<MarkerItem> MARKER_SWITCH_ITEM = ITEMS.register(
+        "marker_switch", () -> new MarkerItem(jp.ngt.rtm.rail.RTMRailBlocks.MARKER_SWITCH.get(), false)
+    );
+    public static final DeferredItem<RailItem> RAIL_ITEM = ITEMS.register(
+        "rail", RailItem::new
+    );
+    public static final DeferredItem<TrainItem> TRAIN_DIESEL_ITEM = ITEMS.register(
+        "diesel_train", () -> new TrainItem(TrainItem.Category.DIESEL)
+    );
+    public static final DeferredItem<TrainItem> TRAIN_FREIGHT_ITEM = ITEMS.register(
+        "freight_train", () -> new TrainItem(TrainItem.Category.FREIGHT)
+    );
+    public static final DeferredItem<TrainItem> TRAIN_TANKER_ITEM = ITEMS.register(
+        "tanker_train", () -> new TrainItem(TrainItem.Category.TANKER)
+    );
+    public static final DeferredItem<TrainItem> TRAIN_TEST_ITEM = ITEMS.register(
+        "test_train", () -> new TrainItem(TrainItem.Category.TEST)
+    );
+    public static final DeferredItem<TrainItem> TRAIN_ITEM = ITEMS.register(
+        "train", () -> new TrainItem(TrainItem.Category.ELECTRIC)
+    );
+    public static final DeferredItem<CarItem> CAR_ITEM = ITEMS.register(
+        "car", CarItem::new
+    );
+    public static final DeferredItem<com.portofino.realtrainmodunofficial.item.MotormanItem> MOTORMAN_ITEM = ITEMS.register(
+        "motorman", com.portofino.realtrainmodunofficial.item.MotormanItem::new
+    );
+    public static final DeferredItem<IcCardItem> IC_CARD_ITEM = ITEMS.register(
+        "ic_card", IcCardItem::new
+    );
+    public static final DeferredItem<com.portofino.realtrainmodunofficial.item.PainterItem> PAINTER_ITEM = ITEMS.register(
+        "painter", com.portofino.realtrainmodunofficial.item.PainterItem::new
+    );
+
+    public static final DeferredItem<MiniatureItem> MINIATURE_ITEM = ITEMS.register(
+        "miniature", MiniatureItem::new
+    );
+    public static final DeferredItem<CrowbarItem> CROWBAR_ITEM = ITEMS.register(
+        "crowbar", CrowbarItem::new
+    );
+    public static final DeferredItem<RtmWrenchItem> WRENCH_ITEM = ITEMS.register(
+        "wrench", RtmWrenchItem::new
+    );
+    public static final DeferredItem<WireItem> WIRE_ITEM = ITEMS.register(
+        "wire", WireItem::new
+    );
+    public static final DeferredItem<InstalledObjectItem> LIGHT_ITEM = ITEMS.register(
+        "light", () -> new InstalledObjectItem(InstalledObjectCategory.LIGHT)
+    );
+    public static final DeferredItem<InstalledObjectItem> SIGNBOARD_ITEM = ITEMS.register(
+        "signboard", () -> new InstalledObjectItem(InstalledObjectCategory.SIGNBOARD)
+    );
+    public static final DeferredItem<InstalledObjectItem> PIPE_ITEM = ITEMS.register(
+        "pipe", () -> new InstalledObjectItem(InstalledObjectCategory.PIPE)
+    );
+    public static final DeferredItem<InstalledObjectItem> INSULATOR_ITEM = ITEMS.register(
+        "insulator", () -> new InstalledObjectItem(InstalledObjectCategory.INSULATOR)
+    );
+    public static final DeferredItem<InstalledObjectItem> SIGNAL_ITEM = ITEMS.register(
+        "signal", () -> new InstalledObjectItem(InstalledObjectCategory.SIGNAL)
+    );
+    public static final DeferredItem<InstalledObjectItem> TRAIN_DETECTOR_ITEM = ITEMS.register(
+        "train_detector", () -> new InstalledObjectItem(InstalledObjectCategory.TRAIN_DETECTOR)
+    );
+    public static final DeferredItem<InstalledObjectItem> ATC_ITEM = ITEMS.register(
+        "atc", () -> new InstalledObjectItem(InstalledObjectCategory.ATC)
+    );
+    public static final DeferredItem<InstalledObjectItem> TRANSPONDER_ITEM = ITEMS.register(
+        "transponder", () -> new InstalledObjectItem(InstalledObjectCategory.TRANSPONDER)
+    );
+    public static final DeferredItem<InstalledObjectItem> OVERHEAD_LINE_POLE_ITEM = ITEMS.register(
+        "overhead_line_pole", () -> new InstalledObjectItem(InstalledObjectCategory.OVERHEAD_LINE_POLE)
+    );
+    public static final DeferredItem<InstalledObjectItem> TICKET_GATE_ITEM = ITEMS.register(
+        "ticket_gate", () -> new InstalledObjectItem(InstalledObjectCategory.TICKET_GATE)
+    );
+    public static final DeferredItem<InstalledObjectItem> SPEAKER_ITEM = ITEMS.register(
+        "speaker", () -> new InstalledObjectItem(InstalledObjectCategory.SPEAKER)
+    );
+    public static final DeferredItem<InstalledObjectItem> CONNECTOR_INPUT_ITEM = ITEMS.register(
+        "connector_input", () -> new InstalledObjectItem(InstalledObjectCategory.CONNECTOR_INPUT)
+    );
+    public static final DeferredItem<InstalledObjectItem> CONNECTOR_OUTPUT_ITEM = ITEMS.register(
+        "connector_output", () -> new InstalledObjectItem(InstalledObjectCategory.CONNECTOR_OUTPUT)
+    );
+    public static final DeferredItem<com.portofino.realtrainmodunofficial.item.SignalConverterItem> SIGNAL_CONVERTER_ITEM = ITEMS.register(
+        "signal_converter", () -> new com.portofino.realtrainmodunofficial.item.SignalConverterItem(0)
+    );
+    public static final DeferredItem<com.portofino.realtrainmodunofficial.item.SignalConverterItem> SIGNAL_CONVERTER_RS_ITEM = ITEMS.register(
+        "signal_converter_rs", () -> new com.portofino.realtrainmodunofficial.item.SignalConverterItem(1)
+    );
+    public static final DeferredItem<com.portofino.realtrainmodunofficial.item.SignalConverterItem> SIGNAL_CONVERTER_INC_ITEM = ITEMS.register(
+        "signal_converter_increment", () -> new com.portofino.realtrainmodunofficial.item.SignalConverterItem(2)
+    );
+    public static final DeferredItem<com.portofino.realtrainmodunofficial.item.SignalConverterItem> SIGNAL_CONVERTER_DEC_ITEM = ITEMS.register(
+        "signal_converter_decrement", () -> new com.portofino.realtrainmodunofficial.item.SignalConverterItem(3)
+    );
+
+    public static final DeferredItem<com.portofino.realtrainmodunofficial.item.SignalConverterItem> SIGNAL_CONVERTER_WIRELESS_ITEM = ITEMS.register(
+        "signal_converter_wireless", () -> new com.portofino.realtrainmodunofficial.item.SignalConverterItem(4)
+    );
+
+    public static final DeferredItem<InstalledObjectItem> FLUORESCENT_ITEM = ITEMS.register(
+        "fluorescent", () -> new InstalledObjectItem(InstalledObjectCategory.FLUORESCENT)
+    );
+    public static final DeferredItem<InstalledObjectItem> RAILROAD_SIGN_ITEM = ITEMS.register(
+        "railroad_sign", () -> new InstalledObjectItem(InstalledObjectCategory.RAILROAD_SIGN)
+    );
+    public static final DeferredItem<InstalledObjectItem> BUMPING_POST_ITEM = ITEMS.register(
+        "bumping_post", () -> new InstalledObjectItem(InstalledObjectCategory.BUMPING_POST)
+    );
+    public static final DeferredItem<InstalledObjectItem> POINT_MACHINE_ITEM = ITEMS.register(
+        "point_machine", () -> new InstalledObjectItem(InstalledObjectCategory.POINT)
+    );
+    public static final DeferredItem<InstalledObjectItem> TICKET_VENDOR_ITEM = ITEMS.register(
+        "ticket_vendor", () -> new InstalledObjectItem(InstalledObjectCategory.TICKET_VENDOR)
+    );
+
+    public static net.minecraft.world.item.Item getInstalledObjectItem(InstalledObjectCategory category) {
+        if (category == null) {
+            return null;
+        }
+        return switch (category) {
+            case CROSSING -> CROSSING_GATE_ITEM.get();
+            case LIGHT -> LIGHT_ITEM.get();
+            case SIGNBOARD -> SIGNBOARD_ITEM.get();
+            case PIPE -> PIPE_ITEM.get();
+            case PLANT -> PLANT_ITEM.get();
+            case STAIR -> STAIR_ITEM.get();
+            case SCAFFOLD -> SCAFFOLD_ITEM.get();
+            case FLAG -> FLAG_ITEM.get();
+            case MECHANISM -> MECHANISM_ITEM.get();
+            case INSULATOR -> INSULATOR_ITEM.get();
+            case SIGNAL -> SIGNAL_ITEM.get();
+            case TRAIN_DETECTOR -> TRAIN_DETECTOR_ITEM.get();
+            case ATC -> ATC_ITEM.get();
+            case TRANSPONDER -> TRANSPONDER_ITEM.get();
+            case OVERHEAD_LINE_POLE -> OVERHEAD_LINE_POLE_ITEM.get();
+            case TICKET_GATE -> TICKET_GATE_ITEM.get();
+            case SPEAKER -> SPEAKER_ITEM.get();
+            case CONNECTOR_INPUT -> CONNECTOR_INPUT_ITEM.get();
+            case CONNECTOR_OUTPUT -> CONNECTOR_OUTPUT_ITEM.get();
+            case FLUORESCENT -> FLUORESCENT_ITEM.get();
+            case RAILROAD_SIGN -> RAILROAD_SIGN_ITEM.get();
+            case BUMPING_POST -> BUMPING_POST_ITEM.get();
+            case POINT -> POINT_MACHINE_ITEM.get();
+            case TICKET_VENDOR -> TICKET_VENDOR_ITEM.get();
+            default -> null;
+        };
+    }
+    public static final DeferredItem<com.portofino.realtrainmodunofficial.item.CameraItem> CAMERA_ITEM = ITEMS.register(
+        "camera", com.portofino.realtrainmodunofficial.item.CameraItem::new
+    );
+    public static final DeferredItem<com.portofino.realtrainmodunofficial.item.TicketItem> TICKET_ITEM = ITEMS.register(
+        "ticket", () -> new com.portofino.realtrainmodunofficial.item.TicketItem(1)
+    );
+    public static final DeferredItem<com.portofino.realtrainmodunofficial.item.TicketItem> TICKET_BOOK_ITEM = ITEMS.register(
+        "ticket_book", () -> new com.portofino.realtrainmodunofficial.item.TicketItem(11)
+    );
+
+    public static final DeferredItem<jp.ngt.rtm.item.ItemNVD> NVD_ITEM = ITEMS.register(
+        "nvd", jp.ngt.rtm.item.ItemNVD::new
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemGun> HANDGUN_ITEM = ITEMS.register(
+        "handgun", () -> new jp.ngt.rtm.item.ItemGun(jp.ngt.rtm.item.ItemGun.GunType.handgun)
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemGun> RIFLE_ITEM = ITEMS.register(
+        "rifle", () -> new jp.ngt.rtm.item.ItemGun(jp.ngt.rtm.item.ItemGun.GunType.rifle)
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemGun> AUTOLOADING_RIFLE_ITEM = ITEMS.register(
+        "autoloading_rifle", () -> new jp.ngt.rtm.item.ItemGun(jp.ngt.rtm.item.ItemGun.GunType.autoloading_rifle)
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemGun> SNIPER_RIFLE_ITEM = ITEMS.register(
+        "sniper_rifle", () -> new jp.ngt.rtm.item.ItemGun(jp.ngt.rtm.item.ItemGun.GunType.sniper_rifle)
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemGun> SMG_ITEM = ITEMS.register(
+        "smg", () -> new jp.ngt.rtm.item.ItemGun(jp.ngt.rtm.item.ItemGun.GunType.smg)
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemGun> AMR_ITEM = ITEMS.register(
+        "amr", () -> new jp.ngt.rtm.item.ItemGun(jp.ngt.rtm.item.ItemGun.GunType.amr)
+    );
+    public static final java.util.Map<Integer, DeferredItem<jp.ngt.rtm.item.ItemMoney>> MONEY_ITEMS =
+        new java.util.LinkedHashMap<>();
+    static {
+        for (int i = 0; i <= 8; ++i) {
+            final int id = i;
+            MONEY_ITEMS.put(i, ITEMS.register("money_" + i, () -> new jp.ngt.rtm.item.ItemMoney(id)));
+        }
+    }
+    public static final DeferredItem<jp.ngt.rtm.item.ItemMagazine> MAGAZINE_HANDGUN_ITEM = ITEMS.register(
+        "magazine_handgun", () -> new jp.ngt.rtm.item.ItemMagazine(jp.ngt.rtm.item.ItemGun.GunType.handgun)
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemMagazine> MAGAZINE_RIFLE_ITEM = ITEMS.register(
+        "magazine_rifle", () -> new jp.ngt.rtm.item.ItemMagazine(jp.ngt.rtm.item.ItemGun.GunType.rifle)
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemMagazine> MAGAZINE_ALR_ITEM = ITEMS.register(
+        "magazine_alr", () -> new jp.ngt.rtm.item.ItemMagazine(jp.ngt.rtm.item.ItemGun.GunType.autoloading_rifle)
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemMagazine> MAGAZINE_SR_ITEM = ITEMS.register(
+        "magazine_sr", () -> new jp.ngt.rtm.item.ItemMagazine(jp.ngt.rtm.item.ItemGun.GunType.sniper_rifle)
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemMagazine> MAGAZINE_SMG_ITEM = ITEMS.register(
+        "magazine_smg", () -> new jp.ngt.rtm.item.ItemMagazine(jp.ngt.rtm.item.ItemGun.GunType.smg)
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemMagazine> MAGAZINE_AMR_ITEM = ITEMS.register(
+        "magazine_amr", () -> new jp.ngt.rtm.item.ItemMagazine(jp.ngt.rtm.item.ItemGun.GunType.amr)
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemAmmunition> BULLET_ITEM = ITEMS.register(
+        "bullet", jp.ngt.rtm.item.ItemAmmunition::new
+    );
+
+    public static final DeferredItem<jp.ngt.rtm.item.ItemBucketLiquid> BUCKET_LIQUID_ITEM = ITEMS.register(
+        "bucket_liquid", jp.ngt.rtm.item.ItemBucketLiquid::new
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemHacksaw> IRON_HACKSAW_ITEM = ITEMS.register(
+        "iron_hacksaw", jp.ngt.rtm.item.ItemHacksaw::new
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemPaddle> PADDLE_ITEM = ITEMS.register(
+        "paddle", jp.ngt.rtm.item.ItemPaddle::new
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemBellows> BELLOWS_ITEM = ITEMS.register(
+        "bellows", jp.ngt.rtm.item.ItemBellows::new
+    );
+    public static final DeferredItem<net.minecraft.world.item.Item> INGOT_STEEL_ITEM = ITEMS.register(
+        "ingot_steel", () -> new net.minecraft.world.item.Item(new net.minecraft.world.item.Item.Properties())
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemCoke> COKE_ITEM = ITEMS.register(
+        "coke", jp.ngt.rtm.item.ItemCoke::new
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> STEEL_MATERIAL_ITEM = ITEMS.register(
+        "steel_material", () -> new net.minecraft.world.item.BlockItem(
+            RealTrainModUnofficialBlocks.STEEL_MATERIAL.get(), new net.minecraft.world.item.Item.Properties())
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> SLOT_ITEM = ITEMS.register(
+        "slot", () -> new net.minecraft.world.item.BlockItem(
+            RealTrainModUnofficialBlocks.SLOT.get(), new net.minecraft.world.item.Item.Properties())
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> EFFECT_ITEM = ITEMS.register(
+        "effect", () -> new net.minecraft.world.item.BlockItem(
+            RealTrainModUnofficialBlocks.EFFECT.get(), new net.minecraft.world.item.Item.Properties())
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> FIRE_BRICK_ITEM = ITEMS.register(
+        "fire_brick", () -> new net.minecraft.world.item.BlockItem(
+            RealTrainModUnofficialBlocks.FIRE_BRICK.get(), new net.minecraft.world.item.Item.Properties())
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> HOT_STOVE_BRICK_ITEM = ITEMS.register(
+        "hot_stove_brick", () -> new net.minecraft.world.item.BlockItem(
+            RealTrainModUnofficialBlocks.HOT_STOVE_BRICK.get(), new net.minecraft.world.item.Item.Properties())
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> STEEL_SLAB_ITEM = ITEMS.register(
+        "steel_slab", () -> new net.minecraft.world.item.BlockItem(
+            RealTrainModUnofficialBlocks.STEEL_SLAB.get(), new net.minecraft.world.item.Item.Properties())
+    );
+
+    public static final java.util.Map<Integer, DeferredItem<jp.ngt.rtm.item.ItemMaterial>> MATERIAL_ITEMS =
+        new java.util.LinkedHashMap<>();
+    static {
+        MATERIAL_ITEMS.put(0, ITEMS.register("material_shaft", () -> new jp.ngt.rtm.item.ItemMaterial(0)));
+        MATERIAL_ITEMS.put(1, ITEMS.register("material_wheel", () -> new jp.ngt.rtm.item.ItemMaterial(1)));
+        MATERIAL_ITEMS.put(2, ITEMS.register("material_engine", () -> new jp.ngt.rtm.item.ItemMaterial(2)));
+        MATERIAL_ITEMS.put(3, ITEMS.register("material_motor", () -> new jp.ngt.rtm.item.ItemMaterial(3)));
+        MATERIAL_ITEMS.put(4, ITEMS.register("material_powder", () -> new jp.ngt.rtm.item.ItemMaterial(4)));
+        MATERIAL_ITEMS.put(8, ITEMS.register("material_sheet_steel", () -> new jp.ngt.rtm.item.ItemMaterial(8)));
+    }
+    public static final DeferredItem<jp.ngt.rtm.item.ItemBogie> BOGIE_ITEM = ITEMS.register(
+        "bogie", jp.ngt.rtm.item.ItemBogie::new
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> IRON_PILLAR_ITEM = ITEMS.register(
+        "iron_pillar", () -> new net.minecraft.world.item.BlockItem(
+            RealTrainModUnofficialBlocks.IRON_PILLAR.get(), new net.minecraft.world.item.Item.Properties())
+    );
+    public static final DeferredItem<InstalledObjectItem> PLANT_ITEM = ITEMS.register(
+        "plant", () -> new InstalledObjectItem(InstalledObjectCategory.PLANT)
+    );
+    public static final DeferredItem<InstalledObjectItem> STAIR_ITEM = ITEMS.register(
+        "stair", () -> new InstalledObjectItem(InstalledObjectCategory.STAIR)
+    );
+    public static final DeferredItem<InstalledObjectItem> SCAFFOLD_ITEM = ITEMS.register(
+        "scaffold", () -> new InstalledObjectItem(InstalledObjectCategory.SCAFFOLD)
+    );
+    public static final DeferredItem<InstalledObjectItem> FLAG_ITEM = ITEMS.register(
+        "flag", () -> new InstalledObjectItem(InstalledObjectCategory.FLAG)
+    );
+    public static final DeferredItem<InstalledObjectItem> MECHANISM_ITEM = ITEMS.register(
+        "mechanism", () -> new InstalledObjectItem(InstalledObjectCategory.MECHANISM)
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> STATION_CORE_ITEM = ITEMS.register(
+        "station_core", () -> new net.minecraft.world.item.BlockItem(
+            RealTrainModUnofficialBlocks.STATION_CORE.get(), new net.minecraft.world.item.Item.Properties())
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemCargo> ITEM_CARGO = ITEMS.register(
+        "item_cargo", jp.ngt.rtm.item.ItemCargo::new
+    );
+    public static final DeferredItem<com.portofino.realtrainmodunofficial.item.FrameworkItem> FRAMEWORK_ITEM = ITEMS.register(
+        "framework", com.portofino.realtrainmodunofficial.item.FrameworkItem::new
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemDecoration> ITEM_DECORATION = ITEMS.register(
+        "item_decoration", jp.ngt.rtm.item.ItemDecoration::new
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> TRAIN_WORKBENCH_ITEM = ITEMS.register(
+        "train_workbench", () -> new net.minecraft.world.item.BlockItem(
+            RealTrainModUnofficialBlocks.TRAIN_WORKBENCH.get(), new net.minecraft.world.item.Item.Properties())
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> RAIL_WORKBENCH_ITEM = ITEMS.register(
+        "rail_workbench", () -> new net.minecraft.world.item.BlockItem(
+            RealTrainModUnofficialBlocks.RAIL_WORKBENCH.get(), new net.minecraft.world.item.Item.Properties())
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> MOVING_MACHINE_ITEM = ITEMS.register(
+        "moving_machine", () -> new net.minecraft.world.item.BlockItem(
+            RealTrainModUnofficialBlocks.MOVING_MACHINE.get(), new net.minecraft.world.item.Item.Properties())
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> BRICK_SLAB_ITEM = ITEMS.register(
+        "brick_slab", () -> new net.minecraft.world.item.BlockItem(
+            RealTrainModUnofficialBlocks.BRICK_SLAB.get(), new net.minecraft.world.item.Item.Properties())
+    );
+    public static final DeferredItem<com.portofino.realtrainmodunofficial.item.NpcItem> NPC_ITEM = ITEMS.register(
+        "npc", com.portofino.realtrainmodunofficial.item.NpcItem::new
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> VEHICLE_GENERATOR_ITEM = ITEMS.register(
+        "vehicle_generator", () -> new net.minecraft.world.item.BlockItem(
+            RealTrainModUnofficialBlocks.VEHICLE_GENERATOR.get(), new net.minecraft.world.item.Item.Properties())
+    );
+}

@@ -7,6 +7,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.ICancellableEvent;
 
+/** ブロック */
 public abstract class BlockEvent extends Event {
     private final LevelAccessor level;
     private final BlockPos pos;

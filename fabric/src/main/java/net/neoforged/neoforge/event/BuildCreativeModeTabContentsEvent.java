@@ -10,7 +10,7 @@ import net.neoforged.bus.api.Event;
 import java.util.ArrayList;
 import java.util.List;
 
-/** シム: 追加分をエントリポイントが ItemGroupEvents へ回す。 */
+/** クリエイティブタブの中身 */
 public class BuildCreativeModeTabContentsEvent extends Event {
     private final ResourceKey<CreativeModeTab> tabKey;
     private final List<ItemStack> accepted = new ArrayList<>();

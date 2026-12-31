@@ -4,7 +4,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.neoforged.api.distmarker.Dist;
 
-/** シム: Fabric の EnvType を Dist に写像。 */
+/** 実行環境 */
 public final class FMLEnvironment {
     public static final Dist dist =
         FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT

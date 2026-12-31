@@ -3,13 +3,12 @@ package net.neoforged.neoforge.common.extensions;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
-/** NeoForge が BlockEntity に足しているメソッド。 */
+/** BlockEntity に足すメソッド */
 public interface IBlockEntityExtension {
-    /** ワールドに読み込まれたとき。Fabric の BLOCK_ENTITY_LOAD から呼ぶ。 */
+    /** 読み込まれた時 */
     default void onLoad() {
     }
 
-    /** チャンクの形に使うデータ。getRenderData 経由で主スレッドから取られる。 */
     default ModelData getModelData() {
         return ModelData.EMPTY;
     }

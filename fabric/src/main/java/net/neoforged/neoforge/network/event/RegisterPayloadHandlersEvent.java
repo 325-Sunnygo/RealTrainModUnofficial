@@ -3,7 +3,7 @@ package net.neoforged.neoforge.network.event;
 import net.neoforged.bus.api.Event;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
-/** シム: エントリポイントが生成して登録メソッドへ渡す。 */
+/** 通信の登録 */
 public class RegisterPayloadHandlersEvent extends Event {
     private final PayloadRegistrar registrar = new PayloadRegistrar();
 

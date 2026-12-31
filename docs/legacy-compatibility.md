@@ -89,9 +89,9 @@
 Java 21を `JAVA_HOME` に設定して、プロジェクト直下で実行する。
 
 ```sh
-./gradlew :legacyScriptRegression :legacyModelCorpus :scriptPreflight --no-parallel --max-workers=1 --no-configuration-cache
+./gradlew -p gradle/neoforge :legacyScriptRegression :legacyModelCorpus :scriptPreflight --no-parallel --max-workers=1 --no-configuration-cache
 python3 tools/audit_legacy_script_api.py
-./gradlew :jar -x copyJarToModrinthMods --no-parallel --max-workers=1 --no-configuration-cache
+./gradlew universalJar --no-parallel --max-workers=1 --no-configuration-cache
 ```
 
 既存のビルド設定にはランチャーへJARを自動配置するfinalizerがある。今回のJAR作成ではそのタスクを明示的に除外し、ランチャーのmodsは変更していない。
@@ -175,7 +175,7 @@ SHA-256: `3f5f9c4d5242fcdb1e5ea75977a968704957ef804dba515546e67f3dca869a06`
 
 **残る不足:** 任意の旧Minecraft／外部MODの全クラス・APIは未移植。GL_POINTSや任意の固定機能GL、旧GLSLの互換プロファイル専用組込み変数は網羅していない。CPU選択は現在VehicleScriptRenderersからの行列コンテキストに対応し、線・点の選択、カリングや全name-stack操作、他描画経路の同時選択は未対応。レガシーGUI用RenderItemの全オーバーロードは未実装。ネイティブアイテム描画に任意のスクリプトGL状態を全面適用する検証も残る。複雑なJavaScript式の完全な構文木変換、全パックのゲーム内イベント・音声・視覚的一致は未確認。従って**完全互換は未達**である。
 
-追加の再検査: `./gradlew :legacyScriptRegression :legacyInventoryRegression`（Java 21）。GPUは`python3 tools/verify_legacy_gpu.py`。
+追加の再検査: `./gradlew -p gradle/neoforge :legacyScriptRegression :legacyInventoryRegression`（Java 21）。GPUは`python3 tools/verify_legacy_gpu.py`。
 
 最新成果物: `outputs/neoforge-script-compatibility-extended/realtrainmodunofficial-1.0.19.jar`
 

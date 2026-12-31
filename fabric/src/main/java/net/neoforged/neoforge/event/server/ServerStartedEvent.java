@@ -3,6 +3,7 @@ package net.neoforged.neoforge.event.server;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.bus.api.Event;
 
+/** サーバー起動後 */
 public class ServerStartedEvent extends Event {
     private final MinecraftServer server;
 

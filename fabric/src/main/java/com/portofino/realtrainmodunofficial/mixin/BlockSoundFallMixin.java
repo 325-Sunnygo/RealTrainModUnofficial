@@ -8,7 +8,7 @@ import net.neoforged.neoforge.common.extensions.IBlockExtension;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** NeoForge の「場所ごとの SoundType」: 着地 */
+/** 場所ごとの音: 着地 */
 @Mixin(LivingEntity.class)
 public abstract class BlockSoundFallMixin {
     @ModifyExpressionValue(method = "playBlockFallSound", at = @At(value = "INVOKE",

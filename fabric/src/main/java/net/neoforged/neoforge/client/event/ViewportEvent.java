@@ -3,6 +3,7 @@ package net.neoforged.neoforge.client.event;
 import net.minecraft.client.Camera;
 import net.neoforged.bus.api.Event;
 
+/** カメラの角度と画角 */
 public abstract class ViewportEvent extends Event {
     private final Camera camera;
     private final double partialTick;

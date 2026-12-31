@@ -4,10 +4,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/**
- * S2C 受信登録 (クライアント専用クラスをここへ隔離)。
- * 専用サーバーではこのクラスをロードしないこと (PayloadRegistrar が dist で分岐)。
- */
+/** 画面側の受信登録。専用サーバーでは読まない */
 final class ClientPayloadBridge {
     private ClientPayloadBridge() {
     }

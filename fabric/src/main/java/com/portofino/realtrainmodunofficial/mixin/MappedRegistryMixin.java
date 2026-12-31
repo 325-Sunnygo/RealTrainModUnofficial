@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** NeoForge の Registry#addAlias。セーブデータは ResourceLocation で引かれる。 */
+/** 旧 ID の読み替え */
 @Mixin(MappedRegistry.class)
 public abstract class MappedRegistryMixin {
     @ModifyVariable(method = {

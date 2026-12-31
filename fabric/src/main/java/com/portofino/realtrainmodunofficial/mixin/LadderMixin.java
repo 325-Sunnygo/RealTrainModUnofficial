@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Optional;
 
-/** 架線柱は梯子として扱う */
+/** 架線柱を梯子として扱う */
 @Mixin(LivingEntity.class)
 public abstract class LadderMixin {
     @Shadow

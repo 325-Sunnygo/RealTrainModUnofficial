@@ -1,5 +1,7 @@
 package net.neoforged.neoforge.client.model.data;
 import java.util.*;
+
+/** モデルに渡す値 */
 public final class ModelData {
  public static final ModelData EMPTY=new ModelData(Map.of());
  private final Map<ModelProperty<?>,Object> values;

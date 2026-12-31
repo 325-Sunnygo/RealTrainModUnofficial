@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** 出現パケットの直後に追加データを送る。 */
+/** 出現パケットの直後に追加データを送る */
 @Mixin(ServerEntity.class)
 public abstract class ServerEntityMixin {
     @Shadow

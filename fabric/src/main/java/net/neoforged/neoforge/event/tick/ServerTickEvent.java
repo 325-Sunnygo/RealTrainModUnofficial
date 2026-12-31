@@ -3,6 +3,7 @@ package net.neoforged.neoforge.event.tick;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.bus.api.Event;
 
+/** サーバーの tick */
 public abstract class ServerTickEvent extends Event {
     private final MinecraftServer server;
 

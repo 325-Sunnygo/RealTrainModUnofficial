@@ -10,10 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * RenderHandEvent の発火点。
- * RTMU は乗車中・カメラ使用中に手 (と持ち物) を消すためにこのイベントを取り消している。
- */
+/** 手を描く前のイベント */
 @Mixin(ItemInHandRenderer.class)
 public class ItemInHandRendererMixin {
 

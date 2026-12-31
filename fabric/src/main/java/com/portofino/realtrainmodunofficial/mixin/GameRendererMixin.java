@@ -9,21 +9,18 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * ViewportEvent.ComputeFov の発火点。
- * RTMU のカメラはレンズ交換で画角を変える。NeoForge はこのイベントで書き換えていた。
- */
+/** フレーム開始と画角のイベント */
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
 
-    /** 1 フレームに 1 回。鏡の描画で WorldRenderEvents は何度も飛ぶのでここで出す */
+    /** 1 フレームに 1 回 */
     @Inject(method = "render", at = @At("HEAD"))
     private void rtmu$beforeFrame(net.minecraft.client.DeltaTracker delta, boolean renderLevel,
                                   org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
         NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.client.event.RenderFrameEvent.Pre());
     }
 
-    // ★getFov が返すのは double。Float で受けると ClassCastException で落ちる。
+    /** getFov は double */
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void rtmu$computeFov(Camera camera, float partialTick, boolean useConfigured,
                                  CallbackInfoReturnable<Double> cir) {

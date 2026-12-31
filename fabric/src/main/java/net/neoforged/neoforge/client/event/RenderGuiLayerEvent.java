@@ -5,6 +5,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.ICancellableEvent;
 
+/** HUD の層 */
 public abstract class RenderGuiLayerEvent extends Event {
     private final GuiGraphics guiGraphics;
     private final ResourceLocation name;

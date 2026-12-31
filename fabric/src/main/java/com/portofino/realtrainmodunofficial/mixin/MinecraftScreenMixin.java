@@ -9,18 +9,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * ScreenEvent.Opening の発火点。
- * 画面が開く前に横取りできる。
- * ★差し替え (setNewScreen) にも対応すること。
- */
+/** 画面を開く前のイベント */
 @Mixin(Minecraft.class)
 public class MinecraftScreenMixin {
 
-    /**
-     * 差し替えのために自分で setScreen を呼び直す間だけ立てる。
-     * これが無いと差し替え後の画面でもう一度イベントが飛び、条件次第で無限に潜る。
-     */
+    /** 差し替え中は流さない */
     private static boolean rtmu$replacing;
 
     @Inject(method = "setScreen", at = @At("HEAD"), cancellable = true)

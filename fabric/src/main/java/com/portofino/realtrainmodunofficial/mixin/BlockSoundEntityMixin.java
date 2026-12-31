@@ -9,7 +9,7 @@ import net.neoforged.neoforge.common.extensions.IBlockExtension;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** NeoForge の「場所ごとの SoundType」: 足音 */
+/** 場所ごとの音: 歩く */
 @Mixin(Entity.class)
 public abstract class BlockSoundEntityMixin {
     @ModifyExpressionValue(method = "playStepSound", at = @At(value = "INVOKE",

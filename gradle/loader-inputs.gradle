@@ -1,0 +1,13 @@
+// 両対応 jar の材料を 1 か所に集める
+def loader = rootProject.projectDir.name
+def inputsDir = rootProject.layout.buildDirectory.dir('intermediates/universal')
+allprojects { module ->
+    def key = module == rootProject ? 'rtmu' : module.name
+    def target = loader == 'fabric' ? 'remapJar' : (module == rootProject ? 'shadowJar' : 'jar')
+    tasks.withType(AbstractArchiveTask).configureEach { archive ->
+        if (archive.name == target) {
+            archive.destinationDirectory = inputsDir
+            archive.archiveFileName = "${key}.jar"
+        }
+    }
+}

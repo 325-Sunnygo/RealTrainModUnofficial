@@ -7,7 +7,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 
-/** NeoForge が Block に足しているメソッド。呼び出しは BlockLightEngineMixin、ServerPlayerGameModeMixin、BlockSound*Mixin。 */
+/** Block に足すメソッド */
 public interface IBlockExtension {
     default int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
         return state.getLightEmission();
@@ -32,7 +32,7 @@ public interface IBlockExtension {
         return state.is(net.minecraft.tags.BlockTags.CLIMBABLE);
     }
 
-    /** 置いた物だけ場所ごとに決める。ほかのブロックには触らない。 */
+    /** 設置物だけ場所で決める */
     static net.minecraft.world.level.block.SoundType soundTypeAt(net.minecraft.world.level.block.SoundType original, BlockState state,
             net.minecraft.world.level.LevelReader level, BlockPos pos, net.minecraft.world.entity.Entity entity) {
         return level != null && state.getBlock() instanceof com.portofino.realtrainmodunofficial.block.InstalledObjectBlock block

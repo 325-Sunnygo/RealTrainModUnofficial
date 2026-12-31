@@ -5,6 +5,7 @@ import net.minecraft.client.Camera;
 import net.neoforged.bus.api.Event;
 import org.joml.Matrix4f;
 
+/** ワールド描画の段階 */
 public class RenderLevelStageEvent extends Event {
     private final Stage stage;
     private final PoseStack poseStack;
@@ -41,7 +42,7 @@ public class RenderLevelStageEvent extends Event {
         return partialTick;
     }
 
-    /** NeoForge の Stage 定数のうち RTMU が使うものだけ。 */
+    /** 使う段階だけ */
     public static final class Stage {
         public static final Stage AFTER_SKY = new Stage("after_sky");
         public static final Stage AFTER_SOLID_BLOCKS = new Stage("after_solid_blocks");

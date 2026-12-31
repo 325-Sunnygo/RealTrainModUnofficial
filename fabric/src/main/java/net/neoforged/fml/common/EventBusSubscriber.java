@@ -7,10 +7,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/**
- * シム: Fabric には注釈スキャンが無いため、エントリポイント側の明示リストで
- * ShimEventBus.register(Class) を呼ぶ (RtmuFabricInit が担当)。
- */
+/** 受け取るクラスの印 */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
 public @interface EventBusSubscriber {

@@ -5,11 +5,7 @@ import net.minecraft.world.level.lighting.LightEngine;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-/**
- * BlockLightEngineMixin が世界を引くための入口。
- * ★chunkSource は BlockLightEngine ではなく親の LightEngine が
- * 持っている。
- */
+/** 光源計算からワールドを引く */
 @Mixin(LightEngine.class)
 public interface LightEngineAccessor {
 

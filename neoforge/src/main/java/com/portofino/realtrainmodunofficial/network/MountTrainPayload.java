@@ -1,0 +1,27 @@
+package com.portofino.realtrainmodunofficial.network;
+
+import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+/** 近くの列車に乗る (C→S) */
+public record MountTrainPayload() implements CustomPacketPayload {
+    public static final MountTrainPayload INSTANCE = new MountTrainPayload();
+    public static final Type<MountTrainPayload> TYPE = new Type<>(
+        ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "mount_train")
+    );
+    public static final StreamCodec<ByteBuf, MountTrainPayload> STREAM_CODEC = StreamCodec.unit(INSTANCE);
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    public static void handleOnServer(MountTrainPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+        });
+    }
+}

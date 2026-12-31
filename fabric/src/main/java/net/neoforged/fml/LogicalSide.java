@@ -1,5 +1,6 @@
 package net.neoforged.fml;
 
+/** 論理サイド */
 public enum LogicalSide {
     CLIENT,
     SERVER;

@@ -4,7 +4,7 @@ import net.fabricmc.loader.api.FabricLoader;
 
 import java.util.Optional;
 
-/** シム: mod 存在チェックとバージョン取得だけ Fabric Loader へ委譲。 */
+/** mod の一覧 */
 public final class ModList {
     private static final ModList INSTANCE = new ModList();
 
@@ -20,11 +20,7 @@ public final class ModList {
         return FabricLoader.getInstance().getModContainer(modId).map(ModContainer::new);
     }
 
-    /**
-     * NeoForge の ModFileInfo 相当。RTMU は
-     * getModFileById(id).getFile.findResource(path...) の形でしか使わないので、
-     * その形だけ Fabric の ModContainer.findPath へ写像する。
-     */
+    /** getFile().findResource 用 */
     public ModFileShim getModFileById(String modId) {
         return FabricLoader.getInstance().getModContainer(modId)
             .map(ModFileShim::new).orElse(null);
@@ -45,28 +41,24 @@ public final class ModList {
             return container.findPath(String.join("/", path)).orElse(null);
         }
 
-        /**
-         * mod 本体のファイル (jar) のパス。
-         * NeoForge は jar の実体パスを直接返す。
-         */
+        /** jar の場所 */
         public java.nio.file.Path getFilePath() {
             java.util.List<java.nio.file.Path> roots = container.getRootPaths();
             if (roots.isEmpty()) {
                 return null;
             }
             java.nio.file.Path root = roots.get(0);
-            // jar 内の仮想パスなら、その jar 自身を返す
+            // jar の中なら jar 自身
             java.nio.file.FileSystem fs = root.getFileSystem();
             if (!fs.equals(java.nio.file.FileSystems.getDefault())) {
                 try {
-                    // ZipFileSystem の識別子は jar の実パス
                     String uri = fs.toString();
                     java.nio.file.Path jar = java.nio.file.Path.of(uri);
                     if (java.nio.file.Files.exists(jar)) {
                         return jar;
                     }
                 } catch (Exception ignored) {
-                    // 辿れなければ仮想パスのまま返す (呼び出し側は存在確認をしている)
+                    // 分からなければそのまま
                 }
             }
             return root;

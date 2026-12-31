@@ -6,7 +6,7 @@ import net.neoforged.bus.api.Event;
 import java.util.ArrayList;
 import java.util.List;
 
-/** シム: 集めたキーをエントリポイントが KeyBindingHelper へ回す。 */
+/** キーの登録 */
 public class RegisterKeyMappingsEvent extends Event {
     private final List<KeyMapping> mappings = new ArrayList<>();
 

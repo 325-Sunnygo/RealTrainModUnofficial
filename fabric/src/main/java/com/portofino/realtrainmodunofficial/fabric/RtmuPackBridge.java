@@ -7,10 +7,7 @@ import net.neoforged.neoforge.event.AddPackFindersEvent;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * AddPackFindersEvent で集めたパックを Fabric へ差し込む。
- * NeoForge は RepositorySource を受け取ってリソースパック一覧へ足す。
- */
+/** 生成したリソースパックを Fabric へ渡す */
 public final class RtmuPackBridge {
 
     private static final List<RepositorySource> SOURCES = new ArrayList<>();
@@ -18,7 +15,7 @@ public final class RtmuPackBridge {
     private RtmuPackBridge() {
     }
 
-    /** 集めた source を控えて、以後の #collectInto で流せるようにする。 */
+    /** 後で使う */
     public static void install(AddPackFindersEvent event) {
         SOURCES.clear();
         SOURCES.addAll(event.getSources());
@@ -28,23 +25,19 @@ public final class RtmuPackBridge {
         }
     }
 
-    /**
-     * バニラの PackRepository が一覧を作るときに呼ばれる (mixin から)。
-     * NeoForge のパックファインダと同じ位置で足す。
-     */
+    /** 一覧を作る時に呼ばれる */
     public static void collectInto(java.util.function.Consumer<Pack> consumer) {
         for (RepositorySource source : SOURCES) {
             try {
                 source.loadPacks(consumer);
             } catch (Throwable t) {
-                // 1 つ壊れても他のパックは生かす。黙って消えると「モデルが出ない」で迷う。
+                // 失敗しても残りは足す
                 com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.error(
                     "[RTMU/Fabric] 追加パックの読み込みに失敗", t);
             }
         }
     }
 
-    /** 生成し直したパックを反映するために作り直す (README 同意後など)。 */
     public static boolean hasSources() {
         return !SOURCES.isEmpty();
     }

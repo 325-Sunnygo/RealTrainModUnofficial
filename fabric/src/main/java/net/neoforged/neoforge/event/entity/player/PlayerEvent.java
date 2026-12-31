@@ -3,10 +3,7 @@ package net.neoforged.neoforge.event.entity.player;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.Event;
 
-/**
- * シム: プレイヤー関連イベント。
- * Fabric の対応物は ServerPlayConnectionEvents / ServerPlayerEvents。
- */
+/** プレイヤー */
 public class PlayerEvent extends Event {
 
     private final Player player;
