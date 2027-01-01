@@ -239,6 +239,7 @@ public class RealTrainModUnofficial {
     private void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
             jp.ngt.rtm.RTMTooltip.init();
+            com.portofino.realtrainmodunofficial.modelpack.PackFolder.ensure();
             BundledPackInstaller.installDefaultPacks();
             com.portofino.realtrainmodunofficial.rail.RailPackLoader.load();
             com.portofino.realtrainmodunofficial.vehicle.VehiclePackLoader.load();

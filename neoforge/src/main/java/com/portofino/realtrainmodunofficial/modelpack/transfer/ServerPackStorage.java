@@ -36,7 +36,7 @@ public final class ServerPackStorage {
     }
     public static Map<Pack,Path> discover(Path gameDir) throws IOException {
         var result=new LinkedHashMap<Pack,Path>();long total=0;
-        for(Path directory:List.of(gameDir.resolve("mods"),gameDir.resolve("mods/modelpacks"),gameDir.resolve("modelpacks"))) {
+        for(Path directory:List.of(gameDir.resolve("mods/rtmu"),gameDir.resolve("mods/modelpacks"),gameDir.resolve("modelpacks"))) {
             if(!Files.isDirectory(directory))continue;
             try(var paths=Files.list(directory)) {
                 for(Path path:paths.sorted().toList()) {

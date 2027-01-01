@@ -102,7 +102,7 @@ public final class ExternalSoundPackBridge {
     private static List<Path> collectCandidatePacks() {
         Path gameDir = FMLPaths.GAMEDIR.get();
         List<Path> roots = List.of(
-            gameDir.resolve("mods"),
+            gameDir.resolve("mods").resolve("rtmu"),
             gameDir.resolve("mods").resolve("modelpacks"),
             gameDir.resolve("content"),
             gameDir.resolve("vehicle_packs"),

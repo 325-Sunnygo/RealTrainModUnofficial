@@ -1,5 +1,6 @@
 package jp.ngt.rtm.sound;
 
+import com.portofino.realtrainmodunofficial.client.sound.RealtimeSound;
 import com.portofino.realtrainmodunofficial.entity.CarEntity;
 import jp.ngt.ngtlib.io.ScriptUtil;
 import jp.ngt.rtm.RTMConfig;
@@ -28,6 +29,8 @@ public class SoundUpdaterVehicle implements jp.ngt.rtm.entity.vehicle.IUpdateVeh
 
     protected final List<MovingSoundVehicle> playingSounds = new ArrayList<>();
     protected Map<Integer, Object> dataMap;
+    /** 走行音を RTMU が波形から鳴らしている間 */
+    private boolean realtime;
 
     public SoundUpdaterVehicle(Entity vehicle) {
         this.theVehicle = vehicle;
@@ -54,6 +57,7 @@ public class SoundUpdaterVehicle implements jp.ngt.rtm.entity.vehicle.IUpdateVeh
             return;
         }
         if (modelset.se != null) {
+            this.chooseOutput();
             ScriptUtil.doScriptIgnoreError(modelset.se, "onUpdate", this);
             return;
         }
@@ -79,6 +83,27 @@ public class SoundUpdaterVehicle implements jp.ngt.rtm.entity.vehicle.IUpdateVeh
             soundManager().play(sound);
             this.prevSound = sound;
             this.silent = false;
+        }
+    }
+
+    /** 乗っている車両なら RTMU が波形から鳴らす (設定)。切り替わる時は、鳴っている音を引き継ぐ */
+    private void chooseOutput() {
+        boolean wanted = RealtimeSound.wants(this.theVehicle);
+        if (wanted && !this.realtime) {
+            RealtimeSound.begin(this.theVehicle);
+            float scale = RTMConfig.trainSoundVol > 0 ? RTMConfig.trainSoundVol : 1;
+            for (MovingSoundVehicle sound : this.playingSounds) {
+                RealtimeSound.play(sound.getLocation(), sound.getVolume() / scale, sound.getPitch(), sound.isLooping());
+                sound.stop();
+            }
+            this.playingSounds.clear();
+        } else if (!wanted && this.realtime) {
+            this.realtime = false;
+            RealtimeSound.end(this.theVehicle, (sound, volume, pitch) -> this.play(sound, volume, pitch, true));
+        }
+        this.realtime = wanted;
+        if (wanted) {
+            RealtimeSound.beat(this.theVehicle.getX(), this.theVehicle.getY(), this.theVehicle.getZ(), RTMConfig.trainRunningSoundRange);
         }
     }
 
@@ -121,7 +146,14 @@ public class SoundUpdaterVehicle implements jp.ngt.rtm.entity.vehicle.IUpdateVeh
     }
 
     public void playSound(String domain, String path, float volume, float pitch, boolean repeat) {
-        ResourceLocation resource = ClientSounds.location(domain, path);
+        this.play(ClientSounds.location(domain, path), volume, pitch, repeat);
+    }
+
+    private void play(ResourceLocation resource, float volume, float pitch, boolean repeat) {
+        if (this.realtime) {
+            RealtimeSound.play(resource, volume, pitch, repeat);
+            return;
+        }
         MovingSoundVehicle sound = this.getPlayingSound(resource);
         boolean flag = sound == null;
         if (flag) {
@@ -136,6 +168,10 @@ public class SoundUpdaterVehicle implements jp.ngt.rtm.entity.vehicle.IUpdateVeh
     }
 
     public void stopSound(String domain, String path) {
+        if (this.realtime) {
+            RealtimeSound.stop(ClientSounds.location(domain, path));
+            return;
+        }
         MovingSoundVehicle playing = this.getPlayingSound(ClientSounds.location(domain, path));
         if (playing != null) {
             playing.stop();
@@ -144,6 +180,9 @@ public class SoundUpdaterVehicle implements jp.ngt.rtm.entity.vehicle.IUpdateVeh
     }
 
     public void stopAllSounds() {
+        if (this.realtime) {
+            RealtimeSound.stopAll();
+        }
         this.playingSounds.forEach(MovingSoundEntity::stop);
         if (this.prevSound != null) {
             this.prevSound.stop();

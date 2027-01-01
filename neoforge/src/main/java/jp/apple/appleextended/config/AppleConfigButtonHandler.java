@@ -21,6 +21,9 @@ public final class AppleConfigButtonHandler {
         if (event.getScreen() instanceof PauseScreen screen && screen.showsPauseMenu()) {
             event.addListener(Button.builder(Component.literal("AppleExtended Config"),
                 button -> Minecraft.getInstance().setScreen(new AppleConfigScreen(screen))).bounds(screen.width - 135, 5, 130, 20).build());
+            event.addListener(Button.builder(Component.literal("RTMU設定"),
+                button -> Minecraft.getInstance().setScreen(new com.portofino.realtrainmodunofficial.client.screen.RtmuSettingsScreen(screen)))
+                .bounds(screen.width - 135, 29, 130, 20).build());
         }
     }
 }

@@ -54,9 +54,10 @@ public final class InstalledObjectPackLoader {
             loadDirectoryPacks(FMLPaths.GAMEDIR.get());
             loadArchiveDirectory(FMLPaths.GAMEDIR.get());
             Path modsDir = FMLPaths.GAMEDIR.get().resolve("mods");
-            if (Files.isDirectory(modsDir)) {
-                loadDirectoryPacks(modsDir);
-                loadArchiveDirectory(modsDir);
+            Path packFolder = com.portofino.realtrainmodunofficial.modelpack.PackFolder.get();
+            if (Files.isDirectory(packFolder)) {
+                loadDirectoryPacks(packFolder);
+                loadArchiveDirectory(packFolder);
             }
             Path modelPacksDir = modsDir.resolve("modelpacks");
             if (Files.isDirectory(modelPacksDir)) {

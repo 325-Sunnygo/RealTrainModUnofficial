@@ -401,7 +401,8 @@ public final class NGTFileLoader {
     public static List<java.io.File> getModsDir() {
         List<java.io.File> out = new ArrayList<>();
         Path gameDir = FMLPaths.GAMEDIR.get();
-        out.add(gameDir.resolve("mods").toFile());
+        // パックは mods/rtmu。mods の直下は mod だけ
+        out.add(com.portofino.realtrainmodunofficial.modelpack.PackFolder.get().toFile());
         Path cfg = gameDir.resolve("config").resolve("realtrainmodunofficial");
         for (String sub : new String[]{"vehicle_packs", "rail_packs", "packs", "nested_pack_cache"}) {
             out.add(cfg.resolve(sub).toFile());
@@ -559,7 +560,7 @@ public final class NGTFileLoader {
         }
         var active=com.portofino.realtrainmodunofficial.modelpack.transfer.ServerPackStorage.activeDirectory();
         if(active!=null)addZips(out,active);
-        addZips(out, gameDir.resolve("mods"));
+        addZips(out, gameDir.resolve("mods/rtmu"));
         addZips(out, gameDir.resolve("mods/modelpacks"));
         addZips(out, gameDir.resolve("content"));
         addZips(out, gameDir.resolve("vehicle_packs"));

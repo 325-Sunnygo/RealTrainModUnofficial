@@ -23,15 +23,15 @@ public final class BundledPackInstaller {
 
     private static void installBundledPacksToDefaultAssets() throws IOException {
         Path assetsDir = DefaultAssetsFolder.ensure();
-        Path modsDir = FMLPaths.GAMEDIR.get().resolve("mods");
+        Path packFolder = com.portofino.realtrainmodunofficial.modelpack.PackFolder.get();
         for (String category : new String[]{"rail", "installed_object", "vehicle"}) {
             for (Path bundledPack : BundledPackStore.listBundledPacks(category)) {
                 String fileName = bundledPack.getFileName().toString();
                 Path target = assetsDir.resolve(fileName);
-                Path userCopy = modsDir.resolve(fileName);
+                Path userCopy = packFolder.resolve(fileName);
                 if (Files.exists(userCopy)) {
                     RealTrainModUnofficial.LOGGER.info(
-                        "[RTMU] 同梱パック {} は mods 側を優先します (同梱版は展開しません)", fileName);
+                        "[RTMU] 同梱パック {} は mods/rtmu 側を優先します (同梱版は展開しません)", fileName);
                     Files.deleteIfExists(target);
                     continue;
                 }

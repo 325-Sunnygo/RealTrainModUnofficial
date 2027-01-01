@@ -100,11 +100,11 @@ public class RailPackLoader {
             if (Files.isDirectory(gameDir)) {
                 loadArchiveDirectory(gameDir);
                 Path modsDir = gameDir.resolve("mods");
-                if (Files.isDirectory(modsDir)) {
-                    loadArchiveDirectory(modsDir);
-                    Path modelPacksDir = modsDir.resolve("modelpacks");
-                    if (Files.isDirectory(modelPacksDir)) loadArchiveDirectory(modelPacksDir);
-                }
+                // パックは mods/rtmu。mods の直下は mod だけ
+                Path packFolder = com.portofino.realtrainmodunofficial.modelpack.PackFolder.get();
+                if (Files.isDirectory(packFolder)) loadArchiveDirectory(packFolder);
+                Path modelPacksDir = modsDir.resolve("modelpacks");
+                if (Files.isDirectory(modelPacksDir)) loadArchiveDirectory(modelPacksDir);
             }
             Path contentDir = gameDir.resolve("content");
             if (Files.isDirectory(contentDir)) loadArchiveDirectory(contentDir);
@@ -283,8 +283,8 @@ public class RailPackLoader {
         Path gameDir = FMLPaths.GAMEDIR.get();
         Path candidate = gameDir.resolve(packName);
         if (Files.exists(candidate)) return candidate;
-        Path modsDir = gameDir.resolve("mods").resolve(packName);
-        if (Files.exists(modsDir)) return modsDir;
+        Path inPackFolder = com.portofino.realtrainmodunofficial.modelpack.PackFolder.get().resolve(packName);
+        if (Files.exists(inPackFolder)) return inPackFolder;
         Path modelPacksDir = gameDir.resolve("mods").resolve("modelpacks").resolve(packName);
         if (Files.exists(modelPacksDir)) return modelPacksDir;
         Path defaultAssetsPack = com.portofino.realtrainmodunofficial.DefaultAssetsFolder.get().resolve(packName);
