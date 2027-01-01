@@ -42,6 +42,7 @@ public final class TextureFlagRenderer {
             flagAbove = aboveBe.getCategory() == InstalledObjectCategory.FLAG;
         }
         if (!flagAbove) {
+            com.portofino.realtrainmodunofficial.client.render.Scene.live();
             renderCloth(blockEntity, params, partialTick, poseStack, buffer, packedLight);
         }
         poseStack.popPose();

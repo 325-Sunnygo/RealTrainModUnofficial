@@ -90,6 +90,7 @@ public final class RailScriptRenderers {
     }
 
     public static void clearRenderCaches() {
+        Scene.invalidate();
         STATES.values().forEach(RailState::close);
         STATES.clear();
     }
@@ -167,6 +168,7 @@ public final class RailScriptRenderers {
             refreshLight(core, maps, part);
         }
 
+        if (part.stale) Scene.live();
         if (part.recorder != null && part.recorder.hasGeometry()) {
             drawStatic(part, poseStack, buffer, packedLight, packedOverlay);
         }
@@ -239,6 +241,8 @@ public final class RailScriptRenderers {
             part.bakedLight = packedLight;
             buildNanos += System.nanoTime() - start;
         }
+        // 予算が余るまで待っている
+        if (part.mesh == null || part.meshDirty || lightChanged && part.bakedLight != packedLight) Scene.live();
         if (part.mesh != null) {
             for (MeshCapture.Section section : part.mesh) {
                 section.draw(poseStack, buffer);
@@ -247,17 +251,12 @@ public final class RailScriptRenderers {
     }
 
     private static List<MeshCapture.Section> bake(Part part, int packedLight, int packedOverlay) {
-        MeshCapture.Source source = new MeshCapture.Source();
-        // エンジンを通さず頂点を受け取る
-        boolean previous = RailwayRenderer.bypass(true);
         try {
-            part.model.replayOnce(part.recorder, MaterialPass.SOLID, 0, new Brush(new PoseStack(), source, packedLight, packedOverlay));
-            return source.upload();
+            return MeshCapture.of(source -> part.model.replayOnce(part.recorder, MaterialPass.SOLID, 0,
+                new Brush(new PoseStack(), source, packedLight, packedOverlay)));
         } catch (RuntimeException e) {
             RealTrainModUnofficial.LOGGER.warn("Rail mesh bake failed for {}", part.definition.getId(), e);
             return List.of();
-        } finally {
-            RailwayRenderer.bypass(previous);
         }
     }
 
@@ -268,7 +267,7 @@ public final class RailScriptRenderers {
         if (!renderer.hasDynamicParts()) {
             return;
         }
-        ScriptRecorder.record(part.dynamic, ScriptRecorder.currentTick(), partialTick, ScriptRecorder.samples(core), slot -> {
+        ScriptRecorder.record(part.dynamic, core, partialTick, ScriptRecorder.samples(core), slot -> {
             try {
                 renderer.currentRailIndex = index;
                 part.model.recordOnce(slot.next(0), MaterialPass.SOLID, true, () -> renderer.renderRailDynamic(core, 0.0D, 0.0D, 0.0D, partialTick, 0));

@@ -312,6 +312,7 @@ public class VehiclePackLoader {
         definition.setTags(cfg.tags);
         definition.setSpeedProfile(notchAccelerations, decelerations,
                 useVariableAcceleration, useVariableDeceleration);
+        definition.setModelSet(set);
         synchronized (LOADED) {
             LOADED.add(definition);
         }

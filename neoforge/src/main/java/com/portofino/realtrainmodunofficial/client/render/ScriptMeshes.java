@@ -41,7 +41,6 @@ final class ScriptMeshes {
         MeshCapture.Sink build() {
             var sink = new MeshCapture.Sink(Math.max(4, draw.verts.length / 9));
             emit(draw, flat, new Brush(new PoseStack(), null, 0), sink);
-            sink.trim();
             return sink;
         }
 

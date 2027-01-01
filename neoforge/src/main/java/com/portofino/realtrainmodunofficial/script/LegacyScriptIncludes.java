@@ -12,6 +12,7 @@ public final class LegacyScriptIncludes {
     private LegacyScriptIncludes() {}
 
     public static String expand(String source, Set<String> active, Function<String, String> loader) {
+        if (!source.contains("//include")) return source;
         Matcher matcher = INCLUDE.matcher(source);
         StringBuilder result = new StringBuilder();
         while (matcher.find()) {

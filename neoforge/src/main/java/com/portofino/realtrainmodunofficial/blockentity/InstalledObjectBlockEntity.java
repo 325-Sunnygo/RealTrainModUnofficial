@@ -79,6 +79,8 @@ public class InstalledObjectBlockEntity extends BlockEntity
     private Vec3 wireAttachPoint;
     private jp.ngt.ngtlib.math.Vec3 forcedWirePos;
     private net.minecraft.world.phys.AABB renderBox;
+    /** 描画の記憶。描く側だけが書く */
+    public final com.portofino.realtrainmodunofficial.client.render.Drawn drawn = new com.portofino.realtrainmodunofficial.client.render.Drawn();
     private final jp.ngt.rtm.modelpack.state.ResourceState resourceState =
         new jp.ngt.rtm.modelpack.state.ResourceState(this, this::getModelName, this::getModelSet);
     private InstalledObjectDefinition dataFormatterDefinition;
@@ -133,7 +135,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         this.field_145848_d = this.worldPosition.getY();
         this.field_145849_e = this.worldPosition.getZ();
         this.wireAttachPoint = null;
-        this.renderBox = null;
+        this.forgetBounds();
         this.field_70121_D = null;
         this.scriptExecuter = null;
     }
@@ -213,7 +215,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
     public void setWirePos(jp.ngt.ngtlib.math.Vec3 pos) {
         this.forcedWirePos = pos;
         this.wireAttachPoint = null;
-        this.renderBox = null;
+        this.forgetBounds();
     }
 
     /** 付く位置を計算し直す。引数の設定は今のモデルと同じ物 */
@@ -259,8 +261,21 @@ public class InstalledObjectBlockEntity extends BlockEntity
     @Override
     public void setChanged() {
         this.wireAttachPoint = null;
-        this.renderBox = null;
+        this.forgetBounds();
         super.setChanged();
+    }
+
+    private void forgetBounds() {
+        this.renderBox = null;
+        this.drawn.reset();
+    }
+
+    /** 手に持った線の元か */
+    public boolean isHeldByWire() {
+        for (jp.ngt.rtm.electric.Connection c : this.connections) {
+            if (c.type == jp.ngt.rtm.electric.Connection.ConnectionType.TO_PLAYER) return true;
+        }
+        return false;
     }
 
     /** 接続か位置が変わった時だけ作り直す */
@@ -537,7 +552,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
                 : null;
         this.wireAttachPoint = null;
         this.forcedWirePos = null;
-        this.renderBox = null;
+        this.forgetBounds();
         if (this.level != null && this.level.isClientSide) {
             jp.ngt.rtm.electric.WireManager.INSTANCE.refresh(this);
         }
@@ -1581,6 +1596,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             SignalNetworkSavedData.get(serverLevel).syncLoadedSignal(serverLevel, this);
         }
         if (level == null || level.isClientSide) {
+            com.portofino.realtrainmodunofficial.ClientHooks.warmModel(this.getDefinition());
             return;
         }
         // 手に持った線は保存しない

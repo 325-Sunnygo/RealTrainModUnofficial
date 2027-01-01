@@ -24,12 +24,6 @@ public final class VehicleGuiScripts {
         return null;
     }
 
-    public static void forget(String id) {
-        if (id != null) {
-            jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.forgetModelSet(id);
-        }
-    }
-
     public static final class Gui {
         private final GuiGraphics graphics;
         private final Font font;

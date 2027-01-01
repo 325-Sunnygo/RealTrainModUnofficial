@@ -96,8 +96,8 @@ public final class GLRecorder {
     private final Matrix4f startMatrix = new Matrix4f();
     private final List<Cmd> cmds = new ArrayList<>();
     private Object partsRef;
-    private int size, contentHash, brightness;
-    private long revision;
+    private int size, brightness;
+    private long content;
     private boolean geometry, viewDependent, scriptBrightness, ambientBrightness, screen;
 
     public GLRecorder() { this(false); }
@@ -121,10 +121,9 @@ public final class GLRecorder {
         matrices.clear();
         partsRef = null;
         size = 0;
-        contentHash = 1;
+        content = 1;
         brightness = -1;
         geometry = viewDependent = scriptBrightness = ambientBrightness = screen = false;
-        revision++;
         started();
     }
 
@@ -153,8 +152,8 @@ public final class GLRecorder {
     }
 
     public LegacyRenderState state() { return state; }
-    public long revision() { return revision; }
-    public int contentKey() { return contentHash; }
+    /** 中身が同じなら同じ値 */
+    public long contentKey() { return content; }
     public boolean hasGeometry() { return geometry; }
     /** 投影か色マスクを変えたか。描く順を変えられない */
     public boolean usesScreen() { return screen; }
@@ -196,8 +195,7 @@ public final class GLRecorder {
         } else if (op == Op.PROJECTION || op == Op.COLOR_MASK) {
             screen = true;
         }
-        contentHash = 31 * contentHash + key(cmd);
-        revision++;
+        mix(key(cmd));
     }
 
     public void push() { add(Op.PUSH); }
@@ -244,10 +242,11 @@ public final class GLRecorder {
         for (Cmd cmd : getCommands()) {
             if (cmd.op != Op.BRIGHTNESS || !(cmd.payload instanceof double[] at)) continue;
             int light = sampler.sample(at[0], at[1], at[2]);
-            changed |= light != (int) cmd.a;
+            if (light == (int) cmd.a) continue;
             cmd.a = light;
+            mix(light);
+            changed = true;
         }
-        if (changed) revision++;
         return changed;
     }
 
@@ -264,7 +263,7 @@ public final class GLRecorder {
     public void renderGroups(Set<String> names, PolygonModel model, int material) {
         add(Op.RENDER_GROUPS, material, list ? 1 : 0, 0, 0, names);
         cmds.get(size - 1).model = model;
-        contentHash = 31 * contentHash + System.identityHashCode(model);
+        mix(System.identityHashCode(model));
     }
 
     /** 中身が同じ集合を 1 つにする */
@@ -318,13 +317,18 @@ public final class GLRecorder {
 
     private static float finite(float value, float fallback) { return Float.isFinite(value) ? value : fallback; }
 
-    private static int key(Cmd cmd) {
-        int key = 31 * cmd.op.ordinal() + System.identityHashCode(cmd.state);
-        key = 31 * key + Float.floatToIntBits(cmd.a);
-        key = 31 * key + Float.floatToIntBits(cmd.b);
-        key = 31 * key + Float.floatToIntBits(cmd.c);
-        key = 31 * key + Float.floatToIntBits(cmd.d);
-        return 31 * key + payloadKey(cmd.payload);
+    private void mix(long value) {
+        content = (content ^ value) * 0x9E3779B97F4A7C15L;
+        content ^= content >>> 32;
+    }
+
+    private static long key(Cmd cmd) {
+        long key = cmd.op.ordinal() + 31L * System.identityHashCode(cmd.state);
+        key = key * 0x100000001B3L ^ Float.floatToRawIntBits(cmd.a);
+        key = key * 0x100000001B3L ^ Float.floatToRawIntBits(cmd.b);
+        key = key * 0x100000001B3L ^ Float.floatToRawIntBits(cmd.c);
+        key = key * 0x100000001B3L ^ Float.floatToRawIntBits(cmd.d);
+        return cmd.payload == null ? key : key * 0x100000001B3L ^ payloadKey(cmd.payload);
     }
 
     private static int payloadKey(Object payload) {

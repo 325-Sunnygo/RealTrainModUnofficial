@@ -1,29 +1,107 @@
 package jp.ngt.ngtlib.renderer;
 
 import org.joml.Matrix4f;
-import java.util.*;
+import org.joml.Vector4f;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
 /** 固定機能の行列スタック */
 public final class LegacyMatrixState {
+    private static final int MODELVIEW = 5888, PROJECTION = 5889, TEXTURE = 5890, TEXTURE0 = 33984;
+
+    /** 一番上が今の行列。下ろした分は使い回す */
+    private static final class Stack {
+        final ArrayList<Matrix4f> entries = new ArrayList<>();
+        int top;
+
+        Stack() { entries.add(new Matrix4f()); }
+
+        Matrix4f current() { return entries.get(top); }
+
+        void push() {
+            if (++top == entries.size()) entries.add(new Matrix4f());
+            entries.get(top).set(entries.get(top - 1));
+        }
+
+        void clear() {
+            top = 0;
+            entries.get(0).identity();
+        }
+    }
+
     private final GLRecorder recorder;
-    public int mode=5888,activeTexture=33984;
-    private final Map<Integer,Matrix4f> matrices=new HashMap<>();
-    private final Map<Integer,Deque<Matrix4f>> stacks=new HashMap<>();
-    public final Map<Integer,Integer> textureBindings=new HashMap<>(),textureEnvironments=new HashMap<>();
-    public final Map<Integer,Boolean> textureEnabled=new HashMap<>();
-    public final Map<Integer,float[]> textureCoords=new HashMap<>();
-    public boolean[] colorMask={true,true,true,true};
-    LegacyMatrixState(GLRecorder recorder) {this.recorder=recorder;}
-    public void clear() {mode=5888;activeTexture=33984;matrices.clear();stacks.clear();textureBindings.clear();textureEnvironments.clear();textureEnabled.clear();textureCoords.clear();colorMask=new boolean[]{true,true,true,true};}
-    private int key() {return mode==5890 ? 5890+activeTexture-33984 : mode;}
-    Matrix4f modelView() {return matrices.computeIfAbsent(5888,k->new Matrix4f());}
-    public Matrix4f current() {return matrices.computeIfAbsent(key(),k->new Matrix4f());}
-    public float[] get(int query) {int old=mode;mode=query==2983?5889:query==2984?5890:5888;float[] result=current().get(new float[16]);mode=old;return result;}
-    public int depth(int target) {int old=mode;mode=target;var stack=stacks.get(key());mode=old;return 1+(stack==null?0:stack.size());}
-    public void load(Matrix4f matrix) {current().set(matrix);emit();}
-    public void multiply(Matrix4f matrix) {current().mul(matrix);emit();}
-    public void push() {stacks.computeIfAbsent(key(),k->new ArrayDeque<>()).push(new Matrix4f(current()));if(mode==5888)recorder.push();}
-    public void pop() {var stack=stacks.get(key());if(stack==null||stack.isEmpty())throw new IllegalStateException("glPopMatrix without glPushMatrix");current().set(stack.pop());if(mode==5888)recorder.pop();else emit();}
-    private void emit() {float[] values=current().get(new float[16]);if(mode==5888)recorder.loadMatrix(values);else if(mode==5889)recorder.projection(values);}
-    public float[] uv(float u,float v) {int old=mode;mode=5890;var transformed=current().transform(new org.joml.Vector4f(u,v,0,1));mode=old;return new float[]{transformed.x/transformed.w,transformed.y/transformed.w};}
+    /** モデル、投影、画像の番号ごと */
+    private Stack[] stacks = {new Stack(), new Stack(), new Stack()};
+    public int mode = MODELVIEW, activeTexture = TEXTURE0;
+    public final Map<Integer, Integer> textureBindings = new HashMap<>(), textureEnvironments = new HashMap<>();
+    public final Map<Integer, Boolean> textureEnabled = new HashMap<>();
+    public final Map<Integer, float[]> textureCoords = new HashMap<>();
+    public boolean[] colorMask = {true, true, true, true};
+
+    LegacyMatrixState(GLRecorder recorder) { this.recorder = recorder; }
+
+    public void clear() {
+        mode = MODELVIEW;
+        activeTexture = TEXTURE0;
+        for (Stack stack : stacks) if (stack != null) stack.clear();
+        textureBindings.clear();
+        textureEnvironments.clear();
+        textureEnabled.clear();
+        textureCoords.clear();
+        colorMask = new boolean[]{true, true, true, true};
+    }
+
+    private Stack stack(int mode) {
+        int index = mode == MODELVIEW ? 0 : mode == PROJECTION ? 1 : 2 + activeTexture - TEXTURE0;
+        if (index >= stacks.length) stacks = Arrays.copyOf(stacks, index + 1);
+        if (stacks[index] == null) stacks[index] = new Stack();
+        return stacks[index];
+    }
+
+    Matrix4f modelView() { return stacks[0].current(); }
+    public Matrix4f current() { return stack(mode).current(); }
+
+    public float[] get(int query) {
+        return stack(query == 2983 ? PROJECTION : query == 2984 ? TEXTURE : MODELVIEW).current().get(new float[16]);
+    }
+
+    public int depth(int target) { return 1 + stack(target).top; }
+
+    public void load(Matrix4f matrix) {
+        current().set(matrix);
+        emit();
+    }
+
+    public void multiply(Matrix4f matrix) {
+        current().mul(matrix);
+        emit();
+    }
+
+    public void push() {
+        stack(mode).push();
+        if (mode == MODELVIEW) recorder.push();
+    }
+
+    public void pop() {
+        Stack stack = stack(mode);
+        if (stack.top == 0) throw new IllegalStateException("glPopMatrix without glPushMatrix");
+        stack.top--;
+        if (mode == MODELVIEW) recorder.pop();
+        else emit();
+    }
+
+    private void emit() {
+        float[] values = current().get(new float[16]);
+        if (mode == MODELVIEW) recorder.loadMatrix(values);
+        else if (mode == PROJECTION) recorder.projection(values);
+    }
+
+    /** 画像の行列を掛けた UV */
+    public float[] uv(float u, float v) {
+        var moved = stack(TEXTURE).current().transform(new Vector4f(u, v, 0, 1));
+        return new float[]{moved.x / moved.w, moved.y / moved.w};
+    }
 }

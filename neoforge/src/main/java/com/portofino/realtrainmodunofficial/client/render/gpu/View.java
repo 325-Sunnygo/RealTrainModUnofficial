@@ -1,14 +1,11 @@
 package com.portofino.realtrainmodunofficial.client.render.gpu;
 
+import it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.system.MemoryUtil;
 
-import java.util.ArrayDeque;
-import java.util.Arrays;
-import java.util.HashMap;
-
-/** 1 材質のうち見える三角形 */
+/** 1 材質のうち見える三角形。範囲はピースごと、塊に分けた後は塊ごと */
 final class View {
     final Geometry geometry;
     final int from, to;
@@ -18,14 +15,17 @@ final class View {
     final boolean ordered;
     /** 画像の範囲が決まらない */
     final boolean offset;
+    /** 片面だけ描く */
+    final boolean faced;
     int[] sureStart, sureCount, testedStart, testedCount;
     int version;
+    /** 分けていなければ null */
+    Clusters clusters;
+    /** 範囲の最初のピースか塊 */
+    int first;
     private int start = -1, count;
     AbstractTexture source;
     private boolean requested, stale;
-    /** DrawQueue の作業用 */
-    Draw draw;
-    int drawScope = -1;
 
     View(Geometry geometry, int from, int to, Surface surface, AlphaTest test) {
         this.geometry = geometry;
@@ -35,12 +35,15 @@ final class View {
         this.test = test;
         this.ordered = surface.ordered();
         this.offset = surface.offsetU() != 0 || surface.offsetV() != 0 || surface.blur();
+        this.faced = surface.cullFace() != Surface.NO_CULL;
         base();
     }
 
     /** 全部の三角形 */
     private void base() {
         int pieces = to - from;
+        clusters = null;
+        first = from;
         int[] starts = new int[pieces], counts = new int[pieces];
         for (int i = 0; i < pieces; i++) {
             starts[i] = geometry.indexStart + geometry.offsets[from + i] * 3;
@@ -78,41 +81,46 @@ final class View {
             requested = false;
         }
         source = current;
-        if (requested || offset || !test.classifies() || !geometry.solidColors) return;
+        if (requested) return;
         requested = true;
-        engine.images.classify(this, current);
+        if (!offset && test.classifies() && geometry.solidColors) engine.images.classify(this, current);
+        else if (!ordered && geometry.large()) engine.images.arrange(this, current);
     }
 
-    record Result(View view, AbstractTexture source, int[] indices, int[] sureStart, int[] sureCount,
+    record Result(View view, AbstractTexture source, Clusters clusters, int[] indices, int[] sureStart, int[] sureCount,
                   int[] testedStart, int[] testedCount) {}
 
-    /** 別スレッドで動く */
+    /** 別スレッドで動く。image が null なら並べ替えるだけ */
     Result classify(AbstractTexture source, AlphaImage image) {
         int first = geometry.offsets[from], total = geometry.offsets[to] - first;
         byte[] kind = new byte[total];
         boolean mixed = false, sure = false;
         for (int t = 0; t < total; t++) {
-            int texels = under(image, (first + t) * 3);
-            kind[t] = (byte) (test.rejects(texels) ? 0 : test.accepts(texels) ? 2 : 1);
+            int texels = image == null ? 0 : under(image, (first + t) * 3);
+            kind[t] = (byte) (image == null ? test == AlphaTest.NONE ? 2 : 1 : test.rejects(texels) ? 0 : test.accepts(texels) ? 2 : 1);
             mixed |= kind[t] == 1;
             sure |= kind[t] == 2;
         }
         if (ordered) {
             for (int t = 0; t < total; t++) if (kind[t] == 2) kind[t] = 1;
         } else if (mixed && sure) {
-            keepCoplanarOrder(first, kind);
+            keepOrder(first, kind);
         }
-        int pieces = to - from;
+        Clusters clusters = ordered ? null : geometry.clusters(faced);
+        int[] offsets = clusters == null ? geometry.offsets : clusters.offsets;
+        int base = clusters == null ? from : clusters.pieces[from];
+        int units = clusters == null ? to - from : clusters.pieces[to] - base;
         int kept = 0;
         for (byte k : kind) if (k != 0) kept++;
         int[] indices = new int[kept * 3];
-        int[] sureStart = new int[pieces], sureCount = new int[pieces], testedStart = new int[pieces], testedCount = new int[pieces];
+        int[] sureStart = new int[units], sureCount = new int[units], testedStart = new int[units], testedCount = new int[units];
         int at = 0;
         for (int pass = 2; pass >= 1; pass--) {
             int[] starts = pass == 2 ? sureStart : testedStart, counts = pass == 2 ? sureCount : testedCount;
-            for (int p = 0; p < pieces; p++) {
+            for (int p = 0; p < units; p++) {
                 starts[p] = at;
-                for (int t = geometry.offsets[from + p]; t < geometry.offsets[from + p + 1]; t++) {
+                for (int i = offsets[base + p]; i < offsets[base + p + 1]; i++) {
+                    int t = clusters == null ? i : clusters.order[i];
                     if (kind[t - first] != pass) continue;
                     System.arraycopy(geometry.triangles, t * 3, indices, at, 3);
                     at += 3;
@@ -120,7 +128,7 @@ final class View {
                 counts[p] = at - starts[p];
             }
         }
-        return new Result(this, source, indices, sureStart, sureCount, testedStart, testedCount);
+        return new Result(this, source, clusters, indices, sureStart, sureCount, testedStart, testedCount);
     }
 
     private int under(AlphaImage image, int triangle) {
@@ -149,7 +157,7 @@ final class View {
                 MemoryUtil.memFree(data);
             }
         }
-        for (int i = 0; i < to - from; i++) {
+        for (int i = 0; i < result.sureStart.length; i++) {
             result.sureStart[i] += start;
             result.testedStart[i] += start;
         }
@@ -157,112 +165,24 @@ final class View {
         sureCount = result.sureCount;
         testedStart = result.testedStart;
         testedCount = result.testedCount;
+        clusters = result.clusters;
+        first = clusters == null ? from : clusters.pieces[from];
         version++;
     }
 
-    /** 同じ面に重なる物は元の順番を守る */
-    private void keepCoplanarOrder(int first, byte[] kind) {
-        var planes = new HashMap<Long, int[]>();
-        var work = new ArrayDeque<Integer>();
-        float[] plane = new float[4];
+    /** 確かめる物に重なる面は、確かめる側に移して元の順番を守る */
+    private void keepOrder(int first, byte[] kind) {
+        var overlaps = new Overlaps(geometry, first, first + kind.length, !faced);
+        var work = new IntArrayFIFOQueue();
         for (int t = 0; t < kind.length; t++) {
-            if (kind[t] == 0 || !plane(first + t, plane)) continue;
-            if (kind[t] == 1) {
-                work.add(t);
-                continue;
-            }
-            long key = key(cell(plane[0], 32), cell(plane[1], 32), cell(plane[2], 32), cell(plane[3], 200));
-            int[] list = planes.computeIfAbsent(key, k -> new int[8]);
-            if (list[0] + 1 == list.length) planes.put(key, list = Arrays.copyOf(list, list.length * 2));
-            list[++list[0]] = t;
+            if (kind[t] == 2) overlaps.add(first + t);
+            else if (kind[t] == 1) work.enqueue(first + t);
         }
-        float[] a = new float[9], b = new float[9];
         while (!work.isEmpty()) {
-            int t = work.poll();
-            if (!plane(first + t, plane)) continue;
-            corners(first + t, a);
-            for (long key : near(plane)) {
-                int[] list = planes.get(key);
-                if (list == null) continue;
-                for (int i = 1; i <= list[0]; i++) {
-                    int other = list[i];
-                    if (kind[other] != 2) continue;
-                    corners(first + other, b);
-                    if (!overlap(a, b, plane)) continue;
-                    kind[other] = 1;
-                    work.add(other);
-                }
-            }
+            overlaps.find(work.dequeueInt(), other -> kind[other - first] == 2, other -> {
+                kind[other - first] = 1;
+                work.enqueue(other);
+            });
         }
-    }
-
-    private void corners(int triangle, float[] out) {
-        for (int i = 0; i < 3; i++) {
-            int o = geometry.triangles[triangle * 3 + i] * Geometry.VERTEX_INTS;
-            for (int j = 0; j < 3; j++) out[i * 3 + j] = Float.intBitsToFloat(geometry.vertices[o + j]);
-        }
-    }
-
-    private boolean plane(int triangle, float[] out) {
-        float[] c = new float[9];
-        corners(triangle, c);
-        float ax = c[3] - c[0], ay = c[4] - c[1], az = c[5] - c[2], bx = c[6] - c[0], by = c[7] - c[1], bz = c[8] - c[2];
-        float x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx;
-        float length = (float) Math.sqrt(x * x + y * y + z * z);
-        if (!(length > 1e-12F)) return false;
-        out[0] = x / length; out[1] = y / length; out[2] = z / length;
-        out[3] = out[0] * c[0] + out[1] * c[1] + out[2] * c[2];
-        return true;
-    }
-
-    /** 平面の入りうるマス */
-    private static long[] near(float[] p) {
-        long[] keys = new long[32];
-        int size = 0;
-        for (int sign = -1; sign <= 1; sign += 2) {
-            for (int bits = 0; bits < 16; bits++) {
-                boolean repeat = false;
-                int[] cells = new int[4];
-                for (int i = 0; i < 4; i++) {
-                    float scale = i == 3 ? 200 : 32, slack = i == 3 ? .001F : .002F, value = p[i] * sign;
-                    int low = cell(value - slack, scale), high = cell(value + slack, scale);
-                    boolean upper = (bits >> i & 1) == 1;
-                    repeat |= upper && low == high;
-                    cells[i] = upper ? high : low;
-                }
-                if (!repeat) keys[size++] = key(cells[0], cells[1], cells[2], cells[3]);
-            }
-        }
-        return Arrays.copyOf(keys, size);
-    }
-
-    private static int cell(float value, float scale) { return (int) Math.floor(value * scale); }
-    private static long key(int x, int y, int z, int d) {
-        return (x & 127L) | (y & 127L) << 7 | (z & 127L) << 14 | (long) d << 21;
-    }
-
-    static boolean overlap(float[] a, float[] b, float[] normal) {
-        float nx = Math.abs(normal[0]), ny = Math.abs(normal[1]), nz = Math.abs(normal[2]);
-        int main = nx >= ny && nx >= nz ? 0 : ny >= nz ? 1 : 2;
-        int u = (main + 1) % 3, v = (main + 2) % 3;
-        return !separated(a, b, u, v) && !separated(b, a, u, v);
-    }
-
-    private static boolean separated(float[] a, float[] b, int u, int v) {
-        for (int i = 0; i < 3; i++) {
-            int j = (i + 1) % 3;
-            float ex = a[j * 3 + u] - a[i * 3 + u], ey = a[j * 3 + v] - a[i * 3 + v];
-            float length = (float) Math.sqrt(ex * ex + ey * ey);
-            if (length < 1e-9F) continue;
-            float x = -ey / length, y = ex / length;
-            float minA = Float.POSITIVE_INFINITY, maxA = Float.NEGATIVE_INFINITY, minB = minA, maxB = maxA;
-            for (int k = 0; k < 9; k += 3) {
-                float pa = a[k + u] * x + a[k + v] * y, pb = b[k + u] * x + b[k + v] * y;
-                minA = Math.min(minA, pa); maxA = Math.max(maxA, pa);
-                minB = Math.min(minB, pb); maxB = Math.max(maxB, pb);
-            }
-            if (Math.min(maxA, maxB) - Math.max(minA, minB) <= 1e-4F) return true;
-        }
-        return false;
     }
 }

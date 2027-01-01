@@ -233,7 +233,11 @@ public class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSele
     @Override
     public void onSyncedDataUpdated(@NotNull EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (DATA_VEHICLE_ID.equals(key)) this.refreshDimensions();
+        if (DATA_VEHICLE_ID.equals(key)) {
+            this.refreshDimensions();
+            if (this.level().isClientSide()) com.portofino.realtrainmodunofficial.ClientHooks.warmModel(
+                com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(this.entityData.get(DATA_VEHICLE_ID)));
+        }
         if (DATA_NGTO.equals(key) && this.level().isClientSide()) this.vngto = null;
     }
 

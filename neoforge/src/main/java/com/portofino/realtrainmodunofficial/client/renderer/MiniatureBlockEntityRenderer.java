@@ -4,13 +4,17 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.portofino.realtrainmodunofficial.blockentity.MiniatureBlockEntity;
 import com.portofino.realtrainmodunofficial.client.render.NgtoDrawing;
+import com.portofino.realtrainmodunofficial.client.render.Scene;
+import com.portofino.realtrainmodunofficial.client.render.Sight;
 import jp.ngt.mcte.item.ItemMiniature;
 import jp.ngt.ngtlib.world.NGTWorld;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /** ミニチュア */
 public class MiniatureBlockEntityRenderer implements BlockEntityRenderer<MiniatureBlockEntity> {
@@ -22,6 +26,10 @@ public class MiniatureBlockEntityRenderer implements BlockEntityRenderer<Miniatu
         NGTWorld world = be.getMiniatureWorld();
         float scale = be.getScale();
         if (world == null || scale <= 0.0F) return;
+        Scene.draw(be.drawn, world, light, partialTick, pose, buffer, () -> draw(be, world, scale, partialTick, pose, buffer, light));
+    }
+
+    private static void draw(MiniatureBlockEntity be, NGTWorld world, float scale, float partialTick, PoseStack pose, MultiBufferSource buffer, int light) {
         float[] offset = be.getOffset();
         pose.pushPose();
         pose.translate(0.5D, 0.0D, 0.5D);
@@ -36,11 +44,19 @@ public class MiniatureBlockEntityRenderer implements BlockEntityRenderer<Miniatu
 
     @Override
     public AABB getRenderBoundingBox(MiniatureBlockEntity be) {
-        return be.getRenderBoundingBox();
+        return Sight.bounds(be.drawn, be.getBlockPos(), be.getRenderBoundingBox());
     }
 
     @Override
+    public boolean shouldRender(MiniatureBlockEntity be, Vec3 camera) {
+        BlockPos pos = be.getBlockPos();
+        return Sight.near(pos, camera, this.getViewDistance())
+            && Sight.visible(be.drawn, pos.getX(), pos.getY(), pos.getZ(), be.getRenderBoundingBox());
+    }
+
+    /** セクションの外まで伸びる物は、セクションが隠れていても見える */
+    @Override
     public boolean shouldRenderOffScreen(MiniatureBlockEntity be) {
-        return true;
+        return !Sight.within(be.drawn, be.getBlockPos());
     }
 }

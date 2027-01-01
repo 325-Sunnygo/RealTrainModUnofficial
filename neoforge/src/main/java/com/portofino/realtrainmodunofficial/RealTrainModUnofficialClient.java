@@ -17,8 +17,6 @@ public class RealTrainModUnofficialClient {
     @SubscribeEvent
     static void onClientSetup(FMLClientSetupEvent event) {
         com.portofino.realtrainmodunofficial.client.SodiumCompat.report();
-        jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.clearModelSetCache();
-        com.portofino.realtrainmodunofficial.vehicle.VehiclePackLoader.reload();
     }
 
     @SubscribeEvent

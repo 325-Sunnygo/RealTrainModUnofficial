@@ -43,8 +43,8 @@ final class ScriptGroups {
         Mesh[] meshes = cache.computeIfAbsent(group, key -> new Mesh[2]);
         int index = smooth ? 1 : 0;
         Mesh mesh = meshes[index];
-        long tick = ScriptRecorder.currentTick();
-        if (mesh != null && mesh.tick == tick && tick != Long.MIN_VALUE) return mesh;
+        long tick = Scene.tick();
+        if (mesh != null && mesh.tick == tick) return mesh;
         if (mesh == null || !LegacyModelGeometry.matches(group, smooth, mesh.flat)) {
             if (mesh != null) RailwayRenderer.retire(mesh);
             meshes[index] = mesh = new Mesh();

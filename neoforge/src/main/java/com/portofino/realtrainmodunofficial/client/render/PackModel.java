@@ -91,8 +91,9 @@ public final class PackModel {
         MaterialLayer layer = this.layer(pass);
         if (layer.count() == 0) return;
         if (pass == 0) this.pick(target, partialTick, brush.pose);
-        ScriptRecorder.Slot slot = this.recordings.computeIfAbsent(target == null ? this : target, key -> slots())[pass];
-        ScriptRecorder.record(slot, ScriptRecorder.currentTick(), partialTick, ScriptRecorder.samples(target),
+        Object owner = target == null ? this : target;
+        ScriptRecorder.Slot slot = this.recordings.computeIfAbsent(owner, key -> slots())[pass];
+        ScriptRecorder.record(slot, owner, partialTick, ScriptRecorder.samples(target),
             out -> this.record(out, target, pass, look, cull, partialTick, layer));
         ScriptShader.Use previous = this.beginShader();
         try {
@@ -215,6 +216,7 @@ public final class PackModel {
     /** 視線の先の部品を選ぶ (本家は通常パスの中) */
     private void pick(Object target, float partialTick, PoseStack pose) {
         if (target == null || !this.renderer.hasActionParts() || ShaderCompat.shadowPass() || MirrorRenderer.rendering()) return;
+        Scene.live();
         var window = Minecraft.getInstance().getWindow();
         Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.last().pose());
         Matrix4f projection = RenderSystem.getProjectionMatrix();

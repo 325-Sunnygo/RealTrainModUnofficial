@@ -2,13 +2,22 @@ package com.portofino.realtrainmodunofficial.util;
 
 import java.util.function.*;
 
-/** 設定の容量まで持つモデルの控え */
+/** 設定の容量まで持つモデルの控え。しばらく使わない物は手放す。release はどのスレッドからも呼ばれる */
 public final class ConfiguredModelCache<V> {
     private record Key(Object owner,String name) {}
     private record Value(Object model,long bytes,Runnable release) {}
+    /** 使わなくなってから手放すまで */
+    private static final int IDLE_SECONDS=60;
     private static final ProtectedModelCache<Key,Value> SHARED=new ProtectedModelCache<>(Value::bytes,
         () -> (long)jp.ngt.rtm.RTMConfig.fixRTMCachedModelMemoryLimitMiB*1024*1024,
-        () -> java.util.concurrent.TimeUnit.SECONDS.toNanos(jp.ngt.rtm.RTMConfig.fixRTMCachedModelProtectSeconds),v -> v.release.run());
+        () -> java.util.concurrent.TimeUnit.SECONDS.toNanos(jp.ngt.rtm.RTMConfig.fixRTMCachedModelProtectSeconds),
+        () -> java.util.concurrent.TimeUnit.SECONDS.toNanos(IDLE_SECONDS),v -> v.release.run(),System::nanoTime);
+    static {
+        var sweeper=java.util.concurrent.Executors.newSingleThreadScheduledExecutor(task -> {
+            Thread thread=new Thread(task,"RTMU-Model-Cache");thread.setDaemon(true);return thread;
+        });
+        sweeper.scheduleWithFixedDelay(SHARED::trim,IDLE_SECONDS/4,IDLE_SECONDS/4,java.util.concurrent.TimeUnit.SECONDS);
+    }
     private final Object owner=new Object();
     private final ToLongFunction<V> weight;
     private final Consumer<V> release;

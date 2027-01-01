@@ -56,33 +56,64 @@ public final class PackShader {
 
     public static <K> Map<K, String> patch(String name, Map<K, String> sources) {
         try {
+            K vertex = null, fragment = null;
+            boolean direct = true;
             for (var entry : sources.entrySet()) {
-                if (entry.getValue() == null || !"VERTEX".equals(String.valueOf(entry.getKey()))) continue;
-                String patched = patch(entry.getValue());
-                if (patched == null || !compiles(name, patched)) return sources;
-                var result = new LinkedHashMap<>(sources);
-                result.put(entry.getKey(), patched);
+                if (entry.getValue() == null) continue;
+                switch (String.valueOf(entry.getKey())) {
+                    case "VERTEX" -> vertex = entry.getKey();
+                    case "FRAGMENT" -> fragment = entry.getKey();
+                    default -> direct = false;
+                }
+            }
+            String patched = vertex == null ? null : patch(sources.get(vertex));
+            if (patched == null) return sources;
+            var result = new LinkedHashMap<>(sources);
+            result.put(vertex, patched);
+            String[] smooth = direct && fragment != null ? PackNormals.smooth(patched, sources.get(fragment)) : null;
+            if (smooth != null && links(name, smooth[0], smooth[1])) {
+                result.put(vertex, smooth[0]);
+                result.put(fragment, smooth[1]);
                 return result;
             }
+            return links(name, patched, null) ? result : sources;
         } catch (RuntimeException ex) {
             RealTrainModUnofficial.LOGGER.warn("Shader pack program {} keeps single draws", name, ex);
         }
         return sources;
     }
 
-    /** 失敗してパックを壊さないよう先に試す */
-    private static boolean compiles(String name, String source) {
+    /** 失敗してパックを壊さないよう先に試す。fragment は無くてもいい */
+    private static boolean links(String name, String vertex, String fragment) {
         if (!RenderSystem.isOnRenderThread()) return false;
-        int shader = GL20.glCreateShader(GL20.GL_VERTEX_SHADER);
+        int program = GL20.glCreateProgram(), first = 0, second = 0;
         try {
-            GL20.glShaderSource(shader, source);
-            GL20.glCompileShader(shader);
-            if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) != 0) return true;
-            RealTrainModUnofficial.LOGGER.warn("Shader pack program {} keeps single draws: {}", name, GL20.glGetShaderInfoLog(shader));
+            first = compile(name, GL20.GL_VERTEX_SHADER, vertex);
+            if (first == 0 || fragment == null) return first != 0;
+            second = compile(name, GL20.GL_FRAGMENT_SHADER, fragment);
+            if (second == 0) return false;
+            GL20.glAttachShader(program, first);
+            GL20.glAttachShader(program, second);
+            GL20.glLinkProgram(program);
+            if (GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) != 0) return true;
+            RealTrainModUnofficial.LOGGER.warn("Shader pack program {} is not changed: {}", name, GL20.glGetProgramInfoLog(program));
             return false;
         } finally {
-            GL20.glDeleteShader(shader);
+            GL20.glDeleteProgram(program);
+            GL20.glDeleteShader(first);
+            GL20.glDeleteShader(second);
         }
+    }
+
+    /** 失敗なら 0 */
+    private static int compile(String name, int type, String source) {
+        int shader = GL20.glCreateShader(type);
+        GL20.glShaderSource(shader, source);
+        GL20.glCompileShader(shader);
+        if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) != 0) return shader;
+        RealTrainModUnofficial.LOGGER.warn("Shader pack program {} is not changed: {}", name, GL20.glGetShaderInfoLog(shader));
+        GL20.glDeleteShader(shader);
+        return 0;
     }
 
     /** リンクのたびに呼ばれる */
@@ -102,7 +133,8 @@ public final class PackShader {
 
     void end() { GL20.glUniform3i(place, 0, 0, 0); }
 
-    void place(int base, int stride) { GL20.glUniform3i(place, 1, base, stride); }
+    /** 1 ならピースごと、2 なら全部同じ行 */
+    void place(Draw draw) { GL20.glUniform3i(place, draw.mode == Draw.PIECES ? 1 : 2, draw.table, draw.stride); }
 
     /** エンティティ用でなければ null */
     static String patch(String source) {
@@ -161,7 +193,7 @@ public final class PackShader {
             if (used[i]) out.append("  rtmu_").append(VALUES[i][0]).append(" = iris_").append(VALUES[i][0]).append(";\n");
         out.append("""
               if (rtmu_Place.x == 0) return;
-              int rtmu_i = (texelFetch(rtmu_Table, rtmu_Place.y + int(rtmu_Piece + 0.5) + gl_InstanceID * rtmu_Place.z).r - 1) * 5;
+              int rtmu_i = (texelFetch(rtmu_Table, rtmu_Place.y + (rtmu_Place.x == 1 ? int(rtmu_Piece + 0.5) : 0) + gl_InstanceID * rtmu_Place.z).r - 1) * 5;
               vec4 rtmu_look = texelFetch(rtmu_Instances, rtmu_i + 3);
               rtmu_ModelViewMat = iris_ModelViewMat * transpose(mat4(texelFetch(rtmu_Instances, rtmu_i),
                 texelFetch(rtmu_Instances, rtmu_i + 1), texelFetch(rtmu_Instances, rtmu_i + 2), vec4(0.0, 0.0, 0.0, 1.0)));

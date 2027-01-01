@@ -19,6 +19,7 @@ import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL31;
+import org.lwjgl.opengl.GL32;
 import org.lwjgl.opengl.GL33;
 import org.lwjgl.system.MemoryUtil;
 
@@ -45,10 +46,10 @@ public final class Engine {
     private final Arena extra = new Arena(Geometry.EXTRA_BYTES);
     final boolean shaderPack;
     /** 属性の番号の組 → VAO */
-    private final Map<java.util.List<Integer>, Integer> packArrays = new HashMap<>();
+    private final Map<java.util.List<Integer>, Integer> packArrays = new HashMap<>(), packStreams = new HashMap<>();
     private int packGenerations = -1;
     final Images images = new Images();
-    private final Program[] programs = new Program[AlphaTest.values().length];
+    private final Program[] programs = new Program[AlphaTest.values().length * 2];
     private final Map<Identity, Geometry> meshes = new HashMap<>();
     private final ReferenceQueue<Object> dead = new ReferenceQueue<>();
     private final ArrayList<Geometry> retired = new ArrayList<>();
@@ -57,7 +58,7 @@ public final class Engine {
     private final int epoch = ++epochs;
     private int flush;
     private int meshArray, meshGenerations = -1;
-    private int streamArray, streamBuffer, quadIndices, quadCount;
+    private int streamArray, streamBuffer, streamExtra, quadIndices, quadCount;
     private int instanceBuffer, instanceTexture, tableBuffer, tableTexture;
     private ByteBuffer staging = MemoryUtil.memAlloc(1 << 16);
     private PointerBuffer offsets = MemoryUtil.memAllocPointer(256);
@@ -65,7 +66,6 @@ public final class Engine {
     private int drawCalls, ranges;
     private final Map<String, Integer> statFrames = new HashMap<>();
     private long triangles;
-    private int marks;
 
     private Engine(boolean shaderPack) { this.shaderPack = shaderPack; }
 
@@ -142,10 +142,21 @@ public final class Engine {
         if (instance != null) instance.retired.add(geometry);
     }
 
-    void upload(Geometry geometry) {
-        if (geometry.vertexStart >= 0 && geometry.epoch == epoch) return;
-        if (geometry.firstPiece == 0) models.add(geometry);
-        geometry.upload(vertices, shaderPack ? extra : null, indices, epoch);
+    /** 共有の表の幅 */
+    int slots() { return Math.max(1, slots.length()); }
+
+    /** 画像と、描く範囲を決める。GL の設定より前に呼ぶ */
+    void prepare(Batch batch) {
+        batch.texture = batch.surface.textured()
+            ? Minecraft.getInstance().getTextureManager().getTexture(batch.surface.texture()) : SolidTexture.texture();
+        if (batch.pieces == null) return;
+        Geometry geometry = batch.pieces.geometry;
+        if (geometry.vertexStart < 0 || geometry.epoch != epoch) {
+            if (geometry.firstPiece == 0) models.add(geometry);
+            geometry.upload(vertices, shaderPack ? extra : null, indices, epoch);
+        }
+        batch.pieces.ranges(batch.surface).view.track(batch.texture, this);
+        batch.ranges = batch.pieces.ranges(batch.surface);
     }
 
     /** フレームの間に呼ぶ。キューは空 */
@@ -169,19 +180,18 @@ public final class Engine {
         }
         int activeTexture = GlStateManager._getActiveTexture();
         try {
-            queue.sort();
-            prepare(queue);
+            queue.layout();
+            upload(queue);
             if (queue.pack) {
                 drawPack(queue);
             } else {
                 setup();
                 Surface previous = null;
-                for (Draw draw : queue.solid) previous = draw(queue, draw, previous);
-                for (Draw draw : queue.ordered) previous = draw(queue, draw, previous);
+                for (Draw draw : queue.draws) previous = draw(queue, draw, previous);
             }
             if (STATS && statFrames.merge(phase, 1, Integer::sum) % 240 == 1) {
                 RealTrainModUnofficial.LOGGER.info("RTMU {}: {} submitted, {} culled, {} instances, {} draws, {} calls, {} ranges, {} triangles, {} MiB of {}",
-                    phase, queue.submitted, queue.culled, queue.instanceCount, queue.solid.size() + queue.ordered.size(), drawCalls, ranges,
+                    phase, queue.submitted, queue.culled, queue.instanceCount, queue.draws.size(), drawCalls, ranges,
                     triangles, vertices.usedBytes() + indices.usedBytes() >> 20,
                     vertices.capacityBytes() + indices.capacityBytes() + extra.capacityBytes() >> 20);
             }
@@ -193,97 +203,43 @@ public final class Engine {
         }
     }
 
-    /** 表を並べ、変わる値を 3 回で送る */
-    private void prepare(DrawQueue queue) {
+    /** 変わる値を 3 回で送る */
+    private void upload(DrawQueue queue) {
         create();
         flush++;
-        int streamVertices = 0, streamInts = 0;
-        for (Draw draw : queue.solid) streamInts += layout(queue, draw);
-        for (Draw draw : queue.ordered) streamInts += layout(queue, draw);
         upload(GL31.GL_TEXTURE_BUFFER, instanceBuffer, queue.instances, queue.instanceCount * queue.instanceFloats);
         upload(GL31.GL_TEXTURE_BUFFER, tableBuffer, queue.table, queue.tableSize);
-        if (streamInts > 0) {
-            staging(streamInts * 4);
-            var out = staging.asIntBuffer();
-            int quads = 0;
-            for (int pass = 0; pass < 2; pass++) {
-                for (Draw draw : pass == 0 ? queue.solid : queue.ordered) {
-                    if (draw.stream == null) continue;
-                    draw.stream.vertexBase = streamVertices;
-                    out.put(draw.stream.data, 0, draw.stream.count * Geometry.VERTEX_INTS);
-                    streamVertices += draw.stream.count;
-                    quads = Math.max(quads, draw.stream.count / 4);
-                }
-            }
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, streamBuffer);
-            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, staging.limit(streamInts * 4), GL15.GL_STREAM_DRAW);
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
-            staging.clear();
-            if (quads > quadCount) growQuads(quads);
+        int count = 0, quads = 0;
+        for (int i = 0; i < queue.streamed; i++) {
+            Stream stream = queue.streams.get(i);
+            stream.sort();
+            stream.vertexBase = count;
+            count += stream.count;
+            quads = Math.max(quads, stream.count / 4);
         }
+        if (count == 0) return;
+        staging(count * Geometry.VERTEX_BYTES);
+        var out = staging.asIntBuffer();
+        for (int i = 0; i < queue.streamed; i++) out.put(queue.streams.get(i).data, 0, queue.streams.get(i).count * Geometry.VERTEX_INTS);
+        upload(GL15.GL_ARRAY_BUFFER, streamBuffer, count * Geometry.VERTEX_INTS);
+        if (queue.pack) {
+            staging(count * PackVertices.STREAM_INTS * 4);
+            out = staging.asIntBuffer();
+            for (int i = 0; i < queue.streamed; i++) {
+                Stream stream = queue.streams.get(i);
+                PackVertices.quads(stream.data, stream.count, out.position(stream.vertexBase * PackVertices.STREAM_INTS));
+            }
+            upload(GL15.GL_ARRAY_BUFFER, streamExtra, count * PackVertices.STREAM_INTS);
+        }
+        if (quads > quadCount) growQuads(quads);
     }
-
-    private int layout(DrawQueue queue, Draw draw) {
-        if (draw.stream != null) {
-            draw.table = queue.tables(1);
-            queue.table[draw.table] = draw.stream.instance + 1;
-            return draw.stream.count * Geometry.VERTEX_INTS;
-        }
-        if (draw.itemCount == 0) return 0;
-        if (draw.ordered) {
-            // 渡された順に並べる
-            int table = queue.tables(draw.itemCount);
-            for (int i = 0; i < draw.itemCount; i++) queue.table[table + i] = draw.instances[i] + 1;
-            draw.repeat(draw.items[0], table, draw.itemCount);
-            return 0;
-        }
-        int mark = ++marks, highest = -1;
-        for (int i = 0; i < draw.itemCount; i++) {
-            Geometry geometry = draw.items[i];
-            if (geometry.mark != mark) {
-                geometry.mark = mark;
-                geometry.uses = 0;
-            }
-            geometry.uses++;
-        }
-        for (int i = 0; i < draw.itemCount; i++)
-            if (single(draw.items[i])) highest = Math.max(highest, draw.items[i].firstPiece);
-        draw.table = highest < 0 ? 0 : queue.tables(highest + 1);
-        for (int i = 0; i < draw.itemCount; i++) {
-            Geometry geometry = draw.items[i];
-            if (single(geometry)) {
-                queue.table[draw.table + geometry.firstPiece] = draw.instances[i] + 1;
-                Geometry.Pieces pieces = geometry.pieces;
-                pieces.view(draw.surface, 0, 1);
-                if (draw.image) {
-                    draw.addSure(pieces.sure);
-                    draw.addTested(pieces.tested);
-                } else {
-                    draw.addTested(pieces.everything);
-                }
-            } else if (geometry.uses > 0) {
-                // 最初に全部の場所を取る
-                int table = queue.tables(geometry.uses);
-                draw.repeat(geometry, table, geometry.uses);
-                queue.table[table] = draw.instances[i] + 1;
-                geometry.scope = -1;
-                geometry.scopeTable = table;
-                geometry.uses = -1;
-            } else {
-                queue.table[geometry.scopeTable - geometry.uses] = draw.instances[i] + 1;
-                geometry.uses--;
-            }
-        }
-        return 0;
-    }
-
-    private static boolean single(Geometry geometry) { return geometry.uses == 1 && geometry.firstPiece != 0; }
 
     private void create() {
         if (instanceBuffer != 0) return;
         instanceBuffer = GL15.glGenBuffers();
         tableBuffer = GL15.glGenBuffers();
         streamBuffer = GL15.glGenBuffers();
+        streamExtra = GL15.glGenBuffers();
         quadIndices = GL15.glGenBuffers();
         instanceTexture = GL11.glGenTextures();
         tableTexture = GL11.glGenTextures();
@@ -412,81 +368,36 @@ public final class Engine {
     }
 
     private Surface draw(DrawQueue queue, Draw draw, Surface previous) {
-        Surface surface = draw.surface;
-        AbstractTexture source = surface.textured()
-            ? Minecraft.getInstance().getTextureManager().getTexture(surface.texture()) : SolidTexture.texture();
+        Batch head = draw.head;
+        Surface surface = head.surface;
         if (surface != previous) state(surface);
-        if (source != boundSource || boundTexture < 0) {
-            boundSource = source;
+        if (head.texture != boundSource || boundTexture < 0) {
+            boundSource = head.texture;
             // getId で初めて作られる画像がある
-            bind(0, boundTexture = source.getId());
-            source.setFilter(surface.blur(), false);
+            bind(0, boundTexture = head.texture.getId());
+            head.texture.setFilter(surface.blur(), false);
         }
         matrix = queue.viewProjection;
         view = queue.view;
-        if (draw.stream != null) {
-            if (draw.stream.count < 4) return surface;
+        if (head.stream != null) {
+            if (head.stream.count < 4) return surface;
             array(streamArray);
-            Program program = program(surface.test(), surface, draw.shader);
-            program.lamps(draw.lamps);
-            program.place(draw.table, 0, true);
-            int elements = draw.stream.count / 4 * 6;
-            org.lwjgl.opengl.GL32.glDrawElementsBaseVertex(GL11.GL_TRIANGLES, elements, GL11.GL_UNSIGNED_INT, 0L, draw.stream.vertexBase);
+            program(surface.test(), draw);
+            int elements = head.stream.count / 4 * 6;
+            GL32.glDrawElementsBaseVertex(GL11.GL_TRIANGLES, elements, GL11.GL_UNSIGNED_INT, 0L, head.stream.vertexBase);
             count(1, elements);
             return surface;
         }
         array(meshArray);
-        if (draw.view != null) {
-            draw.view.track(source, this);
-            if (draw.sureSize > 0) {
-                Program program = program(AlphaTest.NONE, surface, draw.shader);
-                program.lamps(draw.lamps);
-                program.place(draw.table, 0, false);
-                ranges(draw.sure, draw.sureSize);
-            }
-            if (draw.testedSize > 0) {
-                Program program = program(surface.test(), surface, draw.shader);
-                program.lamps(draw.lamps);
-                program.place(draw.table, 0, false);
-                ranges(draw.tested, draw.testedSize);
-            }
-            return surface;
+        if (draw.sureSize > 0) {
+            program(AlphaTest.NONE, draw);
+            ranges(draw.sure, draw.sureSize, draw.copies);
         }
-        items(draw, source, surface);
+        if (draw.testedSize > 0) {
+            program(surface.test(), draw);
+            ranges(draw.tested, draw.testedSize, draw.copies);
+        }
         return surface;
-    }
-
-    /** インスタンスの位置を伝える */
-    private interface Placer { void place(int base, int stride); }
-
-    private void items(Draw draw, AbstractTexture source, Surface surface) {
-        for (int i = 0; i < draw.itemCount; i++) draw.items[i].pieces.view(surface, 0, 1).track(source, this);
-        for (int pass = 0; pass < 2; pass++) {
-            Program program = program(pass == 0 ? AlphaTest.NONE : surface.test(), surface, draw.shader);
-            program.lamps(draw.lamps);
-            items(draw, surface, pass, (base, stride) -> program.place(base, stride, false));
-        }
-    }
-
-    private void items(Draw draw, Surface surface, int pass, Placer program) {
-        int size = pass == 0 ? draw.sureSize : draw.testedSize;
-        if (size > 0) {
-            program.place(draw.table, 0);
-            ranges(pass == 0 ? draw.sure : draw.tested, size);
-        }
-        for (int r = 0; r < draw.repeats; r++) {
-            var pieces = draw.repeated[r].pieces;
-            pieces.view(surface, 0, 1);
-            int[] list = pass == 0 ? draw.image ? pieces.sure : Geometry.EMPTY : draw.image ? pieces.tested : pieces.everything;
-            if (list.length == 0) continue;
-            int uses = draw.repeatCount[r];
-            program.place(draw.repeatTable[r] - draw.repeated[r].firstPiece, 1);
-            for (int i = 0; i < list.length; i += 2) {
-                if (uses == 1) GL11.glDrawElements(primitive, list[i + 1], GL11.GL_UNSIGNED_INT, list[i] * 4L);
-                else GL31.glDrawElementsInstanced(primitive, list[i + 1], GL11.GL_UNSIGNED_INT, list[i] * 4L, uses);
-                count(1, (long) list[i + 1] * uses);
-            }
-        }
     }
 
     private int primitive = GL11.GL_TRIANGLES;
@@ -502,19 +413,22 @@ public final class Engine {
         packBuffer(PackShader.tableUnit(), tableTexture, GL30.GL_R32I, tableBuffer);
         PackSurface bound = null;
         RenderType type = null;
+        boolean streaming = false;
         try {
-            for (int list = 0; list < 2; list++) {
-                for (Draw draw : list == 0 ? queue.solid : queue.ordered) {
-                    if (draw.surface.type() != type) {
-                        if (bound != null) bound.close();
-                        bound = null;
-                        type = draw.surface.type();
-                        bound = new PackSurface(type, queue.view);
-                        primitive = bound.primitive;
-                        GlStateManager._glBindVertexArray(packArray(bound.program()));
-                    }
-                    pack(queue, draw, bound);
+            for (Draw draw : queue.draws) {
+                boolean stream = draw.head.stream != null;
+                if (draw.head.surface.type() != type) {
+                    if (bound != null) bound.close();
+                    bound = null;
+                    type = draw.head.surface.type();
+                    bound = new PackSurface(type, queue.view);
+                    primitive = bound.primitive;
+                    GlStateManager._glBindVertexArray(packArray(bound.program(), stream));
+                } else if (stream != streaming) {
+                    GlStateManager._glBindVertexArray(packArray(bound.program(), stream));
                 }
+                streaming = stream;
+                pack(queue, draw, bound);
             }
         } finally {
             primitive = GL11.GL_TRIANGLES;
@@ -525,58 +439,58 @@ public final class Engine {
     }
 
     private void pack(DrawQueue queue, Draw draw, PackSurface bound) {
-        Surface surface = draw.surface;
-        AbstractTexture source = surface.textured()
-            ? Minecraft.getInstance().getTextureManager().getTexture(surface.texture()) : SolidTexture.texture();
-        if (draw.view != null) draw.view.track(source, this);
         PackShader program = bound.instanced;
-        if (program == null) {
-            for (int i = 0; i < draw.partCount; i++) single(queue, bound, draw.parts[i], draw.partInstances[i]);
-            for (int i = 0; i < draw.itemCount; i++) single(queue, bound, draw.items[i].pieces, draw.instances[i]);
+        Stream stream = draw.head.stream;
+        if (stream != null) {
+            if (stream.count < 4) return;
+            if (program == null) bound.single(queue.instances, draw.head.instances[0] * queue.instanceFloats);
+            else program.place(draw);
+            int elements = stream.count / 4 * 6;
+            GL32.glDrawElementsBaseVertex(primitive, elements, GL11.GL_UNSIGNED_INT, 0L, stream.vertexBase);
+            count(1, elements);
             return;
         }
-        if (draw.view != null) {
-            program.place(draw.table, 0);
-            if (draw.sureSize > 0 && draw.testedSize > 0) {
-                draw.joinTested();
-                ranges(draw.sure, draw.sureSize);
-            } else if (draw.sureSize > 0) {
-                ranges(draw.sure, draw.sureSize);
-            } else if (draw.testedSize > 0) {
-                ranges(draw.tested, draw.testedSize);
+        if (program == null) {
+            // 表を読めないので 1 つずつ
+            for (int copy = 0; copy < draw.copies; copy++) {
+                for (Batch batch : draw.batches) {
+                    int[] everything = batch.ranges.everything;
+                    if (everything.length == 0) continue;
+                    bound.single(queue.instances, batch.instances[copy] * queue.instanceFloats);
+                    ranges(everything, everything.length, 1);
+                }
             }
             return;
         }
-        for (int i = 0; i < draw.itemCount; i++) draw.items[i].pieces.view(surface, 0, 1).track(source, this);
-        for (int pass = 0; pass < 2; pass++) items(draw, surface, pass, program::place);
-    }
-
-    private void single(DrawQueue queue, PackSurface bound, Geometry.Pieces pieces, int instance) {
-        if (pieces.everything == null || pieces.everything.length == 0) return;
-        bound.single(queue.instances, instance * queue.instanceFloats);
-        ranges(pieces.everything, pieces.everything.length);
+        program.place(draw);
+        // アルファテストはパックの物
+        if (draw.testedSize > 0) draw.joinTested();
+        if (draw.sureSize > 0) ranges(draw.sure, draw.sureSize, draw.copies);
     }
 
     /** 属性の番号はプログラムごとに違う */
-    private int packArray(int program) {
+    private int packArray(int program, boolean stream) {
         var at = PackShader.attributes(program);
-        Integer known = packArrays.get(at);
+        var arrays = stream ? packStreams : packArrays;
+        Integer known = arrays.get(at);
         if (known == null) {
-            packArrays.put(at, known = GL30.glGenVertexArrays());
+            arrays.put(at, known = GL30.glGenVertexArrays());
             GlStateManager._glBindVertexArray(known);
-            int stride = Geometry.VERTEX_BYTES;
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vertices.name());
+            int stride = Geometry.VERTEX_BYTES, extraStride = stream ? PackVertices.STREAM_INTS * 4 : Geometry.EXTRA_BYTES;
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, stream ? streamBuffer : vertices.name());
             pointer(at.get(PackShader.POSITION), 3, GL11.GL_FLOAT, false, stride, 0);
             pointer(at.get(PackShader.UV), 2, GL11.GL_FLOAT, false, stride, 12);
             pointer(at.get(PackShader.NORMAL), 3, GL11.GL_BYTE, true, stride, 20);
             pointer(at.get(PackShader.COLOR), 4, GL11.GL_UNSIGNED_BYTE, true, stride, 24);
-            pointer(at.get(PackShader.PIECE), 1, GL11.GL_UNSIGNED_SHORT, false, stride, 28);
+            if (stream) integers(at.get(PackShader.LIGHT), GL11.GL_UNSIGNED_BYTE, stride, 30);
+            else pointer(at.get(PackShader.PIECE), 1, GL11.GL_UNSIGNED_SHORT, false, stride, 28);
             pointer(at.get(PackShader.PIECE_LIGHT), 2, GL11.GL_UNSIGNED_BYTE, false, stride, 30);
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, extra.name());
-            pointer(at.get(PackShader.MIDDLE), 2, GL11.GL_FLOAT, false, Geometry.EXTRA_BYTES, 0);
-            pointer(at.get(PackShader.TANGENT), 4, GL11.GL_BYTE, true, Geometry.EXTRA_BYTES, 8);
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, stream ? streamExtra : extra.name());
+            pointer(at.get(PackShader.MIDDLE), 2, GL11.GL_FLOAT, false, extraStride, 0);
+            pointer(at.get(PackShader.TANGENT), 4, GL11.GL_BYTE, true, extraStride, 8);
+            if (stream) integers(at.get(PackShader.OVERLAY), GL11.GL_SHORT, extraStride, 12);
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
-            GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, indices.name());
+            GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, stream ? quadIndices : indices.name());
         }
         // 定数属性は他で変えられる
         if (at.get(PackShader.OVERLAY) >= 0) GL30.glVertexAttribI2i(at.get(PackShader.OVERLAY), 0, 10);
@@ -591,6 +505,13 @@ public final class Engine {
         GL20.glVertexAttribPointer(at, size, type, normalized, stride, offset);
     }
 
+    /** 整数 2 つ */
+    private static void integers(int at, int type, int stride, long offset) {
+        if (at < 0) return;
+        GL20.glEnableVertexAttribArray(at);
+        GL30.glVertexAttribIPointer(at, 2, type, stride, offset);
+    }
+
     /** Minecraft と Iris が見ていないユニット */
     private static void packBuffer(int unit, int texture, int format, int buffer) {
         org.lwjgl.opengl.GL13.glActiveTexture(GL13_TEXTURE0 + unit);
@@ -603,36 +524,39 @@ public final class Engine {
         if (boundArray != name) GlStateManager._glBindVertexArray(boundArray = name);
     }
 
-    private Program program(AlphaTest test, Surface surface, ScriptShader.Use use) {
-        if (use != null) {
-            Program custom = use.shader().program;
-            if (boundProgram != custom.id) GL20.glUseProgram(boundProgram = custom.id);
-            custom.begin(flush, matrix, view, lights);
-            custom.surface(surface);
-            use.shader().apply(use);
-            return custom;
-        }
-        Program program = programs[test.ordinal()];
-        if (program == null) {
-            try {
-                program = programs[test.ordinal()] = new Program(test);
-            } catch (IOException ex) {
-                throw new IllegalStateException("Railway shader is missing", ex);
-            }
-            boundProgram = program.id;
-        } else if (boundProgram != program.id) {
-            GL20.glUseProgram(boundProgram = program.id);
-        }
+    /** 使うプログラムに、この描画の値を入れる */
+    private void program(AlphaTest test, Draw draw) {
+        ScriptShader.Use use = draw.head.shader;
+        Program program = use == null ? program(test, draw.mode != Draw.STREAM && draw.head.lamps == null) : use.shader().program;
+        if (boundProgram != program.id) GL20.glUseProgram(boundProgram = program.id);
         program.begin(flush, matrix, view, lights);
-        program.surface(surface);
-        return program;
+        program.surface(draw.head.surface);
+        if (use != null) use.shader().apply(use);
+        program.lamps(draw.head.lamps);
+        program.place(draw);
     }
 
-    private void ranges(int[] list, int size) {
+    private Program program(AlphaTest test, boolean plain) {
+        int index = test.ordinal() * 2 + (plain ? 1 : 0);
+        Program known = programs[index];
+        if (known != null) return known;
+        try {
+            known = programs[index] = new Program(test, plain);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Railway shader is missing", ex);
+        }
+        boundProgram = known.id;
+        return known;
+    }
+
+    private void ranges(int[] list, int size, int copies) {
         int n = size / 2;
-        if (n == 1) {
-            GL11.glDrawElements(primitive, list[1], GL11.GL_UNSIGNED_INT, list[0] * 4L);
-            count(1, list[1]);
+        if (copies > 1 || n == 1) {
+            for (int i = 0; i < size; i += 2) {
+                if (copies > 1) GL31.glDrawElementsInstanced(primitive, list[i + 1], GL11.GL_UNSIGNED_INT, list[i] * 4L, copies);
+                else GL11.glDrawElements(primitive, list[i + 1], GL11.GL_UNSIGNED_INT, list[i] * 4L);
+                count(1, (long) list[i + 1] * copies);
+            }
             return;
         }
         if (offsets.capacity() < n) {
@@ -684,12 +608,12 @@ public final class Engine {
         indices.delete();
         extra.delete();
         packArrays.values().forEach(GL30::glDeleteVertexArrays);
-        packArrays.clear();
+        packStreams.values().forEach(GL30::glDeleteVertexArrays);
         images.clear();
         meshes.clear();
         for (Program program : programs) if (program != null) program.delete();
         if (instanceBuffer != 0) {
-            for (int buffer : new int[]{instanceBuffer, tableBuffer, streamBuffer, quadIndices}) GL15.glDeleteBuffers(buffer);
+            for (int buffer : new int[]{instanceBuffer, tableBuffer, streamBuffer, streamExtra, quadIndices}) GL15.glDeleteBuffers(buffer);
             GL11.glDeleteTextures(instanceTexture);
             GL11.glDeleteTextures(tableTexture);
             GL30.glDeleteVertexArrays(streamArray);

@@ -10,3 +10,15 @@ accessible	method	net/minecraft/client/renderer/block/model/ItemOverrides	<init>
 accessible	field	net/minecraft/world/entity/Mob	goalSelector	Lnet/minecraft/world/entity/ai/goal/GoalSelector;
 accessible	field	net/minecraft/world/entity/Mob	targetSelector	Lnet/minecraft/world/entity/ai/goal/GoalSelector;
 accessible	method	net/minecraft/client/renderer/GameRenderer	loadEffect	(Lnet/minecraft/resources/ResourceLocation;)V
+# Minecraft の描き方を読む
+accessible	class	net/minecraft/client/renderer/RenderType$CompositeState
+accessible	class	net/minecraft/client/renderer/RenderStateShard$EmptyTextureStateShard
+accessible	class	net/minecraft/client/renderer/RenderStateShard$TextureStateShard
+accessible	class	net/minecraft/client/renderer/RenderStateShard$ShaderStateShard
+accessible	class	net/minecraft/client/renderer/RenderStateShard$TransparencyStateShard
+accessible	class	net/minecraft/client/renderer/RenderStateShard$DepthTestStateShard
+accessible	class	net/minecraft/client/renderer/RenderStateShard$CullStateShard
+accessible	class	net/minecraft/client/renderer/RenderStateShard$LayeringStateShard
+accessible	class	net/minecraft/client/renderer/RenderStateShard$OutputStateShard
+accessible	class	net/minecraft/client/renderer/RenderStateShard$TexturingStateShard
+accessible	class	net/minecraft/client/renderer/RenderStateShard$WriteMaskStateShard

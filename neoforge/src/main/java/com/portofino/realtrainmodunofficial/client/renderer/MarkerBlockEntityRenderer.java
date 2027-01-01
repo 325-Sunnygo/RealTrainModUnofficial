@@ -287,7 +287,7 @@ public class MarkerBlockEntityRenderer implements BlockEntityRenderer<TileEntity
     }
 
     private void text(String text, int x, int y, int color, PoseStack pose, MultiBufferSource buffer) {
-        this.font.drawInBatch(text, x, y, 0xFF000000 | color, false, pose.last().pose(), buffer,
+        this.font.drawInBatch(text, x, y, 0xFF000000 | color, false, pose.last().pose(), RailwayRenderer.buffers(buffer),
                 Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
     }
 

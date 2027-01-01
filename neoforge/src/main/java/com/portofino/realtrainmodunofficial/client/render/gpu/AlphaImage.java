@@ -2,29 +2,47 @@ package com.portofino.realtrainmodunofficial.client.render.gpu;
 
 /** 画像の α の分類 */
 final class AlphaImage {
-    private static final int TILE = 3;
+    private static final int TILE = 3, SIDE = 1 << TILE, AREA = SIDE * SIDE;
     private final int width, height, tilesX;
-    private final byte[] texels, tiles;
+    /** タイルにある種類 */
+    private final byte[] tiles;
+    /** 種類が混ざるタイルの画素。1 種類のタイルは持たない */
+    private final byte[] texels;
+    /** タイル → texels の位置。混ざらなければ -1 */
+    private final int[] mixed;
     final int all;
 
     AlphaImage(int width, int height, int[] pixels) {
         this.width = width;
         this.height = height;
-        tilesX = (width + 7) >> TILE;
-        texels = new byte[width * height];
-        tiles = new byte[tilesX * ((height + 7) >> TILE)];
+        tilesX = (width + SIDE - 1) >> TILE;
+        tiles = new byte[tilesX * ((height + SIDE - 1) >> TILE)];
         int combined = 0;
         for (int y = 0; y < height; y++) {
             int row = y * width, tileRow = (y >> TILE) * tilesX;
             for (int x = 0; x < width; x++) {
-                int alpha = pixels[row + x] >>> 24;
-                byte kind = (byte) (alpha == 255 ? AlphaTest.FULL : alpha > 25 ? AlphaTest.MIDDLE : AlphaTest.LOW);
-                texels[row + x] = kind;
+                byte kind = kind(pixels[row + x]);
                 tiles[tileRow + (x >> TILE)] |= kind;
                 combined |= kind;
             }
         }
         all = combined;
+        mixed = new int[tiles.length];
+        int count = 0;
+        for (int tile = 0; tile < tiles.length; tile++) mixed[tile] = Integer.bitCount(tiles[tile]) > 1 ? count++ * AREA : -1;
+        texels = new byte[count * AREA];
+        for (int tile = 0; tile < tiles.length; tile++) {
+            if (mixed[tile] < 0) continue;
+            int left = tile % tilesX << TILE, top = tile / tilesX << TILE;
+            for (int y = top; y < Math.min(top + SIDE, height); y++)
+                for (int x = left; x < Math.min(left + SIDE, width); x++)
+                    texels[mixed[tile] + (y - top << TILE) + x - left] = kind(pixels[y * width + x]);
+        }
+    }
+
+    private static byte kind(int pixel) {
+        int alpha = pixel >>> 24;
+        return (byte) (alpha == 255 ? AlphaTest.FULL : alpha > 25 ? AlphaTest.MIDDLE : AlphaTest.LOW);
     }
 
     /** 範囲の中にある α の種類 */
@@ -54,12 +72,13 @@ final class AlphaImage {
             for (int tx = x0 >> TILE; tx <= x1 >> TILE; tx++) {
                 int tile = tiles[ty * tilesX + tx];
                 if ((found | tile) == found) continue;
-                if (rows && tx << TILE >= x0 && (tx << TILE) + 7 <= x1) {
+                int block = mixed[ty * tilesX + tx];
+                if (block < 0 || rows && tx << TILE >= x0 && (tx << TILE) + 7 <= x1) {
                     found |= tile;
                 } else {
-                    int endY = Math.min(y1, (ty << TILE) + 7), endX = Math.min(x1, (tx << TILE) + 7);
-                    for (int y = Math.max(y0, ty << TILE); y <= endY; y++)
-                        for (int x = Math.max(x0, tx << TILE); x <= endX; x++) found |= texels[y * width + x];
+                    int top = ty << TILE, left = tx << TILE, endY = Math.min(y1, top + 7), endX = Math.min(x1, left + 7);
+                    for (int y = Math.max(y0, top); y <= endY; y++)
+                        for (int x = Math.max(x0, left); x <= endX; x++) found |= texels[block + (y - top << TILE) + x - left];
                 }
                 if (found == all) return found;
             }

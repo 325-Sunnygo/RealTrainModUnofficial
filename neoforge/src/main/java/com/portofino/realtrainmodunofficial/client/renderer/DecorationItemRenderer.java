@@ -1,7 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import jp.ngt.rtm.block.decoration.DecorationModel;
 import jp.ngt.rtm.block.decoration.DecorationStore;
 import jp.ngt.rtm.item.ItemDecoration;
 import net.minecraft.client.Minecraft;
@@ -21,9 +20,6 @@ public class DecorationItemRenderer extends BlockEntityWithoutLevelRenderer {
     @Override
     public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poseStack,
                              MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        DecorationModel model = DecorationStore.INSTANCE.getModel(ItemDecoration.getModelName(stack));
-        poseStack.pushPose();
-        DecorationRenderer.renderModel(model, poseStack, buffer, packedLight);
-        poseStack.popPose();
+        DecorationRenderer.drawModel(DecorationStore.INSTANCE.getModel(ItemDecoration.getModelName(stack)), poseStack, buffer);
     }
 }

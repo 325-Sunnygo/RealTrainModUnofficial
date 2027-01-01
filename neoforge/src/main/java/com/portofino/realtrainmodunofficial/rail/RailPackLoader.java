@@ -10,8 +10,9 @@ import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import com.portofino.realtrainmodunofficial.util.PackTextDecoder;
 import net.neoforged.fml.loading.FMLPaths;
 
+import com.portofino.realtrainmodunofficial.util.PackZip;
+
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -20,8 +21,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 /** レールの JSON を読む */
 public class RailPackLoader {
@@ -150,39 +149,50 @@ public class RailPackLoader {
         load();
     }
 
-    private static void loadRailPackFile(java.nio.file.Path path, String packName) throws Exception {
-        com.portofino.realtrainmodunofficial.util.PackZip.readWithFallback(
-            () -> Files.newInputStream(path), packName,
-            (in, charset) -> loadRailPack(in, packName, 0, charset));
+    private static void loadRailPackFile(Path path, String packName) throws IOException {
+        loadRailPack(path, packName, 0);
     }
 
-    private static void loadRailPack(InputStream zipInput, String packName, int depth,
-                                     java.nio.charset.Charset charset) throws IOException {
-        List<byte[]> jsonBytes = new ArrayList<>();
-        List<NestedArchive> nestedArchives = new ArrayList<>();
-        try (ZipInputStream zip = new ZipInputStream(zipInput, charset)) {
-            ZipEntry entry;
-            while ((entry = zip.getNextEntry()) != null) {
-                if (!entry.isDirectory()) {
-                    String name = normalize(entry.getName());
-                    if (isRailJson(name)) {
-                        jsonBytes.add(zip.readAllBytes());
-                    } else if (depth < 2 && isArchiveName(name)) {
-                        nestedArchives.add(new NestedArchive(name, zip.readAllBytes()));
-                    }
-                }
-                zip.closeEntry();
+    private static void loadRailPack(Path archive, String packName, int depth) throws IOException {
+        List<PackZip.Entry> nestedArchives = new ArrayList<>();
+        for (PackZip.Entry entry : PackZip.scan(archive, name -> wanted(normalize(name), depth))) {
+            if (isRailJson(normalize(entry.name()))) parseRailJson(entry.bytes(), packName);
+            else nestedArchives.add(entry);
+        }
+        for (PackZip.Entry nested : nestedArchives) {
+            String name = normalize(nested.name());
+            loadRailPack(materializeNestedPack(name, nested.bytes()), name, depth + 1);
+        }
+    }
+
+    private static PackZip.Want wanted(String name, int depth) {
+        return isRailJson(name) || depth < 2 && isArchiveName(name) ? PackZip.Want.BYTES : PackZip.Want.SKIP;
+    }
+
+    private static Path nestedPackCache() {
+        return FMLPaths.GAMEDIR.get().resolve("config").resolve("realtrainmodunofficial").resolve("nested_pack_cache");
+    }
+
+    /**
+     * 今回どのパックからも出てこなかった控えを消す。元のパックを外しても、残すと入れたままの扱いになる。
+     * 全部のパックを読み終えてから呼ぶ
+     */
+    public static void sweepNestedPacks() {
+        Path cacheDir = nestedPackCache();
+        if (!Files.isDirectory(cacheDir)) return;
+        var used = new java.util.HashSet<>(VIRTUAL_PACKS.values());
+        boolean removed = false;
+        try (var files = Files.list(cacheDir)) {
+            for (Path file : (Iterable<Path>) files::iterator) {
+                if (!Files.isRegularFile(file) || used.contains(file)) continue;
+                Files.delete(file);
+                removed = true;
             }
+        } catch (IOException e) {
+            RealTrainModUnofficial.LOGGER.warn("Could not clean nested pack cache", e);
         }
-        for (byte[] bytes : jsonBytes) {
-            parseRailJson(bytes, packName);
-        }
-        for (NestedArchive nested : nestedArchives) {
-            Path materialized = materializeNestedPack(nested.name(), nested.bytes());
-            try (InputStream input = Files.newInputStream(materialized)) {
-                loadRailPack(input, nested.name(), depth + 1, charset);
-            }
-        }
+        // 消した物を一覧から外す
+        if (removed) jp.ngt.ngtlib.io.NGTFileLoader.invalidateAssets();
     }
 
     public static Path materializeNestedPack(String nestedName, byte[] bytes) throws IOException {
@@ -190,10 +200,7 @@ public class RailPackLoader {
             : normalize(nestedName).substring(normalize(nestedName).lastIndexOf('/') + 1);
         String safeName = leaf.replaceAll("[^A-Za-z0-9._-]", "_");
         String hash = Integer.toHexString(Arrays.hashCode(bytes));
-        Path cacheDir = FMLPaths.GAMEDIR.get()
-            .resolve("config")
-            .resolve("realtrainmodunofficial")
-            .resolve("nested_pack_cache");
+        Path cacheDir = nestedPackCache();
         Files.createDirectories(cacheDir);
         Path cached = cacheDir.resolve(hash + "_" + safeName);
         if (!Files.exists(cached) || Files.size(cached) != bytes.length) {
@@ -284,7 +291,7 @@ public class RailPackLoader {
         if (Files.exists(defaultAssetsPack)) return defaultAssetsPack;
         Path contentDir = gameDir.resolve("content").resolve(packName);
         if (Files.exists(contentDir)) return contentDir;
-        Path nestedCacheDir = gameDir.resolve("config").resolve("realtrainmodunofficial").resolve("nested_pack_cache");
+        Path nestedCacheDir = nestedPackCache();
         if (Files.isDirectory(nestedCacheDir)) {
             try (var stream = java.nio.file.Files.list(nestedCacheDir)) {
                 java.util.Optional<Path> hit = stream
@@ -317,6 +324,4 @@ public class RailPackLoader {
         return null;
     }
 
-    private record NestedArchive(String name, byte[] bytes) {
-    }
 }

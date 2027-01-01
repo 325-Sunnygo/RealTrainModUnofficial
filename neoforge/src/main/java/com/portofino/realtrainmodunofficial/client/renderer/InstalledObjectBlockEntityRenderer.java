@@ -7,10 +7,13 @@ import com.mojang.math.Axis;
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
 import com.portofino.realtrainmodunofficial.client.signboard.SignboardTextRenderer;
 import com.portofino.realtrainmodunofficial.client.signboard.SolidTexture;
+import com.portofino.realtrainmodunofficial.client.render.Scene;
+import com.portofino.realtrainmodunofficial.client.render.Sight;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCategory;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectRegistry;
 import com.portofino.realtrainmodunofficial.signboard.SignboardText;
+import com.portofino.realtrainmodunofficial.signboard.SignboardAnimeType;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -34,6 +37,12 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
     @Override
     public void render(InstalledObjectBlockEntity blockEntity, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        Scene.draw(blockEntity.drawn, blockEntity.getDefinition(), packedLight, partialTick, poseStack, buffer,
+            () -> this.draw(blockEntity, partialTick, poseStack, buffer, packedLight, packedOverlay));
+    }
+
+    private void draw(InstalledObjectBlockEntity blockEntity, float partialTick, PoseStack poseStack,
+                      MultiBufferSource buffer, int packedLight, int packedOverlay) {
         InstalledObjectDefinition definition = blockEntity.getDefinition();
         boolean drewConnectionWire = renderConnectionWires(blockEntity, partialTick, poseStack, buffer, packedLight, packedOverlay);
         if (definition == null) {
@@ -176,7 +185,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                 cached.base = base;
             }
             if (base.getDefinition() != null && base.getCategory() != InstalledObjectCategory.SIGNAL) {
-                render(base, partialTick, poseStack, buffer, packedLight, packedOverlay);
+                this.draw(base, partialTick, poseStack, buffer, packedLight, packedOverlay);
             }
         } catch (Throwable t) {
         }
@@ -519,6 +528,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
         float backThreshold = definition.getWidth();
 
         for (SignboardText text : texts) {
+            if (text.animeType != SignboardAnimeType.NONE) Scene.live();
             SignboardTextRenderer.Frame frame = SignboardTextRenderer.frameFor(text, ttSetting);
             if (!frame.shouldDraw()) {
                 continue;
@@ -588,21 +598,20 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
 
     @Override
     public @NotNull AABB getRenderBoundingBox(InstalledObjectBlockEntity blockEntity) {
-        return blockEntity.getRenderBox();
+        return Sight.bounds(blockEntity.drawn, blockEntity.getBlockPos(), blockEntity.getRenderBox());
     }
 
-    /** 架線はセクションの外まで伸びる */
+    @Override
+    public boolean shouldRender(InstalledObjectBlockEntity blockEntity, Vec3 camera) {
+        BlockPos pos = blockEntity.getBlockPos();
+        if (!Sight.near(pos, camera, this.getViewDistance())) return false;
+        return blockEntity.isHeldByWire() || Sight.visible(blockEntity.drawn, pos.getX(), pos.getY(), pos.getZ(), blockEntity.getRenderBox());
+    }
+
+    /** セクションの外まで伸びる物は、セクションが隠れていても見える */
     @Override
     public boolean shouldRenderOffScreen(InstalledObjectBlockEntity blockEntity) {
-        if (blockEntity.getCategory() == InstalledObjectCategory.WIRE) {
-            return true;
-        }
-        for (jp.ngt.rtm.electric.Connection connection : blockEntity.getConnectionList()) {
-            if (connection.isRoot && connection.type.isVisible) {
-                return true;
-            }
-        }
-        return false;
+        return !Sight.within(blockEntity.drawn, blockEntity.getBlockPos());
     }
 
     /** 読込距離まで描く (本家) */

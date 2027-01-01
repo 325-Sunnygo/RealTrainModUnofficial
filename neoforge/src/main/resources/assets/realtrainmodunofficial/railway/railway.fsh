@@ -13,7 +13,9 @@ in vec2 vTexture;
 in vec4 vColor;
 in vec3 vLightMap;
 in float vDistance;
+#ifndef PLAIN
 flat in vec4 vOverlay;
+#endif
 
 out vec4 fragColor;
 
@@ -41,7 +43,10 @@ void main() {
     if (!pass) discard;
 #endif
 #endif
-    color.rgb = mix(vOverlay.rgb, color.rgb, vOverlay.a) * vLightMap;
+#ifndef PLAIN
+    color.rgb = mix(vOverlay.rgb, color.rgb, vOverlay.a);
+#endif
+    color.rgb *= vLightMap;
     if (uFog == 1 && vDistance > uFogStart) {
         float fog = vDistance < uFogEnd ? smoothstep(uFogStart, uFogEnd, vDistance) : 1.0;
         color.rgb = mix(color.rgb, uFogColor.rgb, fog * uFogColor.a);

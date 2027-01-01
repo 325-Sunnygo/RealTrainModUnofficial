@@ -42,6 +42,8 @@ sourceSets {
     }
 }
 
+def occlusion = 'com.logisticscraft:occlusionculling:0.0.9-20261016.150747-1'
+
 runs {
     configureEach {
         systemProperty 'forge.logging.markers', 'REGISTRIES'
@@ -49,7 +51,10 @@ runs {
         systemProperty 'forge.logging.console.level', 'debug'
 
         modSource project.sourceSets.main
-        dependencies { runtime "org.apache.groovy:groovy:${groovy_version}" }
+        dependencies {
+            runtime "org.apache.groovy:groovy:${groovy_version}"
+            runtime occlusion
+        }
         workingDirectory = new File(repository, "runs/${name}")
     }
 
@@ -84,7 +89,6 @@ configurations {
 }
 
 dependencies {
-    def occlusion = 'com.logisticscraft:occlusionculling:0.0.9-20261016.150747-1'
     implementation(occlusion) { transitive = false }
     jsRuntime(occlusion) { transitive = false }
     implementation "net.neoforged:neoforge:${neo_version}"

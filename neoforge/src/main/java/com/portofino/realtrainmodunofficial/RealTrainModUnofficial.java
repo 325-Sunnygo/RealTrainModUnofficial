@@ -243,6 +243,7 @@ public class RealTrainModUnofficial {
             com.portofino.realtrainmodunofficial.rail.RailPackLoader.load();
             com.portofino.realtrainmodunofficial.vehicle.VehiclePackLoader.load();
             com.portofino.realtrainmodunofficial.installedobject.InstalledObjectPackLoader.load();
+            com.portofino.realtrainmodunofficial.rail.RailPackLoader.sweepNestedPacks();
         });
     }
 

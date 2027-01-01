@@ -33,6 +33,7 @@ public final class ModelShapes {
         MESHES.clear();
         SHOWN.clear();
         NgtoShapes.clear();
+        ModelWarmer.clear();
         ModelLoader.clear();
     }
 
@@ -41,11 +42,6 @@ public final class ModelShapes {
         PolygonModel model = load(spec).outline(() -> load(spec));
         SHOWN.put(model, mesh(spec));
         return model;
-    }
-
-    /** 先に読んでおく。別のスレッドから */
-    public static void warm(ModelSpec spec) {
-        if (spec.exists()) load(spec);
     }
 
     /** 書き換える前の全部の面 */
@@ -62,6 +58,12 @@ public final class ModelShapes {
     }
 
     private static String path(ModelSpec spec) { return "models/" + spec.file(); }
+
+    /** 読んだ物を控えておく形か。ブロックの形は画像の一覧が要るので、描くスレッドで作る */
+    static boolean kept(ModelSpec spec) {
+        String file = spec.file();
+        return spec.exists() && !FileType.CLASS.match(file) && !FileType.NGTO.match(file) && !FileType.NGTZ.match(file);
+    }
 
     /** 共有の物。書き換えない */
     public static PolygonModel load(ModelSpec spec) {

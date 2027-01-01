@@ -3,13 +3,16 @@ package com.portofino.realtrainmodunofficial.client.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.portofino.realtrainmodunofficial.client.render.gpu.Geometry;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /** 描いた頂点を集める */
 public final class MeshCapture {
@@ -17,35 +20,64 @@ public final class MeshCapture {
     private MeshCapture() {
     }
 
-    public static final class Source implements MultiBufferSource {
+    /** draw が書く頂点をメッシュにする */
+    public static List<Section> of(Consumer<MultiBufferSource> draw) {
+        return RailwayRenderer.capture(() -> {
+            var source = new Source();
+            draw.accept(source);
+            return source.upload();
+        });
+    }
+
+    private static final class Source implements MultiBufferSource {
+        /** 使い回す置き場の大きさの上限 (頂点の数) */
+        private static final int SPARE = 1 << 14;
+        /** 書き終わった置き場。描画スレッドだけが使う */
+        private static final List<Sink> spare = new ArrayList<>();
         private final Map<RenderType, Sink> sinks = new LinkedHashMap<>();
 
         @Override
         public VertexConsumer getBuffer(RenderType renderType) {
-            return sinks.computeIfAbsent(renderType, t -> new Sink());
+            return sinks.computeIfAbsent(renderType, t -> spare.isEmpty() ? new Sink(4096) : spare.removeLast().clear());
         }
 
-        /** 作り直し用の元データだけ残す */
+        /** 集めた分だけ取り出す */
         public List<Section> upload() {
             List<Section> sections = new ArrayList<>();
             for (Map.Entry<RenderType, Sink> entry : sinks.entrySet()) {
-                RenderType type = entry.getKey();
                 Sink sink = entry.getValue();
-                if (sink.count <= 0) {
-                    continue;
-                }
-                sink.trim();
-                sections.add(new Section(type, sink));
+                if (sink.count > 0) sections.add(new Section(entry.getKey(), sink.trimmed()));
+                if (sink.data.length <= SPARE * 8) spare.add(sink);
             }
+            sinks.clear();
             return sections;
         }
     }
 
-    public record Section(RenderType renderType, Sink vertices) {
+    /** 1 種類の描き方の分 */
+    public static final class Section {
+        private final RenderType renderType;
+        /** エンジンの形にしたら捨てる */
+        private Sink vertices;
+        private Geometry mesh;
+
+        private Section(RenderType renderType, Sink vertices) {
+            this.renderType = renderType;
+            this.vertices = vertices;
+        }
+
         public void draw(PoseStack poseStack, MultiBufferSource buffer) {
-            var surface = LegacyRenderTypes.surface(renderType);
-            if (RailwayRenderer.submit(this, surface, renderType.mode() == VertexFormat.Mode.QUADS, new Brush(poseStack, buffer, 0), vertices::copy)) return;
-            vertices.emit(poseStack.last(), buffer.getBuffer(renderType));
+            boolean quads = renderType.mode() == VertexFormat.Mode.QUADS;
+            Geometry drawn = RailwayRenderer.submit(this, LegacyRenderTypes.surface(renderType), new Brush(poseStack, buffer, 0),
+                () -> vertices == null ? mesh.copy() : RailwayRenderer.convert(vertices, quads));
+            if (drawn != null) {
+                mesh = drawn;
+                vertices = null;
+                return;
+            }
+            var out = RailwayRenderer.open(buffer, renderType);
+            if (vertices != null) vertices.emit(poseStack.last(), out);
+            else mesh.whole().emit(poseStack.last(), out, 1, 1, 1, 1, 0, OverlayTexture.NO_OVERLAY, quads ? 4 : 3);
         }
     }
 
@@ -79,7 +111,6 @@ public final class MeshCapture {
 
         float[] data;
         int[] meta;
-        Sink() { this(4096); }
         Sink(int capacity) {
             data = new float[8 * capacity];
             meta = new int[3 * capacity];
@@ -87,27 +118,27 @@ public final class MeshCapture {
         int count;
         private int cur = -1;
 
-        void trim() {
-            this.data = java.util.Arrays.copyOf(this.data, this.count * 8);
-            this.meta = java.util.Arrays.copyOf(this.meta, this.count * 3);
+        private Sink(float[] data, int[] meta, int count) {
+            this.data = data;
+            this.meta = meta;
+            this.count = count;
         }
 
-        Sink copy() {
-            Sink result = new Sink(count);
-            result.count = count;
-            System.arraycopy(data, 0, result.data, 0, count * 8);
-            System.arraycopy(meta, 0, result.meta, 0, count * 3);
-            return result;
+        private Sink clear() {
+            java.util.Arrays.fill(data, 0, count * 8, 0);
+            count = 0;
+            cur = -1;
+            return this;
+        }
+
+        Sink trimmed() {
+            return new Sink(java.util.Arrays.copyOf(data, count * 8), java.util.Arrays.copyOf(meta, count * 3), count);
         }
 
         private void ensureCapacity() {
             if ((count + 1) * 8 > data.length) {
-                float[] nd = new float[data.length * 2];
-                System.arraycopy(data, 0, nd, 0, data.length);
-                data = nd;
-                int[] nm = new int[meta.length * 2];
-                System.arraycopy(meta, 0, nm, 0, meta.length);
-                meta = nm;
+                data = java.util.Arrays.copyOf(data, data.length * 2);
+                meta = java.util.Arrays.copyOf(meta, meta.length * 2);
             }
         }
 
@@ -123,7 +154,7 @@ public final class MeshCapture {
             int m = cur * 3;
             meta[m] = 0xFFFFFFFF;
             meta[m + 1] = 0;
-            meta[m + 2] = net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
+            meta[m + 2] = OverlayTexture.NO_OVERLAY;
             return this;
         }
 

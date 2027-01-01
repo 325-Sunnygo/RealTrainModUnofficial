@@ -18,17 +18,18 @@ import java.util.Arrays;
 final class Program {
     static final int INSTANCES = 3, TABLE = 4;
     final int id;
-    private final int viewProjection, view, base, stride, stream, textureOffset, modulator, diffuse, light0, light1, fogShape,
+    private final int viewProjection, view, base, stride, mode, textureOffset, modulator, diffuse, light0, light1, fogShape,
         lamps, lamp, lampColor, slope, slopeBlock, slopeSky, slopeFrom, textured, lit, fog, fogStart, fogEnd, fogColor, alphaFunction, alphaReference;
-    private int lastBase, lastStride, lastStream, lastFlags, lastAlpha;
+    private int lastBase, lastStride, lastMode, lastFlags, lastAlpha;
     private float lastReference, lastU, lastV;
     private Lamps lastLamps;
     int frame = -1;
 
-    Program(AlphaTest test) throws IOException { this(link(test)); }
+    /** plain: 室内灯も重ね色も無い物だけ */
+    Program(AlphaTest test, boolean plain) throws IOException { this(link(test, plain)); }
 
-    private static int link(AlphaTest test) throws IOException {
-        String header = "#version 150\n#define ALPHA " + test.ordinal() + "\n";
+    private static int link(AlphaTest test, boolean plain) throws IOException {
+        String header = "#version 150\n#define ALPHA " + test.ordinal() + (plain ? "\n#define PLAIN\n" : "\n");
         int vertex = compile(GL20.GL_VERTEX_SHADER, header + source("railway.vsh"));
         int fragment = compile(GL20.GL_FRAGMENT_SHADER, header + source("railway.fsh"));
         int id = GL20.glCreateProgram();
@@ -51,7 +52,7 @@ final class Program {
     Program(int id) {
         this.id = id;
         viewProjection = at("uViewProjection"); view = at("uView");
-        base = at("uBase"); stride = at("uStride"); stream = at("uStream");
+        base = at("uBase"); stride = at("uStride"); mode = at("uMode");
         textureOffset = at("uTextureOffset"); modulator = at("uModulator");
         diffuse = at("uDiffuse"); light0 = at("uLight0"); light1 = at("uLight1");
         fogShape = at("uFogShape"); lamps = at("uLamps"); lamp = at("uLamp"); lampColor = at("uLampColor");
@@ -94,7 +95,7 @@ final class Program {
         this.frame = frame;
         lastFlags = lastAlpha = -1;
         lastReference = lastU = lastV = Float.NaN;
-        lastBase = lastStride = lastStream = Integer.MIN_VALUE;
+        lastBase = lastStride = lastMode = Integer.MIN_VALUE;
         lastLamps = null;
         try (var stack = MemoryStack.stackPush()) {
             GL20.glUniformMatrix4fv(viewProjection, false, matrix.get(stack.mallocFloat(16)));
@@ -113,13 +114,13 @@ final class Program {
     }
 
     void surface(Surface surface) {
-        int flags = (surface.textured() ? 1 : 0) | (surface.diffuse() ? 2 : 0) | (surface.fog() ? 4 : 0) | (surface.lit() ? 8 : 0);
+        int flags = (surface.textured() ? 1 : 0) | (surface.fog() ? 2 : 0) | (surface.lit() ? 4 : 0) | surface.light() << 3;
         if (flags != lastFlags) {
             lastFlags = flags;
             GL20.glUniform1i(textured, flags & 1);
-            GL20.glUniform1i(diffuse, flags >> 1 & 1);
-            GL20.glUniform1i(fog, flags >> 2 & 1);
-            GL20.glUniform1i(lit, flags >> 3 & 1);
+            GL20.glUniform1i(fog, flags >> 1 & 1);
+            GL20.glUniform1i(lit, flags >> 2 & 1);
+            GL20.glUniform1i(diffuse, flags >> 3);
         }
         if (surface.offsetU() != lastU || surface.offsetV() != lastV)
             GL20.glUniform2f(textureOffset, lastU = surface.offsetU(), lastV = surface.offsetV());
@@ -146,11 +147,11 @@ final class Program {
         GL20.glUniform3f(lampColor, value.red(), value.green(), value.blue());
     }
 
-    void place(int base, int stride, boolean stream) {
-        if (base != lastBase) GL20.glUniform1i(this.base, lastBase = base);
-        if (stride != lastStride) GL20.glUniform1i(this.stride, lastStride = stride);
-        int value = stream ? 1 : 0;
-        if (value != lastStream) GL20.glUniform1i(this.stream, lastStream = value);
+    /** 表の場所と引き方 */
+    void place(Draw draw) {
+        if (draw.table != lastBase) GL20.glUniform1i(base, lastBase = draw.table);
+        if (draw.stride != lastStride) GL20.glUniform1i(stride, lastStride = draw.stride);
+        if (draw.mode != lastMode) GL20.glUniform1i(mode, lastMode = draw.mode);
     }
 
     void delete() { GL20.glDeleteProgram(id); }

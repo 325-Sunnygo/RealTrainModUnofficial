@@ -20,8 +20,8 @@ import java.util.function.Supplier;
 public final class ModelMesh {
     private static final int LIMIT = 4096;
 
-    /** 部品のうち 1 材質分。from から to がその材質のピース */
-    public record Run(int material, int from, int to, Geometry.Pieces pieces) {}
+    /** 部品のうち 1 材質分 */
+    public record Run(int material, Geometry.Pieces pieces) {}
 
     private final Supplier<PolygonModel> source;
     private final boolean smooth;
@@ -80,7 +80,7 @@ public final class ModelMesh {
             for (; to < this.materials.length && this.materials[to] == this.materials[from]; to++) {
                 if (names == null || names.contains(this.names[to])) used.set(to);
             }
-            if (!used.isEmpty()) found.add(new Run(this.materials[from], from, to, this.geometry.pieces(used.stream().toArray())));
+            if (!used.isEmpty()) found.add(new Run(this.materials[from], this.geometry.pieces(from, to, used.stream().toArray())));
             from = to;
         }
         return found.toArray(Run[]::new);

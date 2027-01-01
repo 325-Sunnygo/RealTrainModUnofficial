@@ -1,33 +1,23 @@
 package com.portofino.realtrainmodunofficial.client.renderer;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
-import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
+import com.portofino.realtrainmodunofficial.client.render.LatePass;
+import com.portofino.realtrainmodunofficial.client.render.RailwayRenderer;
 import jp.ngt.rtm.entity.npc.EntityNPC;
 import jp.ngt.rtm.item.ItemGun;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** 発砲炎 */
-@EventBusSubscriber(modid = RealTrainModUnofficial.MODID, value = Dist.CLIENT)
 public final class MuzzleFlashRenderer {
     private static final ResourceLocation TEXTURE =
         ResourceLocation.fromNamespaceAndPath("rtm", "textures/effect/muzzleflash.png");
@@ -47,11 +37,8 @@ public final class MuzzleFlashRenderer {
         }
     }
 
-    @SubscribeEvent
-    public static void onRenderStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
-            return;
-        }
+    /** 半透明の地形の後に描く分を渡す */
+    public static void submit(MultiBufferSource buffer, Camera camera) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             NPCS.clear();
@@ -61,12 +48,12 @@ public final class MuzzleFlashRenderer {
         for (Player player : mc.level.players()) {
             if (player.isUsingItem() && player.getMainHandItem().getItem() instanceof ItemGun gun
                     && shows(gun, player.getUseItemRemainingTicks())) {
-                draw(player, gun, player.getUseItemRemainingTicks(), partialTick, event.getCamera());
+                draw(player, gun, player.getUseItemRemainingTicks(), partialTick, buffer, camera);
             }
         }
         for (EntityNPC npc : NPCS) {
             if (npc.getMainHandItem().getItem() instanceof ItemGun gun) {
-                draw(npc, gun, npc.getItemUseCount(), partialTick, event.getCamera());
+                draw(npc, gun, npc.getItemUseCount(), partialTick, buffer, camera);
             }
         }
         NPCS.clear();
@@ -76,39 +63,28 @@ public final class MuzzleFlashRenderer {
         return gun.gunType == ItemGun.GunType.razer_gun ? useCount > 0 : gun.flashesAt(useCount);
     }
 
-    private static void draw(LivingEntity entity, ItemGun gun, int useCount, float partialTick, Camera camera) {
+    private static void draw(LivingEntity entity, ItemGun gun, int useCount, float partialTick, MultiBufferSource buffer, Camera camera) {
         if (gun.gunType == ItemGun.GunType.razer_gun) {
-            RazerRenderer.draw(entity, useCount / (float) gun.gunType.useDuration, partialTick, camera);
+            RazerRenderer.draw(entity, useCount / (float) gun.gunType.useDuration, partialTick, buffer, camera);
         } else {
-            drawFlash(entity, partialTick, camera.getPosition());
+            drawFlash(entity, partialTick, buffer, camera.getPosition());
         }
     }
 
-    private static void drawFlash(LivingEntity entity, float partialTick, Vec3 camera) {
+    private static void drawFlash(LivingEntity entity, float partialTick, MultiBufferSource buffer, Vec3 camera) {
         Vec3 pos = entity.getPosition(partialTick).subtract(camera);
         PoseStack poseStack = new PoseStack();
         poseStack.translate(pos.x, pos.y + HEIGHT, pos.z);
         poseStack.mulPose(Axis.YP.rotationDegrees(-entity.getYRot()));
         poseStack.mulPose(Axis.XP.rotationDegrees(entity.getXRot()));
         poseStack.translate(-0.3115F, 0.0F, 0.9F);
-        PoseStack.Pose pose = poseStack.last();
-
-        RenderSystem.disableCull();
-        RenderSystem.enableDepthTest();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.depthMask(false);
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderTexture(0, TEXTURE);
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        builder.addVertex(pose, -SIZE, SIZE, 0.0F).setUv(1.0F, 0.0F);
-        builder.addVertex(pose, -SIZE, -SIZE, 0.0F).setUv(1.0F, 1.0F);
-        builder.addVertex(pose, SIZE, -SIZE, 0.0F).setUv(0.0F, 1.0F);
-        builder.addVertex(pose, SIZE, SIZE, 0.0F).setUv(0.0F, 0.0F);
-        BufferUploader.drawWithShader(builder.buildOrThrow());
-        RenderSystem.depthMask(true);
-        RenderSystem.disableBlend();
-        RenderSystem.enableCull();
+        LatePass.submit(poseStack, buffer, (pose, out) -> {
+            var last = pose.last();
+            var vertices = RailwayRenderer.flash(out, TEXTURE);
+            vertices.addVertex(last, -SIZE, SIZE, 0.0F).setUv(1.0F, 0.0F);
+            vertices.addVertex(last, -SIZE, -SIZE, 0.0F).setUv(1.0F, 1.0F);
+            vertices.addVertex(last, SIZE, -SIZE, 0.0F).setUv(0.0F, 1.0F);
+            vertices.addVertex(last, SIZE, SIZE, 0.0F).setUv(0.0F, 0.0F);
+        });
     }
 }

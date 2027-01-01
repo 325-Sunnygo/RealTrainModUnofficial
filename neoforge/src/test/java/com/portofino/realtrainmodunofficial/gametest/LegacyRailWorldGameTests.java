@@ -213,7 +213,6 @@ public final class LegacyRailWorldGameTests {
         engine.eval("testEntity.field_70153_n=testHost;onUpdate(testEntity,null);testEntity.field_70153_n=null;onUpdate(testEntity,null);");
         helper.assertTrue(!entity.getResourceState().getDataMap().getString("VERSIONS").isEmpty(),"actual SRBX onUpdate did not initialize state");
         entity.scriptExecuter.execScript(entity);
-        jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.forgetModelSet(testId);
         entity.stopRiding();
         var serverPaths=new java.util.LinkedHashSet<String>();
         try(var zip=new java.util.zip.ZipFile(pack)) {

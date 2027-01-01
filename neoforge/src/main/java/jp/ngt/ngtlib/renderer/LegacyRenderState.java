@@ -41,6 +41,8 @@ public final class LegacyRenderState {
     private final Map<Integer, Boolean> others = new HashMap<>();
     private final Deque<Saved> attributes = new ArrayDeque<>();
     private final Deque<float[]> textureStack = new ArrayDeque<>();
+    private static final float[] WHITE = {1, 1, 1, 1}, FRONT = {0, 0, 1}, ORIGIN = {0, 0};
+    /** 書き換えず、変わるたびに新しくする */
     private float[] currentColor, currentNormal, currentUV;
     /** ディスプレイリストを作る時の書き出し先 */
     private Consumer<Change> list;
@@ -91,9 +93,9 @@ public final class LegacyRenderState {
         restore(initial, -1);
         textureU = initial.textureU;
         textureV = initial.textureV;
-        currentColor = new float[]{1, 1, 1, 1};
-        currentNormal = new float[]{0, 0, 1};
-        currentUV = new float[]{0, 0};
+        currentColor = WHITE;
+        currentNormal = FRONT;
+        currentUV = ORIGIN;
         cached = null;
     }
 

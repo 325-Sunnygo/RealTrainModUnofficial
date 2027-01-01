@@ -23,6 +23,7 @@ public class MiniatureBlockEntity extends BlockEntity {
     private NGTObject cachedObject;
     private boolean cacheBuilt;
     private jp.ngt.ngtlib.world.NGTWorld world;
+    public final com.portofino.realtrainmodunofficial.client.render.Drawn drawn = new com.portofino.realtrainmodunofficial.client.render.Drawn();
 
     public MiniatureBlockEntity(BlockPos pos, BlockState state) {
         super(RealTrainModUnofficialBlockEntities.MINIATURE.get(), pos, state);
@@ -32,6 +33,7 @@ public class MiniatureBlockEntity extends BlockEntity {
         this.miniature = tag == null ? new CompoundTag() : tag.copy();
         this.cacheBuilt = false;
         this.cachedObject = null;
+        this.drawn.reset();
         setChanged();
         if (level != null && !level.isClientSide) {
             level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), 3);
@@ -45,6 +47,7 @@ public class MiniatureBlockEntity extends BlockEntity {
     public void setPlacement(float rotation, byte attachSide) {
         this.rotation = rotation;
         this.attachSide = attachSide;
+        this.drawn.reset();
         setChanged();
     }
 
@@ -106,6 +109,7 @@ public class MiniatureBlockEntity extends BlockEntity {
         attachSide = tag.getByte("AttachSide");
         cacheBuilt = false;
         cachedObject = null;
+        drawn.reset();
     }
 
     @Override

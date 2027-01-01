@@ -12,6 +12,8 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -19,6 +21,7 @@ import java.util.zip.ZipInputStream;
 public final class ModelLoader {
     private static final int TRIANGLES = 4;
     private static final ConfiguredModelCache<PolygonModel> PARSED = new ConfiguredModelCache<>(PolygonModel::estimateMemoryBytes, model -> {});
+    private static final Map<String, Object> READING = new ConcurrentHashMap<>();
 
     public ModelLoader() {
     }
@@ -49,12 +52,25 @@ public final class ModelLoader {
 
     /** 共有の物。書き換えない */
     public static PolygonModel shared(String path, String pack, VecAccuracy accuracy, int mode) {
-        return PARSED.computeIfAbsent(key(path, pack, accuracy, mode), key -> {
-            byte[] bytes = NGTFileLoader.findAsset(path, pack);
-            if (bytes == null) throw new ModelFormatException("Failed to load model : " + path, new FileNotFoundException(path));
-            String mtl = companion(path);
-            return read(bytes, mtl.equals(path) ? null : NGTFileLoader.findAsset(mtl, pack), path, accuracy, mode);
-        });
+        String key = key(path, pack, accuracy, mode);
+        PolygonModel known = PARSED.get(key);
+        if (known != null) return known;
+        // 同じファイルは 1 つのスレッドだけが読む
+        Object reading = READING.computeIfAbsent(key, k -> new Object());
+        synchronized (reading) {
+            try {
+                return PARSED.computeIfAbsent(key, k -> parse(path, pack, accuracy, mode));
+            } finally {
+                READING.remove(key, reading);
+            }
+        }
+    }
+
+    private static PolygonModel parse(String path, String pack, VecAccuracy accuracy, int mode) {
+        byte[] bytes = NGTFileLoader.findAsset(path, pack);
+        if (bytes == null) throw new ModelFormatException("Failed to load model : " + path, new FileNotFoundException(path));
+        String mtl = companion(path);
+        return read(bytes, mtl.equals(path) ? null : NGTFileLoader.findAsset(mtl, pack), path, accuracy, mode);
     }
 
     public static void clear() { PARSED.clear(); }

@@ -82,7 +82,7 @@ public final class MarkerPanel {
             pose.pushPose();
             pose.translate(-1.35D, bottom(i) + 0.5D, 0.025D);
             pose.scale(0.05F, -0.05F, 0.05F);
-            font.drawInBatch(marker.getStateString(BUTTONS[i]), 0, 0, 0xFFFFFFFF, false, pose.last().pose(), buffer,
+            font.drawInBatch(marker.getStateString(BUTTONS[i]), 0, 0, 0xFFFFFFFF, false, pose.last().pose(), RailwayRenderer.buffers(buffer),
                     Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
             pose.popPose();
         }

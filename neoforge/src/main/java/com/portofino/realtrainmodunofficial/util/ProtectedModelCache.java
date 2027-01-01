@@ -3,19 +3,22 @@ package com.portofino.realtrainmodunofficial.util;
 import java.util.LinkedHashMap;
 import java.util.function.*;
 
-/** 最近使った物は捨てない控え */
+/** 容量を超えたら古い物から、使わないまま idle 過ぎた物はいつでも捨てる控え。protection の間は捨てない */
 public final class ProtectedModelCache<K,V> {
     private record Entry<V>(V value,long bytes,long touched) {}
     private final LinkedHashMap<K,Entry<V>> entries=new LinkedHashMap<>(16,.75F,true);
     private final ToLongFunction<V> weight;
-    private final LongSupplier budget,protection,clock;
+    private final LongSupplier budget,protection,idle,clock;
     private final Consumer<V> dispose;
     private long bytes;
     public ProtectedModelCache(ToLongFunction<V> weight,LongSupplier budget,LongSupplier protection,Consumer<V> dispose) {
-        this(weight,budget,protection,dispose,System::nanoTime);
+        this(weight,budget,protection,()->Long.MAX_VALUE,dispose,System::nanoTime);
     }
     public ProtectedModelCache(ToLongFunction<V> weight,LongSupplier budget,LongSupplier protection,Consumer<V> dispose,LongSupplier clock) {
-        this.weight=weight;this.budget=budget;this.protection=protection;this.dispose=dispose;this.clock=clock;
+        this(weight,budget,protection,()->Long.MAX_VALUE,dispose,clock);
+    }
+    public ProtectedModelCache(ToLongFunction<V> weight,LongSupplier budget,LongSupplier protection,LongSupplier idle,Consumer<V> dispose,LongSupplier clock) {
+        this.weight=weight;this.budget=budget;this.protection=protection;this.idle=idle;this.dispose=dispose;this.clock=clock;
     }
     public synchronized V get(K key) {
         var entry=entries.get(key);
@@ -38,11 +41,11 @@ public final class ProtectedModelCache<K,V> {
         }
     }
     public synchronized void trim() {
-        long now=clock.getAsLong(),limit=Math.max(0,budget.getAsLong()),age=Math.max(0,protection.getAsLong());
+        long now=clock.getAsLong(),limit=Math.max(0,budget.getAsLong()),kept=Math.max(0,protection.getAsLong()),unused=Math.max(kept,idle.getAsLong());
         var iterator=entries.entrySet().iterator();
-        while(bytes>limit && iterator.hasNext()) {
+        while(iterator.hasNext()) {
             var entry=iterator.next().getValue();
-            if(now-entry.touched<age)continue;
+            if(now-entry.touched<(bytes>limit?kept:unused))continue;
             iterator.remove();bytes-=entry.bytes;dispose.accept(entry.value);
         }
     }

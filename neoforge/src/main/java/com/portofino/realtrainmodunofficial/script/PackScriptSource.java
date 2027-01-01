@@ -1,6 +1,7 @@
 package com.portofino.realtrainmodunofficial.script;
 
 import jp.ngt.ngtlib.io.NGTFileLoader;
+import jp.ngt.rtm.modelpack.ModelPackManager;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -19,9 +20,29 @@ public final class PackScriptSource {
     private PackScriptSource() {
     }
 
-    /** 1.7.10 に無かった負の高さに合わせる */
+    /** 1.7.10 に無かった負の高さに合わせる。Math.ceil のある文だけ見る */
     static String floorHeights(String source) {
-        return source.contains("Math.ceil(") ? INT_CAST.matcher(source).replaceAll("$1$2Math.floor($3)") : source;
+        if (!source.contains("Math.ceil(")) return source;
+        StringBuilder fixed = new StringBuilder(source.length());
+        int done = 0;
+        for (int ceil; (ceil = source.indexOf("Math.ceil(", done)) >= 0; ) {
+            int from = ceil;
+            int to = ceil;
+            while (from > done && !endsStatement(source.charAt(from - 1))) from--;
+            while (to < source.length() && !endsStatement(source.charAt(to))) to++;
+            fixed.append(source, done, from).append(INT_CAST.matcher(source.substring(from, to)).replaceAll("$1$2Math.floor($3)"));
+            done = to;
+        }
+        return fixed.append(source, done, source.length()).toString();
+    }
+
+    private static boolean endsStatement(char c) { return c == ';' || c == '{' || c == '}'; }
+
+    /** パックのファイルを include まで開いた本文 */
+    public static String load(String path, String pack) {
+        String source = ModelPackManager.INSTANCE.getScript(path, pack);
+        if (source == null) throw new IllegalStateException("Script not found: " + path);
+        return prepare(source, path);
     }
 
     public static String prepare(String source) {

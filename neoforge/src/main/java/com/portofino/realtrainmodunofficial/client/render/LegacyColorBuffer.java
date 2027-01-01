@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 public final class LegacyColorBuffer {
     private LegacyColorBuffer() {}
     static VertexConsumer applyTint(MultiBufferSource source, VertexConsumer target) {
+        if (source instanceof EngineBuffers engine) return applyTint(engine.outside(), target);
         if (!(source instanceof Tinted t)) return target;
         VertexConsumer inner = applyTint(t.source, target);
         return new Tinted(ignored -> inner, t.red, t.green, t.blue, t.alpha).getBuffer(null);
@@ -31,15 +32,21 @@ public final class LegacyColorBuffer {
     /** out = {r, g, b, a} (0〜1) */
     public static void modulate(MultiBufferSource source,float red,float green,float blue,float alpha,float[] out) {
         out[0]=red; out[1]=green; out[2]=blue; out[3]=alpha;
-        while(source instanceof Tinted tint) {
-            out[0]=unit(out[0]*tint.red); out[1]=unit(out[1]*tint.green); out[2]=unit(out[2]*tint.blue); out[3]=unit(out[3]*tint.alpha);
-            source=tint.source;
+        while (true) {
+            if (source instanceof EngineBuffers engine) source = engine.outside();
+            else if (source instanceof Tinted tint) {
+                out[0]=unit(out[0]*tint.red); out[1]=unit(out[1]*tint.green); out[2]=unit(out[2]*tint.blue); out[3]=unit(out[3]*tint.alpha);
+                source=tint.source;
+            } else return;
         }
     }
     private static float unit(float value) { return Math.max(0F,Math.min(1F,value)); }
     public static int alpha(MultiBufferSource source,int value) {
+        if (source instanceof EngineBuffers engine) return alpha(engine.outside(), value);
         return source instanceof Tinted tint?alpha(tint.source,channel(value,tint.alpha)):value;
     }
-    public static MultiBufferSource root(MultiBufferSource source) {return source instanceof Tinted tint?root(tint.source):source;}
+    public static MultiBufferSource root(MultiBufferSource source) {
+        return source instanceof EngineBuffers engine ? root(engine.outside()) : source instanceof Tinted tint ? root(tint.source) : source;
+    }
     private static int channel(int value,float multiplier) { return Math.max(0,Math.min(255,Math.round(value*multiplier))); }
 }

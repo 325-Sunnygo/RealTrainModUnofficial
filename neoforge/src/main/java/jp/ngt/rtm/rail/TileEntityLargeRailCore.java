@@ -44,6 +44,8 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
     protected RailMap railmap;
 
     private AABB renderAABB;
+    /** 描画の記憶。描く側だけが書く */
+    public final com.portofino.realtrainmodunofficial.client.render.Drawn drawn = new com.portofino.realtrainmodunofficial.client.render.Drawn();
 
     /** 描き直すか */
     public boolean shouldRerenderRail;
@@ -113,6 +115,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
         // 線形を作り直す
         this.railmap = null;
         this.renderAABB = null;
+        this.drawn.reset();
         this.shouldRerenderRail = true;
         // 道床も作り直す
         this.refreshBallastArea();
@@ -206,6 +209,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
         this.railPositions = RailPosition.laid(par1);
         this.railmap = null;
         this.renderAABB = null;
+        this.drawn.reset();
     }
 
     /** 写した先へ線形ごと動かす */
@@ -486,6 +490,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
     protected void invalidateRailMapCache() {
         this.railmap = null;
         this.renderAABB = null;
+        this.drawn.reset();
     }
 
     protected Block getBallastBlock() {

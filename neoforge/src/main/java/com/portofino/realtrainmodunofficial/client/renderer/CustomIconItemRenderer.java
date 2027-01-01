@@ -10,7 +10,6 @@ import jp.ngt.ngtlib.io.NGTFileLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
@@ -39,9 +38,8 @@ public class CustomIconItemRenderer extends BlockEntityWithoutLevelRenderer {
             return;
         }
         int light = context == ItemDisplayContext.GUI ? 0x00F000F0 : packedLight;
-        VertexConsumer vc = com.portofino.realtrainmodunofficial.client.render.RailwayRenderer.streaming()
-            ? com.portofino.realtrainmodunofficial.client.render.RailwayRenderer.translucent(buffer, texture)
-            : buffer.getBuffer(RenderType.entityTranslucentCull(texture));
+        VertexConsumer vc = com.portofino.realtrainmodunofficial.client.render.RailwayRenderer.buffers(buffer)
+            .getBuffer(net.minecraft.client.renderer.RenderType.entityTranslucentCull(texture));
         Matrix4f m = poseStack.last().pose();
         var normal = poseStack.last();
 

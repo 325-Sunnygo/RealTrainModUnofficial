@@ -20,6 +20,6 @@ public record Lamps(float[] positions, float red, float green, float blue, float
 
     /** この面に効くか */
     boolean affects(Surface surface) {
-        return slope == null ? surface.diffuse() : surface.lit();
+        return slope == null ? surface.light() != Surface.FLAT : surface.lit();
     }
 }

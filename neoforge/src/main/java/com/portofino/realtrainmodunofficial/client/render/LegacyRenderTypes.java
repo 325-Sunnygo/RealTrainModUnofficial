@@ -29,6 +29,8 @@ public final class LegacyRenderTypes extends RenderType {
 
     private static final Map<Key, RenderType> types = new HashMap<>();
     private static final Map<Key, Surface> surfaces = new HashMap<>();
+    /** 同じ設定は同じ物にする */
+    private static final Map<Surface, Surface> shared = new HashMap<>();
     /** 溜めた頂点の描き方 */
     private static final Map<RenderType, Surface> captured = new HashMap<>();
     private static final Matrix4f fogView = new Matrix4f();
@@ -53,18 +55,22 @@ public final class LegacyRenderTypes extends RenderType {
     static void clear() {
         types.clear();
         surfaces.clear();
+        shared.clear();
         captured.clear();
+        MinecraftSurfaces.clear();
         stamp++;
     }
 
     /** 変わったら Surface を取り直す */
-    public static int stamp() { return stamp; }
+    /** 変わったら、前に作った描き方は使えない */
+    public static int stamp() { return stamp * 2 + (ShaderCompat.active() ? 1 : 0); }
 
     /** 画像が変わったら作り直す */
     static void forgetTexture(ResourceLocation texture) {
         types.keySet().removeIf(key -> texture.equals(key.texture));
         surfaces.keySet().removeIf(key -> texture.equals(key.texture));
         captured.values().removeIf(surface -> texture.equals(surface.texture()));
+        MinecraftSurfaces.clear();
         stamp++;
     }
 
@@ -90,8 +96,19 @@ public final class LegacyRenderTypes extends RenderType {
         return known;
     }
 
+    /** 中身が同じなら前と同じ物を返す */
+    static Surface shared(Surface surface) {
+        Surface known = shared.putIfAbsent(surface, surface);
+        return known == null ? surface : known;
+    }
+
     /** 溜めた頂点をメッシュで描く時の設定 */
-    static Surface surface(RenderType type) { return captured.get(type); }
+    static Surface surface(RenderType type) {
+        Surface own = captured.get(type);
+        if (own != null) return own;
+        var match = MinecraftSurfaces.of(type);
+        return match == null || match.closer() || type.sortOnUpload() ? null : match.surface();
+    }
 
     private static Key key(ResourceLocation texture, VertexFormat.Mode mode, boolean points, float alpha) {
         // α は影パックの画像分けだけに使う
@@ -112,11 +129,11 @@ public final class LegacyRenderTypes extends RenderType {
 
     private static Surface describe(Key key, RenderType type) {
         Snapshot s = key.state;
-        return new Surface(key.texture, s.texture(), s.cull() ? s.cullFace() : Surface.NO_CULL,
-            s.alphaTestFunction(), s.alphaReference(), s.lighting(), true, s.fog(),
+        return shared(new Surface(key.texture, s.texture(), s.cull() ? s.cullFace() : Surface.NO_CULL,
+            s.alphaTestFunction(), s.alphaReference(), s.lighting() ? Surface.FIXED : Surface.FLAT, true, s.fog(),
             s.blend(), s.source(), s.destination(), s.sourceAlpha(), s.destinationAlpha(),
             s.depthTest(), s.depthFunction(), s.depthWrite(),
-            s.textureU(), s.textureV(), DynamicTextureRegistry.blur(key.texture), type);
+            s.textureU(), s.textureV(), DynamicTextureRegistry.blur(key.texture), type));
     }
 
     private static RenderType create(Key key) {
@@ -145,11 +162,18 @@ public final class LegacyRenderTypes extends RenderType {
                 .setDepthTestState(s.depthTest() ? depth(s.depthFunction()) : NO_DEPTH_TEST)
                 .setWriteMaskState(s.depthWrite() ? COLOR_DEPTH_WRITE : COLOR_WRITE)
                 .setCullState(s.cull() && !key.points ? CULL : NO_CULL)
+                .setTexturingState(pack && (s.textureU() != 0 || s.textureV() != 0) ? shifted(s.textureU(), s.textureV()) : DEFAULT_TEXTURING)
                 .setLightmapState(LIGHTMAP)
                 .setOverlayState(OVERLAY)
                 .setLineState(new LineStateShard(OptionalDouble.of(s.lineWidth())))
                 .createCompositeState(true));
         return key.points ? new LegacyPointRenderType(type, s.pointSize()) : type;
+    }
+
+    /** 影パックに UV のずれを伝える */
+    private static TexturingStateShard shifted(float u, float v) {
+        return new TexturingStateShard("legacy_uv", () -> RenderSystem.setTextureMatrix(new Matrix4f().translation(u, v, 0)),
+            RenderSystem::resetTextureMatrix);
     }
 
     static ShaderStateShard packProgram(boolean blend, boolean depthWrite) {

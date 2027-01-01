@@ -15,6 +15,8 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
 import net.minecraft.world.phys.Vec3;
 
+import com.portofino.realtrainmodunofficial.util.PackZip;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -27,8 +29,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 /** 設置物の JSON を読む */
 public final class InstalledObjectPackLoader {
@@ -85,21 +85,9 @@ public final class InstalledObjectPackLoader {
     private static void loadFromModJar() {
         loadFromModJarDirect();
         try {
-            for (Path path : BundledPackStore.listBundledPacks("rail")) {
-                try (InputStream input = Files.newInputStream(path)) {
-                    loadPack(input, path.getFileName().toString());
-                }
-            }
-            for (Path path : BundledPackStore.listBundledPacks("installed_object")) {
-                try (InputStream input = Files.newInputStream(path)) {
-                    loadPack(input, path.getFileName().toString());
-                }
-            }
-            for (Path path : BundledPackStore.listBundledPacks("official")) {
-                try (InputStream input = Files.newInputStream(path)) {
-                    loadPack(input, path.getFileName().toString());
-                }
-            }
+            for (Path path : BundledPackStore.listBundledPacks("rail")) loadPackFile(path, path.getFileName().toString());
+            for (Path path : BundledPackStore.listBundledPacks("installed_object")) loadPackFile(path, path.getFileName().toString());
+            for (Path path : BundledPackStore.listBundledPacks("official")) loadPackFile(path, path.getFileName().toString());
         } catch (Exception e) {
             RealTrainModUnofficial.LOGGER.warn("Could not scan bundled installed object packs", e);
         }
@@ -240,49 +228,32 @@ public final class InstalledObjectPackLoader {
         }
     }
 
-    private static void loadPack(InputStream zipInput, String packName) throws IOException {
-        loadPack(zipInput, packName, 0, java.nio.charset.StandardCharsets.UTF_8);
+    private static void loadPackFile(Path path, String packName) throws IOException {
+        loadPack(path, packName, 0);
     }
 
-    private static void loadPackFile(Path path, String packName) throws Exception {
-        com.portofino.realtrainmodunofficial.util.PackZip.readWithFallback(
-            () -> Files.newInputStream(path), packName,
-            (in, charset) -> loadPack(in, packName, 0, charset));
-    }
-
-    private static void loadPack(InputStream zipInput, String packName, int depth,
-                                 java.nio.charset.Charset charset) throws IOException {
-        List<EntryData> entries = new ArrayList<>();
-        List<NestedArchive> nestedArchives = new ArrayList<>();
+    private static void loadPack(Path archive, String packName, int depth) throws IOException {
+        List<PackZip.Entry> nestedArchives = new ArrayList<>();
         List<String> rrsTextures = new ArrayList<>();
-        try (ZipInputStream zip = new ZipInputStream(zipInput, charset)) {
-            ZipEntry entry;
-            while ((entry = zip.getNextEntry()) != null) {
-                if (!entry.isDirectory()) {
-                    String normalized = normalize(entry.getName());
-                    if (isSupportedJson(normalized)) {
-                        entries.add(new EntryData(normalized, zip.readAllBytes()));
-                    } else if (isRrsTexture(normalized)) {
-                        rrsTextures.add(normalized);
-                    } else if (depth < 2 && isArchiveName(normalized)) {
-                        nestedArchives.add(new NestedArchive(normalized, zip.readAllBytes()));
-                    }
-                }
-                zip.closeEntry();
-            }
-        }
-        for (EntryData entry : entries) {
-            parse(entry.path(), entry.bytes(), packName);
+        for (PackZip.Entry entry : PackZip.scan(archive, name -> wanted(normalize(name), depth))) {
+            String name = normalize(entry.name());
+            if (isSupportedJson(name)) parse(name, entry.bytes(), packName);
+            else if (entry.bytes() == null) rrsTextures.add(name);
+            else nestedArchives.add(entry);
         }
         for (String rrs : rrsTextures) {
             registerRailroadSign(rrs, packName);
         }
-        for (NestedArchive nested : nestedArchives) {
-            Path materialized = RailPackLoader.materializeNestedPack(nested.name(), nested.bytes());
-            try (InputStream input = Files.newInputStream(materialized)) {
-                loadPack(input, nested.name(), depth + 1, charset);
-            }
+        for (PackZip.Entry nested : nestedArchives) {
+            String name = normalize(nested.name());
+            loadPack(RailPackLoader.materializeNestedPack(name, nested.bytes()), name, depth + 1);
         }
+    }
+
+    private static PackZip.Want wanted(String name, int depth) {
+        if (isSupportedJson(name)) return PackZip.Want.BYTES;
+        if (isRrsTexture(name)) return PackZip.Want.NAME;
+        return depth < 2 && isArchiveName(name) ? PackZip.Want.BYTES : PackZip.Want.SKIP;
     }
 
     private static void loadPackDirectory(Path packDir, String packName) throws IOException {
@@ -582,9 +553,4 @@ public final class InstalledObjectPackLoader {
         }
     }
 
-    private record EntryData(String path, byte[] bytes) {
-    }
-
-    private record NestedArchive(String name, byte[] bytes) {
-    }
 }

@@ -2,21 +2,28 @@ package com.portofino.realtrainmodunofficial.client.render;
 
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.portofino.realtrainmodunofficial.client.ShaderCompat;
+import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
 import com.portofino.realtrainmodunofficial.client.model.ModelMesh;
 import com.portofino.realtrainmodunofficial.client.model.ModelShapes;
+import com.portofino.realtrainmodunofficial.client.render.gpu.Bundle;
 import com.portofino.realtrainmodunofficial.client.render.gpu.ScriptShader;
-import com.portofino.realtrainmodunofficial.client.render.gpu.Surface;
 import jp.ngt.ngtlib.renderer.GLRecorder;
 import jp.ngt.ngtlib.renderer.LegacyItemRenderer;
 import jp.ngt.ngtlib.renderer.LegacyRenderState;
 import jp.ngt.ngtlib.renderer.LegacyRenderState.Snapshot;
 import jp.ngt.ngtlib.renderer.model.GroupObject;
 import jp.ngt.ngtlib.renderer.model.PolygonModel;
+import jp.ngt.rtm.rail.TileEntityLargeRailCore;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
@@ -24,6 +31,7 @@ import org.joml.Quaternionf;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Optional;
 import java.util.Set;
 
 /** 記録した描画の再生 */
@@ -57,35 +65,45 @@ final class ScriptReplay {
         boolean absolute;
         /** 材質の順番 */
         int order;
-        private Surface surface;
-        private int stamp;
-        private boolean pack;
-
-        Surface surface() {
-            boolean active = ShaderCompat.active();
-            if (this.surface == null || this.pack != active || this.stamp != LegacyRenderTypes.stamp()) {
-                this.surface = LegacyRenderTypes.surface(this.texture, this.alpha);
-                this.pack = active;
-                this.stamp = LegacyRenderTypes.stamp();
-            }
-            return this.surface;
-        }
     }
 
     /** 記録から描画だけ取り出した物 */
     private static final class Plan {
         final ArrayList<Step> steps = new ArrayList<>();
         int size, version;
-        long revision = -1;
+        long content;
         Target target;
+        /** モデルの部品だけ。1 回で渡せる */
+        boolean simple;
+        private final Bundle bundle = new Bundle();
+        private int stamp;
+        private boolean bundled, pack;
 
         Step next() {
             if (this.size == this.steps.size()) this.steps.add(new Step());
             Step step = this.steps.get(this.size++);
             step.run = null;
-            step.surface = null;
             step.order = 0;
             return step;
+        }
+
+        /** 材質の設定が変わるまで使い回す */
+        Bundle bundle() {
+            boolean active = ShaderCompat.active();
+            if (this.bundled && this.pack == active && this.stamp == LegacyRenderTypes.stamp()) return this.bundle;
+            Snapshot previous = LegacyRenderState.playback();
+            this.bundle.clear();
+            for (int i = 0; i < this.size; i++) {
+                Step step = this.steps.get(i);
+                LegacyRenderState.setPlayback(step.command.state);
+                this.bundle.add(step.run.pieces(), LegacyRenderTypes.surface(step.texture, step.alpha), step.transform, step.light,
+                    step.red, step.green, step.blue, step.alpha);
+            }
+            LegacyRenderState.setPlayback(previous);
+            this.bundled = true;
+            this.pack = active;
+            this.stamp = LegacyRenderTypes.stamp();
+            return this.bundle;
         }
     }
 
@@ -96,7 +114,8 @@ final class ScriptReplay {
 
     static void replay(GLRecorder recorder, Target target, Brush brush) {
         Plan plan = plan(recorder, target);
-        if (plan.size == 0) return;
+        if (plan.size == 0 || plan.simple && RailwayRenderer.meshing()
+            && RailwayRenderer.submit(plan.bundle(), target.depth, target.look.light(brush.light), brush)) return;
         Snapshot previous = LegacyRenderState.playback();
         ScriptShader.Use shader = ScriptShader.current();
         int light = brush.light, ambient = target.look.light(light);
@@ -107,6 +126,7 @@ final class ScriptReplay {
         try {
             for (int i = 0; i < plan.size; i++) {
                 Step step = plan.steps.get(i);
+                if (step.command.state == null || step.absolute || step.command.shader != null) Scene.live();
                 if (step.command.state == null) {
                     if (screen == null) screen = new ScriptScreen(brush.buffer);
                     screen.apply(step.command);
@@ -134,8 +154,9 @@ final class ScriptReplay {
         Plan plan = recorder.plan instanceof Plan known ? known : new Plan();
         recorder.plan = plan;
         int version = target.mesh == null ? 0 : target.mesh.version();
-        if (plan.revision == recorder.revision() && plan.version == version && target.same(plan.target)) return plan;
-        plan.revision = recorder.revision();
+        if (plan.target != null && plan.content == recorder.contentKey() && plan.version == version && target.same(plan.target)) return plan;
+        plan.content = recorder.contentKey();
+        plan.bundled = false;
         plan.version = version;
         plan.target = target;
         plan.size = 0;
@@ -201,6 +222,11 @@ final class ScriptReplay {
                 }
             }
         }
+        plan.simple = true;
+        for (int i = 0; i < plan.size; i++) {
+            Step step = plan.steps.get(i);
+            plan.simple &= step.run != null && !step.absolute && step.command.shader == null;
+        }
         // 透ける物は材質ごとに重ねる (本家)
         if (target.look.blend && target.to - target.from > 1 && !recorder.usesScreen()) {
             plan.steps.subList(0, plan.size).sort(Comparator.comparingInt(step -> step.order));
@@ -253,7 +279,7 @@ final class ScriptReplay {
         var command = step.command;
         ModelMesh.Run run = step.run;
         if (run != null) {
-            if (RailwayRenderer.submit(run.pieces(), run.from(), run.to(), step.surface(), target.depth, brush)) return;
+            if (RailwayRenderer.submit(run.pieces(), LegacyRenderTypes.surface(step.texture, step.alpha), target.depth, brush)) return;
             run.pieces().emit(brush.pose.last(), RailwayRenderer.vertices(brush.buffer, step.texture, VertexFormat.Mode.QUADS),
                 brush.red, brush.green, brush.blue, brush.alpha, brush.light, brush.overlay);
             return;
@@ -268,26 +294,28 @@ final class ScriptReplay {
         }
     }
 
-    /** Minecraft の描画に任せる物 */
+    /** Minecraft が頂点を作る物。中身が分からない物は Minecraft に任せる */
     private static void extra(GLRecorder.Cmd command, Brush brush) {
         var minecraft = Minecraft.getInstance();
+        var buffer = RailwayRenderer.buffers(brush.buffer);
         switch (command.payload) {
             case GLRecorder.TextDraw text -> {
-                if (text.text() instanceof net.minecraft.network.chat.Component styled) {
+                if (flickers(text.text())) Scene.live();
+                if (text.text() instanceof Component styled) {
                     minecraft.font.drawInBatch(styled, text.x(), text.y(), text.color(), text.shadow(),
-                brush.pose.last().pose(), brush.buffer, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+                        brush.pose.last().pose(), buffer, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
                 } else {
                     minecraft.font.drawInBatch((String) text.text(), text.x(), text.y(), text.color(), text.shadow(),
-                brush.pose.last().pose(), brush.buffer, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+                        brush.pose.last().pose(), buffer, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
                 }
             }
-            case GLRecorder.GuiItemDraw item -> LegacyItemRenderer.replayGui(item, brush.pose, brush.buffer);
+            case GLRecorder.GuiItemDraw item -> LegacyItemRenderer.replayGui(item, brush.pose, item(item.stack(), brush, buffer));
             case GLRecorder.ItemDraw item -> minecraft.getItemRenderer().renderStatic(item.stack(), ItemDisplayContext.FIXED,
-                brush.light, brush.overlay, brush.pose, brush.buffer, minecraft.level, item.seed());
+                brush.light, brush.overlay, brush.pose, item(item.stack(), brush, buffer), minecraft.level, item.seed());
             case BlockState state when !state.isAir() -> {
                 brush.pose.pushPose();
                 brush.pose.translate(command.a, command.b, command.c);
-                minecraft.getBlockRenderer().renderSingleBlock(state, brush.pose, brush.buffer, brush.light, brush.overlay);
+                minecraft.getBlockRenderer().renderSingleBlock(state, brush.pose, buffer, brush.light, brush.overlay);
                 brush.pose.popPose();
             }
             case GLRecorder.TileDraw draw -> {
@@ -296,14 +324,35 @@ final class ScriptReplay {
                 tile(draw.tile(), draw.partialTick(), brush);
                 brush.pose.popPose();
             }
-            case GLRecorder.EntityDraw draw -> minecraft.getEntityRenderDispatcher().render(draw.entity(), command.a, command.b, command.c,
-                draw.yaw(), draw.partialTick(), brush.pose, brush.buffer, brush.light);
-            case GLRecorder.NativeDraw draw -> draw.draw(brush.pose, brush.buffer, brush.light, brush.overlay);
+            case GLRecorder.EntityDraw draw -> {
+                RailwayRenderer.unmeasured();
+                minecraft.getEntityRenderDispatcher().render(draw.entity(), command.a, command.b, command.c,
+                    draw.yaw(), draw.partialTick(), brush.pose, brush.buffer, brush.light);
+            }
+            case GLRecorder.NativeDraw draw -> {
+                RailwayRenderer.unmeasured();
+                draw.draw(brush.pose, brush.buffer, brush.light, brush.overlay);
+            }
             case null, default -> { }
         }
     }
 
+    /** 毎フレーム変わる文字 */
+    private static boolean flickers(Object text) {
+        return text instanceof Component styled ? styled.visit((style, part) -> style.isObfuscated() || part.contains("§k")
+            ? FormattedText.STOP_ITERATION : Optional.empty(), Style.EMPTY).isPresent() : text instanceof String plain && plain.contains("§k");
+    }
+
+    /** 光沢は下の面と同じ深さに重ねる。下の面ごと Minecraft に任せる */
+    private static MultiBufferSource item(ItemStack stack, Brush brush, MultiBufferSource buffer) {
+        if (!stack.hasFoil()) return buffer;
+        Scene.live();
+        return brush.buffer;
+    }
+
     private static <T extends BlockEntity> void tile(T tile, float partialTick, Brush brush) {
+        // 自分の物は、変わるかどうかを中で決める
+        if (!(tile instanceof InstalledObjectBlockEntity) && !(tile instanceof TileEntityLargeRailCore)) RailwayRenderer.unmeasured();
         var renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(tile);
         if (renderer != null) renderer.render(tile, partialTick, brush.pose, brush.buffer, brush.light, brush.overlay);
     }

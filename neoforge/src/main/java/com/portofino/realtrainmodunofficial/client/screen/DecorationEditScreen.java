@@ -445,7 +445,7 @@ public class DecorationEditScreen extends RtmScreen {
         pose.translate(-0.5F, -0.5F, -0.5F);
         MultiBufferSource.BufferSource buffer =
             net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource();
-        DecorationRenderer.renderModel(model, pose, buffer, LightTexture.FULL_BRIGHT);
+        DecorationRenderer.renderModel(model, pose, buffer);
         buffer.endBatch();
         pose.popPose();
     }

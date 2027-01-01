@@ -24,14 +24,15 @@ public final class Geometry {
     /** 頂点の α が全部 255 */
     final boolean solidColors;
     private final Vector4f[] bounds;
+    private final Box[] boxes;
     private final ArrayList<View> views = new ArrayList<>(4);
+    /** 両面を描く時と片面の時 */
+    private final Clusters[] clusters = new Clusters[2];
     int vertexStart = -1, indexStart;
     int epoch;
     boolean closed;
     /** 全ピース */
     final Pieces pieces;
-    /** DrawQueue の作業用 */
-    int mark, uses, scope = -1, scopeTable;
 
     private Geometry(Builder source, int firstPiece) {
         if (source.shaderPack) {
@@ -51,34 +52,43 @@ public final class Geometry {
         for (int i = 6; i < vertices.length; i += VERTEX_INTS) solid &= vertices[i] >>> 24 == 255;
         solidColors = solid;
         bounds = new Vector4f[source.pieces];
-        for (int i = 0; i < bounds.length; i++) bounds[i] = sphere(offsets[i] * 3, offsets[i + 1] * 3);
+        boxes = new Box[source.pieces];
+        for (int i = 0; i < bounds.length; i++) {
+            boxes[i] = box(offsets[i] * 3, offsets[i + 1] * 3);
+            bounds[i] = sphere(boxes[i], offsets[i] * 3, offsets[i + 1] * 3);
+        }
         int[] all = new int[bounds.length];
         for (int i = 0; i < all.length; i++) all[i] = i;
-        pieces = new Pieces(this, all);
+        pieces = new Pieces(this, 0, all.length, all);
         if (firstPiece != 0)
             for (int i = 7; i < vertices.length; i += VERTEX_INTS) vertices[i] += firstPiece;
     }
 
     public int pieces() { return offsets.length - 1; }
+    public Pieces whole() { return pieces; }
 
     /** 今の頂点形式で作り直す */
-    public Geometry converted() {
-        var out = new Builder();
+    public Geometry converted() { return copy().build(); }
+
+    /** 同じ形を作る元 */
+    public Builder copy() {
+        var out = new Builder(vertices.length / VERTEX_INTS);
         for (int piece = 0; piece < pieces(); piece++) {
             out.piece();
             for (int i = offsets[piece] * 3; i < offsets[piece + 1] * 3; i += 3) {
                 out.triangle(out.copy(vertices, triangles[i]), out.copy(vertices, triangles[i + 1]), out.copy(vertices, triangles[i + 2]));
             }
         }
-        return out.build();
+        return out;
     }
 
     public boolean empty() { return triangles.length == 0; }
+    public boolean closed() { return closed; }
     /** 今の頂点形式で作ったか */
     public boolean current() { return !closed && (extra != null) == Engine.get().shaderPack; }
 
-    private Vector4f sphere(int from, int to) {
-        if (from == to) return new Vector4f(0, 0, 0, 0);
+    private Box box(int from, int to) {
+        if (from == to) return Box.EMPTY;
         float minX = Float.POSITIVE_INFINITY, minY = minX, minZ = minX, maxX = Float.NEGATIVE_INFINITY, maxY = maxX, maxZ = maxX;
         for (int i = from; i < to; i++) {
             int v = triangles[i] * VERTEX_INTS;
@@ -86,7 +96,12 @@ public final class Geometry {
             minX = Math.min(minX, x); minY = Math.min(minY, y); minZ = Math.min(minZ, z);
             maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); maxZ = Math.max(maxZ, z);
         }
-        float cx = (minX + maxX) * .5F, cy = (minY + maxY) * .5F, cz = (minZ + maxZ) * .5F, radius = 0;
+        return Box.between(minX, minY, minZ, maxX, maxY, maxZ);
+    }
+
+    private Vector4f sphere(Box box, int from, int to) {
+        if (from == to) return new Vector4f(0, 0, 0, 0);
+        float cx = box.x(), cy = box.y(), cz = box.z(), radius = 0;
         for (int i = from; i < to; i++) {
             int v = triangles[i] * VERTEX_INTS;
             float x = Float.intBitsToFloat(vertices[v]) - cx, y = Float.intBitsToFloat(vertices[v + 1]) - cy,
@@ -96,11 +111,22 @@ public final class Geometry {
         return new Vector4f(cx, cy, cz, (float) Math.sqrt(radius) + .01F);
     }
 
+    /** 分ける価値のある大きさか */
+    boolean large() { return triangles.length / 3 >= Clusters.WORTH; }
+
+    /** 別スレッドから呼ぶ。小さければ null */
+    synchronized Clusters clusters(boolean faced) {
+        int kind = faced ? 1 : 0;
+        if (clusters[kind] == null && large()) clusters[kind] = new Clusters(this, faced);
+        return clusters[kind];
+    }
+
     /** 1 材質を 1 つのアルファテストで見た物 */
     View view(int from, int to, Surface surface) {
         AlphaTest test = surface.test();
         for (View view : views)
             if (view.from == from && view.to == to && view.test == test && view.ordered == surface.ordered()
+                    && view.faced == (surface.cullFace() != Surface.NO_CULL)
                     && view.offset == (surface.offsetU() != 0 || surface.offsetV() != 0 || surface.blur())
                     && java.util.Objects.equals(view.texture, surface.texture())) return view;
         View view = new View(this, from, to, surface, test);
@@ -149,39 +175,75 @@ public final class Geometry {
         vertexStart = -1;
     }
 
-    /** いつも一緒に描くピース */
-    public Pieces pieces(int... ids) { return new Pieces(this, ids); }
+    /** いつも一緒に描くピース。from から to が材質の範囲 */
+    public Pieces pieces(int from, int to, int... ids) { return new Pieces(this, from, to, ids); }
 
-    public static final class Pieces {
-        public final Geometry geometry;
-        final int[] ids;
-        final int from, to;
-        final Vector4f bounds;
-        private View view;
-        private Surface surface;
+    /** a を b も包む球にする */
+    static Vector4f join(Vector4f a, Vector4f b) {
+        float x = b.x - a.x, y = b.y - a.y, z = b.z - a.z;
+        float distance = (float) Math.sqrt(x * x + y * y + z * z);
+        if (distance + b.w <= a.w) return a;
+        if (distance + a.w <= b.w) return a.set(b);
+        float radius = (distance + a.w + b.w) * .5F, step = (radius - a.w) / distance;
+        return a.set(a.x + x * step, a.y + y * step, a.z + z * step, radius + .001F);
+    }
+
+    /** ピースの組の、ある設定でのインデックス範囲 (最初と数) */
+    static final class Ranges {
+        final Surface surface;
+        final View view;
         private int version = -1;
         int[] sure, tested, everything;
+        /** 塊の番号。分けていなければ null */
+        int[] clusters;
 
-        private Pieces(Geometry geometry, int[] ids) {
+        private Ranges(Surface surface, View view) {
+            this.surface = surface;
+            this.view = view;
+        }
+    }
+
+    public static final class Pieces {
+        private static final int MAX_RANGES = 8;
+        public final Geometry geometry;
+        final int[] ids;
+        /** 材質の範囲 */
+        final int from, to;
+        final Vector4f bounds;
+        final Box box;
+        private final ArrayList<Ranges> ranges = new ArrayList<>(2);
+        /** DrawQueue の作業用: phase の間に溜めた物 */
+        Batch batch;
+        int phase;
+
+        private Pieces(Geometry geometry, int from, int to, int[] ids) {
             this.geometry = geometry;
+            this.from = from;
+            this.to = to;
             this.ids = ids;
-            int low = Integer.MAX_VALUE, high = 0;
             Vector4f sphere = null;
+            Box box = Box.EMPTY;
             for (int id : ids) {
-                low = Math.min(low, id);
-                high = Math.max(high, id + 1);
                 sphere = sphere == null ? new Vector4f(geometry.bounds[id]) : join(sphere, geometry.bounds[id]);
+                box = box.join(geometry.boxes[id]);
             }
-            from = low;
-            to = high;
+            this.box = box;
             bounds = sphere == null ? new Vector4f() : sphere;
         }
 
+        boolean empty() { return ids.length == 0 || geometry.empty(); }
+
         /** エンジンを使わない時。三角形は角を重ねた四角形で書く */
         public void emit(PoseStack.Pose pose, VertexConsumer out, float red, float green, float blue, float alpha, int light, int overlay) {
+            emit(pose, out, red, green, blue, alpha, light, overlay, 4);
+        }
+
+        /** corners: 書く先が三角形なら 3 */
+        public void emit(PoseStack.Pose pose, VertexConsumer out, float red, float green, float blue, float alpha, int light, int overlay,
+                         int corners) {
             for (int id : ids) {
                 for (int i = geometry.offsets[id] * 3; i < geometry.offsets[id + 1] * 3; i += 3) {
-                    for (int corner = 0; corner < 4; corner++) {
+                    for (int corner = 0; corner < corners; corner++) {
                         int[] v = geometry.vertices;
                         int o = geometry.triangles[i + Math.min(corner, 2)] * VERTEX_INTS, color = v[o + 6], normal = v[o + 5];
                         int own = v[o + 7] >>> 16 & 255 | (v[o + 7] >>> 24) << 16;
@@ -196,41 +258,47 @@ public final class Geometry {
             }
         }
 
-        private static Vector4f join(Vector4f a, Vector4f b) {
-            float x = b.x - a.x, y = b.y - a.y, z = b.z - a.z;
-            float distance = (float) Math.sqrt(x * x + y * y + z * z);
-            if (distance + b.w <= a.w) return a;
-            if (distance + a.w <= b.w) return a.set(b);
-            float radius = (distance + a.w + b.w) * .5F, step = (radius - a.w) / distance;
-            return a.set(a.x + x * step, a.y + y * step, a.z + z * step, radius + .001F);
-        }
-
-        View view(Surface surface, int from, int to) {
-            if (this.surface != surface) {
-                this.surface = surface;
-                view = geometry.view(from, to, surface);
-                version = -1;
+        /** この材質での範囲 */
+        Ranges ranges(Surface surface) {
+            Ranges found = null;
+            for (Ranges known : ranges) if (known.surface == surface) found = known;
+            if (found == null) {
+                // 画像をずらす物は設定が増え続ける
+                if (ranges.size() == MAX_RANGES) ranges.clear();
+                ranges.add(found = new Ranges(surface, geometry.view(from, to, surface)));
             }
-            if (version != view.version) {
-                version = view.version;
-                sure = merge(view.sureStart, view.sureCount);
-                tested = merge(view.testedStart, view.testedCount);
+            View view = found.view;
+            if (found.version != view.version) {
+                found.version = view.version;
+                found.clusters = view.clusters == null ? null : clusters(view.clusters);
+                int[] units = found.clusters == null ? ids : found.clusters;
+                found.sure = merge(units, view.first, view.sureStart, view.sureCount);
+                found.tested = merge(units, view.first, view.testedStart, view.testedCount);
                 int[] start = new int[ids.length], count = new int[ids.length];
                 for (int i = 0; i < ids.length; i++) {
                     start[i] = geometry.indexStart + geometry.offsets[ids[i]] * 3;
                     count[i] = (geometry.offsets[ids[i] + 1] - geometry.offsets[ids[i]]) * 3;
                 }
-                everything = collect(start, count, start.length);
+                found.everything = collect(start, count, start.length);
             }
-            return view;
+            return found;
         }
 
-        private int[] merge(int[] starts, int[] counts) {
+        private int[] clusters(Clusters all) {
+            int size = 0;
+            for (int id : ids) size += all.pieces[id + 1] - all.pieces[id];
+            int[] out = new int[size];
+            int at = 0;
+            for (int id : ids) for (int c = all.pieces[id]; c < all.pieces[id + 1]; c++) out[at++] = c;
+            return out;
+        }
+
+        private static int[] merge(int[] units, int first, int[] starts, int[] counts) {
             if (starts == null) return EMPTY;
-            int[] start = new int[ids.length], count = new int[ids.length];
-            for (int i = 0; i < ids.length; i++) {
-                start[i] = starts[ids[i] - view.from];
-                count[i] = counts[ids[i] - view.from];
+            int[] start = new int[units.length], count = new int[units.length];
+            for (int i = 0; i < units.length; i++) {
+                start[i] = starts[units[i] - first];
+                count[i] = counts[units[i] - first];
             }
             return collect(start, count, start.length);
         }
@@ -255,15 +323,20 @@ public final class Geometry {
 
     /** 同じ頂点をまとめながら集める */
     public static final class Builder {
-        private int[] vertices = new int[VERTEX_INTS * 256];
-        private int[] indices = new int[1024];
+        private int[] vertices, indices, table;
         private int[] offsets = new int[16];
-        private int[] table = new int[1024];
         private int count, indexCount, pieces;
         private final boolean shaderPack;
 
-        public Builder() { this(Engine.get().shaderPack); }
-        Builder(boolean shaderPack) { this.shaderPack = shaderPack; }
+        public Builder() { this(256); }
+        /** expected: 頂点のおよその数 */
+        public Builder(int expected) { this(expected, Engine.get().shaderPack); }
+        Builder(int expected, boolean shaderPack) {
+            this.shaderPack = shaderPack;
+            vertices = new int[VERTEX_INTS * Math.max(16, expected)];
+            indices = new int[Math.max(48, expected * 3 / 2)];
+            table = new int[Integer.highestOneBit(Math.max(16, expected)) * 4];
+        }
 
         public void piece() {
             if (pieces + 1 >= offsets.length) offsets = Arrays.copyOf(offsets, offsets.length * 2);

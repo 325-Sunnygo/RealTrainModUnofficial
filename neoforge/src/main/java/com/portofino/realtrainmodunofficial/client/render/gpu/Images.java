@@ -48,6 +48,16 @@ public final class Images {
         });
     }
 
+    /** 画像を見ずに、塊に並べ替える */
+    void arrange(View view, AbstractTexture texture) {
+        CompletableFuture.runAsync(() -> {
+            if (!view.geometry.closed) finished.add(view.classify(texture, null));
+        }, Util.backgroundExecutor()).exceptionally(ex -> {
+            RealTrainModUnofficial.LOGGER.warn("Mesh was not arranged", ex);
+            return null;
+        });
+    }
+
     private static CompletableFuture<AlphaImage> read(AbstractTexture texture, ResourceLocation location) {
         if (texture.getClass() == DynamicTexture.class) {
             var pixels = ((DynamicTexture) texture).getPixels();
@@ -75,7 +85,7 @@ public final class Images {
     void install(Arena indices) {
         long bytes = 0;
         for (View.Result result; bytes < 4L << 20 && (result = finished.poll()) != null; ) {
-            if (!changing.contains(result.source())) result.view().apply(result, indices);
+            if (!result.view().test.classifies() || !changing.contains(result.source())) result.view().apply(result, indices);
             bytes += result.indices().length * 4L;
         }
     }

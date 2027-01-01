@@ -12,7 +12,6 @@ import jp.ngt.ngtlib.renderer.model.GroupObject;
 import jp.ngt.ngtlib.renderer.model.PolygonModel;
 import jp.ngt.ngtlib.renderer.model.TextureCoordinate;
 import jp.ngt.ngtlib.renderer.model.Vertex;
-import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.cfg.SignalConfig;
 import jp.ngt.rtm.modelpack.modelset.ModelSetBase;
 import jp.ngt.rtm.render.BasicPartsRenderer;
@@ -78,9 +77,7 @@ public final class PackModels {
         PartsRenderer renderer;
         PolygonModel shown = ModelShapes.outline(spec);
         if (spec.scripted()) {
-            source = ModelPackManager.INSTANCE.getScript(spec.script(), spec.pack());
-            if (source == null) throw new IllegalStateException("Script not found: " + spec.script());
-            source = PackScriptSource.prepare(source, spec.script());
+            source = PackScriptSource.load(spec.script(), spec.pack());
             renderer = PartsRenderer.getRendererWithScript(ScriptUtil.doScript(source, spec.script()), String.valueOf(kind != Kind.BOGIE));
             renderer.scriptName = spec.script();
         } else {

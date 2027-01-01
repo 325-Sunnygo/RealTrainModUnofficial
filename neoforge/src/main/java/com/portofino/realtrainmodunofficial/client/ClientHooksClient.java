@@ -1,6 +1,7 @@
 package com.portofino.realtrainmodunofficial.client;
 
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
+import com.portofino.realtrainmodunofficial.client.model.ModelWarmer;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCategory;
 import com.portofino.realtrainmodunofficial.item.TrainItem;
 import net.minecraft.client.Minecraft;
@@ -21,6 +22,11 @@ public final class ClientHooksClient {
     public static boolean isLeftControlDown() {
         return com.mojang.blaze3d.platform.InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(),
             org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL);
+    }
+
+    public static void warmModel(Object definition) {
+        if (definition instanceof com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition vehicle) ModelWarmer.vehicle(vehicle);
+        else if (definition instanceof com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition object) ModelWarmer.object(object);
     }
 
     public static void openPainterSettingsScreen(ItemStack stack, boolean offHand) {

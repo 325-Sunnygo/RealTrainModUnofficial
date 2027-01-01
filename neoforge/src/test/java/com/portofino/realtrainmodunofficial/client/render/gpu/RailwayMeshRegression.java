@@ -9,7 +9,8 @@ public final class RailwayMeshRegression {
         for (AlphaTest test : new AlphaTest[]{AlphaTest.OPAQUE, AlphaTest.GLASS, AlphaTest.CUTOUT}) {
             for (int seed = 0; seed < 40; seed++) sameImage(test, new Random(seed));
         }
-        System.out.println("RTMU engine geometry: indexing, alpha classes and draw order verified");
+        for (int seed = 0; seed < 4; seed++) layers(new Random(seed));
+        System.out.println("RTMU engine geometry: indexing, alpha classes, draw order and clusters verified");
     }
 
     private static void check(boolean ok, String message) {
@@ -25,7 +26,7 @@ public final class RailwayMeshRegression {
             for (int x = 0; x < cells; x++)
                 for (int[] c : new int[][]{{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}})
                     source[at++] = new float[]{x + c[0], 0, z + c[1], (x + c[0]) / 256F, (z + c[1]) / 256F};
-        var builder = new Geometry.Builder(false);
+        var builder = new Geometry.Builder(64, false);
         builder.piece();
         for (int i = 0; i < source.length; i += 3) builder.triangle(add(builder, source[i]), add(builder, source[i + 1]), add(builder, source[i + 2]));
         var geometry = builder.build();
@@ -34,7 +35,7 @@ public final class RailwayMeshRegression {
             for (int j = 0; j < 5; j++)
                 check(Float.intBitsToFloat(geometry.vertices[geometry.triangles[i] * Geometry.VERTEX_INTS + j]) == source[i][j], "changed vertex " + i);
 
-        var seams = new Geometry.Builder(false);
+        var seams = new Geometry.Builder(64, false);
         seams.piece();
         int base = seams.vertex(0, 0, 0, 0, 0, 0, 1, 0, -1, 0);
         check(seams.vertex(0, 0, 0, 0, 0, 0, 1, 0, -1, 0) == base, "equal vertices were not merged");
@@ -50,6 +51,44 @@ public final class RailwayMeshRegression {
         return builder.vertex(v[0], v[1], v[2], v[3], v[4], 0, 1, 0, -1, 0);
     }
 
+    /** 塊に分けても、ほぼ重なった曲面の前後は変わらない */
+    private static void layers(Random random) {
+        int cells = 40, turns = 3;
+        var builder = new Geometry.Builder(64, false);
+        builder.piece();
+        for (int layer = 0; layer < turns; layer++) {
+            float radius = 1.5F + random.nextFloat() * .01F, shift = random.nextFloat() * .1F;
+            for (int z = 0; z < cells; z++)
+                for (int a = 0; a < cells; a++) {
+                    int[] v = new int[4];
+                    for (int i = 0; i < 4; i++) {
+                        double angle = (a + shift + (i == 1 || i == 2 ? 1 : 0)) * Math.PI * 2 / cells;
+                        v[i] = builder.vertex((float) Math.cos(angle) * radius, (float) Math.sin(angle) * radius, (z + shift + i / 2) * .25F,
+                            0, 0, (float) Math.cos(angle), (float) Math.sin(angle), 0, -1, 0);
+                    }
+                    builder.triangle(v[0], v[1], v[2]);
+                    builder.triangle(v[0], v[2], v[3]);
+                }
+        }
+        var geometry = builder.build();
+        int count = geometry.triangles.length / 3;
+        var clusters = geometry.clusters(true);
+        check(clusters.size() > 2, "not split");
+        int[] place = new int[count];
+        for (int i = 0; i < count; i++) place[clusters.order[i]] = i;
+        var overlaps = new Overlaps(geometry, 0, count, false);
+        int[] pairs = {0};
+        for (int t = 0; t < count; t++) {
+            int later = t;
+            overlaps.find(t, other -> true, other -> {
+                pairs[0]++;
+                check(place[other] < place[later], "triangle " + later + " moved before " + other);
+            });
+            overlaps.add(t);
+        }
+        check(pairs[0] > count, "no overlapping layers");
+    }
+
     /** 上から見て同じ絵になる */
     private static void sameImage(AlphaTest test, Random random) {
         int size = 32;
@@ -63,7 +102,7 @@ public final class RailwayMeshRegression {
             }
         int count = 120;
         float[][] triangles = new float[count][15];
-        var builder = new Geometry.Builder(false);
+        var builder = new Geometry.Builder(64, false);
         for (int t = 0; t < count; t++) {
             if (t % 7 == 0) builder.piece();
             float cx = random.nextFloat() * 4, cy = random.nextFloat() * 4, cu = random.nextFloat() * 3 - 1, cv = random.nextFloat() * 3 - 1;
@@ -104,7 +143,7 @@ public final class RailwayMeshRegression {
 
     private static Surface surface(AlphaTest test) {
         int function = test == AlphaTest.OPAQUE ? Surface.EQUAL : test == AlphaTest.GLASS ? Surface.LESS : Surface.GREATER;
-        return new Surface(null, true, Surface.NO_CULL, function, test == AlphaTest.CUTOUT ? .1F : 1F, true, true, true,
+        return new Surface(null, true, Surface.NO_CULL, function, test == AlphaTest.CUTOUT ? .1F : 1F, Surface.FIXED, true, true,
             false, 770, 771, 770, 771, true, Surface.LEQUAL, true, 0, 0, false, null);
     }
 

@@ -3,6 +3,7 @@ package com.portofino.realtrainmodunofficial.client.render;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import com.portofino.realtrainmodunofficial.client.ShaderCompat;
+import com.portofino.realtrainmodunofficial.client.renderer.MuzzleFlashRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -34,6 +35,7 @@ public final class RailDrawQueue {
             // カメラの向き。この後 Minecraft が同じ行列を使う
             RailwayRenderer.begin(new org.joml.Matrix4f().rotation(event.getCamera().rotation().conjugate(new org.joml.Quaternionf())),
                 event.getProjectionMatrix());
+            Sight.begin(event.getCamera().getPosition());
             RailScriptRenderers.beginFrame();
             LatePass.begin();
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
@@ -41,11 +43,14 @@ public final class RailDrawQueue {
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             RailwayRenderer.finish();
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+            var buffer = net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource();
+            MuzzleFlashRenderer.submit(buffer, event.getCamera());
             RailwayRenderer.beginLatePass();
             try {
-                LatePass.flush(net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource());
+                LatePass.flush(buffer);
             } finally {
                 RailwayRenderer.finish();
+                Sight.end();
             }
         }
     }

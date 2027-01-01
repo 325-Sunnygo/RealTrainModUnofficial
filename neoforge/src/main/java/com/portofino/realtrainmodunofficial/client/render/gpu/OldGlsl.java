@@ -68,7 +68,7 @@ final class OldGlsl {
         uniform isamplerBuffer uTable;
         uniform int uBase;
         uniform int uStride;
-        uniform int uStream;
+        uniform int uMode;
         uniform vec4 uModulator;
         vec4 rtmu_Vertex, rtmu_Color, rtmu_SecondaryColor, rtmu_ClipVertex;
         vec4 rtmu_MultiTexCoord0, rtmu_MultiTexCoord1, rtmu_MultiTexCoord2, rtmu_MultiTexCoord3, rtmu_MultiTexCoord4, rtmu_MultiTexCoord5, rtmu_MultiTexCoord6, rtmu_MultiTexCoord7;
@@ -84,7 +84,7 @@ final class OldGlsl {
         vec4 rtmu_ftransform() { return rtmu_ModelViewProjectionMatrix * rtmu_Vertex; }
         void rtmu_begin() {
             rtmu_shared();
-            int instance = (texelFetch(uTable, uBase + (uStream == 1 ? 0 : int(aPiece)) + gl_InstanceID * uStride).r - 1) * 4;
+            int instance = (texelFetch(uTable, uBase + (uMode == 0 ? int(aPiece) : 0) + gl_InstanceID * uStride).r - 1) * 4;
             vec4 look = texelFetch(uInstances, instance + 3);
             mat4 model = transpose(mat4(texelFetch(uInstances, instance), texelFetch(uInstances, instance + 1), texelFetch(uInstances, instance + 2), vec4(0.0, 0.0, 0.0, 1.0)));
             float blue = floor(look.x / 65536.0);

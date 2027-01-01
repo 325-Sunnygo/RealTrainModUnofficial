@@ -22,6 +22,7 @@ eclipse
 run
 runs
 run-data
+logs
 # (例外) 同梱リソース: neoforge/src/main/resources と bundled_pack_src は除外しない
 !neoforge/src/main/resources/**
 !bundled_pack_src/**

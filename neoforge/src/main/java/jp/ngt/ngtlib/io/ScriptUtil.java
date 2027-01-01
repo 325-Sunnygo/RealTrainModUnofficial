@@ -31,8 +31,19 @@ public final class ScriptUtil {
     }
 
     /** .groovy は Groovy、他は JavaScript */
-    private static ScriptEngine createEngine(String fileName) {
-        return fileName != null && fileName.endsWith(".groovy") ? GroovyScriptEngine.getEngineForScript(fileName) : createEngine();
+    private static ScriptEngine createEngine(String source, String fileName) {
+        return groovy(fileName) ? GroovyScriptEngine.getEngineForScript(fileName) : PackScriptEngine.of(source, fileName);
+    }
+
+    private static boolean groovy(String fileName) { return fileName != null && fileName.endsWith(".groovy"); }
+
+    /** doScript で動かす本文を先に訳しておく */
+    public static void warm(String source, String fileName) {
+        try {
+            if (!groovy(fileName)) PackScriptEngine.warm(source, fileName);
+        } catch (ScriptException broken) {
+            throw new IllegalStateException("Script warm error in " + fileName, broken);
+        }
     }
 
     public static ScriptEngine doScript(String s) {
@@ -45,7 +56,7 @@ public final class ScriptUtil {
         if (source.contains("//include")) {
             source = PackScriptSource.prepare(source, fileName);
         }
-        ScriptEngine se = createEngine(fileName);
+        ScriptEngine se = createEngine(source, fileName);
         try {
             se.getContext().setAttribute(ScriptEngine.FILENAME, fileName == null ? "<unnamed script>" : fileName,
                     javax.script.ScriptContext.ENGINE_SCOPE);

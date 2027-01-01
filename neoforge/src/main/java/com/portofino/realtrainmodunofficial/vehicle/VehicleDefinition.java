@@ -34,10 +34,18 @@ public class VehicleDefinition {
         return this.bogieModels[index];
     }
 
-    /** 画面側の ModelSet */
-    public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getModelSet() {
-        return this.isCarType() ? jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getVehicleModelSet(this.id)
-            : jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getTrainModelSet(this.id);
+    private jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> modelSet;
+
+    /** 読み込みの時に作った物。スクリプトを動かすのはその 1 回だけ (本家) */
+    void setModelSet(jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> set) {
+        this.modelSet = set.from(this);
+    }
+
+    public synchronized jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getModelSet() {
+        if (this.modelSet == null) {
+            this.modelSet = jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.newVehicleSet(this.modelConfig, this.id).from(this);
+        }
+        return this.modelSet;
     }
     /** 列車でなければ null */
     public jp.ngt.rtm.modelpack.cfg.TrainConfig getTrainConfig() {

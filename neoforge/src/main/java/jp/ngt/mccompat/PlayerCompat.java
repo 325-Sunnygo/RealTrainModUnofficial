@@ -161,8 +161,10 @@ public final class PlayerCompat {
             this.player = player;
             this.field_70461_c = player.getInventory().selected;
             for (int i = 0; i < 36; i++) {
-                net.minecraft.world.item.ItemStack stack = player.getInventory().getItem(i);
-                this.field_70462_a[i] = stack.isEmpty() ? null : new ItemStackCompat(stack);
+                net.minecraft.world.item.ItemStack stack = player.getInventory().items.get(i);
+                ItemStackCompat known = this.field_70462_a[i];
+                if (stack.isEmpty()) this.field_70462_a[i] = null;
+                else if (known == null || known.stack != stack) this.field_70462_a[i] = new ItemStackCompat(stack);
             }
         }
 

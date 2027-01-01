@@ -33,28 +33,9 @@ public final class ClientItemHelper {
         prewarmModels(selection.modelId());
     }
 
-    private static final java.util.concurrent.ExecutorService MODEL_PREWARM =
-        java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, "RTMU-Model-Prewarm");
-            t.setDaemon(true);
-            return t;
-        });
-
     private static void prewarmModels(String ids) {
-        if (ids == null || ids.isBlank()) return;
-        for (String part : ids.split(",")) {
-            String id = part.trim();
-            if (id.isEmpty()) continue;
-            MODEL_PREWARM.submit(() -> {
-                try {
-                    VehicleDefinition def = VehicleRegistry.getById(id);
-                    if (def == null) return;
-                    com.portofino.realtrainmodunofficial.client.model.ModelShapes.warm(def.getModel());
-                } catch (Throwable t) {
-                    com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
-                        "[RTMU] model prewarm failed: {}", id, t);
-                }
-            });
+        for (String id : ids == null ? new String[0] : ids.split(",")) {
+            com.portofino.realtrainmodunofficial.client.model.ModelWarmer.vehicle(VehicleRegistry.getById(id.trim()));
         }
     }
 

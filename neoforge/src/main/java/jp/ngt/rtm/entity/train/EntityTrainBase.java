@@ -1516,6 +1516,8 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
             if (this.soundUpdater != null) {
                 this.soundUpdater.onModelChanged();
             }
+            if (this.level().isClientSide) com.portofino.realtrainmodunofficial.ClientHooks.warmModel(
+                com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(this.entityData.get(DATA_MODEL_NAME)));
         }
         if (DATA_SEATS.equals(key) && this.level().isClientSide) {
             this.readSeats(this.entityData.get(DATA_SEATS));

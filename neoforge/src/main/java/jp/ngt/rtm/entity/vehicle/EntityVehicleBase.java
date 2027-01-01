@@ -19,6 +19,9 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
             this.getX(), this.getY() + this.getBbHeight() * 0.5D, this.getZ());
     }
 
+    /** 描画の記憶。描く側だけが書く */
+    public final com.portofino.realtrainmodunofficial.client.render.Drawn drawn = new com.portofino.realtrainmodunofficial.client.render.Drawn();
+
     public static final int MAX_SEAT_ROTATION = 45;
     public static final int MAX_DOOR_MOVE = 60;
     public static final int MAX_PANTOGRAPH_MOVE = 40;

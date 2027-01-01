@@ -30,8 +30,12 @@ public final class ModelPackManager {
     private final java.util.Map<String, ModelSetBase> dummyMap = new java.util.concurrent.ConcurrentHashMap<>();
 
     static {
-        INSTANCE.registerType("ModelTrain", TrainConfig.class, ModelSetTrain.class);
-        INSTANCE.registerType("ModelVehicle", VehicleConfig.class, ModelSetVehicle.class);
+        // 画面側は画面用の型 (本家)
+        boolean client = isClientDist();
+        INSTANCE.registerType("ModelTrain", TrainConfig.class,
+            client ? jp.ngt.rtm.modelpack.modelset.ModelSetTrainClient.class : ModelSetTrain.class);
+        INSTANCE.registerType("ModelVehicle", VehicleConfig.class,
+            client ? jp.ngt.rtm.modelpack.modelset.ModelSetVehicleClient.class : ModelSetVehicle.class);
         INSTANCE.registerType("ModelMachine", jp.ngt.rtm.modelpack.cfg.MachineConfig.class, jp.ngt.rtm.modelpack.modelset.ModelSetMachine.class);
         INSTANCE.registerType("ModelSignal", jp.ngt.rtm.modelpack.cfg.SignalConfig.class, jp.ngt.rtm.modelpack.modelset.ModelSetSignal.class);
         INSTANCE.registerType("ModelOrnament", jp.ngt.rtm.modelpack.cfg.OrnamentConfig.class, jp.ngt.rtm.modelpack.modelset.ModelSetOrnament.class);
@@ -79,8 +83,6 @@ public final class ModelPackManager {
     private static final java.util.regex.Pattern SC_INCLUDE =
             java.util.regex.Pattern.compile("//include <(.+)>");
 
-    private final java.util.Map<String, String> scriptCache = new java.util.concurrent.ConcurrentHashMap<>();
-
     public String getScript(String path) {
         if (path == null) {
             return null;
@@ -98,58 +100,36 @@ public final class ModelPackManager {
     }
 
     private String loadScript(String fileName, String pack) {
-        String key = jp.ngt.ngtlib.io.NGTFileLoader.assetKey(fileName, pack);
-        String cached = this.scriptCache.get(key);
-        if (cached != null) {
-            return cached;
-        }
-
         byte[] bytes = jp.ngt.ngtlib.io.NGTFileLoader.findAsset(fileName, pack);
         if (bytes == null) {
             return null;
         }
         String rawScript = jp.ngt.ngtlib.io.NGTText.decodeText(bytes)
                 .replaceAll("\r\n|[\n\r\u2028\u2029\u0085]", "\n");
-        while (true) {
-            java.util.regex.Matcher matcher = SC_INCLUDE.matcher(rawScript);
-            if (!matcher.find()) {
-                break;
+        // 中の include は開いてあるので、前から 1 回で済む
+        if (rawScript.contains("//include <")) {
+            var include = SC_INCLUDE.matcher(rawScript);
+            var opened = new StringBuilder(rawScript.length());
+            int done = 0;
+            while (include.find()) {
+                String included = this.loadScript(include.group(1), pack);
+                if (included == null) {
+                    throw new IllegalStateException("Missing script include: " + include.group(1) + " (required by " + fileName + ")");
+                }
+                opened.append(rawScript, done, include.start()).append(included);
+                done = include.end();
             }
-            String includePath = matcher.group(1);
-            String rep = this.loadScript(includePath, pack);
-            if (rep == null) {
-                throw new IllegalStateException(
-                        "Missing script include: " + includePath + " (required by " + fileName + ")");
-            }
-            rawScript = matcher.replaceFirst(java.util.regex.Matcher.quoteReplacement(rep));
+            rawScript = opened.append(rawScript, done, rawScript.length()).toString();
         }
-
-        this.scriptCache.put(key, rawScript);
         return rawScript;
     }
 
     public void clearScriptCache() {
-        this.scriptCache.clear();
         jp.apple.appleextended.script.ScriptLoader.clearGroovyCache();
-    }
-
-    private final java.util.Map<String, jp.ngt.rtm.modelpack.modelset.ModelSetBase<?>> trainModelSets =
-            new java.util.concurrent.ConcurrentHashMap<>();
-    private final java.util.Map<String, jp.ngt.rtm.modelpack.modelset.ModelSetBase<?>> vehicleModelSets =
-            new java.util.concurrent.ConcurrentHashMap<>();
-
-    public void forgetModelSet(String name) {
-        if (name == null) {
-            return;
-        }
-        this.trainModelSets.remove(name);
-        this.vehicleModelSets.remove(name);
     }
 
     public void clearModelSetCache() {
         this.registeredModelSetMap.values().forEach(java.util.Map::clear);
-        this.trainModelSets.clear();
-        this.vehicleModelSets.clear();
         this.clearScriptCache();
     }
 
@@ -184,81 +164,20 @@ public final class ModelPackManager {
     }
 
     public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getTrainModelSet(String name) {
-        if (name == null || name.isEmpty()) {
-            return this.dummyTrain();
-        }
-        jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> existing = this.trainModelSets.get(name);
-        if (existing != null) {
-            return existing;
-        }
-        com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition def =
-                com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(name);
-        if (def == null) {
-            return this.dummyTrain();
-        }
-        jp.ngt.rtm.modelpack.cfg.TrainConfig tc = def.getTrainConfig();
-        jp.ngt.rtm.modelpack.cfg.VehicleConfig vc = def.getVehicleConfig();
-        jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> created;
-        boolean client = isClientDist();
-        try {
-            if (tc != null) {
-                created = client
-                        ? new jp.ngt.rtm.modelpack.modelset.ModelSetTrainClient(tc)
-                        : new jp.ngt.rtm.modelpack.modelset.ModelSetTrain(tc);
-            } else if (vc != null) {
-                created = client
-                        ? new jp.ngt.rtm.modelpack.modelset.ModelSetVehicleClient(vc)
-                        : new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle(vc);
-            } else {
-                throw new ModelPackException("Train config not found", name);
-            }
-        } catch (ModelPackException e) {
-            throw e;
-        } catch (Throwable t) {
-            throw new ModelPackException("Failed to construct train model", name, t);
-        }
-        created.from(def);
-        jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> previous = this.trainModelSets.putIfAbsent(name, created);
-        return previous != null ? previous : created;
+        var definition = name == null || name.isEmpty() ? null : com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(name);
+        return definition == null ? this.dummyTrain() : definition.getModelSet();
     }
 
     public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getVehicleModelSet(String name) {
-        if (name == null || name.isEmpty()) {
-            return this.dummyVehicle();
-        }
-        jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> existing = this.vehicleModelSets.get(name);
-        if (existing != null) {
-            return existing;
-        }
-        com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition def =
-                com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(name);
-        if (def == null) {
-            return this.dummyVehicle();
-        }
-        jp.ngt.rtm.modelpack.cfg.VehicleConfig vc = def.getVehicleConfig();
-        jp.ngt.rtm.modelpack.cfg.TrainConfig tc = def.getTrainConfig();
-        jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> created;
-        boolean client = isClientDist();
-        try {
-            if (tc != null) {
-                created = client
-                        ? new jp.ngt.rtm.modelpack.modelset.ModelSetTrainClient(tc)
-                        : new jp.ngt.rtm.modelpack.modelset.ModelSetTrain(tc);
-            } else if (vc != null) {
-                created = client
-                        ? new jp.ngt.rtm.modelpack.modelset.ModelSetVehicleClient(vc)
-                        : new jp.ngt.rtm.modelpack.modelset.ModelSetVehicle(vc);
-            } else {
-                throw new ModelPackException("Vehicle config not found", name);
-            }
-        } catch (ModelPackException e) {
-            throw e;
-        } catch (Throwable t) {
-            throw new ModelPackException("Failed to construct vehicle model", name, t);
-        }
-        created.from(def);
-        jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> previous = this.vehicleModelSets.putIfAbsent(name, created);
-        return previous != null ? previous : created;
+        var definition = name == null || name.isEmpty() ? null : com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getById(name);
+        return definition == null ? this.dummyVehicle() : definition.getModelSet();
+    }
+
+    /** 読み込みを通らずに作られた定義の分 */
+    public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> newVehicleSet(ModelConfig config, String name) {
+        TypeEntry entry = this.typeMap.get(config instanceof TrainConfig ? "ModelTrain" : "ModelVehicle");
+        if (!(config instanceof jp.ngt.rtm.modelpack.cfg.VehicleBaseConfig)) throw new ModelPackException("Train config not found", name);
+        return this.getNewModelSet(entry, new Class[]{entry.cfgClass}, config);
     }
 
     public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getModelSet(String type, String name) {

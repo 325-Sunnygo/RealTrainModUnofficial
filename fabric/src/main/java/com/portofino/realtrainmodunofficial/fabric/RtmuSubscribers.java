@@ -21,7 +21,6 @@ public final class RtmuSubscribers {
         "com.portofino.realtrainmodunofficial.client.TrainControlKeyHandler",
         "com.portofino.realtrainmodunofficial.client.TrainHudOverlay",
         "com.portofino.realtrainmodunofficial.client.RtmViewMode",
-        "com.portofino.realtrainmodunofficial.client.renderer.MuzzleFlashRenderer",
         "com.portofino.realtrainmodunofficial.client.camera.CameraClientEvents",
         "com.portofino.realtrainmodunofficial.client.render.BallastModelHook",
         "com.portofino.realtrainmodunofficial.client.render.RailDrawQueue",

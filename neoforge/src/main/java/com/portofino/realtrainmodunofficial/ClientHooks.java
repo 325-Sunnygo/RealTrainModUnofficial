@@ -162,6 +162,11 @@ public final class ClientHooks {
             level, x0, y0, z0, x1, y1, z1);
     }
 
+    /** もうすぐ描く物 */
+    public static void warmModel(Object definition) {
+        if (definition != null) invokeClient("warmModel", new Class<?>[]{Object.class}, definition);
+    }
+
     private static volatile Class<?> hooksClass;
     private static final java.util.Map<String, java.lang.reflect.Method> METHOD_CACHE =
         new java.util.concurrent.ConcurrentHashMap<>();

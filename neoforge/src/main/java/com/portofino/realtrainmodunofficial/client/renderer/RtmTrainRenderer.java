@@ -4,6 +4,8 @@ import jp.apple.appleextended.config.AppleConfig;
 import jp.apple.appleextended.train.render.TrainBodySway;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.portofino.realtrainmodunofficial.client.render.Scene;
+import com.portofino.realtrainmodunofficial.client.render.Sight;
 import com.portofino.realtrainmodunofficial.client.render.VehicleVisibility;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
@@ -45,13 +47,17 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
         double dz = Math.abs(Mth.cos(yaw)) * half + 2.5D;
         AABB bounds = new AABB(train.getX() - dx, train.getY() - 2.0D, train.getZ() - dz,
             train.getX() + dx, train.getY() + 5.0D, train.getZ() + dz);
-        return frustum.isVisible(bounds) && VehicleVisibility.visible(train, bounds, camX, camY, camZ);
+        if (!Sight.watching()) return frustum.isVisible(bounds);
+        double speed = Math.abs(train.getX() - train.xOld) + Math.abs(train.getY() - train.yOld) + Math.abs(train.getZ() - train.zOld);
+        return Sight.visible(train.drawn, train.getX(), train.getY(), train.getZ(), bounds, 1 + speed)
+            && VehicleVisibility.visible(train, bounds, camX, camY, camZ);
     }
 
     @Override
     public void render(EntityTrain entity, float entityYaw, float partialTicks, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight) {
-        renderTrain(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
+        Scene.move(entity.drawn, entity.getModelName(), poseStack,
+            () -> this.renderTrain(entity, entityYaw, partialTicks, poseStack, buffer, packedLight));
     }
 
     private void renderTrain(EntityTrain entity, float entityYaw, float partialTicks, PoseStack poseStack,

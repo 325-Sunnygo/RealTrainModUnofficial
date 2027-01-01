@@ -14,9 +14,11 @@ uniform sampler2D uOverlayMap;
 uniform mat4 uViewProjection;
 uniform int uBase;
 uniform int uStride;
-uniform int uStream;
+// 0: ピースごとの行, 1: 1 行だけ (頂点は毎回送る物), 2: どのピースも同じ行
+uniform int uMode;
 uniform vec2 uTextureOffset;
 uniform vec4 uModulator;
+// 0: 光を受けない, 1: 本家, 2: Minecraft
 uniform int uDiffuse;
 uniform int uLit;
 uniform vec3 uLight0;
@@ -38,7 +40,9 @@ out vec2 vTexture;
 out vec4 vColor;
 out vec3 vLightMap;
 out float vDistance;
+#ifndef PLAIN
 flat out vec4 vOverlay;
+#endif
 
 // 車体・灯・窓は同じ面を描くので深度を揃える
 invariant gl_Position;
@@ -53,7 +57,7 @@ vec3 lightMap(vec2 level) {
 }
 
 void main() {
-    int piece = uStream == 1 ? 0 : int(aPiece);
+    int piece = uMode == 0 ? int(aPiece) : 0;
     int instance = (texelFetch(uTable, uBase + piece + gl_InstanceID * uStride).r - 1) * 4;
     vec4 row0 = texelFetch(uInstances, instance);
     vec4 row1 = texelFetch(uInstances, instance + 1);
@@ -69,7 +73,7 @@ void main() {
     float green = floor((look.x - blue * 65536.0) / 256.0);
     vec4 color = aColor;
     color *= vec4(vec3(look.x - blue * 65536.0 - green * 256.0, green, blue) / 255.0, look.y / 255.0) * uModulator;
-    if (uDiffuse == 1) {
+    if (uDiffuse != 0) {
         // 法線用の行列 (逆転置)
         vec3 a = cross(row1.xyz, row2.xyz), b = cross(row2.xyz, row0.xyz), c = cross(row0.xyz, row1.xyz);
         vec3 normal = vec3(dot(a, aNormal), dot(b, aNormal), dot(c, aNormal));
@@ -79,15 +83,25 @@ void main() {
         normal = size > 1.0e-24 ? normal * inversesqrt(size) : vec3(0.0);
         // 環境光 0.4、室内灯があれば上からの光は消える
         vec3 light = vec3(0.4);
-        if (uLamps == 0) light += 0.6 * (max(0.0, dot(uLight0, normal)) + max(0.0, dot(uLight1, normal)));
+#ifndef PLAIN
+        if (uLamps == 0)
+#endif
+        light += 0.6 * (max(0.0, dot(uLight0, normal)) + max(0.0, dot(uLight1, normal)));
+#ifndef PLAIN
         for (int i = 0; i < uLamps; i++) light += uLampColor * max(0.0, dot(normal, normalize(uLamp[i] - position)));
+#endif
+        if (uDiffuse == 2) light = min(light, 1.0);
         color.rgb = clamp(color.rgb * light, 0.0, 1.0);
     }
     vColor = color;
     ivec2 level = max(ivec2(look.zw), ivec2(aLight));
     if (uLit == 0) vLightMap = vec3(1.0);
+#ifndef PLAIN
     else if (uSlope == 1 && level == ivec2(uSlopeFrom)) vLightMap = lightMap(vec2(dot(uSlopeBlock, vec4(position, 1.0)), dot(uSlopeSky, vec4(position, 1.0))));
+#endif
     else vLightMap = texelFetch(uLightMap, level / 16, 0).rgb;
-    vOverlay = uStream == 1 ? texelFetch(uOverlayMap, ivec2(int(aPiece) & 15, int(aPiece) >> 4), 0) : vec4(0.0, 0.0, 0.0, 1.0);
+#ifndef PLAIN
+    vOverlay = uMode == 1 ? texelFetch(uOverlayMap, ivec2(int(aPiece) & 15, int(aPiece) >> 4), 0) : vec4(0.0, 0.0, 0.0, 1.0);
+#endif
     vTexture = aTexture + uTextureOffset;
 }

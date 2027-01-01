@@ -3,6 +3,8 @@ package com.portofino.realtrainmodunofficial.client.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.portofino.realtrainmodunofficial.client.render.RailScriptRenderers;
+import com.portofino.realtrainmodunofficial.client.render.Scene;
+import com.portofino.realtrainmodunofficial.client.render.Sight;
 import com.portofino.realtrainmodunofficial.rail.RailDefinition;
 import com.portofino.realtrainmodunofficial.rail.RailRegistry;
 import jp.ngt.rtm.rail.TileEntityLargeRailCore;
@@ -31,6 +33,10 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
 
     @Override
     public void render(TileEntityLargeRailCore be, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        Scene.draw(be.drawn, be.getRailDefinitionId(), packedLight, partialTick, poseStack, buffer, () -> draw(be, partialTick, poseStack, buffer, packedLight, packedOverlay));
+    }
+
+    private static void draw(TileEntityLargeRailCore be, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         poseStack.pushPose();
         try {
             if (!be.isLoaded()) return;
@@ -50,6 +56,7 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
             if (def == null) def = RailRegistry.getSelected();
 
             if (be instanceof TileEntityTurnTableCore table) {
+                if (table.getPrevRotation() != table.getRotation()) Scene.live();
                 poseStack.rotateAround(Axis.YP.rotationDegrees(
                     Mth.rotLerp(partialTick, table.getPrevRotation(), table.getRotation())), 0.5F, 0.0F, 0.5F);
             }
@@ -85,7 +92,14 @@ public class RailCoreBlockEntityRenderer implements BlockEntityRenderer<TileEnti
 
     @Override
     public @NotNull AABB getRenderBoundingBox(TileEntityLargeRailCore be) {
-        return be.getCachedRenderBounds();
+        return Sight.bounds(be.drawn, be.getBlockPos(), be.getCachedRenderBounds());
+    }
+
+    @Override
+    public boolean shouldRender(TileEntityLargeRailCore be, net.minecraft.world.phys.Vec3 camera) {
+        var pos = be.getBlockPos();
+        return Sight.near(pos, camera, this.getViewDistance())
+            && Sight.visible(be.drawn, pos.getX(), pos.getY(), pos.getZ(), be.getCachedRenderBounds());
     }
 
     @Override
