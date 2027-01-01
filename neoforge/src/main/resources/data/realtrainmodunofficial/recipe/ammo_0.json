@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "realtrainmodunofficial:work_bench",
   "pattern": [
     " B",
     " T",
@@ -7,10 +7,12 @@
   ],
   "key": {
     "B": {
-      "item": "realtrainmodunofficial:bullet"
+      "item": "realtrainmodunofficial:bullet",
+      "variant": 1
     },
     "C": {
-      "item": "realtrainmodunofficial:bullet"
+      "item": "realtrainmodunofficial:bullet",
+      "variant": 2
     },
     "T": {
       "item": "minecraft:tnt"

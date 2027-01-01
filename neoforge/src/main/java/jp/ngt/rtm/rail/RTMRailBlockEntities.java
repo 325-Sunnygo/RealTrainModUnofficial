@@ -43,7 +43,7 @@ public final class RTMRailBlockEntities {
             REGISTER.register("marker", () -> BlockEntityType.Builder.of(TileEntityMarker::new,
                     RTMRailBlocks.MARKER.get(), RTMRailBlocks.MARKER_SWITCH.get(),
                     // 忘れると設置できない
-                    RTMRailBlocks.MARKER_STRAIGHT.get(),
+                    RTMRailBlocks.MARKER_STRAIGHT.get(), RTMRailBlocks.MARKER_VOID.get(),
                     // legacy_* も同じ処理
                     com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlocks.MARKER.get(),
                     com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlocks.MARKER_SWITCH.get()).build(null));

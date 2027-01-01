@@ -6,12 +6,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
 /** 運転士 */
-public class MotormanItem extends Item {
+public class MotormanItem extends jp.ngt.rtm.item.ItemNPC {
 
     public MotormanItem() {
         super(new Properties().stacksTo(16));

@@ -65,6 +65,11 @@ public enum TrainState {
         return TrainStateType.State_Door;
     }
 
+    /** 1.12.2 の名前 */
+    public static final TrainState Role_Front = Direction_Front;
+    public static final TrainState Role_Center = Direction_Center;
+    public static final TrainState Role_Back = Direction_Back;
+
     public enum TrainStateType {
         State_TrainDir(0, "train_dir", 0, 1),
         State_Notch(1, "notch", -8, 5),
@@ -76,7 +81,10 @@ public enum TrainState {
         State_Destination(8, "destination", 0, 127),
         State_Announcement(9, "announcement", 0, 127),
         State_Direction(10, "direction", 0, 2),
-        State_InteriorLight(11, "interior_light", 0, 2);
+        State_InteriorLight(11, "interior_light", 0, 2),
+        // 1.12.2 (AppleExtended)
+        FrontLight(12, "front_light", 0, 1),
+        HighBeam(13, "high_beam", 0, 1);
 
         public final int id;
         public final String stateName;
@@ -98,6 +106,11 @@ public enum TrainState {
                 }
             }
             return State_TrainDir;
+        }
+
+        /** 1.12.2 の名前 */
+        public String getLegacyName() {
+            return this == State_TrainDir ? "Direction" : this == State_Direction ? "Role" : this.name().replace("State_", "");
         }
 
         /** ノッチは車両の段数で決まる */

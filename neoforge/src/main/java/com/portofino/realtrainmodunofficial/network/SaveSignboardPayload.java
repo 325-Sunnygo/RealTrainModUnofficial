@@ -96,7 +96,8 @@ public record SaveSignboardPayload(BlockPos pos, String definitionId, String ttS
                 return;
             }
             if (!(player.level().getBlockEntity(pos) instanceof InstalledObjectBlockEntity be)
-                    || be.getCategory() != InstalledObjectCategory.SIGNBOARD) {
+                    || be.getCategory() != InstalledObjectCategory.SIGNBOARD
+                    || !jp.ngt.ngtlib.util.PermissionManager.INSTANCE.hasPermission(player, jp.ngt.rtm.RTMCore.CHANGE_MODEL)) {
                 return;
             }
             String definitionId = payload.definitionId();

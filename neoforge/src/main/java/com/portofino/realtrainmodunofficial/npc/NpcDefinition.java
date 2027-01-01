@@ -23,7 +23,7 @@ public class NpcDefinition {
     public boolean hasModel() { return this.model.exists(); }
 
     public synchronized ModelSetNPC getModelSet() {
-        if (this.modelSet == null) this.modelSet = new ModelSetNPC(this.config);
+        if (this.modelSet == null) this.modelSet = new ModelSetNPC(this.config).from(this);
         return this.modelSet;
     }
 

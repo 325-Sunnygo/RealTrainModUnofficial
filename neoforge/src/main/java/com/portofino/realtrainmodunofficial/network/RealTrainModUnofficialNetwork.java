@@ -10,6 +10,7 @@ public final class RealTrainModUnofficialNetwork {
 
     public static void registerPayloadHandlers(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("2");
+        registrar.playBidirectional(LegacyMessagePayload.TYPE, LegacyMessagePayload.STREAM_CODEC, LegacyMessagePayload::handle);
         registrar.playBidirectional(ServerModelPackPayload.TYPE,ServerModelPackPayload.STREAM_CODEC,ServerModelPackPayload::handle);
         registrar.playToServer(SelectModelPayload.TYPE, SelectModelPayload.STREAM_CODEC, SelectModelPayload::handleOnServer);
         registrar.playToServer(MiniatureSettingsPayload.TYPE, MiniatureSettingsPayload.STREAM_CODEC, MiniatureSettingsPayload::handleOnServer);
@@ -43,6 +44,7 @@ public final class RealTrainModUnofficialNetwork {
         registrar.playToServer(MotormanMacroPayload.TYPE, MotormanMacroPayload.STREAM_CODEC, MotormanMacroPayload::handleOnServer);
         registrar.playToClient(TrainMotionPayload.TYPE, TrainMotionPayload.STREAM_CODEC, TrainMotionPayload::handleOnClient);
         registrar.playToClient(TurntablePayload.TYPE, TurntablePayload.STREAM_CODEC, TurntablePayload::handleOnClient);
+        registrar.playToClient(MarkerDisplayPayload.TYPE, MarkerDisplayPayload.STREAM_CODEC, MarkerDisplayPayload::handleOnClient);
         registrar.playToClient(VehicleStatePayload.TYPE, VehicleStatePayload.STREAM_CODEC, VehicleStatePayload::handleOnClient);
         registrar.playToClient(DataMapSyncPayload.TYPE, DataMapSyncPayload.STREAM_CODEC, DataMapSyncPayload::handleOnClient);
         registrar.playToServer(SignalConverterPayload.TYPE, SignalConverterPayload.STREAM_CODEC,

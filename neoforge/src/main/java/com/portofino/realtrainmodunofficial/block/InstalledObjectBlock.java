@@ -456,7 +456,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
     }
 
     /** 本家の各ブロックの onBlockActivated */
-    private boolean activate(Level level, BlockPos pos, Player player) {
+    protected boolean activate(Level level, BlockPos pos, Player player) {
         if (!(level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be)) {
             return false;
         }
@@ -505,7 +505,7 @@ public class InstalledObjectBlock extends BaseEntityBlock {
                 }
                 return true;
             }
-            case SIGNAL, CROSSING, LIGHT, POINT, TICKET_GATE, MECHANISM -> {
+            case SIGNAL, CROSSING, LIGHT, POINT, TICKET_GATE -> {
                 // 画面を開くのはクライアントだけ
                 if (client && (openCommonScreen(be, pos, crowbar, sneaking, false) || openDataForm(be, pos))) {
                     return true;
@@ -625,11 +625,29 @@ public class InstalledObjectBlock extends BaseEntityBlock {
     @Override
     public boolean onDestroyedByPlayer(BlockState state,Level level,BlockPos pos,Player player,
                                        boolean willHarvest,net.minecraft.world.level.material.FluidState fluid) {
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity ornament
+                && (ornament.getCategory() == InstalledObjectCategory.LIGHT || ornament.getCategory() == InstalledObjectCategory.SIGNBOARD)
+                && !jp.ngt.ngtlib.util.PermissionManager.INSTANCE.hasPermission(player, jp.ngt.rtm.RTMCore.EDIT_ORNAMENT)) {
+            return false;
+        }
         if (!(level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity signal)
                 || !signal.isSignal() || signal.getSignalOrigBlock()==null) {
             return super.onDestroyedByPlayer(state,level,pos,player,willHarvest,fluid);
         }
+        restoreSignalBase(level,pos,signal);
+        if(!level.isClientSide && !player.getAbilities().instabuild) {
+            popResource(level,pos,new ItemStack(RealTrainModUnofficialItems.SIGNAL_ITEM.get()));
+        }
+        return true;
+    }
+
+    /** 信号機を外して元のブロックを戻す。元が分からなければ何もしない */
+    public static void restoreSignalBase(Level level, BlockPos pos, InstalledObjectBlockEntity signal) {
         BlockState original=signal.getSignalOrigBlock();
+        if(original==null) {
+            return;
+        }
+        BlockState state=signal.getBlockState();
         net.minecraft.nbt.CompoundTag saved=signal.getSignalOrigTileNbt();
         if(saved!=null) saved=saved.copy();
         if(!level.isClientSide) {
@@ -657,10 +675,6 @@ public class InstalledObjectBlock extends BaseEntityBlock {
         } finally {
             restoring.remove(key); if(restoring.isEmpty()) SIGNAL_RESTORATIONS.remove();
         }
-        if(!level.isClientSide && !player.getAbilities().instabuild) {
-            popResource(level,pos,new ItemStack(RealTrainModUnofficialItems.SIGNAL_ITEM.get()));
-        }
-        return true;
     }
 
     @Override

@@ -79,11 +79,42 @@ public class RealTrainModUnofficialBlocks {
             net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()
                 .mapColor(net.minecraft.world.level.material.MapColor.STONE)
                 .strength(1.0F)));
-    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> BRICK_SLAB
-        = BLOCKS.register("brick_slab", () -> new net.minecraft.world.level.block.SlabBlock(
-            net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()
-                .mapColor(net.minecraft.world.level.material.MapColor.COLOR_RED)
-                .strength(2.0F, 10.0F)
-                .sound(net.minecraft.world.level.block.SoundType.STONE)
-                .requiresCorrectToolForDrops()));
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockBrickSlab> BRICK_SLAB
+        = BLOCKS.register("brick_slab", () -> new jp.ngt.rtm.block.BlockBrickSlab(false));
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockBrickSlab> BRICK_DOUBLE_SLAB
+        = BLOCKS.register("brick_double_slab", () -> new jp.ngt.rtm.block.BlockBrickSlab(true));
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockMeltedMetal> SLAG
+        = BLOCKS.register("slag", () -> new jp.ngt.rtm.block.BlockMeltedMetal(false));
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockConverter> CONVERTER_CORE
+        = BLOCKS.register("converter_core", () -> new jp.ngt.rtm.block.BlockConverter(true));
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockConverter> CONVERTER_BASE
+        = BLOCKS.register("converter_base", () -> new jp.ngt.rtm.block.BlockConverter(false));
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockPaint> PAINT = BLOCKS.register("paint", jp.ngt.rtm.block.BlockPaint::new);
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockRSWire> RS_WIRE = BLOCKS.register("rs_wire", jp.ngt.rtm.block.BlockRSWire::new);
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockVariable> VARIABLE = BLOCKS.register("variable", jp.ngt.rtm.block.BlockVariable::new);
+    public static final DeferredBlock<jp.ngt.ngtlib.block.BlockDummy> POWER_UNIT = BLOCKS.register("power_unit", () -> new jp.ngt.ngtlib.block.BlockDummy());
+
+    // 設置物を本家のブロックとして見せる型。置くと INSTALLED_OBJECT になる
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockFluorescent> FLUORESCENT = BLOCKS.register("fluorescent", jp.ngt.rtm.block.BlockFluorescent::new);
+    public static final DeferredBlock<jp.ngt.rtm.electric.BlockInsulator> INSULATOR = BLOCKS.register("insulator", jp.ngt.rtm.electric.BlockInsulator::new);
+    public static final DeferredBlock<jp.ngt.rtm.electric.BlockSignal> SIGNAL = BLOCKS.register("signal", jp.ngt.rtm.electric.BlockSignal::new);
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockCrossingGate> CROSSING = BLOCKS.register("crossing", jp.ngt.rtm.block.BlockCrossingGate::new);
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockLinePole> LINE_POLE = BLOCKS.register("line_pole", jp.ngt.rtm.block.BlockLinePole::new);
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockLinePole> FRAMEWORK = BLOCKS.register("framework", jp.ngt.rtm.block.BlockLinePole::new);
+    public static final DeferredBlock<jp.ngt.rtm.electric.BlockConnector> CONNECTOR = BLOCKS.register("connector", jp.ngt.rtm.electric.BlockConnector::new);
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockRailroadSign> RAILROAD_SIGN = BLOCKS.register("railroad_sign", jp.ngt.rtm.block.BlockRailroadSign::new);
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockTurnstile> TURNSTILE = BLOCKS.register("turnstile", jp.ngt.rtm.block.BlockTurnstile::new);
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockPoint> POINT = BLOCKS.register("point", jp.ngt.rtm.block.BlockPoint::new);
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockSignBoard> SIGNBOARD = BLOCKS.register("signboard", jp.ngt.rtm.block.BlockSignBoard::new);
+    public static final DeferredBlock<jp.ngt.rtm.electric.BlockTicketVendor> TICKET_VENDOR = BLOCKS.register("ticket_vendor", jp.ngt.rtm.electric.BlockTicketVendor::new);
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockLight> LIGHT = BLOCKS.register("light_block", jp.ngt.rtm.block.BlockLight::new);
+    public static final DeferredBlock<jp.ngt.rtm.electric.BlockSpeaker> SPEAKER = BLOCKS.register("speaker", jp.ngt.rtm.electric.BlockSpeaker::new);
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockPipe> PIPE = BLOCKS.register("pipe", jp.ngt.rtm.block.BlockPipe::new);
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockScaffold> SCAFFOLD = BLOCKS.register("scaffold", jp.ngt.rtm.block.BlockScaffold::new);
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockScaffoldStairs> SCAFFOLD_STAIRS = BLOCKS.register("scaffold_stairs", jp.ngt.rtm.block.BlockScaffoldStairs::new);
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockFlag> FLAG = BLOCKS.register("flag", jp.ngt.rtm.block.BlockFlag::new);
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockPlant> PLANT = BLOCKS.register("plant_ornament", jp.ngt.rtm.block.BlockPlant::new);
+
+    /** AE の機構 */
+    public static final DeferredBlock<jp.ngt.rtm.block.BlockMechanism> MECHANISM = BLOCKS.register("mechanism", () -> new jp.ngt.rtm.block.BlockMechanism());
 }

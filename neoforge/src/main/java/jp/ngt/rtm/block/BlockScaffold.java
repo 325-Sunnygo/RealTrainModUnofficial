@@ -2,11 +2,40 @@ package jp.ngt.rtm.block;
 
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCategory;
+import jp.ngt.mccompat.EntityCompatUtil;
+import jp.ngt.ngtlib.math.Vec3;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 
-/** 本家の足場クラス */
-public final class BlockScaffold {
+/** 足場 */
+public class BlockScaffold extends BlockOrnamentBase {
+    public BlockScaffold() {
+        super(InstalledObjectCategory.SCAFFOLD, 2.0F, 10.0F);
+    }
+
+    /** 歩く歩道の速さ */
+    public static float getSpeed(Object world, int x, int y, int z) {
+        return unwrapWorld(world).getBlockEntity(new BlockPos(x, y, z)) instanceof InstalledObjectBlockEntity tile && tile.getDefinition() != null
+            ? tile.getDefinition().getConveyorSpeed() : 0.0F;
+    }
+
+    public static float getSpeed(Object world, Object pos) {
+        BlockPos at = (BlockPos) pos;
+        return getSpeed(world, at.getX(), at.getY(), at.getZ());
+    }
+
+    /** 動く歩道の中 */
+    public Boolean isEntityInsideMaterial(Object world, Object pos, Object state, Object entity, double y, Object material, boolean head) {
+        return getSpeed(world, pos) != 0.0F;
+    }
+
+    public static void addVecToEntity(Object target, Vec3 vec) {
+        Entity entity = EntityCompatUtil.unwrapEntity(target);
+        if (vec.length() > 0.0D && entity.isPushedByFluid()) {
+            entity.setDeltaMovement(entity.getDeltaMovement().add(vec.getX(), vec.getY(), vec.getZ()));
+        }
+    }
 
     private static BlockGetter unwrapWorld(Object world) {
         if (world instanceof BlockGetter bg) return bg;
@@ -83,8 +112,5 @@ public final class BlockScaffold {
 
     public static int dirAt(BlockGetter level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be ? be.getDir() : 0;
-    }
-
-    private BlockScaffold() {
     }
 }

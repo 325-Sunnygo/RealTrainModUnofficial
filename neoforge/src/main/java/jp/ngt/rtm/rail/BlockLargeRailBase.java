@@ -1,19 +1,22 @@
 package jp.ngt.rtm.rail;
 
 import com.mojang.serialization.MapCodec;
+import jp.ngt.rtm.item.ItemRail;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.EntityCollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -22,19 +25,25 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import javax.annotation.Nullable;
 
 /** レールブロック */
-public class BlockLargeRailBase extends BaseEntityBlock {
+public class BlockLargeRailBase extends BaseEntityBlock implements jp.ngt.rtm.block.LegacyForgeBlock {
     public static final MapCodec<BlockLargeRailBase> CODEC = simpleCodec(props -> new BlockLargeRailBase(2, props));
 
     public static final float THICKNESS = 0.0625F;
+    protected static final VoxelShape FLAT = Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, THICKNESS, 1.0D);
     public final int railTextureType;
 
     public BlockLargeRailBase(int par1, Properties props) {
         super(props
-                .mapColor(MapColor.STONE)
-                .strength(1.0F, 15.0F)
+                .mapColor(MapColor.COLOR_BLACK)
+                .strength(1.0F, 9.0F)
+                .requiresCorrectToolForDrops()
                 .sound(par1 == 2 ? SoundType.GRAVEL : (par1 == 4 ? SoundType.SNOW : SoundType.STONE))
                 .noOcclusion()
+                .forceSolidOn()
                 .isValidSpawn((state, level, pos, type) -> false)
+                .isSuffocating((state, level, pos) -> false)
+                .isViewBlocking((state, level, pos) -> false)
+                .isRedstoneConductor((state, level, pos) -> false)
                 .dynamicShape());
         this.railTextureType = par1;
     }
@@ -60,41 +69,73 @@ public class BlockLargeRailBase extends BaseEntityBlock {
         return false;
     }
 
+    /** モブ除けの壁の高さ */
+    public static final float AABB_ADD_Y = 256.0F;
+
+    @Nullable
+    public static TileEntityLargeRailCore getCore(Object world, Object pos) {
+        return jp.ngt.ngtlib.block.BlockUtil.toLevel(world).getBlockEntity((BlockPos) pos) instanceof TileEntityLargeRailBase rail ? rail.getRailCore() : null;
+    }
+
+    public boolean preventMobMovement(Object... args) {
+        Place at = Place.of(args);
+        return at.level.getBlockEntity(at.pos) instanceof TileEntityLargeRailBase rail && rail.preventMobMovement();
+    }
+
+    public boolean canCreatureSpawn(Object... args) {
+        return false;
+    }
+
+    public net.minecraft.world.level.pathfinder.PathType getAiPathNodeType(Object... args) {
+        return this.preventMobMovement(args) ? net.minecraft.world.level.pathfinder.PathType.BLOCKED : net.minecraft.world.level.pathfinder.PathType.RAIL;
+    }
+
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return this.getRailShape(level, pos, false);
+        return level.getBlockEntity(pos) instanceof TileEntityLargeRailBase rail ? rail.getBox(false) : FLAT;
     }
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        boolean preventMob = false;
-        if (context instanceof EntityCollisionContext ecc && ecc.getEntity() instanceof Mob) {
-            preventMob = this.preventMobMovement(level, pos);
+        if (!(level.getBlockEntity(pos) instanceof TileEntityLargeRailBase rail)) {
+            return FLAT;
         }
-        return this.getRailShape(level, pos, preventMob);
+        return rail.getBox(isMob(context) && rail.preventMobMovement());
     }
 
-    protected VoxelShape getRailShape(BlockGetter level, BlockPos pos, boolean preventMob) {
-        BlockEntity be = level.getBlockEntity(pos);
-        if (!(be instanceof TileEntityLargeRailBase rail)) {
-            return Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, THICKNESS, 1.0D);
-        }
-        if (preventMob) {
-            // Mob 用の高い壁 (本家)
-            float[] fa = rail.getBlockHeights(pos.getX(), pos.getY(), pos.getZ(), THICKNESS, true);
-            float height2 = (fa[0] + fa[1] + fa[2] + fa[3]) * 0.25F;
-            if (height2 < THICKNESS) {
-                height2 = THICKNESS;
-            }
-            return Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, height2 + 256.0D, 1.0D);
-        }
-        // 坂は細かく割る
-        return rail.getRailCollisionShape(pos.getX(), pos.getY(), pos.getZ(), THICKNESS);
+    protected static boolean isMob(CollisionContext context) {
+        return context instanceof EntityCollisionContext entity && entity.getEntity() instanceof Mob;
     }
 
-    /** allowCrossing が false の時だけ */
-    public boolean preventMobMovement(BlockGetter level, BlockPos pos) {
+    /** 横には何も付かない */
+    @Override
+    protected VoxelShape getBlockSupportShape(BlockState state, BlockGetter level, BlockPos pos) {
+        return Shapes.empty();
+    }
+
+    @Override
+    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+        return true;
+    }
+
+    @Override
+    protected boolean isPathfindable(BlockState state, PathComputationType type) {
         return false;
+    }
+
+    /** 画面側は消さず、サーバーを待つ */
+    @Override
+    public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player,
+                                       boolean willHarvest, FluidState fluid) {
+        if (level.isClientSide || !jp.ngt.ngtlib.util.PermissionManager.INSTANCE.hasPermission(player, jp.ngt.rtm.RTMCore.EDIT_RAIL)) {
+            return false;
+        }
+        if (!player.getAbilities().instabuild) {
+            TileEntityLargeRailCore core = level.getBlockEntity(pos) instanceof TileEntityLargeRailBase rail
+                    ? rail.getRailCore() : null;
+            popResource(level, pos, ItemRail.getRailItem(core == null ? ItemRail.getDefaultProperty() : core.getProperty()));
+        }
+        return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
     }
 
     /** 線形つきのコピー */
@@ -105,7 +146,7 @@ public class BlockLargeRailBase extends BaseEntityBlock {
             TileEntityLargeRailCore coreTile = ((TileEntityLargeRailBase) tileEntity).getRailCore();
             if (coreTile != null) {
                 try {
-                    return jp.ngt.rtm.item.ItemRail.copyItemFromRail(coreTile);
+                    return ItemRail.copyItemFromRail(coreTile);
                 } catch (Throwable t) {
                     // 他の mod から毎 tick 呼ばれる
                     return net.minecraft.world.item.ItemStack.EMPTY;
@@ -115,25 +156,16 @@ public class BlockLargeRailBase extends BaseEntityBlock {
         return net.minecraft.world.item.ItemStack.EMPTY;
     }
 
+    /** 1 つ壊すと全体が消える */
     @Override
-    protected void onRemove(BlockState state, Level world, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock())) {
-            BlockEntity be = world.getBlockEntity(pos);
-            if (be instanceof TileEntityLargeRailBase tile0) {
-                TileEntityLargeRailCore core = tile0.getRailCore();
-                if (!world.isClientSide) {
-                    if (core != null && !core.breaking) {
-                        core.breakLogicalRail();
-                    } else if (core == null) {
-                        jp.ngt.ngtlib.io.NGTLog.debug("[Rail] break at %s: core not found (startPoint=%d,%d,%d)",
-                                pos.toShortString(), tile0.getStartPoint()[0], tile0.getStartPoint()[1], tile0.getStartPoint()[2]);
-                    }
-                }
-            } else if (!world.isClientSide) {
-                jp.ngt.ngtlib.io.NGTLog.debug("[Rail] break at %s: no rail BE (%s)", pos.toShortString(), String.valueOf(be));
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!level.isClientSide && !state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof TileEntityLargeRailBase rail) {
+            TileEntityLargeRailCore core = rail.getRailCore();
+            if (core != null) {
+                core.breakLogicalRail();
             }
         }
-        super.onRemove(state, world, pos, newState, movedByPiston);
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Nullable
@@ -148,11 +180,5 @@ public class BlockLargeRailBase extends BaseEntityBlock {
             };
         }
         return null;
-    }
-
-    @Override
-    protected void neighborChanged(BlockState state, Level world, BlockPos pos, net.minecraft.world.level.block.Block neighborBlock, BlockPos neighborPos, boolean movedByPiston) {
-        super.neighborChanged(state, world, pos, neighborBlock, neighborPos, movedByPiston);
-        // 分岐はここで触らない
     }
 }

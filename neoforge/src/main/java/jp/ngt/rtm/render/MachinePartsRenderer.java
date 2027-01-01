@@ -47,11 +47,11 @@ public class MachinePartsRenderer extends TileEntityPartsRenderer {
     }
 
     public float getPitch(Object tile) {
-        return 0.0F;
+        return tile instanceof InstalledObjectBlockEntity be ? be.getPitch() : 0.0F;
     }
 
     public float getYaw(Object tile) {
-        return 0.0F;
+        return tile instanceof InstalledObjectBlockEntity be ? be.getRotation() : 0.0F;
     }
 
     public int getTick(Object tile) {

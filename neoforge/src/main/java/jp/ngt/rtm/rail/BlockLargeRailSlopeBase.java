@@ -19,6 +19,15 @@ public class BlockLargeRailSlopeBase extends BlockLargeRailBase {
     public static final MapCodec<BlockLargeRailSlopeBase> CODEC = simpleCodec(props -> new BlockLargeRailSlopeBase(2, props));
 
     public static final IntegerProperty HEIGHT = IntegerProperty.create("height", 0, 15);
+    private static final VoxelShape[] SHAPES = new VoxelShape[16];
+    private static final VoxelShape[] WALLS = new VoxelShape[16];
+
+    static {
+        for (int i = 0; i < 16; i++) {
+            SHAPES[i] = Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, (1 + i) * 0.0625D, 1.0D);
+            WALLS[i] = Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, (1 + i) * 0.0625D + 256.0D, 1.0D);
+        }
+    }
 
     public BlockLargeRailSlopeBase(int par1, Properties props) {
         super(par1, props);
@@ -43,20 +52,16 @@ public class BlockLargeRailSlopeBase extends BlockLargeRailBase {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        int l = state.getValue(HEIGHT);
-        float f = (float) (1 + l) * 0.0625F;
-        return Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, f, 1.0D);
+        return this.isCore() ? super.getShape(state, level, pos, context) : SHAPES[state.getValue(HEIGHT)];
     }
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        // 高さは HEIGHT
-        int l = state.getValue(HEIGHT);
-        float f = l * 0.0625F;
-        if (f <= 0.0F) {
-            f = 0.0625F;
+        if (this.isCore()) {
+            return super.getCollisionShape(state, level, pos, context);
         }
-        return Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, f, 1.0D);
+        boolean wall = isMob(context) && level.getBlockEntity(pos) instanceof TileEntityLargeRailBase rail && rail.preventMobMovement();
+        return (wall ? WALLS : SHAPES)[state.getValue(HEIGHT)];
     }
 
     @Override

@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "realtrainmodunofficial:diesel_train"
+    },
+    "title": {
+      "translate": "achievement.rideTrain"
+    },
+    "description": {
+      "translate": "achievement.rideTrain.desc"
+    },
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "realtrainmodunofficial:rtm/lay_rail"
+}

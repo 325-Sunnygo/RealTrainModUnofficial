@@ -45,6 +45,9 @@ public record ChangeEntityModelPayload(int entityId, String modelId, String data
                 return;
             }
             Entity entity = player.level().getEntity(payload.entityId());
+            if (entity == null || !jp.ngt.ngtlib.util.PermissionManager.INSTANCE.hasPermission(player, jp.ngt.rtm.RTMCore.CHANGE_MODEL)) {
+                return;
+            }
             if (entity instanceof jp.ngt.rtm.entity.EntityInstalledObject installed) {
                 if (player.distanceToSqr(installed) > 64.0D * 64.0D) {
                     return;
@@ -72,6 +75,18 @@ public record ChangeEntityModelPayload(int entityId, String modelId, String data
                 if (payload.dataMapValue() != null && !payload.dataMapValue().isBlank()) {
                     carState.setArg(payload.dataMapValue(), true);
                 }
+                return;
+            }
+            if (entity instanceof jp.ngt.rtm.entity.vehicle.EntityTrolley trolley) {
+                if (player.distanceToSqr(trolley) > 64.0D * 64.0D) {
+                    return;
+                }
+                trolley.setModelName(payload.modelId());
+                trolley.getResourceState().color = payload.color();
+                if (payload.dataMapValue() != null && !payload.dataMapValue().isBlank()) {
+                    trolley.getResourceState().setArg(payload.dataMapValue(), true);
+                }
+                trolley.updateResourceState();
                 return;
             }
             if (!(entity instanceof jp.ngt.rtm.entity.vehicle.EntityVehicleBase<?> vehicle)) {

@@ -12,4 +12,9 @@ public final class ContainerTrainControlPanel {
         this.train = train;
         this.player = player;
     }
+
+    /** 1.12.2 の名前 */
+    public EntityTrainBase getVehicle() {
+        return this.train;
+    }
 }

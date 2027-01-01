@@ -1,5 +1,7 @@
 package jp.ngt.rtm.entity;
 
+import jp.ngt.mccompat.EntityCompatUtil;
+import jp.ngt.ngtlib.block.BlockUtil;
 import jp.ngt.rtm.item.ItemAmmunition.BulletType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -35,9 +37,9 @@ import java.util.List;
 
 /** 弾 */
 public class EntityBullet extends Projectile {
-    private static final EntityDataAccessor<Byte> BREAKABLE =
+    public static final EntityDataAccessor<Byte> BREAKABLE =
         SynchedEntityData.defineId(EntityBullet.class, EntityDataSerializers.BYTE);
-    private static final EntityDataAccessor<Byte> AMMO_TYPE =
+    public static final EntityDataAccessor<Byte> AMMO_TYPE =
         SynchedEntityData.defineId(EntityBullet.class, EntityDataSerializers.BYTE);
 
     private static final int LIFE_ON_GROUND = 200;
@@ -56,8 +58,8 @@ public class EntityBullet extends Projectile {
         super(entityType, level);
     }
 
-    public EntityBullet(Level level) {
-        this(RTMEntities.BULLET.get(), level);
+    public EntityBullet(Object world) {
+        this(RTMEntities.BULLET.get(), BlockUtil.toLevel(world));
     }
 
     /** 火砲用 */
@@ -66,6 +68,31 @@ public class EntityBullet extends Projectile {
         this.setBulletType(type);
         this.setPos(pos);
         this.shootBullet(motion.x, motion.y, motion.z, type == BulletType.rocket ? 1.25F : 10.0F);
+    }
+
+    /** 位置と向きから */
+    public EntityBullet(Object world, BulletType type, double x, double y, double z, double motionX, double motionY, double motionZ) {
+        this(BlockUtil.toLevel(world), type, new Vec3(x, y, z), new Vec3(motionX, motionY, motionZ));
+    }
+
+    public EntityBullet(Object world, Object shooter, BulletType type, double x, double y, double z, double motionX, double motionY, double motionZ) {
+        this(world, type, x, y, z, motionX, motionY, motionZ);
+        this.setOwner(EntityCompatUtil.unwrapEntity(shooter));
+    }
+
+    /** 撃つ人の向きへ */
+    public EntityBullet(Object world, Object shooter, Object speed, Object type) {
+        this(BlockUtil.toLevel(world), (LivingEntity) EntityCompatUtil.unwrapEntity(shooter), ((Number) speed).floatValue(), (BulletType) type);
+    }
+
+    /** 相手へ */
+    public EntityBullet(Object world, Object shooter, Object target, float speed, BulletType type) {
+        this(BlockUtil.toLevel(world), (LivingEntity) EntityCompatUtil.unwrapEntity(shooter), (LivingEntity) EntityCompatUtil.unwrapEntity(target), speed);
+        this.setBulletType(type);
+    }
+
+    public boolean shouldRenderInPass(int pass) {
+        return pass == 0 || pass == 1;
     }
 
     /** NPC 用。弾種は拳銃弾のまま (本家) */

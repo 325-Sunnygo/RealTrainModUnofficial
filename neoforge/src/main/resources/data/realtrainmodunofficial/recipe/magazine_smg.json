@@ -16,6 +16,10 @@
   },
   "result": {
     "id": "realtrainmodunofficial:magazine_smg",
-    "count": 1
-  }
+    "count": 3,
+    "components": {
+      "minecraft:damage": 30
+    }
+  },
+  "category": "misc"
 }

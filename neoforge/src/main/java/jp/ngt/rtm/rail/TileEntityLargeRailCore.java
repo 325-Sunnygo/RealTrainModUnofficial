@@ -1,7 +1,9 @@
 package jp.ngt.rtm.rail;
 
+import jp.ngt.rtm.RTMRail;
+import jp.ngt.rtm.item.ItemRail;
 import jp.ngt.rtm.rail.util.RailMap;
-import jp.ngt.rtm.rail.util.RailMapBasic;
+import jp.ngt.rtm.rail.util.RailMapCustom;
 import jp.ngt.rtm.rail.util.RailPosition;
 import jp.ngt.rtm.rail.util.RailProperty;
 import net.minecraft.core.BlockPos;
@@ -9,7 +11,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -18,7 +19,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /** レール 1 本の値 */
@@ -37,7 +37,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
     public boolean colliding = false;
     private int signal = 0;
 
-    private RailProperty property = RailProperty.getDefaultProperty();
+    private RailProperty property = ItemRail.getDefaultProperty();
     public final List<RailProperty> subRails = new ArrayList<>();
 
     protected RailPosition[] railPositions;
@@ -93,7 +93,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
                 this.worldPosition.getX(), this.worldPosition.getY(), this.worldPosition.getZ());
         this.shouldRerenderRail = true;
         int[] size = this.getRailSize();
-        int pad = (this.getProperty().getBallastWidth() >> 1) + 2;
+        int pad = (this.getProperty().getModelSet().getConfig().ballastWidth >> 1) + 2;
         com.portofino.realtrainmodunofficial.ClientHooks.refreshRailBallast(this.level,
                 size[0] - pad, size[1] - 3, size[2] - pad,
                 size[3] + pad, size[4] + 3, size[5] + pad);
@@ -128,6 +128,8 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
                 RailProperty property = RailProperty.readFromNBT(nbt1);
                 this.subRails.add(property);
             }
+        } else { // 1.7.10 の .24 まで
+            this.property = RTMRail.getProperty(nbt.getByte("railShape"), ((BlockLargeRailBase) this.getBlockType()).railTextureType);
         }
     }
 
@@ -136,6 +138,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
         if (nbt.contains("StartRP")) {
             this.railPositions[0] = RailPosition.readFromNBT(nbt.getCompound("StartRP"));
             this.railPositions[1] = RailPosition.readFromNBT(nbt.getCompound("EndRP"));
+            RailPosition.laid(this.railPositions);
             this.fixRTMRailMapVersion = nbt.getInt("fixRTMRailMapVersion");
         }
     }
@@ -177,118 +180,8 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
     public void createRailMap() {
         if (this.isLoaded()) // 線形が届くまで作らない
         {
-            this.railmap = new RailMapBasic(this.railPositions[0], this.railPositions[1], this.fixRTMRailMapVersion);
-            this.invalidateCollisionCache();
+            this.railmap = RailMapCustom.between(this.railPositions[0], this.railPositions[1], this.fixRTMRailMapVersion);
         }
-    }
-
-    /** 線形を変えたら必ず呼ぶ */
-    protected void invalidateCollisionCache() {
-        this.collisionGrids = null;
-        this.collisionVersion++;
-    }
-
-    // 当たり判定
-    /** 列 (x, z) → 高さの格子 */
-    private java.util.Map<Long, float[]> collisionGrids;
-
-    /** 線形を変えるたびに増える */
-    private int collisionVersion;
-
-    /** 1 ブロックの分割数 */
-    public static final int COLLISION_SPLIT = 4;
-
-    public int getCollisionVersion() {
-        return this.collisionVersion;
-    }
-
-    /** 無ければ作る */
-    public float[] getCollisionGrid(BlockPos pos) {
-        java.util.Map<Long, float[]> grids = this.collisionGrids;
-        if (grids == null) {
-            grids = this.buildCollisionGrids();
-            this.collisionGrids = grids;
-        }
-        return grids.get(columnKey(pos.getX(), pos.getZ()));
-    }
-
-    private static long columnKey(int x, int z) {
-        return ((long) x << 32) | (z & 0xFFFFFFFFL);
-    }
-
-    /** 曲線を細かくなぞって高さを書く */
-    private java.util.Map<Long, float[]> buildCollisionGrids() {
-        java.util.Map<Long, float[]> grids = new java.util.HashMap<>();
-        RailMap[] rms = this.getAllRailMaps();
-        if (rms == null) {
-            return grids;
-        }
-        // 道床の端まで
-        double halfWidth = (this.getProperty().getBallastWidth() >> 1) + 0.5D;
-        // 格子の半分の間隔
-        double step = 1.0D / (COLLISION_SPLIT * 2);
-
-        for (RailMap rm : rms) {
-            if (rm == null) {
-                continue;
-            }
-            int split = Math.max(8, (int) (rm.getLength() / step));
-            for (int i = 0; i <= split; i++) {
-                double[] point = rm.getRailPos(split, i);
-                double cx = point[1];
-                double cz = point[0];
-                double height = rm.getRailHeight(split, i);
-                float yaw = rm.getRailYaw(split, i);
-                float cant = rm.getCant(split, i);
-                // レールの横方向
-                double rad = Math.toRadians(yaw + 90.0F);
-                double dx = Math.sin(rad);
-                double dz = Math.cos(rad);
-                // カントの高低差
-                double cantSlope = jp.ngt.ngtlib.math.NGTMath.sin(cant);
-
-                for (double w = -halfWidth; w <= halfWidth + 1.0E-6D; w += step) {
-                    double sx = cx + dx * w;
-                    double sz = cz + dz * w;
-                    double sy = height + cantSlope * w;
-                    int bx = Mth.floor(sx);
-                    int bz = Mth.floor(sz);
-                    long key = columnKey(bx, bz);
-                    float[] grid = grids.get(key);
-                    if (grid == null) {
-                        grid = new float[COLLISION_SPLIT * COLLISION_SPLIT];
-                        java.util.Arrays.fill(grid, Float.NaN);
-                        grids.put(key, grid);
-                    }
-                    int gi = Mth.clamp((int) ((sx - bx) * COLLISION_SPLIT), 0, COLLISION_SPLIT - 1);
-                    int gj = Mth.clamp((int) ((sz - bz) * COLLISION_SPLIT), 0, COLLISION_SPLIT - 1);
-                    int idx = gj * COLLISION_SPLIT + gi;
-                    float cur = grid[idx];
-                    if (Float.isNaN(cur) || sy > cur) {
-                        grid[idx] = (float) sy;
-                    }
-                }
-            }
-        }
-
-        // 漏れた所は最大値で埋める
-        for (float[] grid : grids.values()) {
-            float max = Float.NaN;
-            for (float v : grid) {
-                if (!Float.isNaN(v) && (Float.isNaN(max) || v > max)) {
-                    max = v;
-                }
-            }
-            if (Float.isNaN(max)) {
-                continue;
-            }
-            for (int i = 0; i < grid.length; i++) {
-                if (Float.isNaN(grid[i])) {
-                    grid[i] = max;
-                }
-            }
-        }
-        return grids;
     }
 
     /** 線形が届いたか */
@@ -310,9 +203,26 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
     }
 
     public void setRailPositions(RailPosition[] par1) {
-        this.railPositions = par1;
+        this.railPositions = RailPosition.laid(par1);
         this.railmap = null;
         this.renderAABB = null;
+    }
+
+    /** 写した先へ線形ごと動かす */
+    @Override
+    public void setPos(int x, int y, int z, int prevX, int prevY, int prevZ) {
+        movePositions(this.railPositions, x - prevX, y - prevY, z - prevZ);
+        super.setPos(x, y, z, prevX, prevY, prevZ);
+        this.invalidateRailMapCache();
+        this.refreshBallastArea();
+    }
+
+    protected static void movePositions(RailPosition[] positions, int x, int y, int z) {
+        if (positions != null) {
+            for (RailPosition rp : positions) {
+                if (rp != null) rp.movePos(x, y, z);
+            }
+        }
     }
 
     public RailProperty getProperty() {
@@ -432,6 +342,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
         return this.cachedSingleRailMapArray;
     }
 
+    @Override
     public AABB getRenderBoundingBox() {
         if (!this.isLoaded()) {
             return AABB.INFINITE;
@@ -526,56 +437,21 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
             this.dataMap.setEntity(rail);
         }
 
+        public TileEntityLargeRailCore getRail() {
+            return this.rail;
+        }
+
         /** レールのモデル名 */
         public String getResourceName() {
             return this.rail == null ? "" : this.rail.getRailDefinitionId();
         }
 
-        public ModelSetRailCompat getResourceSet() {
-            return new ModelSetRailCompat(this.rail);
+        public jp.ngt.rtm.modelpack.modelset.ModelSetRail getResourceSet() {
+            return this.rail.getProperty().getModelSet();
         }
 
         public jp.ngt.rtm.modelpack.state.DataMap getDataMap() {
             return this.dataMap;
-        }
-    }
-
-    /** 本家 ModelSetRail */
-    public static final class ModelSetRailCompat {
-        private final TileEntityLargeRailCore rail;
-
-        public ModelSetRailCompat(TileEntityLargeRailCore rail) {
-            this.rail = rail;
-        }
-
-        public RailConfigCompat getConfig() {
-            return new RailConfigCompat(this.rail);
-        }
-
-        public boolean isDummy() {
-            return this.rail == null;
-        }
-    }
-
-    /** 本家 RailConfig */
-    public static final class RailConfigCompat {
-        private final TileEntityLargeRailCore rail;
-
-        public RailConfigCompat(TileEntityLargeRailCore rail) {
-            this.rail = rail;
-            this.railName = rail == null ? "" : rail.getRailDefinitionId();
-        }
-
-        public final String railName;
-
-        public String getName() {
-            return this.railName;
-        }
-
-        public int getBallastWidth() {
-            com.portofino.realtrainmodunofficial.rail.RailDefinition def =
-                    com.portofino.realtrainmodunofficial.rail.RailRegistry.getById(this.railName);
-            return def == null ? 3 : Math.max(1, def.getBallastWidth());
         }
     }
 
@@ -610,7 +486,6 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
     protected void invalidateRailMapCache() {
         this.railmap = null;
         this.renderAABB = null;
-        this.invalidateCollisionCache();
     }
 
     protected Block getBallastBlock() {
@@ -635,7 +510,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
                 }
             }
         }
-        this.railPositions = newPositions;
+        this.railPositions = RailPosition.laid(newPositions);
         this.invalidateRailMapCache();
         RailMap[] newMaps = this.getAllRailMaps();
         boolean placeable = newMaps != null && newMaps.length > 0;
@@ -689,5 +564,9 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
 
     public void writeRailStates(Object nbt) {
         this.writeRailProperties(jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt));
+    }
+
+    public byte getPacketType() {
+        return jp.ngt.rtm.network.PacketLargeRailCore.TYPE_NORMAL;
     }
 }

@@ -1,9 +1,12 @@
 package jp.ngt.ngtlib.renderer;
 
+import com.portofino.realtrainmodunofficial.client.render.gpu.ScriptShader;
 import jp.ngt.ngtlib.renderer.model.GroupObject;
 import jp.ngt.ngtlib.renderer.model.PolygonModel;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -25,15 +28,21 @@ public final class GLRecorder {
         PUSH, POP, TRANSLATE, ROTATE, SCALE, MULT_MATRIX, LOAD_MATRIX, PROJECTION, COLOR_MASK, COLOR, BRIGHTNESS, BIND_TEXTURE, LOAD_NAME,
         /** ディスプレイリストの中だけ */
         STATE,
-        RENDER_GROUPS, DRAW_TESS, DRAW_MODEL_GROUP, DRAW_TEXT, RENDER_BLOCK, RENDER_ITEM, RENDER_GUI_ITEM;
+        RENDER_GROUPS, DRAW_TESS, DRAW_MODEL_GROUP, DRAW_TEXT, RENDER_BLOCK, RENDER_ITEM, RENDER_GUI_ITEM, RENDER_TILE, RENDER_ENTITY, NATIVE;
 
         /** 形を出すか */
         public boolean draws() { return ordinal() >= RENDER_GROUPS.ordinal(); }
     }
 
-    public record TextDraw(String text, float x, float y, int color, boolean shadow) {}
+    public record TextDraw(Object text, float x, float y, int color, boolean shadow) {}
     public record GuiItemDraw(ItemStack stack, int x, int y, boolean decorations, String text, Object font, float depth) {}
     public record ItemDraw(ItemStack stack, int seed) {}
+    public record TileDraw(BlockEntity tile, float partialTick) {}
+    public record EntityDraw(Entity entity, float yaw, float partialTick) {}
+    /** Minecraft の描画をそのまま呼ぶ */
+    public interface NativeDraw {
+        void draw(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffer, int light, int overlay);
+    }
 
     /** 頂点は x y z u v r g b a */
     public static final class TessDraw {
@@ -63,6 +72,8 @@ public final class GLRecorder {
         public PolygonModel model;
         /** 形を出す命令だけ */
         public LegacyRenderState.Snapshot state;
+        /** スクリプトが使ったシェーダー。無ければ null */
+        public ScriptShader.Use shader;
     }
 
     public interface BrightnessSampler {
@@ -173,6 +184,9 @@ public final class GLRecorder {
         cmd.partsRef = partsRef;
         cmd.model = null;
         cmd.state = op.draws() ? state.snapshot() : null;
+        cmd.shader = op.draws() ? ScriptShader.current() : null;
+        // 値は毎回変わる物
+        viewDependent |= cmd.shader != null;
         partsRef = null;
         if (op.draws()) {
             geometry = true;
@@ -264,7 +278,8 @@ public final class GLRecorder {
 
     public void drawTess(TessDraw draw) { add(Op.DRAW_TESS, draw); }
     public void drawModelGroup(GroupObject group, boolean smoothing) { add(Op.DRAW_MODEL_GROUP, smoothing ? 1 : 0, 0, 0, 0, group); }
-    public void drawText(String text, float x, float y, int color, boolean shadow) {
+    /** text: 文字か Component */
+    public void drawText(Object text, float x, float y, int color, boolean shadow) {
         add(Op.DRAW_TEXT, new TextDraw(text, x, y, color, shadow));
     }
     public void renderBlock(Object block, float x, float y, float z) { add(Op.RENDER_BLOCK, x, y, z, 0, block); }
@@ -272,6 +287,15 @@ public final class GLRecorder {
     public void renderGuiItem(ItemStack stack, int x, int y, boolean decorations, String text, Object font, float depth) {
         add(Op.RENDER_GUI_ITEM, new GuiItemDraw(stack.copy(), x, y, decorations, text, font, depth));
     }
+
+    public void renderTile(BlockEntity tile, float x, float y, float z, float partialTick) {
+        add(Op.RENDER_TILE, x, y, z, 0, new TileDraw(tile, partialTick));
+    }
+    public void renderEntity(Entity entity, float x, float y, float z, float yaw, float partialTick) {
+        add(Op.RENDER_ENTITY, x, y, z, 0, new EntityDraw(entity, yaw, partialTick));
+    }
+
+    public void nativeDraw(NativeDraw draw) { add(Op.NATIVE, draw); }
 
     /** ディスプレイリストを今の状態で実行する */
     public void call(GLRecorder list) {
@@ -284,7 +308,9 @@ public final class GLRecorder {
                     partsRef = cmd.partsRef;
                     scriptBrightness |= cmd.op == Op.BRIGHTNESS;
                     add(cmd.op, cmd.a, cmd.b, cmd.c, cmd.d, cmd.payload);
-                    cmds.get(size - 1).model = cmd.model;
+                    Cmd added = cmds.get(size - 1);
+                    added.model = cmd.model;
+                    if (added.shader == null) added.shader = cmd.shader;
                 }
             }
         }
@@ -311,6 +337,8 @@ public final class GLRecorder {
             case ItemDraw item -> 31 * itemKey(item.stack) + item.seed;
             case GuiItemDraw item -> Objects.hash(itemKey(item.stack), item.x, item.y, item.decorations, item.text,
                 System.identityHashCode(item.font), item.depth);
+            case TileDraw draw -> Objects.hash(System.identityHashCode(draw.tile), draw.partialTick);
+            case EntityDraw draw -> Objects.hash(System.identityHashCode(draw.entity), draw.yaw, draw.partialTick);
             case Integer name -> name;
             case ResourceLocation texture -> texture.hashCode();
             case TextDraw text -> text.hashCode();

@@ -8,6 +8,7 @@ import net.minecraft.world.item.ItemStack;
 
 /** 弾薬・弾・薬莢 */
 public class ItemAmmunition extends Item {
+    public static final int num = BulletType.values().length;
 
     public ItemAmmunition() {
         super(new Properties());

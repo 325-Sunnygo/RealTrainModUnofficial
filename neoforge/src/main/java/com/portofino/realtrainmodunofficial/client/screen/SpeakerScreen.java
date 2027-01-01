@@ -3,6 +3,7 @@ package com.portofino.realtrainmodunofficial.client.screen;
 import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
 import com.portofino.realtrainmodunofficial.network.ConfigureSpeakerPayload;
+import jp.ngt.rtm.sound.RTMSoundHandler;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -52,13 +53,8 @@ public class SpeakerScreen extends RtmScreen {
 
     private void initSoundList() {
         this.scrollSub = 0;
-        // パックの sound_ ドメインの音
         this.sounds = this.chooseSoundId <= 0 ? List.of()
-            : this.minecraft.getSoundManager().getAvailableSounds().stream()
-                .filter(id -> id.getNamespace().startsWith("sound_"))
-                .map(Object::toString)
-                .filter(id -> id.contains(this.searchText))
-                .sorted().toList();
+            : RTMSoundHandler.getALL_OGG_FILES().stream().filter(id -> id.contains(this.searchText)).toList();
         this.rebuildRows();
     }
 

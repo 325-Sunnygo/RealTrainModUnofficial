@@ -120,7 +120,9 @@ public final class GLHelper {
         }
     }
 
+    /** 消した番号の片付け。形は消した時に捨ててある */
     public static void clearGLList() {
+        LIST_HANDLES.removeIf(list -> list.value == 0);
     }
 
     public static void initGLList() {
@@ -147,10 +149,45 @@ public final class GLHelper {
         return 2.0D * near * far / (far + near - (2.0D * distance - 1.0D) * (far - near));
     }
 
-    /** 1.12.2: 常に補間しているので何もしない */
+    /** 1.12.2: 旧 OpenGL の明るさの補間の印。エンジンはいつも補間するので切り替える物が無い */
     public static void beginLightGradientState() {
     }
 
     public static void endLightGradientState() {
+    }
+
+    /** 1.12.2: 頂点を取っておく物 */
+    public static GLObject generateVAO(int size) {
+        return generateVA();
+    }
+
+    public static VBO generateVBO(int size) {
+        return new VBO(NEXT_LIST_ID.getAndIncrement(), size);
+    }
+
+    public static VertexArray2 generateVA() {
+        return new VertexArray2(NEXT_LIST_ID.getAndIncrement());
+    }
+
+    /** 1.12.2: ブロックの絵の大きさ */
+    public static int getBlockTextureWidth() {
+        return BlockAtlas.size().getWidth();
+    }
+
+    public static int getBlockTextureHeight() {
+        return BlockAtlas.size().getHeight();
+    }
+
+    /** ARGB */
+    public static java.nio.IntBuffer getBlockTexture(int width, int height) {
+        return BlockAtlas.pixels(width, height);
+    }
+
+    public static void checkGLError(String message) {
+        jp.ngt.ngtlib.util.NGTUtilClient.checkGLError(message);
+    }
+
+    public static void checkGLError(String message, boolean silent) {
+        jp.ngt.ngtlib.util.NGTUtilClient.checkGLError(message, silent);
     }
 }

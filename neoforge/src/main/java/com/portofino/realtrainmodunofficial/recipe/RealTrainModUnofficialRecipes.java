@@ -26,6 +26,9 @@ public final class RealTrainModUnofficialRecipes {
     public static final DeferredHolder<RecipeSerializer<?>, WorkBenchRecipe.Serializer> WORK_BENCH_SERIALIZER =
         RECIPE_SERIALIZERS.register("work_bench", WorkBenchRecipe.Serializer::new);
 
+    public static final DeferredHolder<RecipeSerializer<?>, RepairRecipe.Serializer> REPAIR_SERIALIZER =
+        RECIPE_SERIALIZERS.register("repair", RepairRecipe.Serializer::new);
+
     private RealTrainModUnofficialRecipes() {
     }
 }

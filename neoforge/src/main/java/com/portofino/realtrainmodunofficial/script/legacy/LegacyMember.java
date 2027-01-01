@@ -47,12 +47,26 @@ final class LegacyMember extends AbstractJSObject {
         }
     }
 
+    private boolean constant;
+
+    void addConstant(Object value) {
+        this.constant = true;
+        this.targets.add(new Target(MethodHandles.dropArguments(MethodHandles.constant(Object.class, value), 0, Object[].class),
+            new Class<?>[0], false, false));
+    }
+
+    /** 引数が何でも同じ値 */
+    void addFixed(Object value) {
+        this.targets.add(new Target(MethodHandles.dropArguments(MethodHandles.constant(Object.class, value), 0, Object[].class),
+            this.isField() ? new Class<?>[0] : new Class<?>[]{Object[].class}, false, !this.isField()));
+    }
+
     boolean isEmpty() {
         return this.targets.isEmpty();
     }
 
     boolean isField() {
-        return this.name.startsWith("field_");
+        return this.constant || this.name.startsWith("field_");
     }
 
     boolean isWritable() {
@@ -125,7 +139,8 @@ final class LegacyMember extends AbstractJSObject {
                 + java.util.Arrays.toString(arguments));
         }
         try {
-            return LegacyValues.wrap(chosen.handle.invokeExact(best));
+            Object result = chosen.handle.invokeExact(best);
+            return result == LegacyFixed.SELF ? self : LegacyValues.wrap(result);
         } catch (RuntimeException | Error e) {
             throw e;
         } catch (Throwable e) {

@@ -21,6 +21,11 @@ public class ModelSetTrainClient extends ModelSetVehicleBaseClient<TrainConfig> 
                 : jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getResource(config.sound_BrakeRelease2).toString();
     }
 
+    /** bogieModels */
+    public jp.ngt.rtm.render.ModelObject[] getBogieModels() {
+        return bogies(this);
+    }
+
     @Override
     public TrainConfig getDummyConfig() {
         return TrainConfig.getDummyConfig();

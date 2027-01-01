@@ -3,6 +3,7 @@ package com.portofino.realtrainmodunofficial.client.screen;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems;
 import com.portofino.realtrainmodunofficial.client.screen.widget.DropdownButton;
 import com.portofino.realtrainmodunofficial.network.TrainControlPayload;
+import jp.apple.appleextended.ats.AtsAeTickHandler;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.entity.train.util.Formation;
 import jp.ngt.rtm.entity.train.util.FormationEntry;
@@ -119,6 +120,9 @@ public class RtmTrainControlScreen extends RtmContainerScreen<RtmTrainControlScr
             this.addDropdown(y + 100, TrainStateType.State_Announcement,
                 Arrays.stream(config.sound_Announcement).map(s -> s[0]).toList());
         }
+        // AE の ATS
+        this.addRenderableWidget(new LabelButton(x + 4, y + 122, 80, () -> AtsAeTickHandler.isEnabled(this.train) ? "ATS: ON" : "ATS: OFF",
+            b -> this.send("apple_ats", AtsAeTickHandler.isEnabled(this.train) ? 0 : 1)));
     }
 
     private void addStateButton(int x, int y, int width, TrainStateType type) {

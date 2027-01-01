@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BBB"
+  ],
+  "key": {
+    "B": {
+      "item": "realtrainmodunofficial:fire_brick"
+    }
+  },
+  "result": {
+    "id": "realtrainmodunofficial:brick_slab",
+    "count": 6
+  },
+  "category": "misc"
+}

@@ -240,11 +240,14 @@ public abstract class EntityVehicle extends Entity {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (!this.level().isClientSide() && source.getEntity() instanceof Player player) {
+        if (!this.level().isClientSide() && source.getEntity() instanceof Player player
+                && jp.ngt.ngtlib.util.PermissionManager.INSTANCE.hasPermission(player, jp.ngt.rtm.RTMCore.EDIT_VEHICLE)) {
             this.discard();
-            return true;
+            if (!player.getAbilities().instabuild) {
+                this.spawnAtLocation(com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.CAR_ITEM.get(), 0);
+            }
         }
-        return false;
+        return true;
     }
 
     @Override

@@ -26,4 +26,15 @@ public final class RTMRenderers {
             return null;
         }
     }
+
+    /** 名前からレンダラを作る */
+    public static PartsRenderer getRenderer(String name, String... args) {
+        String simple = name.replace(PartsRenderer.PACKAGE_NAME + ".", "");
+        try {
+            return (PartsRenderer) Class.forName(PartsRenderer.PACKAGE_NAME + "." + simple)
+                .getConstructor(String[].class).newInstance((Object) args);
+        } catch (ReflectiveOperationException | ClassCastException e) {
+            throw new IllegalArgumentException("PartsRenderer not found. " + name, e);
+        }
+    }
 }

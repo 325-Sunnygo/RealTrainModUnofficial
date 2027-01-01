@@ -1,11 +1,8 @@
 package com.portofino.realtrainmodunofficial.menu;
 
-import com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialMenus;
-import com.portofino.realtrainmodunofficial.item.RailItem;
 import jp.ngt.rtm.item.ItemRail;
 import jp.ngt.rtm.rail.util.RailProperty;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -45,12 +42,32 @@ public class RailItemMenu extends AbstractContainerMenu {
         }
     }
 
-    private ItemStack railItem() {
+    public RailItemMenu(Object inventory) {
+        this(-1, (Inventory) inventory);
+    }
+
+    public ItemStack getRailItem() {
         return this.inventory.getItem(this.railSlot);
     }
 
+    public ItemStack getBallastStack() {
+        return this.getBallast();
+    }
+
+    public void clearBallastStack() {
+        this.clearBallast();
+    }
+
+    public void clearBallastStackClient() {
+        this.clearBallast();
+    }
+
+    public RailProperty getCurrentProperty() {
+        return this.getProperty();
+    }
+
     public RailProperty getProperty() {
-        RailProperty property = ItemRail.getProperty((Object) this.railItem());
+        RailProperty property = ItemRail.getProperty(this.getRailItem());
         return property == null ? ItemRail.getDefaultProperty() : property;
     }
 
@@ -71,10 +88,13 @@ public class RailItemMenu extends AbstractContainerMenu {
     }
 
     public void apply(float height, boolean noBallast) {
-        ItemStack rail = this.railItem();
-        if (!(rail.getItem() instanceof RailItem) || !Float.isFinite(height)) {
-            return;
+        ItemStack rail = this.getRailItem();
+        if (rail.getItem() instanceof ItemRail && Float.isFinite(height)) {
+            ItemRail.writePropToItem(this.createAppliedProperty(height, noBallast), rail);
         }
+    }
+
+    public RailProperty createAppliedProperty(float height, boolean noBallast) {
         RailProperty current = this.getProperty();
         Block block = current.block;
         int metadata = current.blockMetadata;
@@ -85,9 +105,7 @@ public class RailItemMenu extends AbstractContainerMenu {
             block = Block.byItem(this.getBallast().getItem());
             metadata = 0;
         }
-        ItemRail.writePropToItem(new RailProperty(current.railModel, block, metadata, height, current.autoSplit), rail);
-        rail.set(RealTrainModUnofficialComponents.SELECTED_MODEL_ID.get(), current.railModel);
-        rail.set(RealTrainModUnofficialComponents.SELECTED_BALLAST.get(), BuiltInRegistries.BLOCK.getKey(block).toString());
+        return new RailProperty(current.railModel, block, metadata, height, current.autoSplit);
     }
 
     @Override
@@ -117,6 +135,6 @@ public class RailItemMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return this.railItem().getItem() instanceof RailItem;
+        return this.getRailItem().getItem() instanceof ItemRail;
     }
 }

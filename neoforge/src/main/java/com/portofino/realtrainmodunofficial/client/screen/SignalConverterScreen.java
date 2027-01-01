@@ -30,6 +30,10 @@ public class SignalConverterScreen extends RtmScreen {
         this.comparatorIndex = comparator;
     }
 
+    public SignalConverterScreen(TileEntitySignalConverter converter) {
+        this(converter.getBlockPos(), converter.getConverterType(), converter.getSignalLevel(), converter.getComparator().id);
+    }
+
     @Override
     protected void init() {
         int hw = this.width / 2;
@@ -144,7 +148,6 @@ public class SignalConverterScreen extends RtmScreen {
         if (type == SignalConverterType.Increment || type == SignalConverterType.Decrement) {
             return;
         }
-        mc.setScreen(new SignalConverterScreen(pos, type,
-            converter.getSignalLevel(), converter.getComparator().id));
+        mc.setScreen(new SignalConverterScreen(converter));
     }
 }

@@ -14,6 +14,7 @@ import java.util.List;
 
 /** 一覧 */
 public final class DataEntryList extends DataEntry<List<Object>> {
+    public static final Companion Companion = new Companion();
     private static final String DATA_KEY = "Data";
     private static final String ELEMENT_TYPE_KEY = "ElementType";
 
@@ -120,5 +121,25 @@ public final class DataEntryList extends DataEntry<List<Object>> {
             throw new IllegalArgumentException("Nested lists are not supported");
         }
         return type;
+    }
+
+    public static String defaultElementValue(DataType type) {
+        return DataTypeHandlers.defaultElementValue(requireElementType(type));
+    }
+
+    public static String elementToString(Object value, DataType type) {
+        return DataTypeHandlers.formatValue(requireElementType(type), value);
+    }
+
+    public static final class Companion {
+        private Companion() {
+        }
+
+        public DataEntryList fromString(String value, DataType elementType, int flag) { return DataEntryList.fromString(value, elementType, flag); }
+        public DataEntryList fromValues(DataType elementType, Collection<?> values, int flag) { return DataEntryList.fromValues(elementType, values, flag); }
+        public DataType supportedElementType(String typeName) { return DataEntryList.supportedElementType(typeName); }
+        public DataType elementTypeFromTypeName(String typeName) { return DataEntryList.elementTypeFromTypeName(typeName); }
+        public String defaultElementValue(DataType type) { return DataEntryList.defaultElementValue(type); }
+        public String elementToString(Object value, DataType type) { return DataEntryList.elementToString(value, type); }
     }
 }

@@ -3,14 +3,19 @@ package jp.ngt.rtm.electric;
 /** 配線 1 本 */
 @SuppressWarnings("unused")
 public class Connection {
-    public final boolean isRoot;
+    public boolean isRoot;
     public int x;
     public int y;
     public int z;
-    public final ConnectionType type;
-    public final String wireName;
+    public ConnectionType type;
+    public String wireName;
 
     private Object connectedObject;
+
+    /** readFromNBT で埋める */
+    public Connection() {
+        this(false, 0, 0, 0, ConnectionType.NONE, "");
+    }
 
     public Connection(boolean isRoot, int x, int y, int z, ConnectionType type, String wireName) {
         this.isRoot = isRoot;
@@ -35,10 +40,10 @@ public class Connection {
         }
         net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(this.x, this.y, this.z);
         if (this.type == ConnectionType.TO_ENTITY) {
-            Object entity = jp.ngt.rtm.entity.EntityElectricalWiring.find(level, pos);
+            var entity = jp.ngt.rtm.entity.EntityElectricalWiring.find(level, pos);
             if (entity != null) {
-                this.connectedObject = entity;
-                return entity;
+                this.connectedObject = entity.getTileEW();
+                return this.connectedObject;
             }
         }
         this.connectedObject = level.getBlockEntity(pos);
@@ -115,6 +120,12 @@ public class Connection {
         return this.wireName;
     }
 
+    /** 電線のモデル。無ければ null */
+    public jp.ngt.rtm.modelpack.modelset.ModelSetWire getModelSet() {
+        var wire = this.wireName.isEmpty() ? null : WireManager.wireOf(this);
+        return wire != null && wire.getModelSet() instanceof jp.ngt.rtm.modelpack.modelset.ModelSetWire set ? set : null;
+    }
+
     public void writeToNBT(net.minecraft.nbt.CompoundTag nbt) {
         nbt.putBoolean("IsRoot", this.isRoot);
         nbt.putInt("x", this.x);
@@ -122,6 +133,18 @@ public class Connection {
         nbt.putInt("z", this.z);
         nbt.putInt("type", this.type.id);
         nbt.putString("ModelName", this.wireName);
+    }
+
+    /** 中身を入れ替える */
+    public void readFromNBT(Object nbt) {
+        net.minecraft.nbt.CompoundTag tag = jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt);
+        Connection read = readFromNBT(tag);
+        this.isRoot = read.isRoot;
+        this.x = read.x;
+        this.y = read.y;
+        this.z = read.z;
+        this.type = read.type;
+        this.wireName = tag.contains("State") ? tag.getCompound("State").getString("ResourceName") : read.wireName;
     }
 
     public static Connection readFromNBT(net.minecraft.nbt.CompoundTag nbt) {

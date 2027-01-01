@@ -35,6 +35,14 @@ public class PolygonModel implements IModelNGT {
         this.accuracy = accuracy;
     }
 
+    /** 本家の型にする */
+    static PolygonModel create(String fileName, int drawMode, VecAccuracy accuracy) {
+        FileType type = FileType.getType(fileName.toLowerCase(java.util.Locale.ROOT));
+        if (type == FileType.OBJ) return new ObjModel(fileName, drawMode, accuracy);
+        if (type == FileType.MQOZ) return new MqozModel(fileName, drawMode, accuracy);
+        return type == FileType.MQO ? new MqoModel(fileName, drawMode, accuracy) : new PolygonModel(fileName, drawMode, accuracy);
+    }
+
     @Override public FileType getType() { return FileType.getType(this.fileName); }
     @Override public int getDrawMode() { return this.drawMode; }
     @Override public List<GroupObject> getGroupObjects() { return this.groupObjects; }
@@ -147,7 +155,7 @@ public class PolygonModel implements IModelNGT {
     }
 
     private PolygonModel header() {
-        PolygonModel copy = new PolygonModel(this.fileName, this.drawMode, this.accuracy);
+        PolygonModel copy = create(this.fileName, this.drawMode, this.accuracy);
         System.arraycopy(this.sizeBox, 0, copy.sizeBox, 0, this.sizeBox.length);
         this.materials.forEach((name, material) -> copy.materials.put(name, new Material(material.id, material.texture)));
         return copy;

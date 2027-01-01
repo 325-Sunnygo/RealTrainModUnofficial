@@ -14,13 +14,13 @@ import java.util.UUID;
 
 /** 車両に付く物 */
 public abstract class EntityVehiclePart extends Entity {
-    private static final EntityDataAccessor<Integer> DATA_VEHICLE =
+    public static final EntityDataAccessor<Integer> DATA_VEHICLE =
             SynchedEntityData.defineId(EntityVehiclePart.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Float> DATA_VEC_X =
+    public static final EntityDataAccessor<Float> DATA_VEC_X =
             SynchedEntityData.defineId(EntityVehiclePart.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Float> DATA_VEC_Y =
+    public static final EntityDataAccessor<Float> DATA_VEC_Y =
             SynchedEntityData.defineId(EntityVehiclePart.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Float> DATA_VEC_Z =
+    public static final EntityDataAccessor<Float> DATA_VEC_Z =
             SynchedEntityData.defineId(EntityVehiclePart.class, EntityDataSerializers.FLOAT);
 
     protected boolean isIndependent;
@@ -197,5 +197,27 @@ public abstract class EntityVehiclePart extends Entity {
     }
 
     public boolean needsUpdatePos = true;
+
+    @Override
+    public net.minecraft.world.item.ItemStack getPickResult() {
+        EntityVehicleBase<?> vehicle = this.getVehicle();
+        return vehicle == null ? null : vehicle.getPickResult();
+    }
+
+    public net.minecraft.world.item.ItemStack getPickedResult(Object target) {
+        return this.getPickResult();
+    }
+
+    // 1.12.2
+    public void syncData() {
+    }
+
+    /** 降りた人を車体の外へ出す */
+    public void onDismount(Object rider) {
+        EntityVehicleBase<?> vehicle = this.getVehicle();
+        if (vehicle != null) {
+            vehicle.fixRiderPosOnDismount(rider, this);
+        }
+    }
 
 }

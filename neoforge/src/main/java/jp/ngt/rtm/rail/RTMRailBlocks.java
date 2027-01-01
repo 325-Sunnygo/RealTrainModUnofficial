@@ -42,6 +42,10 @@ public final class RTMRailBlocks {
     public static final DeferredHolder<Block, BlockMarker> MARKER_STRAIGHT =
             REGISTER.register("marker_straight", () -> new BlockMarker(10, BlockBehaviour.Properties.of()));
 
+    /** markerType 11 */
+    public static final DeferredHolder<Block, BlockMarker> MARKER_VOID =
+            REGISTER.register("marker_void", () -> new BlockMarker(11, BlockBehaviour.Properties.of()));
+
     private RTMRailBlocks() {
     }
 }

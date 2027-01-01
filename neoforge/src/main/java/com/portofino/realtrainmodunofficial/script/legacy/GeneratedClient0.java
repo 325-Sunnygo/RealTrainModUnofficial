@@ -140,7 +140,7 @@ final class GeneratedClient0 {
         public static net.minecraft.client.renderer.debug.DebugRenderer field_184132_p(net.minecraft.client.Minecraft o) {return o.debugRenderer;}
         public static net.minecraft.client.gui.Gui field_71456_v(net.minecraft.client.Minecraft o) {return o.gui;}
         public static net.minecraft.client.Options field_71474_y(net.minecraft.client.Minecraft o) {return o.options;}
-        public static net.minecraft.client.MouseHandler field_71417_B(net.minecraft.client.Minecraft o) {return o.mouseHandler;}
+        public static jp.ngt.mccompat.client.MouseHelperCompat field_71417_B(net.minecraft.client.Minecraft o) {return jp.ngt.mccompat.client.MouseHelperCompat.INSTANCE;}
         public static java.io.File field_71412_D(net.minecraft.client.Minecraft o) {return o.gameDirectory;}
         public static net.minecraft.client.multiplayer.MultiPlayerGameMode field_71442_b(net.minecraft.client.Minecraft o) {return o.gameMode;}
         public static void field_71442_b(net.minecraft.client.Minecraft o, net.minecraft.client.multiplayer.MultiPlayerGameMode v) {o.gameMode = v;}

@@ -17,6 +17,7 @@ public class EntityMMBoundingBox extends Entity {
 
     private AABB shape = new AABB(-0.5D, 0.0D, -0.5D, 0.5D, 1.0D, 0.5D);
     private boolean topFree = true;
+    private jp.ngt.rtm.block.tileentity.TileEntityMovingMachine machine;
     private AABB work = new AABB(0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D);
 
     public EntityMMBoundingBox(EntityType<? extends EntityMMBoundingBox> type, Level level) {
@@ -24,8 +25,24 @@ public class EntityMMBoundingBox extends Entity {
         this.noPhysics = true;
     }
 
-    public EntityMMBoundingBox(Level level) {
-        this(RTMEntities.MM_BOUNDING_BOX.get(), level);
+    public EntityMMBoundingBox(Object world) {
+        this(RTMEntities.MM_BOUNDING_BOX.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
+    }
+
+    /** topFree: 上に乗れる */
+    public EntityMMBoundingBox(Object world, jp.ngt.rtm.block.tileentity.TileEntityMovingMachine machine, boolean topFree) {
+        this(world);
+        this.machine = machine;
+        this.topFree = topFree;
+    }
+
+    /** 機械が消えたら消える */
+    @Override
+    public void tick() {
+        super.tick();
+        if (!this.level().isClientSide() && this.machine != null && this.machine.isRemoved()) {
+            this.discard();
+        }
     }
 
     public void setShape(AABB shape, boolean topFree) {
@@ -76,6 +93,14 @@ public class EntityMMBoundingBox extends Entity {
         if (this.shape != null) {
             this.setBoundingBox(this.shape.move(x, y, z));
         }
+    }
+
+    /** 全部動かしてから乗っている物を押す */
+    public static void handleMMMovement(net.minecraft.world.level.Level world, int[] ids, double x, double y, double z) {
+        List<EntityMMBoundingBox> boxes = java.util.Arrays.stream(ids).mapToObj(world::getEntity)
+            .filter(EntityMMBoundingBox.class::isInstance).map(EntityMMBoundingBox.class::cast).toList();
+        boxes.forEach(box -> box.setPos(box.getX() + x, box.getY() + y, box.getZ() + z));
+        boxes.forEach(box -> box.moveMM(x, y, z));
     }
 
     public void moveMM(double dx, double dy, double dz) {
@@ -172,5 +197,10 @@ public class EntityMMBoundingBox extends Entity {
     @Override
     public boolean shouldBeSaved() {
         return false;
+    }
+
+    public void setAABB(Object box) {
+        // ブロックの角から数えた箱
+        this.setShape(jp.ngt.mccompat.AxisAlignedBB.unwrap(box).move(-0.5D, 0.0D, -0.5D), this.topFree);
     }
 }

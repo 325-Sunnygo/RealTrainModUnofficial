@@ -14,7 +14,7 @@ import net.minecraft.world.level.Level;
 
 /** モデルのある積み荷 */
 public abstract class EntityCargoWithModel extends EntityCargo {
-    private static final EntityDataAccessor<String> MODEL_ID =
+    public static final EntityDataAccessor<String> MODEL_ID =
         SynchedEntityData.defineId(EntityCargoWithModel.class, EntityDataSerializers.STRING);
 
     public EntityCargoWithModel(EntityType<?> type, Level level) {
@@ -106,5 +106,49 @@ public abstract class EntityCargoWithModel extends EntityCargo {
 
     public int[] getSelectorPos() {
         return this.getPos();
+    }
+
+    /** 空なら既定のモデル */
+    public void setModelName(String name) {
+        this.setModelId(name == null || name.isEmpty() ? this.getDefaultName() : name);
+        this.writeCargoToItem();
+    }
+
+    public abstract String getDefaultName();
+
+    public String getModelType() {
+        return this.getKind() == CargoDefinition.Kind.FIREARM ? "ModelFirearm" : "ModelContainer";
+    }
+
+    public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getModelSet() {
+        String name = this.getModelName();
+        return jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getModelSet(this.getModelType(), name.isEmpty() ? this.getDefaultName() : name);
+    }
+
+    public boolean closeGui(String name, Object state) {
+        return true;
+    }
+
+    // 1.12.2
+    public boolean closeGui(Object state) {
+        this.updateResourceState();
+        return true;
+    }
+
+    public void syncData() {
+        this.updateResourceState();
+    }
+
+    /** モデルや値を変えた後 */
+    public void updateResourceState() {
+        if (this.level().isClientSide()) {
+            return;
+        }
+        this.writeCargoToItem();
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntity(this,
+            new com.portofino.realtrainmodunofficial.network.VehicleStatePayload(this.getId(), this.resourceState.writeToNBT(true)));
+        if (this.getVehicle() != null) {
+            this.updatePartPos(this.getVehicle());
+        }
     }
 }

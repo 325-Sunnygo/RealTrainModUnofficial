@@ -33,7 +33,8 @@ public record SetEntityDataMapPayload(int entityId, Map<String, String> values) 
     public static void handleOnServer(SetEntityDataMapPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player().level().getEntity(payload.entityId()) instanceof EntityInstalledObject entity
-                    && context.player().canInteractWithEntity(entity, 4.0D)) {
+                    && context.player().canInteractWithEntity(entity, 4.0D)
+                    && jp.ngt.ngtlib.util.PermissionManager.INSTANCE.hasPermission(context.player(), jp.ngt.rtm.RTMCore.EDIT_RAIL)) {
                 apply(entity, payload.values());
             }
         });

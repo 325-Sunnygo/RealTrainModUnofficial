@@ -43,6 +43,39 @@ public class FormationItem extends Item {
         return data == null ? List.of() : FormationCar.load(data.copyTag());
     }
 
+    /** 1.12.2 の名前 */
+    public static List<jp.ngt.rtm.item.ItemTrain.TrainSet> getFormationFromItem(Object stack) {
+        return jp.ngt.rtm.item.ItemTrain.getFormationFromItem(stack);
+    }
+
+    /** レールの上に編成を出す。user: 置いた人か向き */
+    public static boolean spawnFormation(Object world, Object item, BlockPos pos, Object user) {
+        Level level = jp.ngt.ngtlib.block.BlockUtil.toLevel(world);
+        Player player = jp.ngt.mccompat.PlayerCompat.unwrap(user);
+        RailMap rail = findRailMap(level, player, pos.getX(), pos.getY(), pos.getZ());
+        List<TrainItem.Car> cars = new ArrayList<>();
+        for (FormationCar car : cars(jp.ngt.mccompat.ItemStackCompat.unwrap(item))) {
+            VehicleDefinition definition = VehicleRegistry.getById(car.model());
+            if (definition != null) {
+                cars.add(new TrainItem.Car(definition, car.reversed()));
+            }
+        }
+        if (rail == null || cars.isEmpty()) {
+            return false;
+        }
+        float facing = user instanceof Number yaw ? yaw.floatValue() : player == null ? 0.0F : -player.getYRot();
+        TrainItem.placeFormation(level, player, facing, rail, pos, cars, train -> {
+        });
+        return true;
+    }
+
+    /** まだワールドに出ていない車両 */
+    public static jp.ngt.rtm.entity.train.EntityTrain createTrainEntity(Object world, String model) {
+        var train = new jp.ngt.rtm.entity.train.EntityTrain(world);
+        train.setModelName(model);
+        return train;
+    }
+
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
@@ -51,35 +84,29 @@ public class FormationItem extends Item {
             return InteractionResult.PASS;
         }
         BlockPos pos = context.getClickedPos();
-        RailMap rail = findRail(level, player, pos);
+        RailMap rail = findRailMap(level, player, pos.getX(), pos.getY(), pos.getZ());
         if (rail == null) {
             return InteractionResult.PASS;
         }
         if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
-        List<TrainItem.Car> cars = new ArrayList<>();
-        for (FormationCar car : cars(context.getItemInHand())) {
-            VehicleDefinition definition = VehicleRegistry.getById(car.model());
-            if (definition != null) {
-                cars.add(new TrainItem.Car(definition, car.reversed()));
-            }
-        }
-        if (cars.isEmpty()) {
+        if (!spawnFormation(level, context.getItemInHand(), pos, player)) {
             return InteractionResult.FAIL;
         }
-        TrainItem.placeFormation(level, player, rail, pos, cars, train -> {
-        });
         if (!player.getAbilities().instabuild) {
             context.getItemInHand().shrink(1);
         }
         return InteractionResult.CONSUME;
     }
 
-    private static RailMap findRail(Level level, Player player, BlockPos pos) {
+    /** 押した高さから 2 つ下まで */
+    public static RailMap findRailMap(Object world, Object user, int x, int y, int z) {
+        Level level = jp.ngt.ngtlib.block.BlockUtil.toLevel(world);
+        Player player = jp.ngt.mccompat.PlayerCompat.unwrap(user);
         for (int down = 0; down <= 2; down++) {
             RailMap rail = TileEntityLargeRailBase.getRailMapFromCoordinates(level, player,
-                pos.getX() + 0.5D, pos.getY() - down, pos.getZ() + 0.5D);
+                x + 0.5D, y - down, z + 0.5D);
             if (rail != null) {
                 return rail;
             }

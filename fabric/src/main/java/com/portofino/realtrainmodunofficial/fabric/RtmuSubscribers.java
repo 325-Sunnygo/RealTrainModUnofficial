@@ -8,7 +8,10 @@ public final class RtmuSubscribers {
     /** 両方 */
     private static final String[] COMMON = {
         "com.portofino.realtrainmodunofficial.TrainCommands",
+        "jp.apple.appleextended.log.BlockLogHandler",
+        "jp.ngt.ngtlib.event.NGTEventHandler",
         "jp.ngt.rtm.entity.RTMEntityAttributes",
+        "jp.ngt.rtm.event.RTMEventHandler",
     };
 
     /** 画面側だけ */
@@ -23,6 +26,12 @@ public final class RtmuSubscribers {
         "com.portofino.realtrainmodunofficial.client.render.BallastModelHook",
         "com.portofino.realtrainmodunofficial.client.render.RailDrawQueue",
         "com.portofino.realtrainmodunofficial.client.mirror.MirrorRenderer",
+        "jp.apple.appleextended.highlight.BlockHighlightRenderer",
+        "jp.apple.appleextended.reloader.ReloadGuiHandler",
+        "jp.apple.appleextended.config.AppleConfigButtonHandler",
+        "jp.apple.appleextended.train.PlayerCameraCant",
+        "jp.apple.appleextended.train.render.TrainFrontLightRenderer",
+        "jp.ngt.mccompat.forge.ForgeClientEvents",
         "jp.ngt.rtm.event.RTMTickHandlerClient",
     };
 

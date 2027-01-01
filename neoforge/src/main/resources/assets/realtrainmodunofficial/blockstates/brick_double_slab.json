@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "realtrainmodunofficial:block/fire_brick"
+    },
+    "type=top": {
+      "model": "realtrainmodunofficial:block/fire_brick"
+    },
+    "type=double": {
+      "model": "realtrainmodunofficial:block/fire_brick"
+    }
+  }
+}

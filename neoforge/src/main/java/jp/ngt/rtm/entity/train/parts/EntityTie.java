@@ -24,8 +24,13 @@ public class EntityTie extends EntityCargo {
         super(type, level);
     }
 
-    public EntityTie(Level level) {
-        this(RTMEntities.TIE.get(), level);
+    public EntityTie(Object world) {
+        this(RTMEntities.TIE.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
+    }
+
+    public EntityTie(Object world, Object a, Object b, Object c, Object d) {
+        this(world);
+        this.init(a, b, c, d);
     }
 
     @Override

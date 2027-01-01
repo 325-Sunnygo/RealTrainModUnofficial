@@ -21,11 +21,21 @@ public final class RailMapCustom extends RailMap {
         return script;
     };
 
-    private RailPosition startRP;
-
+    private final RailPosition startRP;
     private RailPosition endRP;
-
     private ScriptEngine script;
+
+    /** 始点にスクリプトがあればその線形。読めなければ普通の線形 */
+    public static RailMap between(RailPosition start, RailPosition end, int version) {
+        if (start.hasScript()) {
+            try {
+                return new RailMapCustom(start, start.scriptName, start.scriptArgs);
+            } catch (RuntimeException e) {
+                jp.ngt.ngtlib.io.NGTLog.debug("[RailMapCustom] " + start.scriptName, e);
+            }
+        }
+        return end == null ? null : new RailMapBasic(start, end, version);
+    }
 
     public RailMapCustom(RailPosition rp, String scriptName, String args) {
         this.startRP = rp;

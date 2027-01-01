@@ -15,6 +15,10 @@
   },
   "result": {
     "id": "realtrainmodunofficial:magazine_amr",
-    "count": 1
-  }
+    "count": 3,
+    "components": {
+      "minecraft:damage": 10
+    }
+  },
+  "category": "misc"
 }

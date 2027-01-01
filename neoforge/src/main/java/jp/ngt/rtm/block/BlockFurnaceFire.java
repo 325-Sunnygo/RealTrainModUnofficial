@@ -174,6 +174,13 @@ public class BlockFurnaceFire extends BlockLiquidBase {
         }
     }
 
+    /** スクリプト用 */
+    public void randomDisplayTick(Object world, int x, int y, int z, Object random) {
+        Level level = jp.ngt.ngtlib.block.BlockUtil.toLevel(world);
+        BlockPos pos = new BlockPos(x, y, z);
+        this.animateTick(level.getBlockState(pos), level, pos, random instanceof RandomSource source ? source : level.random);
+    }
+
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (this.fire) {

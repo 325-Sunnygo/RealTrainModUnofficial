@@ -37,10 +37,15 @@ public class ItemHacksaw extends Item {
             }
             player.spawnAtLocation(new ItemStack(RealTrainModUnofficialItems.INGOT_STEEL_ITEM.get(), 1));
             level.removeBlock(pos, false);
+            com.portofino.realtrainmodunofficial.registry.RtmAdvancements.grant(player, com.portofino.realtrainmodunofficial.registry.RtmAdvancements.GET_STEEL);
             itemStack.hurtAndBreak(1, player, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
             return InteractionResult.CONSUME;
         }
         return InteractionResult.FAIL;
+    }
+
+    public boolean canDestroyBlockInCreative(Object world, BlockPos pos, Object stack, Object player) {
+        return false;
     }
 
     @Override

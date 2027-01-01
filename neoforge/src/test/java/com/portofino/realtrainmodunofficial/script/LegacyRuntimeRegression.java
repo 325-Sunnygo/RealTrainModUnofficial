@@ -46,6 +46,7 @@ public final class LegacyRuntimeRegression {
         com.portofino.realtrainmodunofficial.client.render.LegacyVertexTransformRegression.main(args);
         LegacySelectionRegression.main(args);
         LegacyImmediateRegression.main(args);
+        LegacyGuiRegression.main(args);
         LegacyConfigRegression.main(args);
         LegacyConfigRuntimeRegression.main(args);
         LegacyRemainingConfigRegression.main(args);

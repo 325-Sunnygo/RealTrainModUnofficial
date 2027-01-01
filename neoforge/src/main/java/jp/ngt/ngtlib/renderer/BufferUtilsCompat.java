@@ -29,4 +29,20 @@ public final class BufferUtilsCompat {
     public static java.nio.LongBuffer createLongBuffer(int size) { return createByteBuffer(size * Long.BYTES).asLongBuffer(); }
 
     public static java.nio.DoubleBuffer createDoubleBuffer(int size) { return createByteBuffer(size * Double.BYTES).asDoubleBuffer(); }
+
+    public static void zeroBuffer(java.nio.Buffer buffer) {
+        org.lwjgl.system.MemoryUtil.memSet(org.lwjgl.system.MemoryUtil.memAddress(buffer), 0, (long) buffer.remaining() * size(buffer));
+    }
+
+    private static int size(java.nio.Buffer buffer) {
+        return switch (buffer) {
+            case java.nio.ShortBuffer s -> Short.BYTES;
+            case java.nio.CharBuffer c -> Character.BYTES;
+            case java.nio.IntBuffer i -> Integer.BYTES;
+            case FloatBuffer f -> Float.BYTES;
+            case java.nio.LongBuffer l -> Long.BYTES;
+            case java.nio.DoubleBuffer d -> Double.BYTES;
+            default -> 1;
+        };
+    }
 }

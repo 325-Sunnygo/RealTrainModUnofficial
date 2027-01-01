@@ -7,6 +7,9 @@ import com.portofino.realtrainmodunofficial.client.TrainControlKeyMappings;
 import com.portofino.realtrainmodunofficial.client.renderer.CarRenderer;
 import com.portofino.realtrainmodunofficial.client.renderer.InstalledObjectBlockEntityRenderer;
 import com.portofino.realtrainmodunofficial.client.sound.ExternalSoundPackBridge;
+import jp.ngt.rtm.rail.BlockMarker;
+import jp.ngt.rtm.rail.RTMRailBlocks;
+import net.minecraft.world.level.block.Block;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -46,15 +49,15 @@ public final class RealTrainModUnofficialClientModEvents {
     public static void registerScreens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
         event.register(RealTrainModUnofficialMenus.CARGO_CONTAINER.get(),
             net.minecraft.client.gui.screens.inventory.ContainerScreen::new);
-        event.register(RealTrainModUnofficialMenus.WORK_BENCH.get(),
+        event.<com.portofino.realtrainmodunofficial.menu.WorkBenchMenu, com.portofino.realtrainmodunofficial.client.screen.WorkBenchScreen>register(RealTrainModUnofficialMenus.WORK_BENCH.get(),
             com.portofino.realtrainmodunofficial.client.screen.WorkBenchScreen::new);
-        event.register(RealTrainModUnofficialMenus.RAIL_WORK_BENCH.get(),
+        event.<com.portofino.realtrainmodunofficial.menu.WorkBenchMenu, com.portofino.realtrainmodunofficial.client.screen.WorkBenchScreen>register(RealTrainModUnofficialMenus.RAIL_WORK_BENCH.get(),
             com.portofino.realtrainmodunofficial.client.screen.WorkBenchScreen::new);
-        event.register(RealTrainModUnofficialMenus.RAIL_ITEM.get(),
+        event.<com.portofino.realtrainmodunofficial.menu.RailItemMenu, com.portofino.realtrainmodunofficial.client.screen.RailItemScreen>register(RealTrainModUnofficialMenus.RAIL_ITEM.get(),
             com.portofino.realtrainmodunofficial.client.screen.RailItemScreen::new);
-        event.register(RealTrainModUnofficialMenus.TICKET_VENDOR.get(),
+        event.<com.portofino.realtrainmodunofficial.menu.TicketVendorMenu, com.portofino.realtrainmodunofficial.client.screen.TicketVendorScreen>register(RealTrainModUnofficialMenus.TICKET_VENDOR.get(),
             com.portofino.realtrainmodunofficial.client.screen.TicketVendorScreen::new);
-        event.register(RealTrainModUnofficialMenus.NPC.get(),
+        event.<com.portofino.realtrainmodunofficial.menu.NpcMenu, com.portofino.realtrainmodunofficial.client.screen.NpcScreen>register(RealTrainModUnofficialMenus.NPC.get(),
             com.portofino.realtrainmodunofficial.client.screen.NpcScreen::new);
     }
 
@@ -77,6 +80,9 @@ public final class RealTrainModUnofficialClientModEvents {
                 RealTrainModUnofficialItems.BULLET_ITEM.get(), key, fn);
             net.minecraft.client.renderer.item.ItemProperties.register(
                 RealTrainModUnofficialItems.ITEM_CARGO.get(), key, fn);
+            // 船・飛行機・トロッコ・リフトの絵
+            net.minecraft.client.renderer.item.ItemProperties.register(RealTrainModUnofficialItems.CAR_ITEM.get(), key,
+                (stack, level, entity, seed) -> jp.ngt.mccompat.LegacyItemForms.damage(stack));
         });
     }
 
@@ -119,6 +125,9 @@ public final class RealTrainModUnofficialClientModEvents {
 
         jp.apple.appleextended.client.AppleClient.registerRenderers(event);
         event.registerBlockEntityRenderer(RealTrainModUnofficialBlockEntities.EFFECT.get(),com.portofino.realtrainmodunofficial.client.renderer.EffectRenderer::new);
+        event.registerBlockEntityRenderer(RealTrainModUnofficialBlockEntities.MOVING_MACHINE.get(),com.portofino.realtrainmodunofficial.client.renderer.MovingMachineRenderer::new);
+        event.registerBlockEntityRenderer(RealTrainModUnofficialBlockEntities.CONVERTER_CORE.get(),com.portofino.realtrainmodunofficial.client.renderer.ConverterRenderer::new);
+        event.registerBlockEntityRenderer(RealTrainModUnofficialBlockEntities.PAINT.get(),com.portofino.realtrainmodunofficial.client.renderer.PaintRenderer::new);
         event.registerBlockEntityRenderer(RealTrainModUnofficialBlockEntities.MIRROR.get(),com.portofino.realtrainmodunofficial.client.mirror.MirrorBlockRenderer::new);
         event.registerBlockEntityRenderer(
             com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlockEntities.DECORATION.get(),
@@ -170,6 +179,11 @@ public final class RealTrainModUnofficialClientModEvents {
             com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.CAR.get(),
             CarRenderer::new
         );
+        event.registerEntityRenderer(com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.LIFT.get(), CarRenderer::new);
+        event.registerEntityRenderer(com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.TROLLEY.get(),
+            com.portofino.realtrainmodunofficial.client.renderer.TrolleyRenderer::new);
+        event.registerBlockEntityRenderer(RealTrainModUnofficialBlockEntities.MECHANISM.get(),
+            com.portofino.realtrainmodunofficial.client.renderer.MechanismRenderer::new);
         event.registerEntityRenderer(
             com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.ATC.get(),
             com.portofino.realtrainmodunofficial.client.renderer.InstalledObjectEntityRenderer::new
@@ -204,6 +218,7 @@ public final class RealTrainModUnofficialClientModEvents {
         com.portofino.realtrainmodunofficial.client.camera.CameraPostProcessor.registerShaders(event);
         com.portofino.realtrainmodunofficial.client.mirror.MirrorResolve.register(event);
         com.portofino.realtrainmodunofficial.client.render.LegacyRenderTypes.register(event);
+        jp.apple.appleextended.train.render.TrainFrontLightRenderer.register(event);
     }
 
     @SubscribeEvent
@@ -211,31 +226,16 @@ public final class RealTrainModUnofficialClientModEvents {
         ExternalSoundPackBridge.register(event);
     }
 
-    private static final int MARKER_COLOR = 0xFF3B30; // 赤
-    private static final int MARKER_SWITCH_COLOR = 0x0028C8; // 濃い青
-
     @SubscribeEvent
     public static void registerBlockColors(RegisterColorHandlersEvent.Block event) {
-        event.register(
-            (state, tintGetter, pos, tintIndex) -> MARKER_COLOR,
-            jp.ngt.rtm.rail.RTMRailBlocks.MARKER.get()
-        );
-        event.register(
-            (state, tintGetter, pos, tintIndex) -> MARKER_SWITCH_COLOR,
-            jp.ngt.rtm.rail.RTMRailBlocks.MARKER_SWITCH.get()
-        );
+        event.register((state, level, pos, tintIndex) -> ((BlockMarker) state.getBlock()).getColor(),
+            RTMRailBlocks.MARKER.get(), RTMRailBlocks.MARKER_SWITCH.get(), RTMRailBlocks.MARKER_STRAIGHT.get(), RTMRailBlocks.MARKER_VOID.get());
     }
 
     @SubscribeEvent
     public static void registerItemColors(RegisterColorHandlersEvent.Item event) {
-        event.register(
-            (stack, tintIndex) -> MARKER_COLOR,
-            RealTrainModUnofficialItems.MARKER_ITEM.get()
-        );
-        event.register(
-            (stack, tintIndex) -> MARKER_SWITCH_COLOR,
-            RealTrainModUnofficialItems.MARKER_SWITCH_ITEM.get()
-        );
+        event.register((stack, tintIndex) -> 0xFF000000 | ((BlockMarker) Block.byItem(stack.getItem())).getColor(),
+            RealTrainModUnofficialItems.MARKER_ITEM.get(), RealTrainModUnofficialItems.MARKER_SWITCH_ITEM.get(),
+            RealTrainModUnofficialItems.MARKER_STRAIGHT_ITEM.get(), RealTrainModUnofficialItems.MARKER_VOID_ITEM.get());
     }
-
 }

@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 /** 音スクリプトの実行 */
-public class SoundUpdaterVehicle {
+public class SoundUpdaterVehicle implements jp.ngt.rtm.entity.vehicle.IUpdateVehicle {
     protected final Entity theVehicle;
 
     protected boolean silent;
@@ -47,6 +47,7 @@ public class SoundUpdaterVehicle {
         return set instanceof ModelSetVehicleBaseClient<?> client ? client : null;
     }
 
+    @Override
     public void update() {
         ModelSetVehicleBaseClient<?> modelset = this.modelSet();
         if (modelset == null) {
@@ -158,6 +159,7 @@ public class SoundUpdaterVehicle {
         return null;
     }
 
+    @Override
     public void onModelChanged() {
         this.stopAllSounds();
     }

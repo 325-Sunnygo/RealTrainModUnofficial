@@ -47,7 +47,8 @@ public record SetObjectModelPayload(BlockPos pos, String definitionId, String da
                     || player.distanceToSqr(payload.pos().getCenter()) > 64.0D) {
                 return;
             }
-            if (!(player.level().getBlockEntity(payload.pos()) instanceof InstalledObjectBlockEntity be)) {
+            if (!(player.level().getBlockEntity(payload.pos()) instanceof InstalledObjectBlockEntity be)
+                    || !jp.ngt.ngtlib.util.PermissionManager.INSTANCE.hasPermission(player, jp.ngt.rtm.RTMCore.CHANGE_MODEL)) {
                 return;
             }
             InstalledObjectDefinition definition = InstalledObjectRegistry.getById(payload.definitionId());

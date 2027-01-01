@@ -1,7 +1,8 @@
 package com.portofino.realtrainmodunofficial.client.renderer;
 
+import jp.apple.appleextended.config.AppleConfig;
+import jp.apple.appleextended.train.render.TrainBodySway;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.portofino.realtrainmodunofficial.client.render.VehicleVisibility;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
@@ -13,16 +14,10 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
-import java.util.List;
-import java.util.Locale;
 
 /** 列車 */
 public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
@@ -67,6 +62,13 @@ public class RtmTrainRenderer extends EntityRenderer<EntityTrain> {
         poseStack.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(partialTicks, entity.yRotO, entity.getYRot())));
         poseStack.mulPose(Axis.XP.rotationDegrees(-Mth.lerp(partialTicks, entity.xRotO, entity.getXRot())));
         poseStack.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(partialTicks, entity.prevRotationRoll, entity.rotationRoll)));
+        if (AppleConfig.enableBodySway) {
+            TrainBodySway.update(entity);
+            poseStack.translate(0.0F, TrainBodySway.ROLL_CENTER, 0.0F);
+            poseStack.mulPose(Axis.ZP.rotationDegrees(TrainBodySway.getRoll(entity, partialTicks)));
+            poseStack.mulPose(Axis.XP.rotationDegrees(-TrainBodySway.getPitch(entity, partialTicks)));
+            poseStack.translate(0.0F, -TrainBodySway.ROLL_CENTER, 0.0F);
+        }
         // パックが無ければ代わりの箱 (本家)
         if (def == null || !com.portofino.realtrainmodunofficial.client.render.VehicleBody.draw(def, entity, partialTicks, poseStack,
                 buffer, packedLight, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)) {

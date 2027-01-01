@@ -1,5 +1,9 @@
 package jp.ngt.rtm.entity.npc;
 
+import jp.ngt.mccompat.LegacyItemForms;
+import jp.ngt.ngtlib.io.FileType;
+import jp.ngt.ngtlib.io.NGTFileLoader;
+import jp.ngt.ngtlib.io.NGTText;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -7,6 +11,7 @@ import net.minecraft.nbt.TagParser;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,8 +19,31 @@ import java.util.List;
 public class Menu {
     private final List<MenuEntry> menuList = new ArrayList<>();
 
-    public Menu(String s, EntityNPC.Role role, HolderLookup.Provider provider) {
+    public Menu(String s, Role role, HolderLookup.Provider provider) {
         this.init(s, role, provider);
+    }
+
+    public Menu(String s, Role role) {
+        this.init(s, role);
+    }
+
+    public boolean init(String s, Role role) {
+        return this.init(s, role, LegacyItemForms.registries());
+    }
+
+    @Override
+    public String toString() {
+        return this.toNbtString(LegacyItemForms.registries());
+    }
+
+    public boolean exportToText() {
+        File file = NGTFileLoader.saveFile(FileType.JSON);
+        return file != null && NGTText.writeToText(file, this.toString());
+    }
+
+    public boolean importFromText(Role role) {
+        File file = NGTFileLoader.selectFile(FileType.JSON);
+        return file != null && this.init(NGTText.readText(file, false, "UTF-8"), role);
     }
 
     public boolean add(MenuEntry entry) {
@@ -41,7 +69,7 @@ public class Menu {
         return this.menuList;
     }
 
-    public boolean init(String s, EntityNPC.Role role, HolderLookup.Provider provider) {
+    public boolean init(String s, Role role, HolderLookup.Provider provider) {
         this.menuList.clear();
         if (s != null && !s.isEmpty()) {
             try {
@@ -60,10 +88,10 @@ public class Menu {
                 jp.ngt.ngtlib.io.NGTLog.debug("[Menu] Legacy init read failed", e);
             }
         }
-        if (role == EntityNPC.Role.SALESPERSON) {
+        if (role == Role.SALESPERSON) {
             this.add(new MenuEntry(new ItemStack(Items.COOKIE, 10), 200));
             this.add(new MenuEntry(new ItemStack(Items.COOKED_SALMON, 5), 500));
-        } else if (role == EntityNPC.Role.BUYER) {
+        } else if (role == Role.BUYER) {
             this.add(new MenuEntry(new ItemStack(Items.COOKIE, 1), 20));
             this.add(new MenuEntry(new ItemStack(Items.COOKED_SALMON, 1), 100));
         }

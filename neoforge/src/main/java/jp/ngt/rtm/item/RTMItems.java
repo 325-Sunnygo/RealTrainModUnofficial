@@ -9,8 +9,9 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class RTMItems {
     public static final DeferredRegister.Items REGISTER = DeferredRegister.createItems(RealTrainModUnofficial.MODID);
 
+    /** 前の版のコピーしたレール */
     public static final DeferredItem<ItemRail> ITEM_LARGE_RAIL =
-            REGISTER.register("item_large_rail", () -> new ItemRail(new Item.Properties()));
+            REGISTER.register("item_large_rail", () -> new ItemRail(new Item.Properties().stacksTo(1)));
 
     private RTMItems() {
     }

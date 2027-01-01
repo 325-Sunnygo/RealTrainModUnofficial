@@ -42,8 +42,7 @@ public final class RTMEntities {
                     .build("rtm_floor"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<jp.ngt.rtm.entity.npc.EntityMotorman>> MOTORMAN =
-            REGISTER.register("rtm_motorman", () -> EntityType.Builder.of(
-                            jp.ngt.rtm.entity.npc.EntityMotorman::new, MobCategory.MISC)
+            REGISTER.register("rtm_motorman", () -> EntityType.Builder.<jp.ngt.rtm.entity.npc.EntityMotorman>of(jp.ngt.rtm.entity.npc.EntityMotorman::new, MobCategory.MISC)
                     .sized(0.6F, 1.8F)
                     .clientTrackingRange(10)
                     .build("rtm_motorman"));

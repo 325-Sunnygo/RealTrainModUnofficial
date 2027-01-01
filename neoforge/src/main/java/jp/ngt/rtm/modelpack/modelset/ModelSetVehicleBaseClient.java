@@ -9,7 +9,6 @@ import javax.script.ScriptEngine;
 
 /** 乗り物の ModelSet の共通部分 (画面側) */
 public abstract class ModelSetVehicleBaseClient<T extends VehicleBaseConfig> extends ModelSetVehicleBase<T> {
-    public final ModelObject vehicleModel;
     public final ResourceLocation buttonTexture;
     public final ResourceLocation rollsignTexture;
 
@@ -24,9 +23,18 @@ public abstract class ModelSetVehicleBaseClient<T extends VehicleBaseConfig> ext
 
     public ScriptEngine se;
 
+    /** 1.12.2 の soundSE */
+    public ScriptEngine getSoundSE() {
+        return this.se;
+    }
+
+    /** vehicleModel */
+    public ModelObject getVehicleModel() {
+        return this.getModelObject();
+    }
+
     protected ModelSetVehicleBaseClient() {
         super();
-        this.vehicleModel = null;
         this.buttonTexture = null;
         this.rollsignTexture = null;
         this.sound_Stop = null;
@@ -42,7 +50,6 @@ public abstract class ModelSetVehicleBaseClient<T extends VehicleBaseConfig> ext
     @SuppressWarnings("unchecked")
     protected ModelSetVehicleBaseClient(VehicleBaseConfig config) {
         super((T) config);
-        this.vehicleModel = null;
         this.buttonTexture = config.buttonTexture == null ? null
                 : ModelPackManager.INSTANCE.getResource(config.buttonTexture).toReal();
         this.rollsignTexture = config.rollsignTexture == null ? null

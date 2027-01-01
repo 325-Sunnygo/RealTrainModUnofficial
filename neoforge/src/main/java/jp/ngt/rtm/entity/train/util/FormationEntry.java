@@ -28,6 +28,18 @@ public class FormationEntry implements Comparable<FormationEntry> {
         return new FormationEntry(train, pos, dir);
     }
 
+    public static FormationEntry readFromNBT(Object nbt, Object world) {
+        return readFromNBT(jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
+    }
+
+    public static FormationEntry readFromNBT(Object nbt) {
+        return readFromNBT(nbt, jp.ngt.ngtlib.util.NGTUtil.getClientWorld());
+    }
+
+    public void writeToNBT(Object nbt) {
+        this.writeToNBT(jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt));
+    }
+
     public void writeToNBT(CompoundTag nbt) {
         nbt.putInt("TrainId", this.train.getId());
         nbt.putByte("EntryPos", this.entryId);

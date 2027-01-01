@@ -20,10 +20,13 @@ import org.lwjgl.glfw.GLFW;
 /** 運転キーの処理 */
 @EventBusSubscriber(modid = RealTrainModUnofficial.MODID, value = Dist.CLIENT)
 public final class TrainControlKeyHandler {
-    private static final int HOLD_REPEAT_INITIAL_DELAY_TICKS = 7;
-    private static final int HOLD_REPEAT_INTERVAL_TICKS = 2;
-    private static int powerHoldTicks = -1;
-    private static int brakeHoldTicks = -1;
+    /** これより長く押すと毎 tick 進む */
+    private static final int HOLD_TICKS = 10;
+    private static int powerHoldTicks;
+    private static int brakeHoldTicks;
+    private static int sideHoldTicks;
+    /** 押したままのキー */
+    private static final java.util.Set<KeyMapping> HELD = new java.util.HashSet<>();
 
     private TrainControlKeyHandler() {
     }
@@ -45,6 +48,14 @@ public final class TrainControlKeyHandler {
         }
         if (mc.player.getVehicle() instanceof jp.ngt.rtm.entity.train.EntityTrainBase rtmTrainPress
                 && !rtmTrainPress.hasSeat(mc.player)) {
+            // ジャンプと一緒なら左右でドア
+            if (mc.options.keyJump.isDown()) {
+                boolean right = mc.options.keyRight.matches(event.getKey(), event.getScanCode());
+                if (right || mc.options.keyLeft.matches(event.getKey(), event.getScanCode())) {
+                    PacketDistributor.sendToServer(new TrainControlPayload(rtmTrainPress.getId(), "door_key", right ? 1 : 0));
+                }
+                return;
+            }
             if (mc.options.keyDown.matches(event.getKey(), event.getScanCode())) {
                 PacketDistributor.sendToServer(new TrainControlPayload(rtmTrainPress.getId(), "mascon_power", 0));
                 return;
@@ -53,21 +64,6 @@ public final class TrainControlKeyHandler {
                 PacketDistributor.sendToServer(new TrainControlPayload(rtmTrainPress.getId(), "mascon_brake", 0));
                 return;
             }
-        }
-    }
-
-    @SubscribeEvent
-    public static void onMouseButton(InputEvent.MouseButton.Pre event) {
-        if (event.getButton() != GLFW.GLFW_MOUSE_BUTTON_RIGHT || event.getAction() != GLFW.GLFW_PRESS) {
-            return;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.screen != null) {
-            return;
-        }
-        if (com.portofino.realtrainmodunofficial.client.renderer.MarkerBlockEntityRenderer.onRightClick()) {
-            event.setCanceled(true);
-            return;
         }
     }
 
@@ -99,6 +95,15 @@ public final class TrainControlKeyHandler {
             return;
         }
 
+        // 飛行機の上げ下げ
+        if (mc.player.getVehicle() instanceof com.portofino.realtrainmodunofficial.entity.CarEntity car) {
+            boolean up = mc.options.keyJump.isDown();
+            if (up || mc.options.keyShift.isDown() && car.disableUnmount()) {
+                jp.ngt.rtm.RTMCore.NETWORK_WRAPPER.sendToServer(new jp.ngt.rtm.network.PacketRTMKey(mc.player,
+                    up ? jp.ngt.rtm.RTMCore.KEY_JUMP : jp.ngt.rtm.RTMCore.KEY_SNEAK, ""));
+            }
+        }
+
         // 警笛と同じキー
         if (mc.player.getVehicle() instanceof jp.ngt.rtm.entity.train.parts.EntityArtillery artillery) {
             sendIfPressed(TrainControlKeyMappings.KEY_HORN, artillery.getId(), "fire");
@@ -114,31 +119,26 @@ public final class TrainControlKeyHandler {
     }
 
     private static void tickMasconHold(Minecraft mc, int trainId) {
-        boolean wHeld = mc.options.keyUp.isDown();
-        boolean sHeld = mc.options.keyDown.isDown();
-        if (wHeld && !sHeld) {
-            if (brakeHoldTicks < 0) {
-                brakeHoldTicks = 0;
-                powerHoldTicks = -1;
-            }
-            brakeHoldTicks++;
-            if (brakeHoldTicks >= HOLD_REPEAT_INITIAL_DELAY_TICKS
-                    && (brakeHoldTicks - HOLD_REPEAT_INITIAL_DELAY_TICKS) % HOLD_REPEAT_INTERVAL_TICKS == 0) {
-                PacketDistributor.sendToServer(new TrainControlPayload(trainId, "mascon_brake", 0));
-            }
-        } else if (sHeld && !wHeld) {
-            if (powerHoldTicks < 0) {
-                powerHoldTicks = 0;
-                brakeHoldTicks = -1;
-            }
-            powerHoldTicks++;
-            if (powerHoldTicks >= HOLD_REPEAT_INITIAL_DELAY_TICKS
-                    && (powerHoldTicks - HOLD_REPEAT_INITIAL_DELAY_TICKS) % HOLD_REPEAT_INTERVAL_TICKS == 0) {
-                PacketDistributor.sendToServer(new TrainControlPayload(trainId, "mascon_power", 0));
-            }
-        } else {
-            powerHoldTicks = -1;
-            brakeHoldTicks = -1;
+        if (mc.options.keyJump.isDown()) {
+            return;
+        }
+        powerHoldTicks = mc.options.keyDown.isDown() ? powerHoldTicks + 1 : 0;
+        brakeHoldTicks = mc.options.keyUp.isDown() ? brakeHoldTicks + 1 : 0;
+        if (powerHoldTicks > HOLD_TICKS) {
+            PacketDistributor.sendToServer(new TrainControlPayload(trainId, "mascon_power", 0));
+        } else if (brakeHoldTicks > HOLD_TICKS) {
+            PacketDistributor.sendToServer(new TrainControlPayload(trainId, "mascon_brake", 0));
+        }
+        tickSideNotch(mc, trainId, jp.apple.appleextended.config.AppleConfig.notchRepeatInterval);
+    }
+
+    /** AppleExtended の A/D ノッチ */
+    private static void tickSideNotch(Minecraft mc, int trainId, int interval) {
+        boolean left = mc.options.keyLeft.isDown();
+        if (interval <= 0 || left == mc.options.keyRight.isDown()) {
+            sideHoldTicks = 0;
+        } else if (sideHoldTicks++ % interval == 0) {
+            PacketDistributor.sendToServer(new TrainControlPayload(trainId, left ? "mascon_brake" : "mascon_power", 0));
         }
     }
 
@@ -160,8 +160,21 @@ public final class TrainControlKeyHandler {
         sendIfPressed(TrainControlKeyMappings.KEY_DEST_PREV, trainId, "prev_destination");
     }
 
+    /** 押し続けても 1 回。毎 tick 呼ぶ */
+    public static boolean pressed(KeyMapping key) {
+        boolean clicked = false;
+        while (key.consumeClick()) {
+            clicked = true;
+        }
+        boolean first = clicked && HELD.add(key);
+        if (!key.isDown()) {
+            HELD.remove(key);
+        }
+        return first;
+    }
+
     private static void sendIfPressed(KeyMapping key, int trainId, String action) {
-        if (key.consumeClick()) {
+        if (pressed(key)) {
             PacketDistributor.sendToServer(new TrainControlPayload(trainId, action, 0));
         }
     }
@@ -189,7 +202,8 @@ public final class TrainControlKeyHandler {
     }
 
     private static void resetHoldState() {
-        powerHoldTicks = -1;
-        brakeHoldTicks = -1;
+        powerHoldTicks = 0;
+        brakeHoldTicks = 0;
+        sideHoldTicks = 0;
     }
 }

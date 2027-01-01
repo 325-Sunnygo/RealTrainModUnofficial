@@ -35,21 +35,26 @@ public final class LegacyMembers {
             // 先に登録した方が優先
             LegacyCommonMembers.register(REGISTRY);
             GeneratedCommonIndex.register(REGISTRY);
-            if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+            if (CLIENT) {
                 LegacyClientMembers.register(REGISTRY);
                 GeneratedClientIndex.register(REGISTRY);
             }
         }
     }
 
+    private static final boolean CLIENT = net.neoforged.fml.loading.FMLEnvironment.dist.isClient();
     private static final Map<Key, Optional<LegacyMember>> CACHE = new ConcurrentHashMap<>();
 
     private LegacyMembers() {
     }
 
+    static boolean isGl(Class<?> type) {
+        return CLIENT && LegacyGl.owns(type);
+    }
+
     /** 相手自身が持つ名前なら null */
     static LegacyMember find(Class<?> type, boolean statics, String name, boolean setter) {
-        if (declares(type, statics, name, setter)) {
+        if (!(statics && isGl(type)) && declares(type, statics, name, setter)) {
             return null;
         }
         LegacyMember member = CACHE.computeIfAbsent(new Key(type, statics, name),
@@ -85,8 +90,17 @@ public final class LegacyMembers {
 
     private static LegacyMember build(Key key) {
         LegacyMember member = new LegacyMember(key.name);
+        if (key.statics && isGl(key.type)) {
+            LegacyGl.collect(member, key.type, key.name);
+            return member.isEmpty() ? null : member;
+        }
         Class<?> actual = LegacyValues.actualType(key.type);
         for (Class<?> root : actual == key.type ? List.of(actual) : List.of(key.type, actual)) {
+            Object constant = key.statics ? LegacyConstants.find(root, key.name) : null;
+            if (constant != null) {
+                member.addConstant(constant);
+                return member;
+            }
             for (Class<?> type : hierarchy(root)) {
                 for (Holder holder : Table.REGISTRY.holders.getOrDefault(type, List.of())) {
                     collect(member, key.statics ? holder.statics : holder.members, key.name, !key.statics);
@@ -116,6 +130,12 @@ public final class LegacyMembers {
                     member.addInstance(method);
                 }
             }
+        }
+        if (member.isEmpty() && key.statics && jp.ngt.mccompat.LegacyProperty.find(key.name) != null) {
+            member.addConstant(jp.ngt.mccompat.LegacyProperty.find(key.name));
+        }
+        if (member.isEmpty()) {
+            LegacyFixed.collect(member, key.name);
         }
         return member.isEmpty() ? null : member;
     }

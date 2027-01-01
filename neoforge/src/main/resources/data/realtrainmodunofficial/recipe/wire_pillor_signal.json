@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    " I ",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "item": "realtrainmodunofficial:ingot_steel"
+    }
+  },
+  "result": {
+    "id": "realtrainmodunofficial:overhead_line_pole",
+    "count": 6,
+    "components": {
+      "realtrainmodunofficial:selected_model_id": "SignalPole01",
+      "minecraft:custom_data": {
+        "ModelName": "SignalPole01"
+      }
+    }
+  },
+  "category": "misc"
+}

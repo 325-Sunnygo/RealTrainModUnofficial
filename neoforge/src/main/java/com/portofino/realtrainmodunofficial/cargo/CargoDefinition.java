@@ -27,7 +27,7 @@ public class CargoDefinition {
         var source = config.getModel();
         // 滑らかさは RTM の設定 (本家)
         this.model = new ModelSpec(packName, source.modelFile, source.textures, null, ModelSpec.accuracy(config),
-            jp.ngt.rtm.RTMConfig.smoothing, true, config.scale);
+            jp.ngt.rtm.RTMConfig.smoothing, true, config.scale, source.shaders());
     }
 
     public ModelConfig getConfig() { return this.config; }
@@ -39,6 +39,7 @@ public class CargoDefinition {
         if (this.modelSet == null) {
             this.modelSet = this.config instanceof FirearmConfig firearm ? new ModelSetFirearm(firearm)
                 : new ModelSetContainer((ContainerConfig) this.config);
+            this.modelSet.from(this);
         }
         return this.modelSet;
     }

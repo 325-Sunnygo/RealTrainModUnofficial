@@ -90,6 +90,9 @@ public final class LegacyScope {
         if (type instanceof LegacyType legacy) {
             return legacy.simpleName();
         }
+        if (type instanceof LegacyTileType tile) {
+            return tile.simpleName();
+        }
         return String.valueOf(type);
     }
 
@@ -97,7 +100,8 @@ public final class LegacyScope {
         return PACKAGES.computeIfAbsent(name, PackageNode::new);
     }
 
-    private static Object resolve(String fqn) {
+    /** 無ければ null */
+    public static Object resolve(String fqn) {
         Object found = CLASSES.get(fqn);
         if (found == null) {
             found = load(fqn);
@@ -118,7 +122,7 @@ public final class LegacyScope {
             }
             return minecraft;
         }
-        String actual = LegacyClassNames.BY_FQN.getOrDefault(fqn, fqn);
+        String actual = LegacyClassNames.actual(fqn);
         try {
             Class<?> clazz = Class.forName(actual, false, LegacyScope.class.getClassLoader());
             if (!actual.equals(fqn)) {

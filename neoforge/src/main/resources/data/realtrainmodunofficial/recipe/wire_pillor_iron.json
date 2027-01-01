@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ISI",
+    "ISI",
+    " S "
+  ],
+  "key": {
+    "S": {
+      "item": "realtrainmodunofficial:iron_pillar"
+    },
+    "I": {
+      "item": "realtrainmodunofficial:ingot_steel"
+    }
+  },
+  "result": {
+    "id": "realtrainmodunofficial:overhead_line_pole",
+    "count": 6,
+    "components": {
+      "realtrainmodunofficial:selected_model_id": "LinePoleFrame01",
+      "minecraft:custom_data": {
+        "ModelName": "LinePoleFrame01"
+      }
+    }
+  },
+  "category": "misc"
+}

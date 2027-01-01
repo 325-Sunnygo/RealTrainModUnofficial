@@ -35,6 +35,8 @@ public final class LegacyRenderTypes extends RenderType {
     private static ShaderInstance shader;
     private static int stamp;
 
+    static ResourceLocation white() { return WHITE; }
+
     private LegacyRenderTypes() {
         super("legacy_unused", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 256, false, false, () -> {}, () -> {});
     }

@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S  ",
+    "SSD",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "item": "realtrainmodunofficial:material_sheet_steel"
+    },
+    "D": [
+      {
+        "item": "minecraft:lime_dye"
+      }
+    ]
+  },
+  "result": {
+    "id": "realtrainmodunofficial:stair",
+    "count": 6,
+    "components": {
+      "minecraft:custom_data": {
+        "State": {
+          "DataMap": {},
+          "Color": 8339378,
+          "Name": "no_name"
+        }
+      }
+    }
+  },
+  "category": "misc"
+}

@@ -39,6 +39,10 @@ public class ItemMoney extends Item {
             this.price = (short) par2;
         }
 
+        public int getId() {
+            return this.id;
+        }
+
         public static int getPrice(int id) {
             for (MoneyType type : values()) {
                 if (type.id == id) {

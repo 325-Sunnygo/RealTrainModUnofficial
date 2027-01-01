@@ -6,17 +6,23 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.portofino.realtrainmodunofficial.client.ShaderCompat;
 import com.portofino.realtrainmodunofficial.client.render.gpu.Lamps;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
+import jp.apple.appleextended.config.AppleConfig;
 import jp.ngt.ngtlib.renderer.LegacyRenderState;
 import jp.ngt.ngtlib.util.NGTUtil;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.entity.train.util.TrainState.TrainStateType;
+import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 import jp.ngt.rtm.modelpack.cfg.VehicleBaseConfig;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 /** 車体・灯・方向幕・光芒 (本家 RenderVehicleBase) */
@@ -60,26 +66,35 @@ public final class VehicleBody {
         boolean lit = config.interiorLights != null && interior > 0 && train.shouldUseInteriorLight();
         int bodyLight = lit ? LightTexture.FULL_BRIGHT : light;
 
+        Lamps slope = train == null || lit || shadow || ShaderCompat.active() ? null : slope(train, config, partialTick, pose, light);
         pose.pushPose();
         pose.translate(config.offset[0], config.offset[1], config.offset[2]);
         var brush = new Brush(pose, buffer, bodyLight, overlay);
-        if (lit && !shadow) RailwayRenderer.lamps(lamps(config, interior, train.level().getDayTime(), pose));
+        RailwayRenderer.lamps(lit && !shadow ? lamps(config, interior, train.level().getDayTime(), pose) : slope);
         try {
             model.draw(entity, 0, MaterialPass.BODY, cull, partialTick, 0, brush);
+            RailwayRenderer.lamps(slope);
+            if (model.object.light && !shadow) {
+                for (int i = 0; i < 3; i++) {
+                    if (lights.draws(i)) model.draw(entity, i + 2, i == 0 ? MaterialPass.SOLID : MaterialPass.LAMP, cull, partialTick, i + 1, brush);
+                }
+            }
         } finally {
             RailwayRenderer.lamps(null);
-        }
-        if (model.object.light && !shadow) {
-            for (int i = 0; i < 3; i++) {
-                if (lights.draws(i)) model.draw(entity, i + 2, i == 0 ? MaterialPass.SOLID : MaterialPass.LAMP, cull, partialTick, i + 1, brush);
-            }
         }
         if (!shadow && config.rollsignTexture != null) rollsigns(def, config, train, brush);
         // 半透明の地形より後 (本家 pass 1)
         boolean glass = model.object.alphaBlend, cones = !shadow && lights.mode > 0 && entity != null && !ShaderCompat.active();
         if (glass || cones) {
             LatePass.submit(pose, buffer, (late, target) -> {
-                if (glass) model.draw(entity, 1, MaterialPass.GLASS, cull, partialTick, 0, new Brush(late, target, bodyLight, overlay));
+                if (glass) {
+                    RailwayRenderer.lamps(slope);
+                    try {
+                        model.draw(entity, 1, MaterialPass.GLASS, cull, partialTick, 0, new Brush(late, target, bodyLight, overlay));
+                    } finally {
+                        RailwayRenderer.lamps(null);
+                    }
+                }
                 if (cones) {
                     int ambient = NGTUtil.getLightValue(entity.level(), Mth.floor(entity.getX()), Mth.floor(entity.getY() + 0.5D), Mth.floor(entity.getZ()));
                     VehicleLightEffect.render(def, lights.mode, lights.dir, lights.front, lights.back, entity.getX(), entity.getY(),
@@ -88,6 +103,45 @@ public final class VehicleBody {
             });
         }
         pose.popPose();
+        return true;
+    }
+
+    /** 前後の台車の位置で明るさを測り、間をなめらかに繋ぐ (AE)。差が無ければ null */
+    private static Lamps slope(EntityTrainBase train, VehicleBaseConfig config, float partialTick, PoseStack pose, int from) {
+        if (!AppleConfig.enableSmoothLight || !(config instanceof TrainConfig cfg) || cfg.trainDistance < 0.5F) return null;
+        float half = cfg.trainDistance;
+        Vector3f origin = RailwayRenderer.place(pose, 0, 0, 0), ahead = RailwayRenderer.place(pose, 0, 0, 1).sub(origin);
+        Vec3 at = train.getPosition(partialTick);
+        int y = Mth.floor(at.y + 0.5D);
+        float[] front = new float[2], rear = new float[2];
+        if (!smoothLight(train.level(), at.x + ahead.x * half, y, at.z + ahead.z * half, front)
+            || !smoothLight(train.level(), at.x - ahead.x * half, y, at.z - ahead.z * half, rear)
+            || Math.abs(front[0] - rear[0]) < 1 && Math.abs(front[1] - rear[1]) < 1) return null;
+        float[] planes = new float[10];
+        for (int i = 0; i < 2; i++) {
+            float step = (front[i] - rear[i]) / (2 * half);
+            planes[i * 4] = ahead.x * step;
+            planes[i * 4 + 1] = ahead.y * step;
+            planes[i * 4 + 2] = ahead.z * step;
+            planes[i * 4 + 3] = (front[i] + rear[i]) / 2 - ahead.dot(origin) * step;
+        }
+        planes[8] = from & 0xFFFF;
+        planes[9] = from >>> 16;
+        return Lamps.slope(planes);
+    }
+
+    /** 周り 4 マスの間 */
+    private static boolean smoothLight(Level level, double x, int y, double z, float[] out) {
+        int x0 = Mth.floor(x - 0.5D), z0 = Mth.floor(z - 0.5D);
+        float tx = (float) (x - 0.5D - x0), tz = (float) (z - 0.5D - z0);
+        var pos = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < 4; i++) {
+            if (!level.isLoaded(pos.set(x0 + (i & 1), y, z0 + (i >> 1)))) return false;
+            float weight = ((i & 1) == 0 ? 1 - tx : tx) * (i >> 1 == 0 ? 1 - tz : tz);
+            int light = LevelRenderer.getLightColor(level, pos);
+            out[0] += (light & 0xFFFF) * weight;
+            out[1] += (light >>> 16) * weight;
+        }
         return true;
     }
 

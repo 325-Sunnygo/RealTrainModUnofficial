@@ -4,15 +4,23 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.ShimEventBus;
+import net.neoforged.bus.api.ICancellableEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -43,7 +51,6 @@ public class RtmuFabricInit implements ModInitializer {
         container.getConfigs().forEach(config ->
             MOD_BUS.post(new net.neoforged.fml.event.config.ModConfigEvent.Loading(config)));
         SpawnDataPayload.register();
-        MOD_BUS.post(new RegisterTicketControllersEvent());
         MOD_BUS.post(new RegisterPayloadHandlersEvent());
         MOD_BUS.post(new FMLCommonSetupEvent());
 
@@ -94,6 +101,16 @@ public class RtmuFabricInit implements ModInitializer {
             !NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(level, pos, state, player))
                 .isCanceled());
 
+        AttackBlockCallback.EVENT.register((player, level, hand, pos, side) ->
+            interact(level, new PlayerInteractEvent.LeftClickBlock(player, pos, side)));
+        UseBlockCallback.EVENT.register((player, level, hand, hit) ->
+            interact(level, new PlayerInteractEvent.RightClickBlock(player, hit.getBlockPos(), hit.getDirection())));
+        // 当たった位置つきの 2 回目は数えない
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
+            hit != null ? InteractionResult.PASS : interact(level, new PlayerInteractEvent.EntityInteract(player, entity)));
+        AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
+            interact(level, new AttackEntityEvent(player, entity)));
+
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
             NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedInEvent(handler.getPlayer())));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
@@ -101,6 +118,12 @@ public class RtmuFabricInit implements ModInitializer {
 
         com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.info(
             "[RTMU/Fabric] 共通初期化が完了しました");
+    }
+
+    /** 画面側で FAIL を返すとサーバーに届かない */
+    private static InteractionResult interact(Level level, ICancellableEvent event) {
+        boolean canceled = ((ICancellableEvent) NeoForge.EVENT_BUS.post((net.neoforged.bus.api.Event) event)).isCanceled();
+        return !canceled ? InteractionResult.PASS : level.isClientSide ? InteractionResult.SUCCESS : InteractionResult.FAIL;
     }
 
     public static com.portofino.realtrainmodunofficial.RealTrainModUnofficial instance() {

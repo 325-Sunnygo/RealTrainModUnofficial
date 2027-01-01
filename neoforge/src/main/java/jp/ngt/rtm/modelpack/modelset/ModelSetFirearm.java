@@ -8,4 +8,16 @@ public class ModelSetFirearm extends ModelSetBase<FirearmConfig> {
     public ModelSetFirearm(FirearmConfig config) { super(config); }
 
     @Override public FirearmConfig getDummyConfig() { return FirearmConfig.getDummyConfig(); }
+
+    /** model: 形だけ */
+    @Override
+    public Object getModel() {
+        var object = this.getModelObject();
+        return object == null ? null : object.model;
+    }
+
+    /** texture */
+    public Object getTexture() {
+        return this.cfg.firearmTexture == null ? null : jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getResource(this.cfg.firearmTexture);
+    }
 }

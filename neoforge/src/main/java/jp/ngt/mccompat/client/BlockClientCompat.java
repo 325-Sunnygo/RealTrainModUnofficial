@@ -68,6 +68,10 @@ public final class BlockClientCompat {
         return null;
     }
 
+    static IconCompat missing() {
+        return fallback();
+    }
+
     private static IconCompat fallback() {
         return new IconCompat(0.0F, 0.0F, 1.0F, 1.0F);
     }

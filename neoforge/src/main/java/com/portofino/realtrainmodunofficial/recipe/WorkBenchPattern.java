@@ -8,6 +8,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 
 import java.util.ArrayList;
@@ -21,6 +22,29 @@ public record WorkBenchPattern(int width, int height, NonNullList<Ingredient> in
     public static final int MAX_WIDTH = 5;
     public static final int MAX_HEIGHT = 5;
 
+    /** {"item": …, "variant": …} は弾薬などの種類まで見る */
+    private static final Codec<Ingredient> VARIANT = RecordCodecBuilder.create(instance -> instance.group(
+        net.minecraft.core.registries.BuiltInRegistries.ITEM.byNameCodec().fieldOf("item").forGetter(ingredient -> ingredient.getItems()[0].getItem()),
+        Codec.INT.fieldOf("variant").forGetter(ingredient -> variant(ingredient.getItems()[0]))
+    ).apply(instance, (item, variant) -> {
+        ItemStack stack = new ItemStack(item);
+        stack.set(com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents.ITEM_VARIANT.get(), variant);
+        return Ingredient.of(stack);
+    }));
+    private static final Codec<Ingredient> KEY = Codec.withAlternative(VARIANT, Ingredient.CODEC_NONEMPTY);
+
+    private static Integer variant(ItemStack stack) {
+        return stack.get(com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents.ITEM_VARIANT.get());
+    }
+
+    private static boolean test(Ingredient ingredient, ItemStack stack) {
+        if (!ingredient.test(stack)) {
+            return false;
+        }
+        Integer wanted = ingredient.isEmpty() ? null : variant(ingredient.getItems()[0]);
+        return wanted == null || wanted.equals(variant(stack));
+    }
+
     private record Raw(List<String> pattern, Map<String, Ingredient> key) {
         private static final MapCodec<Raw> MAP_CODEC = RecordCodecBuilder.mapCodec(instance ->
             instance.group(
@@ -31,7 +55,7 @@ public record WorkBenchPattern(int width, int height, NonNullList<Ingredient> in
                                 ? DataResult.error(() -> "Invalid key entry: '" + s + "' is not a single character")
                                 : DataResult.success(s),
                             s -> s),
-                        Ingredient.CODEC_NONEMPTY)
+                        KEY)
                     .fieldOf("key").forGetter(Raw::key)
             ).apply(instance, Raw::new));
     }
@@ -59,6 +83,8 @@ public record WorkBenchPattern(int width, int height, NonNullList<Ingredient> in
                 return DataResult.error(() -> "Invalid pattern: each row must be the same width");
             }
         }
+        rows = trim(rows);
+        width = rows.get(0).length();
         int height = rows.size();
         NonNullList<Ingredient> ingredients = NonNullList.withSize(width * height, Ingredient.EMPTY);
         for (int y = 0; y < height; ++y) {
@@ -76,6 +102,26 @@ public record WorkBenchPattern(int width, int height, NonNullList<Ingredient> in
             }
         }
         return DataResult.success(new WorkBenchPattern(width, height, ingredients));
+    }
+
+    /** 外側の空白を除く。置いた側も空白を除いて渡される */
+    private static List<String> trim(List<String> rows) {
+        int top = 0, bottom = rows.size(), left = rows.get(0).length(), right = 0;
+        while (top < bottom - 1 && rows.get(top).isBlank()) {
+            top++;
+        }
+        while (bottom > top + 1 && rows.get(bottom - 1).isBlank()) {
+            bottom--;
+        }
+        for (String row : rows) {
+            left = Math.min(left, row.length() - row.stripLeading().length());
+            right = Math.max(right, row.stripTrailing().length());
+        }
+        List<String> out = new ArrayList<>();
+        for (String row : rows.subList(top, bottom)) {
+            out.add(row.substring(left, right));
+        }
+        return out;
     }
 
     private static DataResult<Raw> pack(WorkBenchPattern pattern) {
@@ -106,7 +152,7 @@ public record WorkBenchPattern(int width, int height, NonNullList<Ingredient> in
                     int index = mirrored ? (this.width - px - 1) + py * this.width : px + py * this.width;
                     ingredient = this.ingredients.get(index);
                 }
-                if (!ingredient.test(input.getItem(x, y))) {
+                if (!test(ingredient, input.getItem(x, y))) {
                     return false;
                 }
             }

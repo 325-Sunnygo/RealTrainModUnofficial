@@ -7,7 +7,7 @@ import net.minecraft.client.Minecraft;
 /** 版の違いを隠すメソッド (画面側) */
 @SuppressWarnings("unused")
 public final class MCWrapperClient {
-    private MCWrapperClient() {
+    public MCWrapperClient() {
     }
 
     public static PlayerCompat getPlayer() {

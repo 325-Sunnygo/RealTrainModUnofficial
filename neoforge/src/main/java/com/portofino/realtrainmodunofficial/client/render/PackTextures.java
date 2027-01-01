@@ -110,6 +110,8 @@ public final class PackTextures {
     private static ResourceLocation outside(String path) {
         ResourceLocation id = ResourceLocation.tryParse(path);
         if (id != null && Minecraft.getInstance().getResourceManager().getResource(id).isPresent()) return id;
+        ResourceLocation legacy = LegacyGuiTextures.find(path);
+        if (legacy != null) return legacy;
         RealTrainModUnofficial.LOGGER.warn("[RTMU] 画像がありません: {}", path);
         return MISSING;
     }

@@ -22,7 +22,8 @@
     }
   },
   "result": {
-    "id": "realtrainmodunofficial:signal_converter",
+    "id": "realtrainmodunofficial:signal_converter_rs",
     "count": 1
-  }
+  },
+  "category": "misc"
 }

@@ -5,7 +5,6 @@ import com.portofino.realtrainmodunofficial.item.CrowbarItem;
 import com.portofino.realtrainmodunofficial.item.IcCardItem;
 import com.portofino.realtrainmodunofficial.item.MiniatureItem;
 import com.portofino.realtrainmodunofficial.item.MarkerItem;
-import com.portofino.realtrainmodunofficial.item.RailItem;
 import com.portofino.realtrainmodunofficial.item.TrainItem;
 import com.portofino.realtrainmodunofficial.item.InstalledObjectItem;
 import com.portofino.realtrainmodunofficial.item.WireItem;
@@ -25,16 +24,20 @@ public class RealTrainModUnofficialItems {
         "crossing_gate", () -> new InstalledObjectItem(InstalledObjectCategory.CROSSING)
     );
     public static final DeferredItem<MarkerItem> MARKER_ITEM = ITEMS.register(
-        "marker", () -> new MarkerItem(jp.ngt.rtm.rail.RTMRailBlocks.MARKER.get(), false)
+        "marker", () -> new MarkerItem(jp.ngt.rtm.rail.RTMRailBlocks.MARKER.get())
     );
     public static final DeferredItem<MarkerItem> MARKER_STRAIGHT_ITEM = ITEMS.register(
-        "marker_straight", () -> new MarkerItem(jp.ngt.rtm.rail.RTMRailBlocks.MARKER_STRAIGHT.get(), false)
+        "marker_straight", () -> new MarkerItem(jp.ngt.rtm.rail.RTMRailBlocks.MARKER_STRAIGHT.get())
     );
     public static final DeferredItem<MarkerItem> MARKER_SWITCH_ITEM = ITEMS.register(
-        "marker_switch", () -> new MarkerItem(jp.ngt.rtm.rail.RTMRailBlocks.MARKER_SWITCH.get(), false)
+        "marker_switch", () -> new MarkerItem(jp.ngt.rtm.rail.RTMRailBlocks.MARKER_SWITCH.get())
     );
-    public static final DeferredItem<RailItem> RAIL_ITEM = ITEMS.register(
-        "rail", RailItem::new
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> MARKER_VOID_ITEM = ITEMS.register(
+        "marker_void", () -> new net.minecraft.world.item.BlockItem(
+            jp.ngt.rtm.rail.RTMRailBlocks.MARKER_VOID.get(), new net.minecraft.world.item.Item.Properties())
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemRail> RAIL_ITEM = ITEMS.register(
+        "rail", () -> new jp.ngt.rtm.item.ItemRail(new net.minecraft.world.item.Item.Properties().stacksTo(1))
     );
     public static final DeferredItem<TrainItem> TRAIN_DIESEL_ITEM = ITEMS.register(
         "diesel_train", () -> new TrainItem(TrainItem.Category.DIESEL)
@@ -70,6 +73,8 @@ public class RealTrainModUnofficialItems {
     public static final DeferredItem<CrowbarItem> CROWBAR_ITEM = ITEMS.register(
         "crowbar", CrowbarItem::new
     );
+    public static final DeferredItem<jp.ngt.ngtlib.item.ItemProtectionKey> PROTECTION_KEY_ITEM = ITEMS.register(
+        "protection_key", jp.ngt.ngtlib.item.ItemProtectionKey::new);
     public static final DeferredItem<RtmWrenchItem> WRENCH_ITEM = ITEMS.register(
         "wrench", RtmWrenchItem::new
     );
@@ -89,7 +94,7 @@ public class RealTrainModUnofficialItems {
         "insulator", () -> new InstalledObjectItem(InstalledObjectCategory.INSULATOR)
     );
     public static final DeferredItem<InstalledObjectItem> SIGNAL_ITEM = ITEMS.register(
-        "signal", () -> new InstalledObjectItem(InstalledObjectCategory.SIGNAL)
+        "signal", jp.ngt.rtm.item.ItemSignal::new
     );
     public static final DeferredItem<InstalledObjectItem> TRAIN_DETECTOR_ITEM = ITEMS.register(
         "train_detector", () -> new InstalledObjectItem(InstalledObjectCategory.TRAIN_DETECTOR)
@@ -136,7 +141,7 @@ public class RealTrainModUnofficialItems {
         "fluorescent", () -> new InstalledObjectItem(InstalledObjectCategory.FLUORESCENT)
     );
     public static final DeferredItem<InstalledObjectItem> RAILROAD_SIGN_ITEM = ITEMS.register(
-        "railroad_sign", () -> new InstalledObjectItem(InstalledObjectCategory.RAILROAD_SIGN)
+        "railroad_sign", jp.ngt.rtm.item.ItemRailroadSign::new
     );
     public static final DeferredItem<InstalledObjectItem> BUMPING_POST_ITEM = ITEMS.register(
         "bumping_post", () -> new InstalledObjectItem(InstalledObjectCategory.BUMPING_POST)
@@ -210,6 +215,9 @@ public class RealTrainModUnofficialItems {
     );
     public static final DeferredItem<jp.ngt.rtm.item.ItemGun> AMR_ITEM = ITEMS.register(
         "amr", () -> new jp.ngt.rtm.item.ItemGun(jp.ngt.rtm.item.ItemGun.GunType.amr)
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemGun> RAZER_GUN_ITEM = ITEMS.register(
+        "razer_gun", () -> new jp.ngt.rtm.item.ItemGun(jp.ngt.rtm.item.ItemGun.GunType.razer_gun)
     );
     public static final java.util.Map<Integer, DeferredItem<jp.ngt.rtm.item.ItemMoney>> MONEY_ITEMS =
         new java.util.LinkedHashMap<>();
@@ -344,6 +352,13 @@ public class RealTrainModUnofficialItems {
     public static final DeferredItem<net.minecraft.world.item.BlockItem> BRICK_SLAB_ITEM = ITEMS.register(
         "brick_slab", () -> new net.minecraft.world.item.BlockItem(
             RealTrainModUnofficialBlocks.BRICK_SLAB.get(), new net.minecraft.world.item.Item.Properties())
+    );
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> BRICK_DOUBLE_SLAB_ITEM = ITEMS.register(
+        "brick_double_slab", () -> new net.minecraft.world.item.BlockItem(
+            RealTrainModUnofficialBlocks.BRICK_DOUBLE_SLAB.get(), new net.minecraft.world.item.Item.Properties())
+    );
+    public static final DeferredItem<jp.ngt.rtm.item.ItemPaintTool> PAINT_TOOL_ITEM = ITEMS.register(
+        "paint_tool", jp.ngt.rtm.item.ItemPaintTool::new
     );
     public static final DeferredItem<com.portofino.realtrainmodunofficial.item.NpcItem> NPC_ITEM = ITEMS.register(
         "npc", com.portofino.realtrainmodunofficial.item.NpcItem::new

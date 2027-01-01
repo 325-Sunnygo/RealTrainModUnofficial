@@ -270,15 +270,17 @@ public class SignboardScreen extends RtmScreen {
 
     private void openFontSelect() {
         applyFields();
-        Minecraft.getInstance().setScreen(new FontSelectScreen(this, fontName, name -> {
-            this.fontName = name;
-            if (selected != null) {
-                selected.font = name;
-            }
-            if (buttonFont != null) {
-                buttonFont.setMessage(Component.literal(name));
-            }
-        }));
+        Minecraft.getInstance().setScreen(new FontSelectScreen(this, fontName, this::setFont));
+    }
+
+    public void setFont(String name) {
+        this.fontName = name;
+        if (selected != null) {
+            selected.font = name;
+        }
+        if (buttonFont != null) {
+            buttonFont.setMessage(Component.literal(name));
+        }
     }
 
     private float parse(EditBox box, float fallback) {

@@ -1,6 +1,7 @@
 package jp.ngt.ngtlib.sound;
 
 import com.portofino.realtrainmodunofficial.client.sound.ExternalSoundPackBridge;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractSoundInstance;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -31,6 +32,9 @@ public abstract class MovingSoundBase extends AbstractSoundInstance implements T
     @Override
     public WeighedSoundEvents resolve(SoundManager manager) {
         WeighedSoundEvents events = super.resolve(manager);
+        if (events == null) {
+            events = this.file();
+        }
         Sound s = this.sound;
         if (events != null && s != null && s != SoundManager.EMPTY_SOUND) {
             float played = Math.max(this.volume * s.getVolume().sample(this.random), 1.0F);
@@ -38,6 +42,18 @@ public abstract class MovingSoundBase extends AbstractSoundInstance implements T
             this.sound = new Sound(s.getLocation(), s.getVolume(), s.getPitch(), s.getWeight(), s.getType(),
                     s.shouldStream(), s.shouldPreload(), distance);
         }
+        return events;
+    }
+
+    /** 1.12.2: sounds/~.ogg を直接指す名前 */
+    private WeighedSoundEvents file() {
+        String path = this.location.getPath();
+        if (!path.startsWith("sounds/") || !path.endsWith(".ogg")
+                || Minecraft.getInstance().getResourceManager().getResource(this.location).isEmpty()) {
+            return null;
+        }
+        WeighedSoundEvents events = new SoundEventAccessorCustom(this.location);
+        this.sound = events.getSound(this.random);
         return events;
     }
 

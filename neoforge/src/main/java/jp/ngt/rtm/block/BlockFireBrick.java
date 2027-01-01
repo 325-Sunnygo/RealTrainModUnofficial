@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.MapColor;
 
 /** 耐火レンガ */
-public class BlockFireBrick extends Block {
+public class BlockFireBrick extends Block implements LegacyForgeBlock {
     public static final MapCodec<BlockFireBrick> CODEC = simpleCodec(p -> new BlockFireBrick(true));
     public static final IntegerProperty HEAT = IntegerProperty.create("heat", 0, 15);
 
@@ -81,6 +81,12 @@ public class BlockFireBrick extends Block {
                 return;
             }
         }
+    }
+
+    @Override
+    public void setPlacedBy(net.minecraft.world.level.Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.LivingEntity placer,
+                            net.minecraft.world.item.ItemStack stack) {
+        com.portofino.realtrainmodunofficial.registry.RtmAdvancements.grant(placer, this.changeColor ? com.portofino.realtrainmodunofficial.registry.RtmAdvancements.START_IRON_MAKING_2 : com.portofino.realtrainmodunofficial.registry.RtmAdvancements.START_IRON_MAKING);
     }
 
     public boolean isHotStove() {

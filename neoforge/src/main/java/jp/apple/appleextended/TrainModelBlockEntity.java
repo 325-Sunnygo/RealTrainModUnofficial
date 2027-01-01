@@ -20,6 +20,11 @@ public class TrainModelBlockEntity extends SyncedBlockEntity {
     private String model = "";
     private Placement placement = Placement.DEFAULT;
 
+    /** 先に作って後から置く */
+    public TrainModelBlockEntity() {
+        this(BlockPos.ZERO, AppleExtended.TRAIN_MODEL.get().defaultBlockState());
+    }
+
     public TrainModelBlockEntity(BlockPos pos, BlockState state) {
         super(AppleExtended.TRAIN_MODEL_ENTITY.get(), pos, state);
     }
@@ -58,5 +63,31 @@ public class TrainModelBlockEntity extends SyncedBlockEntity {
         this.placement = new Placement(tag.getFloat("offsetX"), tag.getFloat("offsetY"), tag.getFloat("offsetZ"),
             tag.getFloat("rotationX"), tag.getFloat("rotationY"), tag.getFloat("rotationZ"),
             tag.contains("scale") ? tag.getFloat("scale") : 1.0F);
+    }
+
+    /** 本家の名前。名前を変えたら updateResourceState で反映する */
+    private jp.ngt.rtm.modelpack.state.ResourceState resourceState;
+
+    public jp.ngt.rtm.modelpack.state.ResourceState getResourceState() {
+        if (this.resourceState == null || !this.resourceState.getResourceName().equals(this.model)) {
+            this.resourceState = new jp.ngt.rtm.modelpack.state.ResourceState(jp.ngt.rtm.RTMResource.TRAIN_EC, this);
+            this.resourceState.setResourceName(this.model);
+        }
+        return this.resourceState;
+    }
+
+    public void updateResourceState() {
+        if (this.resourceState != null) {
+            this.configure(this.resourceState.getResourceName(), this.placement);
+        }
+    }
+
+    public int[] getSelectorPos() {
+        return new int[]{this.worldPosition.getX(), this.worldPosition.getY(), this.worldPosition.getZ()};
+    }
+
+    public boolean closeGui(jp.ngt.rtm.modelpack.state.ResourceState state) {
+        this.configure(state.getResourceName(), this.placement);
+        return true;
     }
 }

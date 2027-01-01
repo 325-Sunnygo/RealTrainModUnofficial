@@ -1,5 +1,17 @@
 package jp.ngt.rtm.modelpack;
 
+import jp.ngt.rtm.modelpack.cfg.FlagConfig;
+import jp.ngt.rtm.modelpack.cfg.RRSConfig;
+import jp.ngt.rtm.modelpack.cfg.SignboardConfig;
+import jp.ngt.rtm.modelpack.modelset.TextureSetBase;
+import jp.ngt.rtm.modelpack.modelset.TextureSetFlag;
+import jp.ngt.rtm.modelpack.modelset.TextureSetRRS;
+import jp.ngt.rtm.modelpack.modelset.TextureSetSignboard;
+import jp.ngt.rtm.modelpack.texture.FlagProperty;
+import jp.ngt.rtm.modelpack.texture.RRSProperty;
+import jp.ngt.rtm.modelpack.texture.SignBoardProperty;
+import jp.ngt.rtm.modelpack.texture.TextureManager;
+import jp.ngt.rtm.modelpack.texture.TextureProperty;
 import jp.ngt.ngtlib.io.NGTJson;
 import jp.ngt.rtm.modelpack.cfg.ModelConfig;
 import jp.ngt.rtm.modelpack.cfg.TrainConfig;
@@ -118,6 +130,7 @@ public final class ModelPackManager {
 
     public void clearScriptCache() {
         this.scriptCache.clear();
+        jp.apple.appleextended.script.ScriptLoader.clearGroovyCache();
     }
 
     private final java.util.Map<String, jp.ngt.rtm.modelpack.modelset.ModelSetBase<?>> trainModelSets =
@@ -204,6 +217,7 @@ public final class ModelPackManager {
         } catch (Throwable t) {
             throw new ModelPackException("Failed to construct train model", name, t);
         }
+        created.from(def);
         jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> previous = this.trainModelSets.putIfAbsent(name, created);
         return previous != null ? previous : created;
     }
@@ -242,6 +256,7 @@ public final class ModelPackManager {
         } catch (Throwable t) {
             throw new ModelPackException("Failed to construct vehicle model", name, t);
         }
+        created.from(def);
         jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> previous = this.vehicleModelSets.putIfAbsent(name, created);
         return previous != null ? previous : created;
     }
@@ -279,31 +294,146 @@ public final class ModelPackManager {
         return this.dummyMap.get(type);
     }
 
-    public String getType(String type) {
-        return type;
+    /** 無ければ null */
+    public ResourceType getType(String type) {
+        return ResourceType.find(type);
     }
 
     public java.util.List<Object> getModelList(Object type) {
-        if (type instanceof String s && this.typeMap.containsKey(s)) {
-            return new java.util.ArrayList<>(this.getModelList(s));
+        String name = String.valueOf(type);
+        java.util.List<Object> textures = this.textureSets(name);
+        return textures != null ? textures : this.typeMap.containsKey(name) ? new java.util.ArrayList<>(this.getModelList(name))
+            : new java.util.ArrayList<>();
+    }
+
+    /** 名前ごとのモデル。パックの物は使う時に作る */
+    private java.util.Map<String, java.util.function.Supplier<jp.ngt.rtm.modelpack.modelset.ResourceSet<?>>> sets(String type) {
+        java.util.Map<String, java.util.function.Supplier<jp.ngt.rtm.modelpack.modelset.ResourceSet<?>>> sets = new java.util.TreeMap<>();
+        java.util.List<Object> textures = this.textureSets(type);
+        if (textures != null) {
+            textures.forEach(value -> sets.put(((TextureSetBase<?>) value).getConfig().getName(), () -> (TextureSetBase<?>) value));
+            return sets;
         }
-        return new java.util.ArrayList<>();
+        this.definitions(type).forEach((name, definition) -> sets.put(name, () -> this.modelSetOf(definition)));
+        java.util.Map<String, ModelSetBase> registered = this.registeredModelSetMap.get(type);
+        if (registered != null) {
+            registered.forEach((name, set) -> sets.put(name, () -> set));
+        }
+        return sets;
+    }
+
+    /** パックの定義。名前の順 */
+    public java.util.Map<String, Object> definitions(String type) {
+        java.util.Map<String, Object> definitions = new java.util.TreeMap<>();
+        for (var definition : com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry.getAll()) {
+            if (type.equals(definition.getTrainConfig() != null ? "ModelTrain" : "ModelVehicle")) {
+                definitions.put(definition.getId(), definition);
+            }
+        }
+        if ("ModelRail".equals(type)) {
+            com.portofino.realtrainmodunofficial.rail.RailRegistry.getAll().forEach(definition -> definitions.put(definition.getConfig().getName(), definition));
+        }
+        for (var definition : com.portofino.realtrainmodunofficial.installedobject.InstalledObjectRegistry.getAll()) {
+            if (definition.getConfig() != null && type.equals(definition.getConfig().getModelType())) {
+                definitions.put(definition.getConfig().getName(), definition);
+            }
+        }
+        if ("ModelNPC".equals(type)) {
+            com.portofino.realtrainmodunofficial.npc.NpcRegistry.getAll().forEach(definition -> definitions.put(definition.getConfig().getName(), definition));
+        }
+        for (var definition : com.portofino.realtrainmodunofficial.cargo.CargoRegistry.getAll()) {
+            if (type.equals(definition.getConfig().getModelType())) {
+                definitions.put(definition.getConfig().getName(), definition);
+            }
+        }
+        return definitions;
+    }
+
+    /** 定義の ModelSet。無ければ null */
+    public ModelSetBase<?> modelSetOf(Object definition) {
+        return switch (definition) {
+            case com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition vehicle ->
+                this.getModelSet(vehicle.getTrainConfig() != null ? "ModelTrain" : "ModelVehicle", vehicle.getId());
+            case com.portofino.realtrainmodunofficial.rail.RailDefinition rail -> rail.getModelSet();
+            case com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition object -> object.getModelSet();
+            case com.portofino.realtrainmodunofficial.npc.NpcDefinition npc -> npc.getModelSet();
+            case com.portofino.realtrainmodunofficial.cargo.CargoDefinition cargo -> cargo.getModelSet();
+            case null, default -> null;
+        };
+    }
+
+    /** サーバーから届いた名前 */
+    private final java.util.Map<ResourceType, java.util.Map<String, jp.ngt.rtm.modelpack.modelset.ResourceSet<?>>> smpModelSetMap =
+        new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** 1.12.2: allModelSetMap */
+    public java.util.Map<ResourceType, java.util.Map<String, jp.ngt.rtm.modelpack.modelset.ResourceSet<?>>> getAllModelSetMap() {
+        java.util.Map<ResourceType, java.util.Map<String, jp.ngt.rtm.modelpack.modelset.ResourceSet<?>>> map = new java.util.LinkedHashMap<>();
+        for (ResourceType type : ResourceType.all()) {
+            map.put(type, com.google.common.collect.Maps.transformValues(this.sets(type.name), java.util.function.Supplier::get));
+        }
+        return map;
+    }
+
+    /** 1.12.2: smpModelSetMap */
+    public java.util.Map<ResourceType, java.util.Map<String, jp.ngt.rtm.modelpack.modelset.ResourceSet<?>>> getSmpModelSetMap() {
+        return this.smpModelSetMap;
+    }
+
+    /** 1.12.2: dummyMap */
+    public java.util.Map<String, ModelSetBase> getDummyMap() {
+        return this.dummyMap;
+    }
+
+    /** 1.12.2: modelLoaded */
+    public boolean isModelLoaded() {
+        return !com.portofino.realtrainmodunofficial.rail.RailRegistry.getAll().isEmpty();
+    }
+
+    /** 1.12.2: modelConstructed */
+    public boolean isModelConstructed() {
+        return this.isModelLoaded();
+    }
+
+    /** サーバーのモデルの名前を全部送る */
+    public void sendModelSetsToClient(Object player) {
+        int count = 0;
+        for (ResourceType type : ResourceType.all()) {
+            for (String name : this.sets(type.name).keySet()) {
+                jp.ngt.rtm.RTMCore.NETWORK_WRAPPER.sendTo(new jp.ngt.rtm.network.PacketModelSet(count++, type.name, name), player);
+            }
+        }
+    }
+
+    /** count: 0 なら最初から集め直す */
+    public void addModelSetName(int count, String typeName, String name) {
+        if (count == 0) {
+            this.smpModelSetMap.clear();
+        }
+        ResourceType type = this.getType(typeName);
+        jp.ngt.rtm.modelpack.modelset.ResourceSet<?> set = type == null ? null : this.getResourceSet(type, name);
+        if (set != null && !set.isDummy()) {
+            this.smpModelSetMap.computeIfAbsent(type, key -> new java.util.concurrent.ConcurrentHashMap<>()).put(name, set);
+        }
     }
 
     /** 毎回別の物。無ければ例外 (本家) */
     public jp.ngt.ngtlib.renderer.model.PolygonModel loadModel(String modelName, int drawMode, boolean addModelMap, Object cfg) {
         var accuracy = cfg instanceof ModelConfig config ? com.portofino.realtrainmodunofficial.modelpack.ModelSpec.accuracy(config)
             : jp.ngt.ngtlib.renderer.model.VecAccuracy.MEDIUM;
+        if (jp.ngt.ngtlib.io.FileType.CLASS.match(modelName) || jp.ngt.ngtlib.io.FileType.NGTO.match(modelName)
+                || jp.ngt.ngtlib.io.FileType.NGTZ.match(modelName)) {
+            return BuiltinModels.load(modelName, accuracy, cfg instanceof ModelConfig config ? config.scale : 1.0F);
+        }
         return jp.ngt.ngtlib.renderer.model.ModelLoader.loadModel("models/" + modelName, accuracy, drawMode);
     }
 
-    public void registerType(String type, Object cfg, Object set) {
-    }
-
-    public void addModelSetName(int count, String type, String name) {
-    }
-
-    public void registerModelset(Object... args) {
+    /** サーバーで読まない */
+    private static final class BuiltinModels {
+        static jp.ngt.ngtlib.renderer.model.PolygonModel load(String file, jp.ngt.ngtlib.renderer.model.VecAccuracy accuracy, float scale) {
+            return com.portofino.realtrainmodunofficial.client.model.ModelShapes.load(new com.portofino.realtrainmodunofficial.modelpack.ModelSpec(
+                "", file, new String[0][], "", accuracy, false, false, scale, null));
+        }
     }
 
     public void registerType(String type, Class<? extends ModelConfig> cfg, Class<? extends ModelSetBase> set) {
@@ -323,13 +453,18 @@ public final class ModelPackManager {
         if (entry == null) {
             throw new ModelPackException("Unknown model type", type);
         }
-        ModelConfig cfg = NGTJson.getObjectFromJson(json, entry.cfgClass);
+        return this.registerModelset(type, NGTJson.getObjectFromJson(json, entry.cfgClass), json, sourceFile);
+    }
+
+    private String registerModelset(String type, ModelConfig cfg, String json, String sourceFile) {
+        TypeEntry entry = this.typeMap.get(type);
         cfg.init();
         ModelSetBase set = this.getNewModelSet(entry, new Class[]{entry.cfgClass}, cfg);
         String name = cfg.getName();
         if (name == null || name.isEmpty()) {
             throw new ModelPackException("Model name is missing", sourceFile);
         }
+        set.md5 = jp.ngt.ngtlib.renderer.model.EncryptedModel.getMD5(jp.ngt.ngtlib.renderer.model.EncryptedModel.formatJson(json));
         this.registeredModelSetMap.get(type).compute(name, (n, previousSet) -> set);
         return name;
     }
@@ -348,12 +483,12 @@ public final class ModelPackManager {
     }
 
     public java.util.List<ModelSetBase> getModelList(String type) {
-        java.util.Map<String, ModelSetBase> map = this.registeredModelSetMap.get(type);
         java.util.List<ModelSetBase> list = new java.util.ArrayList<>();
-        if (map != null) {
-            list.addAll(map.values());
-        }
-        list.sort(java.util.Comparator.comparing(o -> String.valueOf(((ModelConfig) o.getConfig()).getName())));
+        this.sets(type).values().forEach(set -> {
+            if (set.get() instanceof ModelSetBase model) {
+                list.add(model);
+            }
+        });
         return list;
     }
 
@@ -367,13 +502,86 @@ public final class ModelPackManager {
         }
     }
 
-    public void sendModelSetsToClient(Object... args) {
+    /** スクリプトが名前を付けて置いたモデル */
+    private final java.util.Map<String, Object> modelFiles = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public void setModelFile(String name, Object model) {
+        this.modelFiles.put(name, model);
     }
 
-    public void setModelFile(Object... args) {
+    /** 無ければ null */
+    public Object getModelFile(String name) {
+        return this.modelFiles.get(name);
     }
 
-    public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getResourceSet(Object type, String name) {
-        return this.getModelSet(String.valueOf(type), name);
+    public jp.ngt.rtm.modelpack.modelset.ResourceSet<?> getResourceSet(Object type, String name) {
+        java.util.List<Object> textures = this.textureSets(String.valueOf(type));
+        if (textures == null) {
+            return this.getModelSet(String.valueOf(type), name);
+        }
+        for (Object set : textures) {
+            if (set instanceof TextureSetBase<?> texture && texture.getConfig().texture.equals(name)) {
+                return texture;
+            }
+        }
+        return switch (String.valueOf(type)) {
+            case "Flag" -> new TextureSetFlag();
+            case "RRS" -> new TextureSetRRS();
+            default -> new TextureSetSignboard();
+        };
+    }
+
+    /** 1.12.2: 看板・旗・標識。違う種類なら null */
+    private java.util.List<Object> textureSets(String type) {
+        return switch (type) {
+            case "SignBoard", "Signboard" -> this.textureSets(TextureManager.TexturePropertyType.SignBoard,
+                property -> new TextureSetSignboard(SignboardConfig.of((SignBoardProperty) property)));
+            case "Flag" -> this.textureSets(TextureManager.TexturePropertyType.Flag, property -> new TextureSetFlag(FlagConfig.of((FlagProperty) property)));
+            case "RRS" -> this.textureSets(TextureManager.TexturePropertyType.RRS, property -> new TextureSetRRS(RRSConfig.of((RRSProperty) property)));
+            default -> null;
+        };
+    }
+
+    private java.util.List<Object> textureSets(TextureManager.TexturePropertyType type, java.util.function.Function<TextureProperty, Object> create) {
+        return new java.util.ArrayList<>(TextureManager.INSTANCE.getTextureList(type).stream().map(create).toList());
+    }
+
+    /** 1.12.2 */
+    @SuppressWarnings("unchecked")
+    public void registerType(ResourceType type) {
+        if (type.parent == null && ModelConfig.class.isAssignableFrom(type.cfgClass) && !this.typeMap.containsKey(type.name)) {
+            this.registerType(type.name, (Class<? extends ModelConfig>) type.cfgClass, (Class<? extends ModelSetBase>) type.setClass);
+        }
+    }
+
+    public String registerResourceSet(ResourceType type, java.io.File file) throws java.io.IOException {
+        return this.registerModelset(type.name, jp.ngt.ngtlib.io.NGTText.decodeText(java.nio.file.Files.readAllBytes(file.toPath())), file.getName());
+    }
+
+    /** 読んだ設定から足す */
+    public String registerResourceSet(ResourceType type, jp.ngt.rtm.modelpack.cfg.ResourceConfig cfg, String json) {
+        if (cfg instanceof ModelConfig model) {
+            return this.registerModelset(type.name, model, json, cfg.getName());
+        }
+        cfg.init();
+        TextureManager.INSTANCE.register(TextureProperty.of((jp.ngt.rtm.modelpack.cfg.TextureConfig) cfg));
+        return cfg.getName();
+    }
+
+    public void clearCache() {
+        this.clearModelSetCache();
+        jp.ngt.ngtlib.io.NGTFileLoader.invalidateAssets();
+        jp.ngt.ngtlib.renderer.model.ModelLoader.clear();
+    }
+
+    /** 1.12.2: md5 は NPM の照合用 */
+    public jp.ngt.ngtlib.renderer.model.IModelNGT loadModel(String modelName, int drawMode, boolean addModelMap, Object cfg, byte[] md5) {
+        if (!jp.ngt.ngtlib.io.FileType.NPM.match(modelName)) {
+            return this.loadModel(modelName, drawMode, addModelMap, cfg);
+        }
+        var accuracy = cfg instanceof ModelConfig config ? com.portofino.realtrainmodunofficial.modelpack.ModelSpec.accuracy(config)
+            : jp.ngt.ngtlib.renderer.model.VecAccuracy.MEDIUM;
+        return jp.ngt.ngtlib.renderer.model.EncryptedModel.getInstance(jp.ngt.ngtlib.io.NGTFileLoader.getInputStream("models/" + modelName), md5)
+            .getModel(modelName, accuracy, drawMode);
     }
 }

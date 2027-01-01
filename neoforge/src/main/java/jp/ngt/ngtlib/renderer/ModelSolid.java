@@ -159,4 +159,8 @@ public class ModelSolid {
             {0.0F, 1.0F, 0.0F},
             {0.0F, 1.0F, 0.0F},
             {0.0F, 1.0F, 0.0F}}; // 八面体
+
+    /** 1.12.2 の名前 */
+    public static final float[][] SPHERE = sphere;
+    public static final float[][] OCTAHEDRON = octahedron;
 }

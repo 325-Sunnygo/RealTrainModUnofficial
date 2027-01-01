@@ -1,5 +1,9 @@
 package com.portofino.realtrainmodunofficial.installedobject;
 
+import jp.ngt.rtm.modelpack.texture.FlagProperty;
+import jp.ngt.rtm.modelpack.texture.RRSProperty;
+import jp.ngt.rtm.modelpack.texture.SignBoardProperty;
+import jp.ngt.rtm.modelpack.texture.TextureProperty;
 import com.portofino.realtrainmodunofficial.modelpack.ModelSpec;
 import jp.ngt.rtm.modelpack.cfg.ConnectorConfig;
 import jp.ngt.rtm.modelpack.cfg.DataFormConfig;
@@ -50,6 +54,7 @@ public class InstalledObjectDefinition {
     private final CustomForm customForm;
     private ModelSetBase<?> modelSet;
     private FlagParams flagParams;
+    private TextureProperty textureProperty;
     private int animationCycle = 1, color, lightValue;
 
     /** モデルのある物 */
@@ -113,6 +118,7 @@ public class InstalledObjectDefinition {
                 case MechanismConfig mechanism -> new ModelSetMechanism(mechanism);
                 case null, default -> new ModelSetMachine();
             };
+            this.modelSet.from(this);
         }
         return this.modelSet;
     }
@@ -172,6 +178,21 @@ public class InstalledObjectDefinition {
         this.animationCycle = animationCycle <= 0 ? 1 : animationCycle;
         this.color = color < 0 ? 0x101010 : color;
         this.lightValue = lightValue;
+    }
+
+    /** 看板・旗・標識でなければ null */
+    public synchronized TextureProperty getTextureProperty() {
+        if (this.textureProperty == null) {
+            this.textureProperty = switch (this.category) {
+                case SIGNBOARD -> new SignBoardProperty(this.signTexture, this.width, this.height, this.depth, this.backTexture,
+                    this.signFrame, this.animationCycle, this.color, this.lightValue);
+                case RAILROAD_SIGN -> new RRSProperty(this.signTexture);
+                case FLAG -> this.flagParams == null ? null : new FlagProperty(this.flagParams.texture(), this.flagParams.width(),
+                    this.flagParams.height(), this.flagParams.resolutionU(), this.flagParams.resolutionV());
+                default -> null;
+            };
+        }
+        return this.textureProperty;
     }
 
     public FlagParams getFlagParams() { return this.flagParams; }

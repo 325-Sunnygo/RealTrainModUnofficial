@@ -11,7 +11,7 @@ import java.nio.FloatBuffer;
 /** 本家 NGTRenderHelper */
 @SuppressWarnings("unused")
 public final class NGTRenderHelper {
-    private NGTRenderHelper() {
+    public NGTRenderHelper() {
     }
 
     public static LegacyItemRenderer getItemRenderer() {

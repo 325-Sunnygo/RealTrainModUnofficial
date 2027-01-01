@@ -47,6 +47,13 @@ public final class MirrorRenderer {
         }
         @Override public void close(){Minecraft.getInstance().getTextureManager().release(texture);target.destroyBuffers();}
     }
+    private static Image image(Direction direction,double coordinate) {
+        for(var entry:IMAGES.entrySet())if(entry.getKey().direction==direction&&Math.abs(entry.getKey().coordinate-coordinate)<.01)return entry.getValue();
+        return null;
+    }
+    /** スクリプト用。まだ写っていなければ null */
+    public static MirrorGeometry.View view(Direction direction,double coordinate){var image=image(direction,coordinate);return image==null?null:image.view;}
+    public static ResourceLocation texture(Direction direction,double coordinate){var image=image(direction,coordinate);return image==null||image.view==null?null:image.texture;}
     private static final class ReflectedCamera extends Camera {
         void configure(Minecraft mc,MirrorGeometry.View view) {
             setup(mc.level,mc.getCameraEntity()==null?mc.player:mc.getCameraEntity(),true,false,mc.getTimer().getGameTimeDeltaPartialTick(false));

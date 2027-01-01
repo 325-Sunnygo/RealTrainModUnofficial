@@ -5,7 +5,7 @@ package jp.ngt.ngtlib.renderer;
 public final class NGTObjectRenderer {
     public static final NGTObjectRenderer INSTANCE = new NGTObjectRenderer();
 
-    private NGTObjectRenderer() {
+    public NGTObjectRenderer() {
     }
 
     public void renderNGTObject(Object world, Object ngto, boolean translucent, double par4, int pass) {
@@ -22,5 +22,9 @@ public final class NGTObjectRenderer {
 
     public void renderEntityByRenderer(Object entity, float partialTicks, int pass) {
         NGTRenderer.renderEntityByRenderer(entity, partialTicks, pass);
+    }
+
+    public void renderEntities(Object world, float partialTicks, int pass) {
+        NGTRenderer.renderEntities(world, partialTicks, pass);
     }
 }

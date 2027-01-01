@@ -1,71 +1,37 @@
 package com.portofino.realtrainmodunofficial.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import com.portofino.realtrainmodunofficial.blockentity.MiniatureBlockEntity;
-import jp.ngt.ngtlib.block.BlockSet;
-import jp.ngt.ngtlib.block.NGTObject;
-import net.minecraft.client.Minecraft;
+import com.portofino.realtrainmodunofficial.client.render.NgtoDrawing;
+import jp.ngt.mcte.item.ItemMiniature;
+import jp.ngt.ngtlib.world.NGTWorld;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.phys.AABB;
-import com.mojang.math.Axis;
 
 /** ミニチュア */
 public class MiniatureBlockEntityRenderer implements BlockEntityRenderer<MiniatureBlockEntity> {
-
-    private static final double MAX_DISTANCE = 64.0D;
-    private static final int MAX_BLOCKS_PER_FRAME = 4096;
-
-    private final BlockEntityRendererProvider.Context context;
-
     public MiniatureBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
-        this.context = context;
     }
 
     @Override
-    public void render(MiniatureBlockEntity be, float partialTick, PoseStack poseStack,
-                       MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        NGTObject obj = be.getNGTObject();
-        if (obj == null || obj.blockList.isEmpty()) {
-            return;
-        }
+    public void render(MiniatureBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffer, int light, int overlay) {
+        NGTWorld world = be.getMiniatureWorld();
         float scale = be.getScale();
-        if (scale <= 0.0F) {
-            return;
-        }
-
-        var dispatcher = Minecraft.getInstance().getBlockRenderer();
-        int light = be.getLightValue() > 0 ? LightTexture.FULL_BRIGHT : packedLight;
-
-        float[] off = be.getOffset();
-
-        poseStack.pushPose();
-        poseStack.translate(0.5D, 0.0D, 0.5D);
-        poseStack.mulPose(Axis.YP.rotationDegrees(-be.getRotation()));
-        poseStack.translate(off[0], off[1], off[2]);
-        poseStack.scale(scale, scale, scale);
-        poseStack.translate(-obj.xSize * 0.5D, 0.0D, -obj.zSize * 0.5D);
-
-        int drawn = 0;
-        for (BlockSet set : obj.blockList) {
-            if (set == null || set.state == null || set.state.isAir()) {
-                continue;
-            }
-            if (++drawn > MAX_BLOCKS_PER_FRAME) {
-                break;
-            }
-            poseStack.pushPose();
-            poseStack.translate(set.x, set.y, set.z);
-            try {
-                dispatcher.renderSingleBlock(set.state, poseStack, buffer, light, OverlayTexture.NO_OVERLAY);
-            } catch (Throwable ignored) {
-            }
-            poseStack.popPose();
-        }
-        poseStack.popPose();
+        if (world == null || scale <= 0.0F) return;
+        float[] offset = be.getOffset();
+        pose.pushPose();
+        pose.translate(0.5D, 0.0D, 0.5D);
+        pose.mulPose(Axis.YP.rotationDegrees(-be.getRotation()));
+        pose.translate(offset[0], offset[1], offset[2]);
+        pose.scale(scale, scale, scale);
+        pose.translate(-world.blockObject.xSize * 0.5D, 0.0D, -world.blockObject.zSize * 0.5D);
+        NgtoDrawing.draw(world, pose, buffer, be.getLightValue() > 0 ? LightTexture.FULL_BRIGHT : light, partialTick,
+            be.getMode() == ItemMiniature.MiniatureMode.SCULPTURE ? 1 : 0);
+        pose.popPose();
     }
 
     @Override
@@ -76,10 +42,5 @@ public class MiniatureBlockEntityRenderer implements BlockEntityRenderer<Miniatu
     @Override
     public boolean shouldRenderOffScreen(MiniatureBlockEntity be) {
         return true;
-    }
-
-    @Override
-    public int getViewDistance() {
-        return (int) MAX_DISTANCE;
     }
 }

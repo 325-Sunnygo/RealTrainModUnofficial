@@ -18,6 +18,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
@@ -28,7 +29,8 @@ import java.util.List;
 /** 設置物の値と動作 */
 public class InstalledObjectBlockEntity extends BlockEntity
         implements jp.ngt.rtm.electric.TileEntityInsulator, jp.ngt.ngtlib.block.TileEntityPlaceable,
-                   jp.ngt.rtm.modelpack.IModelSelector, jp.ngt.rtm.electric.WiringNode {
+                   jp.ngt.rtm.modelpack.DataFormProvider, jp.ngt.rtm.electric.WiringNode, jp.ngt.ngtlib.block.TileEntityCustom,
+                   LegacyInstalledTile {
     private static final int TICKET_GATE_OPEN_TICKS = 30;
     private String definitionId = "";
     private String wireModel = "";
@@ -51,8 +53,8 @@ public class InstalledObjectBlockEntity extends BlockEntity
     private BlockPos wireStart;
     private BlockPos wireEnd;
     private boolean powered;
-    private int barMoveCount;
-    private int lightCount = -1;
+    public int barMoveCount;
+    public int lightCount = -1;
     private int tickCountOnActive;
     private double offsetX;
     private double offsetY;
@@ -66,7 +68,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
     private int prevOutputSignal = -1;
     private long lastTopologyRevision = -1L;
     /** 電線を張る相手を待っている */
-    private boolean wiringActivated;
+    public boolean isActivated;
     /** 改札が開いている残り */
     private int gateCount;
     private boolean gateOpen;
@@ -75,6 +77,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
     /** クライアントで動かした後は巻き戻さない */
     private boolean simulated;
     private Vec3 wireAttachPoint;
+    private jp.ngt.ngtlib.math.Vec3 forcedWirePos;
     private net.minecraft.world.phys.AABB renderBox;
     private final jp.ngt.rtm.modelpack.state.ResourceState resourceState =
         new jp.ngt.rtm.modelpack.state.ResourceState(this, this::getModelName, this::getModelSet);
@@ -89,7 +92,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return this.resourceState;
     }
 
-    private byte fluorescentDir;
+    public byte dirF;
     private int fluorescentFlickerTick;
     private int fluorescentLight = 15;
 
@@ -99,7 +102,10 @@ public class InstalledObjectBlockEntity extends BlockEntity
     private final List<SignboardText> signTexts = new ArrayList<>();
     private String signTtSetting = DEFAULT_TT_SETTING;
     private byte signDirection;
-    private int signCounter;
+    /** 看板の絵を送る */
+    public int counter;
+    /** 動いた回数 */
+    public int tick;
     private int signFlicker;
     private int signLastLight = -1;
 
@@ -111,10 +117,25 @@ public class InstalledObjectBlockEntity extends BlockEntity
     private static final RandomSource SIGN_RANDOM = RandomSource.create();
 
     public InstalledObjectBlockEntity(BlockPos pos, BlockState blockState) {
-        super(RealTrainModUnofficialBlockEntities.INSTALLED_OBJECT.get(), pos, blockState);
+        this(RealTrainModUnofficialBlockEntities.INSTALLED_OBJECT.get(), pos, blockState);
+    }
+
+    protected InstalledObjectBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
+        super(type, pos, blockState);
         this.field_145851_c = pos.getX();
         this.field_145848_d = pos.getY();
         this.field_145849_e = pos.getZ();
+    }
+
+    @Override
+    public void onPositionChanged() {
+        this.field_145851_c = this.worldPosition.getX();
+        this.field_145848_d = this.worldPosition.getY();
+        this.field_145849_e = this.worldPosition.getZ();
+        this.wireAttachPoint = null;
+        this.renderBox = null;
+        this.field_70121_D = null;
+        this.scriptExecuter = null;
     }
 
     /** xCoord */
@@ -188,8 +209,23 @@ public class InstalledObjectBlockEntity extends BlockEntity
             p.y - this.worldPosition.getY() - 0.5D, p.z - this.worldPosition.getZ() - 0.5D);
     }
 
+    /** 電線の付く位置を変える。updateWirePos で戻る */
+    public void setWirePos(jp.ngt.ngtlib.math.Vec3 pos) {
+        this.forcedWirePos = pos;
+        this.wireAttachPoint = null;
+        this.renderBox = null;
+    }
+
+    /** 付く位置を計算し直す。引数の設定は今のモデルと同じ物 */
+    public void updateWirePos(Object... config) {
+        this.setWirePos(null);
+    }
+
     /** 電線の付く位置 */
     public Vec3 getWireAttachPoint() {
+        if (this.forcedWirePos != null) {
+            return Vec3.atCenterOf(this.worldPosition).add(this.forcedWirePos.getX(), this.forcedWirePos.getY(), this.forcedWirePos.getZ());
+        }
         if (this.wireAttachPoint == null) {
             InstalledObjectDefinition def = this.getDefinition();
             if (def == null) {
@@ -274,83 +310,51 @@ public class InstalledObjectBlockEntity extends BlockEntity
         this.sync();
     }
 
-    /** readFromNBT */
+    /** readFromNBT。本家の形式も読む */
     public void func_145839_a(Object nbt) {
         net.minecraft.nbt.CompoundTag tag = jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt);
-        if (tag == null || this.level == null) {
+        if (tag == null) {
             return;
         }
-        String prevDefinition = this.definitionId;
-        String prevCategory = this.category;
-        String prevWireModel = this.wireModel;
-        int prevMountFace = this.mountFace;
-        float prevYaw = this.yaw;
-        net.minecraft.core.BlockPos prevWireStart = this.wireStart;
-        net.minecraft.core.BlockPos prevWireEnd = this.wireEnd;
-        java.util.List<jp.ngt.rtm.electric.Connection> prevConnections =
-            new java.util.ArrayList<>(this.connections);
-        this.loadAdditional(tag, this.level.registryAccess());
-        if (!tag.contains("DefinitionId")) {
-            this.definitionId = prevDefinition;
-        }
-        if (!tag.contains("Category")) {
-            this.category = prevCategory;
-        }
-        if (!tag.contains("WireModelId")) {
-            this.wireModel = prevWireModel;
-        }
-        if (!tag.contains("Yaw")) {
-            this.yaw = prevYaw;
-        }
-        if (!tag.contains("MountFace")) {
-            this.mountFace = prevMountFace >= 0 ? prevMountFace : 1;
-        }
-        if (!tag.contains("WireStartX")) {
-            this.wireStart = prevWireStart;
-        }
-        if (!tag.contains("WireEndX")) {
-            this.wireEnd = prevWireEnd;
-        }
-        if (!tag.contains("Connections")) {
-            this.connections.clear();
-            this.connections.addAll(prevConnections);
-        }
+        this.loadLegacy(tag);
         this.registerWiring();
-        if (tag.contains("ModelName")) {
-            this.applyScriptModelName(tag.getString("ModelName"));
-        }
-        if (tag.contains("offsetX") || tag.contains("offsetY") || tag.contains("offsetZ")) {
-            this.setRenderOffset(tag.getFloat("offsetX"), tag.getFloat("offsetY"), tag.getFloat("offsetZ"));
-        }
         this.setChanged();
-        if (!this.level.isClientSide) {
+        if (this.level != null && !this.level.isClientSide) {
             this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
         }
     }
 
-    /** writeToNBT */
+    /** 本家の形式か今の形式を読む。tag に無い値は残る */
+    public void loadLegacy(net.minecraft.nbt.CompoundTag tag) {
+        this.loadPlain(LegacyTileNbt.toModern(tag, this.savePlain(), this.getCategory(), LegacyTileNbt.meta(this)));
+    }
+
+    /** writeToNBT。本家の形式 */
     public void func_145841_b(Object nbt) {
         net.minecraft.nbt.CompoundTag tag = jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt);
-        if (tag == null || this.level == null) {
-            return;
+        if (tag != null) {
+            tag.merge(this.saveLegacy());
         }
-        this.saveAdditional(tag, this.level.registryAccess());
+    }
+
+    public net.minecraft.nbt.CompoundTag saveLegacy() {
+        net.minecraft.nbt.CompoundTag tag = this.savePlain();
+        tag.putString("id", String.valueOf(BlockEntityType.getKey(this.getType())));
         tag.putInt("x", this.worldPosition.getX());
         tag.putInt("y", this.worldPosition.getY());
         tag.putInt("z", this.worldPosition.getZ());
-        tag.putString("ModelName", bareModelName(this.definitionId));
-        net.minecraft.world.phys.Vec3 off = this.getRenderOffset();
-        tag.putFloat("offsetX", (float) off.x);
-        tag.putFloat("offsetY", (float) off.y);
-        tag.putFloat("offsetZ", (float) off.z);
+        return LegacyTileNbt.toLegacy(tag);
     }
 
-    private static String bareModelName(String id) {
-        if (id == null || id.isEmpty()) {
-            return "";
-        }
-        int i = id.lastIndexOf(':');
-        return i >= 0 ? id.substring(i + 1) : id;
+    /** 今の形式。レジストリは使わない */
+    public net.minecraft.nbt.CompoundTag savePlain() {
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        this.saveAdditional(tag, net.minecraft.core.RegistryAccess.EMPTY);
+        return tag;
+    }
+
+    public void loadPlain(net.minecraft.nbt.CompoundTag tag) {
+        this.loadAdditional(tag, net.minecraft.core.RegistryAccess.fromRegistryOfRegistries(net.minecraft.core.registries.BuiltInRegistries.REGISTRY));
     }
 
     @Override
@@ -420,7 +424,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         tag.putFloat("offsetY", (float) offsetY);
         tag.putFloat("offsetZ", (float) offsetZ);
         tag.putInt("SignalChannel", signalChannel);
-        tag.putByte("FluorescentDir", fluorescentDir);
+        tag.putByte("FluorescentDir", dirF);
         tag.putBoolean("PointActivated", pointActivated);
         tag.putFloat("PointMove", pointMove);
         tag.put("State", this.getResourceState().writeToNBT());
@@ -489,7 +493,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         gateOpen = tag.contains("GateCount");
         gateCount = tag.getInt("GateCount");
         framework = tag.getBoolean("Framework");
-        wiringActivated = tag.getBoolean("isActivated");
+        isActivated = tag.getBoolean("isActivated");
         electricity = tag.getInt("Electricity");
         if (!simulated) {
             barMoveCount = tag.getInt("BarMoveCount");
@@ -503,7 +507,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         if (getCategory() == InstalledObjectCategory.SIGNAL && !tag.contains("Electricity")) {
             electricity = SignalAspect.byId(tag.getInt("SignalAspect")).getLegacyValue();
         }
-        fluorescentDir = tag.getByte("FluorescentDir");
+        dirF = tag.getByte("FluorescentDir");
         pointActivated = tag.getBoolean("PointActivated");
         pointMove = tag.contains("PointMove") ? tag.getFloat("PointMove") : 24.0F;
         if (tag.contains("ScriptData")) {
@@ -532,6 +536,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
                 ? new BlockPos(tag.getInt("DirectX"), tag.getInt("DirectY"), tag.getInt("DirectZ"))
                 : null;
         this.wireAttachPoint = null;
+        this.forcedWirePos = null;
         this.renderBox = null;
         if (this.level != null && this.level.isClientSide) {
             jp.ngt.rtm.electric.WireManager.INSTANCE.refresh(this);
@@ -562,12 +567,12 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     @Override
     public boolean isWiringActivated() {
-        return this.wiringActivated;
+        return this.isActivated;
     }
 
     @Override
     public void setWiringActivated(boolean activated) {
-        this.wiringActivated = activated;
+        this.isActivated = activated;
     }
 
     @Override
@@ -673,7 +678,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         manager.onNodeRemoved(this.level, this.worldPosition);
     }
 
-    private void registerWiring() {
+    public void registerWiring() {
         if (this.level == null || this.level.isClientSide || this.isRemoved()) {
             return;
         }
@@ -695,7 +700,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = saveWithoutMetadata(registries);
         tag.put("State", this.getResourceState().writeToNBT(true));
-        if (this.wiringActivated) {
+        if (this.isActivated) {
             tag.putBoolean("isActivated", true);
         }
         return tag;
@@ -804,6 +809,17 @@ public class InstalledObjectBlockEntity extends BlockEntity
         return mountFace;
     }
 
+    /** 本家では付いた面と改札の向きはブロックのメタ値。入れ替えても残る */
+    public void takeBlockMeta(BlockEntity replaced) {
+        if (replaced != this && replaced instanceof InstalledObjectBlockEntity old && old.getCategory() == this.getCategory()) {
+            this.mountFace = old.mountFace;
+            this.framework = old.framework;
+            if (this.getCategory() == InstalledObjectCategory.TICKET_GATE) {
+                this.yaw = old.yaw;
+            }
+        }
+    }
+
     public void setMountFace(int face) {
         this.mountFace = face;
         setChanged();
@@ -853,6 +869,23 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     public Vec3 getRenderOffset() {
         return new Vec3(offsetX, offsetY, offsetZ);
+    }
+
+    private BlockEntity signalOrigTile;
+    private CompoundTag signalOrigTileSource;
+
+    @Override
+    public BlockEntity getOrigTileEntity() {
+        CompoundTag saved = this.signalOrigTileNbt;
+        if (saved != this.signalOrigTileSource) {
+            this.signalOrigTileSource = saved;
+            this.signalOrigTile = saved == null || this.signalOrigBlock == null ? null : BlockEntity.loadStatic(this.worldPosition,
+                this.signalOrigBlock, saved, jp.ngt.mccompat.tileentity.TileEntityCompat.registries(this));
+            if (this.signalOrigTile != null && this.level != null) {
+                this.signalOrigTile.setLevel(this.level);
+            }
+        }
+        return this.signalOrigTile;
     }
 
     public void setSignalOrigBlock(BlockState state) {
@@ -972,7 +1005,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
     }
 
     public int getSignCounter() {
-        return signCounter;
+        return counter;
     }
 
     public int getSignboardLightEmission() {
@@ -1035,6 +1068,13 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     public boolean isTicketGateOpen() {
         return this.gateOpen;
+    }
+
+    /** 改札を開けておく残り */
+    public void setCount(int count) {
+        this.gateCount = count;
+        this.gateOpen = count > 0;
+        this.changed(true);
     }
 
     /** 閉じている時だけ開く */
@@ -1100,6 +1140,31 @@ public class InstalledObjectBlockEntity extends BlockEntity
     @Override
     public String getModelType() {
         return "ModelMachine";
+    }
+
+    @Override
+    public jp.ngt.rtm.modelpack.cfg.DataFormConfig getDataFormConfig() {
+        InstalledObjectDefinition def = this.getDefinition();
+        return def == null ? null : def.getConfig() instanceof jp.ngt.rtm.modelpack.cfg.MachineConfig machine ? machine.customForm
+            : def.getConfig() instanceof jp.ngt.rtm.modelpack.cfg.SignalConfig signal ? signal.customForm : null;
+    }
+
+    @Override
+    public String getDataFormPermission() {
+        return jp.ngt.rtm.RTMCore.CHANGE_MODEL;
+    }
+
+    /** 看板・旗・標識の画像。他は null */
+    public jp.ngt.rtm.modelpack.texture.TextureProperty getProperty() {
+        InstalledObjectDefinition def = this.getDefinition();
+        return def == null ? null : def.getTextureProperty();
+    }
+
+    /** name: 画像の場所 */
+    public void setTexture(String name) {
+        InstalledObjectRegistry.getByCategory(this.getCategory()).stream()
+            .filter(def -> def.getTextureProperty() != null && def.getTextureProperty().texture.equals(name))
+            .findFirst().ifPresent(def -> this.setModelName(def.getId()));
     }
 
     @Override
@@ -1232,7 +1297,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
     }
 
     public byte getDirF() {
-        return this.fluorescentDir;
+        return this.dirF;
     }
 
     public void setDir(byte dir) {
@@ -1242,6 +1307,16 @@ public class InstalledObjectBlockEntity extends BlockEntity
             this.yaw = dir * 90.0F;
             this.changed(true);
         }
+    }
+
+    /** パイプは 0: x, 1: y, 2: z */
+    public void setDirection(byte direction) {
+        if (getCategory() == InstalledObjectCategory.PIPE) {
+            this.mountFace = direction == 0 ? 4 : direction == 2 ? 2 : 0;
+        } else {
+            this.signDirection = (byte) (direction & 3);
+        }
+        this.changed(true);
     }
 
     public byte getDirection() {
@@ -1277,6 +1352,14 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     public int[] getSelectorPos() {
         return this.getPos();
+    }
+
+    /** 0～3 */
+    public void setBlockDirection(int direction) {
+        if (this.isSignal()) {
+            this.yaw = direction * 90.0F;
+            this.changed(false);
+        }
     }
 
     /** 信号機を付けた面の向き */
@@ -1324,7 +1407,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     public int getDir() {
         if (getCategory() == InstalledObjectCategory.FLUORESCENT) {
-            return fluorescentDir;
+            return dirF;
         }
         int dir = Math.floorMod(Math.round(yaw / 90.0F), 4);
         // 足場の向きは 0 (Z) か 1 (X)
@@ -1332,7 +1415,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
     }
 
     public void setFluorescentDir(byte dir) {
-        this.fluorescentDir = dir;
+        this.dirF = dir;
         setChanged();
     }
 
@@ -1370,7 +1453,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
     }
 
     public boolean isActivated() {
-        return this.isWiring() ? this.wiringActivated : this.isPointActivated();
+        return this.isWiring() ? this.isActivated : this.isPointActivated();
     }
 
     public boolean isPointActivated() {
@@ -1400,12 +1483,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
     }
 
     public boolean isConnected(int side) {
-        if (level == null || side < 0 || side > 5 || getCategory() != InstalledObjectCategory.PIPE) {
-            return false;
-        }
-        net.minecraft.core.BlockPos neighbor = worldPosition.relative(net.minecraft.core.Direction.from3DDataValue(side));
-        return level.getBlockEntity(neighbor) instanceof InstalledObjectBlockEntity io
-            && io.getCategory() == InstalledObjectCategory.PIPE;
+        return side >= 0 && side <= 5 && LegacyInstalledTile.pipeConnection(this, side) >= 2;
     }
 
     public int getAttachedSide() {
@@ -1438,6 +1516,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
             this.cachedDefinitionId = this.definitionId;
             this.cachedDefinitionRevision = revision;
             this.wireAttachPoint = null;
+            this.forcedWirePos = null;
         }
         return this.cachedDefinition;
     }
@@ -1612,12 +1691,17 @@ public class InstalledObjectBlockEntity extends BlockEntity
 
     public static void tick(Level level, BlockPos pos, BlockState state, InstalledObjectBlockEntity be) {
         InstalledObjectCategory category = be.getCategory();
+        ++be.tick;
         if (level.isClientSide) {
             be.tickClient(level, pos, category);
             return;
         }
         if (isLegacyEntityCategory(category)) {
             be.convertToInstalledEntity(level, pos);
+            return;
+        }
+        if (category == InstalledObjectCategory.MECHANISM) {
+            jp.ngt.rtm.block.tileentity.TileEntityMechanism.replace(level, pos, be);
             return;
         }
         InstalledObjectDefinition definition = be.getDefinition();
@@ -1645,7 +1729,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
     }
 
     private void tickClient(Level level, BlockPos pos, InstalledObjectCategory category) {
-        if (this.wiringActivated) {
+        if (this.isActivated) {
             for (int i = 0; i < 3; i++) {
                 level.addParticle(net.minecraft.core.particles.DustParticleOptions.REDSTONE,
                     pos.getX() + level.random.nextFloat(), pos.getY() + level.random.nextFloat(),
@@ -1663,7 +1747,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
                 InstalledObjectDefinition definition = this.getDefinition();
                 int period = definition == null ? 1
                     : Math.max(1, definition.getSignFrame() * definition.getAnimationCycle());
-                this.signCounter = (this.signCounter + 1) % period;
+                this.counter = (this.counter + 1) % period;
             }
             default -> {
             }
@@ -1709,5 +1793,19 @@ public class InstalledObjectBlockEntity extends BlockEntity
                 this.sync();
             }
         }
+    }
+
+    /** 丸ごと写した時は、電線の相手も同じだけずらす */
+    @Override
+    public void setPos(int x, int y, int z, int prevX, int prevY, int prevZ) {
+        int dx = x - prevX, dy = y - prevY, dz = z - prevZ;
+        for (jp.ngt.rtm.electric.Connection connection : this.connections) {
+            connection.x += dx;
+            connection.y += dy;
+            connection.z += dz;
+        }
+        this.directTarget = this.directTarget == null ? null : this.directTarget.offset(dx, dy, dz);
+        this.wireStart = this.wireStart == null ? null : this.wireStart.offset(dx, dy, dz);
+        this.wireEnd = this.wireEnd == null ? null : this.wireEnd.offset(dx, dy, dz);
     }
 }

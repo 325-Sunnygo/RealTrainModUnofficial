@@ -2,14 +2,18 @@ package com.portofino.realtrainmodunofficial.client.render;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.ItemOverrides;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.client.ChunkRenderTypeSet;
 import net.neoforged.neoforge.client.model.IDynamicBakedModel;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.client.model.data.ModelProperty;
@@ -23,7 +27,10 @@ import java.util.List;
 /** 道床のブロックモデル */
 public class BallastModel implements IDynamicBakedModel {
 
-    public static final ModelProperty<BallastGeometry.Shape> SHAPE = BallastGeometry.SHAPE;
+    private static final ModelProperty<Integer> OPEN = new ModelProperty<>();
+    private static final ChunkRenderTypeSet SOLID = ChunkRenderTypeSet.of(RenderType.solid());
+    private static final ChunkRenderTypeSet CUTOUT_MIPPED = ChunkRenderTypeSet.of(RenderType.cutoutMipped());
+    private static final ChunkRenderTypeSet CUTOUT = ChunkRenderTypeSet.of(RenderType.cutout());
 
     private final BakedModel fallback;
 
@@ -32,13 +39,33 @@ public class BallastModel implements IDynamicBakedModel {
     }
 
     @Override
+    public @NotNull ModelData getModelData(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos,
+                                           @NotNull BlockState state, @NotNull ModelData data) {
+        BallastGeometry.Shape shape = data.get(BallastGeometry.SHAPE);
+        return shape == null ? data : ModelData.builder().with(BallastGeometry.SHAPE, shape)
+            .with(OPEN, BallastGeometry.openSides(level, pos)).build();
+    }
+
+    /** 本家は重ね塗りをしないので、半透明も抜きだけ */
+    @Override
+    public @NotNull ChunkRenderTypeSet getRenderTypes(@NotNull BlockState state, @NotNull RandomSource random, @NotNull ModelData data) {
+        BallastGeometry.Shape shape = data.get(BallastGeometry.SHAPE);
+        if (shape == null) {
+            return ChunkRenderTypeSet.none();
+        }
+        RenderType layer = ItemBlockRenderTypes.getChunkRenderType(shape.source());
+        return layer == RenderType.solid() ? SOLID : layer == RenderType.cutoutMipped() ? CUTOUT_MIPPED : CUTOUT;
+    }
+
+    @Override
     public @NotNull List<BakedQuad> getQuads(BlockState state, Direction side, @NotNull RandomSource random,
                                              @NotNull ModelData data, RenderType renderType) {
         if (side != null) {
             return Collections.emptyList();
         }
-        BallastGeometry.Shape shape = data.get(SHAPE);
-        if (shape == null) {
+        BallastGeometry.Shape shape = data.get(BallastGeometry.SHAPE);
+        Integer open = data.get(OPEN);
+        if (shape == null || open == null) {
             return Collections.emptyList();
         }
 
@@ -46,7 +73,7 @@ public class BallastModel implements IDynamicBakedModel {
         List<BakedQuad> out = new ArrayList<>(6);
         QuadBakingVertexConsumer baker = new QuadBakingVertexConsumer();
 
-        for (BallastGeometry.Face face : BallastGeometry.faces(shape)) {
+        for (BallastGeometry.Face face : BallastGeometry.faces(shape, open)) {
             TextureAtlasSprite sprite = spriteFor(sourceModel, shape.source(), face.dir(), random);
             if (sprite == null) {
                 continue;

@@ -21,7 +21,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 /** 移動ブロック */
-public class BlockMovingMachine extends BaseEntityBlock {
+public class BlockMovingMachine extends BaseEntityBlock implements LegacyForgeBlock {
     public static final MapCodec<BlockMovingMachine> CODEC = simpleCodec(p -> new BlockMovingMachine(false));
 
     public final boolean generator;

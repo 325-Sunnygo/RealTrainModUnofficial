@@ -1,6 +1,10 @@
 package jp.ngt.rtm.item;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems;
+import jp.ngt.mccompat.forge.Side;
+import jp.ngt.ngtlib.event.TickProcessQueue;
+import jp.ngt.ngtlib.util.PermissionManager;
+import jp.ngt.rtm.RTMCore;
 import jp.ngt.rtm.entity.EntityBullet;
 import jp.ngt.rtm.item.ItemAmmunition.BulletType;
 import net.minecraft.ChatFormatting;
@@ -81,6 +85,11 @@ public class ItemGun extends Item {
         }
     }
 
+    public void onUsingTick(Object stack, Object player, int count) {
+        LivingEntity user = (LivingEntity) jp.ngt.mccompat.EntityCompatUtil.unwrapEntity(player);
+        this.onUseTick(user.level(), user, jp.ngt.mccompat.ItemStackCompat.unwrap(stack), count);
+    }
+
     @Override
     public int getUseDuration(ItemStack stack, LivingEntity entity) {
         return this.gunType.useDuration;
@@ -101,6 +110,12 @@ public class ItemGun extends Item {
         if (!this.firesAt(count)) {
             return false;
         }
+        if (this.gunType == GunType.razer_gun) {
+            return !level.isClientSide() && PermissionManager.INSTANCE.hasPermission(player, RTMCore.USE_RAZER) && this.shootRazer(player);
+        }
+        if (PermissionManager.INSTANCE.isLimited(RTMCore.USE_GUN) && !level.isClientSide() && !PermissionManager.INSTANCE.hasPermission(player, RTMCore.USE_GUN)) {
+            return false;
+        }
         if (!level.isClientSide()) {
             this.shoot(level, player, new EntityBullet(level, player, this.gunType.speed, this.gunType.bulletType));
             if (!player.getAbilities().instabuild) {
@@ -119,6 +134,11 @@ public class ItemGun extends Item {
     /** 撃った次の tick */
     public boolean flashesAt(int count) {
         return count % INTERVAL > 0 && (this.gunType.rapidFire || count == this.gunType.useDuration - 1);
+    }
+
+    public boolean shootRazer(LivingEntity shooter) {
+        TickProcessQueue.getInstance(Side.SERVER).add(new RazerBullet(shooter));
+        return true;
     }
 
     public void shoot(Level level, LivingEntity shooter, EntityBullet bullet) {
@@ -142,6 +162,7 @@ public class ItemGun extends Item {
             case sniper_rifle -> RealTrainModUnofficialItems.MAGAZINE_SR_ITEM.get();
             case smg -> RealTrainModUnofficialItems.MAGAZINE_SMG_ITEM.get();
             case amr -> RealTrainModUnofficialItems.MAGAZINE_AMR_ITEM.get();
+            case razer_gun -> RealTrainModUnofficialItems.RAZER_GUN_ITEM.get();
         };
     }
 
@@ -151,7 +172,9 @@ public class ItemGun extends Item {
         autoloading_rifle(BulletType.rifle_7_62mm, 30, 6, 7.5F, true),
         sniper_rifle(BulletType.rifle_7_62mm, 10, 20, 7.5F, false),
         smg(BulletType.handgun_9mm, 30, 6, 4.5F, true),
-        amr(BulletType.rifle_12_7mm, 10, 24, 9.0F, false);
+        amr(BulletType.rifle_12_7mm, 10, 24, 9.0F, false),
+        /** AE。弾倉は同じ銃 */
+        razer_gun(BulletType.rifle_12_7mm, 10, 60, 150.0F, false);
 
         public final BulletType bulletType;
         public final int maxSize;

@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "realtrainmodunofficial:ingot_steel"
+    },
+    "title": {
+      "translate": "achievement.getSteel"
+    },
+    "description": {
+      "translate": "achievement.getSteel.desc"
+    },
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "realtrainmodunofficial:rtm/start_iron_making"
+}

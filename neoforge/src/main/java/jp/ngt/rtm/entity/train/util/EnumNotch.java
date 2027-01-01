@@ -1,5 +1,8 @@
 package jp.ngt.rtm.entity.train.util;
 
+import jp.ngt.rtm.entity.train.EntityTrainBase;
+import jp.ngt.rtm.modelpack.cfg.TrainConfig;
+
 import java.util.Arrays;
 
 /** ノッチ */
@@ -61,6 +64,11 @@ public enum EnumNotch {
             return 0.0F;
         }
         return notch.acceleration;
+    }
+
+    /** 車両の設定から (1.12.2) */
+    public static float getAcceleration(int notch, float prevSpeed, TrainConfig cfg, EntityTrainBase train) {
+        return TrainSpeedManager.getAcceleration(train, notch, notch > 0 ? prevSpeed : Math.abs(prevSpeed), cfg);
     }
 
     public static EnumNotch getSuitableNotchFromSpeed(float par1) {

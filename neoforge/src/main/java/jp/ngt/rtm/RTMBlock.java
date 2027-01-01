@@ -61,7 +61,7 @@ public final class RTMBlock {
     public static Block decoration;
     public static Block powerUnit;
     public static Block variableBlock;
-    public static final net.minecraft.world.level.block.SoundType soundTypeMetal2 = net.minecraft.world.level.block.SoundType.METAL;
+    public static final net.minecraft.world.level.block.SoundType soundTypeMetal2 = jp.ngt.rtm.RTMSoundTypes.METAL2;
 
     public static int renderIdBlockRail;
     public static int renderIdLiquid = 1;
@@ -75,28 +75,28 @@ public final class RTMBlock {
             marker = jp.ngt.rtm.rail.RTMRailBlocks.MARKER.get();
             markerSwitch = jp.ngt.rtm.rail.RTMRailBlocks.MARKER_SWITCH.get();
             markerStraight = jp.ngt.rtm.rail.RTMRailBlocks.MARKER_STRAIGHT.get();
-            markerVoid = marker;
-            fluorescent = find("installed_object");
-            signal = find("installed_object");
-            crossingGate = find("installed_object");
-            linePole = find("installed_object");
-            connector = find("installed_object");
-            railroadSign = find("installed_object");
-            turnstile = find("installed_object");
-            point = find("installed_object");
-            signboard = find("installed_object");
-            ticketVendor = find("installed_object");
-            light = find("installed_object");
-            speaker = find("installed_object");
-            pipe = find("installed_object");
-            scaffold = find("installed_object");
-            scaffoldStairs = find("installed_object");
-            flag = find("installed_object");
-            plant_ornament = find("installed_object");
-            mechanism = find("installed_object");
-            paint = find("installed_object");
-            framework = find("installed_object");
-            rsWire = find("installed_object");
+            markerVoid = jp.ngt.rtm.rail.RTMRailBlocks.MARKER_VOID.get();
+            fluorescent = find("fluorescent");
+            signal = find("signal");
+            crossingGate = find("crossing");
+            linePole = find("line_pole");
+            connector = find("connector");
+            railroadSign = find("railroad_sign");
+            turnstile = find("turnstile");
+            point = find("point");
+            signboard = find("signboard");
+            ticketVendor = find("ticket_vendor");
+            light = find("light_block");
+            speaker = find("speaker");
+            pipe = find("pipe");
+            scaffold = find("scaffold");
+            scaffoldStairs = find("scaffold_stairs");
+            flag = find("flag");
+            plant_ornament = find("plant_ornament");
+            mechanism = find("mechanism");
+            paint = find("paint");
+            framework = find("framework");
+            rsWire = find("rs_wire");
             ironPillar = find("iron_pillar");
             signalConverter = find("signal_converter");
             trainWorkBench = find("train_workbench");
@@ -111,25 +111,24 @@ public final class RTMBlock {
             exhaustGas = find("exhaust_gas");
             liquefiedPigIron = find("pig_iron_l");
             liquefiedSteel = find("steel_l");
-            slag = find("steel_l");
-            converterCore = find("steel_material");
-            converterBase = find("steel_material");
+            slag = find("slag");
+            converterCore = find("converter_core");
+            converterBase = find("converter_base");
             solidifiedPigIron = find("steel_material");
             steelSlab = find("steel_slab");
             brickSlab = find("brick_slab");
-            brickDoubleSlab = find("brick_slab");
+            brickDoubleSlab = find("brick_double_slab");
             steelMaterial = find("steel_material");
             effect = find("effect");
             decoration = find("decoration");
-            powerUnit = find("vehicle_generator");
-            variableBlock = find("moving_machine");
-            insulator = com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlocks.INSTALLED_OBJECT.get();
+            powerUnit = find("power_unit");
+            variableBlock = find("variable");
+            insulator = find("insulator");
         } catch (Throwable t) {
             jp.ngt.ngtlib.io.NGTLog.debug("[RTMBlock] block statics not ready: " + t);
         }
     }
 
-    /** 設置物は 1 種類のブロックにまとまっている */
     private static Block find(String name) {
         return net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("realtrainmodunofficial", name));

@@ -9,13 +9,18 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /** ブロックの読み書き */
 @SuppressWarnings("unused")
 public final class BlockUtil {
-    private BlockUtil() {
+    public static final int[][] facing = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
+    public static final int[][] field_01 = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+
+    public BlockUtil() {
     }
 
     public static Level toLevel(Object world) {
@@ -28,32 +33,65 @@ public final class BlockUtil {
         return null;
     }
 
+    private static BlockPos pos(double x, double y, double z) {
+        return new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z));
+    }
+
     public static boolean setBlock(Object world, double x, double y, double z, Object block, int meta, int flag) {
+        return setBlock(world, pos(x, y, z), block, meta, flag);
+    }
+
+    public static boolean setBlock(Object world, BlockPos pos, Object block, int meta, int flag) {
         Level level = toLevel(world);
-        if (level == null || !(block instanceof Block b)) {
-            return false;
-        }
-        return level.setBlock(new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z)), b.defaultBlockState(), flag);
+        return level != null && block instanceof Block b && jp.ngt.mccompat.LegacyBlockNames.place(level, pos, jp.ngt.mccompat.init.Blocks.stateFor(b, meta), flag);
+    }
+
+    public static boolean setAir(Object world, double x, double y, double z) {
+        return setBlock(world, x, y, z, net.minecraft.world.level.block.Blocks.AIR, 0, 3);
+    }
+
+    public static BlockState getBlockState(Object world, double x, double y, double z) {
+        Level level = toLevel(world);
+        return level == null ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : jp.ngt.mccompat.LegacyBlockNames.view(level, pos(x, y, z));
     }
 
     public static Block getBlock(Object world, double x, double y, double z) {
-        Level level = toLevel(world);
-        if (level == null) {
-            return net.minecraft.world.level.block.Blocks.AIR;
-        }
-        return level.getBlockState(new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z))).getBlock();
+        return jp.ngt.mccompat.init.Blocks.canonical(getBlockState(world, x, y, z).getBlock());
+    }
+
+    public static Block getBlock(Object world, BlockPos pos) {
+        return getBlock(world, pos.getX(), pos.getY(), pos.getZ());
     }
 
     public static int getMetadata(Object world, double x, double y, double z) {
-        return 0;
+        return jp.ngt.mccompat.init.Blocks.metaOf(getBlockState(world, x, y, z));
     }
 
-    public static net.minecraft.world.level.block.entity.BlockEntity getTileEntity(Object world, double x, double y, double z) {
+    public static int getMetadata(Object world, BlockPos pos) {
+        return getMetadata(world, pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    public static BlockEntity getTileEntity(Object world, double x, double y, double z) {
+        return getTileEntity(world, pos(x, y, z));
+    }
+
+    public static BlockEntity getTileEntity(Object world, BlockPos pos) {
         Level level = toLevel(world);
-        if (level == null) {
-            return null;
-        }
-        return level.getBlockEntity(new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z)));
+        return level == null ? null : level.getBlockEntity(pos);
+    }
+
+    public static void markBlockForUpdate(Object world, int x, int y, int z) {
+        markBlockForUpdate(world, new BlockPos(x, y, z));
+    }
+
+    public static void markBlockForUpdate(Object world, BlockPos pos) {
+        Level level = toLevel(world);
+        BlockState state = level.getBlockState(pos);
+        level.sendBlockUpdated(pos, state, state, 2);
+    }
+
+    public static int[] toArray(BlockPos pos) {
+        return new int[]{pos.getX(), pos.getY(), pos.getZ()};
     }
 
     public static MovingObjectPosition getMOPFromPlayer(Object player, double distance, boolean liquid) {
@@ -87,18 +125,24 @@ public final class BlockUtil {
             {getBlock(world, x, y, z - 1), getMetadata(world, x, y, z - 1)}};
     }
 
-    public static boolean[] isConnectedBlock(Object world, Block[] blocks, int x, int y, int z) {
-        boolean[] b0 = new boolean[6];
-        Block[] connected = getConnectedBlock(world, x, y, z);
+    /** blocks: ブロックの配列か、{ブロック, メタ} の配列。メタが -1 なら何でも */
+    public static boolean[] isConnectedBlock(Object world, Object blocks, int x, int y, int z) {
+        boolean[] connected = new boolean[6];
+        int count = java.lang.reflect.Array.getLength(blocks);
         for (int i = 0; i < 6; i++) {
-            for (Block block : blocks) {
-                if (connected[i] == block) {
-                    b0[i] = true;
-                    break;
+            BlockState state = getBlockState(world, x + field_01[i][0], y + field_01[i][1], z + field_01[i][2]);
+            Block found = jp.ngt.mccompat.init.Blocks.canonical(state.getBlock());
+            for (int j = 0; j < count && !connected[i]; j++) {
+                Object entry = java.lang.reflect.Array.get(blocks, j);
+                if (entry instanceof Object[] pair) {
+                    int meta = ((Number) pair[1]).intValue();
+                    connected[i] = pair[0] == found && (meta == -1 || meta == jp.ngt.mccompat.init.Blocks.metaOf(state));
+                } else {
+                    connected[i] = entry == found;
                 }
             }
         }
-        return b0;
+        return connected;
     }
 
     public static boolean[] isConnectedSolid(Object world, int x, int y, int z) {

@@ -24,6 +24,7 @@ import java.util.regex.Pattern;
 
 /** スクリプトが持たせる値 */
 public class DataMap {
+    public static final Companion Companion = new Companion();
     public static final int SYNC_FLAG = 1;
     public static final int SAVE_FLAG = 2;
 
@@ -568,14 +569,34 @@ public class DataMap {
         return colon < 0 ? key : getNamespacedKey(key.substring(0, colon), key.substring(colon + 1));
     }
 
+    public static final class Companion {
+        private Companion() {
+        }
+
+        public String getNamespacedKey(String namespace, String key) {
+            return DataMap.getNamespacedKey(namespace, key);
+        }
+
+        public String[][] convertArg(String arg) {
+            return DataMap.convertArg(arg);
+        }
+    }
+
     /** 1 つの名前空間だけの窓口 */
     public static final class NamespaceView {
         private final DataMap dataMap;
         private final String namespace;
+        private final boolean parse;
 
         NamespaceView(DataMap dataMap, String namespace) {
+            this(dataMap, namespace, false);
+        }
+
+        /** parseCompatKey: 名前に入れた名前空間を使う */
+        public NamespaceView(DataMap dataMap, String namespace, boolean parseCompatKey) {
             this.dataMap = dataMap;
             this.namespace = normalizeNamespace(namespace);
+            this.parse = parseCompatKey;
         }
 
         public String getNamespace() {
@@ -583,7 +604,7 @@ public class DataMap {
         }
 
         public String getKey(String key) {
-            return getNamespacedKey(this.namespace, key);
+            return this.parse ? parseKey(key) : getNamespacedKey(this.namespace, key);
         }
 
         private DataEntry<?> entry(String key) {

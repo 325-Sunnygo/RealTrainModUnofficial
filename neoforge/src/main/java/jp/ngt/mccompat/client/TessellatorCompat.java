@@ -60,4 +60,7 @@ public final class TessellatorCompat {
     public Object func_147564_a(float x, float y, float z) { return TARGET.getVertexState(x, y, z); }
 
     public void func_147565_a(Object state) { TARGET.setVertexState((jp.ngt.ngtlib.renderer.NGTTessellator.TesselatorVertexState) state); }
+
+    /** setColorOpaque: byte */
+    public void func_154352_a(byte r, byte g, byte b) { TARGET.setColorOpaque(r & 255, g & 255, b & 255); }
 }

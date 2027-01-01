@@ -62,6 +62,7 @@ public class FrameworkItem extends Item {
                 blockEntity.setDefinition(definition.getId(),
                     InstalledObjectCategory.OVERHEAD_LINE_POLE, 0.0F);
                 blockEntity.setFramework(true);
+                blockEntity.setWireColor(com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedColor(context.getItemInHand()));
                 level.sendBlockUpdated(placePos, blockEntity.getBlockState(),
                     blockEntity.getBlockState(), 3);
             }

@@ -4,7 +4,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
@@ -12,7 +11,7 @@ import net.minecraft.world.item.component.CustomData;
 import java.util.List;
 
 /** 切符 */
-public class TicketItem extends Item {
+public class TicketItem extends jp.ngt.rtm.item.ItemTicket {
 
     private static final String KEY_RIDES = "Rides";
     private static final String KEY_ENTERED = "Entered";
@@ -20,7 +19,7 @@ public class TicketItem extends Item {
     private final int defaultRides;
 
     public TicketItem(int defaultRides) {
-        super(new Properties().stacksTo(1));
+        super(defaultRides > 1 ? 1 : 0, new Properties().stacksTo(1));
         this.defaultRides = defaultRides;
     }
 
@@ -58,6 +57,10 @@ public class TicketItem extends Item {
     public int getRides(ItemStack stack) {
         CompoundTag tag = read(stack);
         return tag.contains(KEY_RIDES) ? tag.getInt(KEY_RIDES) : defaultRides;
+    }
+
+    public void setRides(ItemStack stack, int rides) {
+        write(stack, rides, isEntered(stack));
     }
 
     @Override

@@ -41,7 +41,9 @@ public final class CarRenderer extends EntityRenderer<CarEntity> {
         poseStack.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot())));
         poseStack.mulPose(Axis.XP.rotationDegrees(-Mth.lerp(partialTick, entity.xRotO, entity.getXRot())));
         poseStack.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(partialTick, entity.prevRotationRoll, entity.rotationRoll)));
-        if (def == null || !com.portofino.realtrainmodunofficial.client.render.VehicleBody.draw(def, entity, partialTick, poseStack,
+        if (entity.getNGTO() != null) {
+            NgtoVehicleRenderer.draw(entity.getNGTO(), entity.level(), partialTick, poseStack, bufferSource, packedLight);
+        } else if (def == null || !com.portofino.realtrainmodunofficial.client.render.VehicleBody.draw(def, entity, partialTick, poseStack,
                 bufferSource, packedLight, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)) {
             MissingModels.renderVehicle(poseStack, bufferSource, packedLight);
         }

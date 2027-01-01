@@ -11,6 +11,7 @@ final class Draw {
     /** 渡された順に描く */
     boolean ordered;
     Lamps lamps;
+    ScriptShader.Use shader;
     int[] sure = new int[16], tested = new int[16];
     int sureSize, testedSize;
     Geometry[] items;
@@ -36,6 +37,7 @@ final class Draw {
         this.layer = layer;
         this.table = table;
         lamps = null;
+        shader = null;
         ordered = false;
         stream = null;
         sureSize = testedSize = 0;

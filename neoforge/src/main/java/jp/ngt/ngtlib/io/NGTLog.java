@@ -14,7 +14,7 @@ import org.apache.logging.log4j.Logger;
 public final class NGTLog {
     public static final Logger logger = LogManager.getLogger("NGT");
 
-    private NGTLog() {
+    public NGTLog() {
     }
 
     public static void debug(String par1) {
@@ -22,11 +22,11 @@ public final class NGTLog {
     }
 
     public static void debug(String par1, Object... par2) {
-        if (par2 == null || par2.length == 0) {
-            logger.log(Level.INFO, par1);
-        } else {
-            logger.log(Level.INFO, String.format(par1, par2));
-        }
+        _log_(par1, par2, Level.INFO);
+    }
+
+    public static void _log_(String par1, Object[] par2, Level par3) {
+        logger.log(par3, par2 == null || par2.length == 0 ? par1 : String.format(par1, par2));
     }
 
     public static void sendChatMessage(Player player, String message, Object... objects) {
@@ -64,7 +64,7 @@ public final class NGTLog {
     private static final java.util.ArrayDeque<Long> START_TIMES = new java.util.ArrayDeque<>();
 
     public static void trace(String par1, Object... par2) {
-        logger.trace(par2 == null || par2.length == 0 ? par1 : String.format(par1, par2));
+        _log_(par1, par2, Level.TRACE);
     }
 
     public static synchronized void startTimer() {

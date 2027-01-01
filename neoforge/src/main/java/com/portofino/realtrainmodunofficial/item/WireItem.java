@@ -9,7 +9,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
@@ -17,7 +16,7 @@ import net.minecraft.world.level.Level;
 import java.util.List;
 
 /** 架線 */
-public class WireItem extends Item implements ModelSelectableItem {
+public class WireItem extends jp.ngt.rtm.item.ItemWire implements ModelSelectableItem {
     @Override
     public void initializeClient(java.util.function.Consumer<
             net.neoforged.neoforge.client.extensions.common.IClientItemExtensions> consumer) {
@@ -84,10 +83,11 @@ public class WireItem extends Item implements ModelSelectableItem {
         return getModelName(stackLike);
     }
 
-    public static final class WireModelState {
+    public static final class WireModelState extends jp.ngt.rtm.modelpack.state.ResourceState {
         public final String modelId;
         public final WireModelType type;
         public WireModelState(String modelId) {
+            super(() -> modelId == null ? "" : modelId);
             this.modelId = modelId == null ? "" : modelId;
             this.type = new WireModelType(this.modelId);
         }

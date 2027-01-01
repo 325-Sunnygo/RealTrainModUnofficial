@@ -31,11 +31,22 @@ public final class ElectricalWiringManager {
     private final Long2ObjectMap<List<InstalledObjectBlockEntity>> oldWires = new Long2ObjectOpenHashMap<>();
     private long topologyRevision;
 
-    private ElectricalWiringManager() {
+    private final java.lang.ref.WeakReference<Level> world;
+
+    private ElectricalWiringManager(Level level) {
+        this.world = new java.lang.ref.WeakReference<>(level);
     }
 
     public static ElectricalWiringManager get(Level level) {
-        return INSTANCES.computeIfAbsent(level, k -> new ElectricalWiringManager());
+        return INSTANCES.computeIfAbsent(level, ElectricalWiringManager::new);
+    }
+
+    public static ElectricalWiringManager get(Object world) {
+        return get(jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
+    }
+
+    public static void onWorldUnload(Object world) {
+        INSTANCES.remove(jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
     }
 
     /** サーバー終了時 */
@@ -65,6 +76,18 @@ public final class ElectricalWiringManager {
 
     public void markTopologyChanged() {
         ++this.topologyRevision;
+    }
+
+    public void onNodeRemoved(int x, int y, int z) {
+        Level level = this.world.get();
+        if (level != null) {
+            this.onNodeRemoved(level, new BlockPos(x, y, z));
+        }
+    }
+
+    /** 無ければ null */
+    public WiringNode getTile(int x, int y, int z) {
+        return this.registry.get(BlockPos.asLong(x, y, z));
     }
 
     /** ほかの節からの接続も切る */

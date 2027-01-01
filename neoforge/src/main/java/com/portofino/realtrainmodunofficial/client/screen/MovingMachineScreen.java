@@ -27,7 +27,7 @@ public class MovingMachineScreen extends RtmScreen {
         super(Component.empty());
         this.machine = machine;
         this.guide = machine.guideVisibility;
-        this.vehicleType = Math.floorMod(machine.vehicleType, VEHICLE_TYPES.length);
+        this.vehicleType = Math.floorMod(machine.vngto.type, VEHICLE_TYPES.length);
     }
 
     public static void open(BlockPos pos) {

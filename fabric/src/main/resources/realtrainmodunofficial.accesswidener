@@ -6,3 +6,7 @@ accessible	field	net/minecraft/client/gui/screens/Screen	renderables	Ljava/util/
 accessible	method	net/minecraft/world/entity/player/Player	closeContainer	()V
 # customIconTexture 用に継承する
 accessible	method	net/minecraft/client/renderer/block/model/ItemOverrides	<init>	()V
+# スクリプトの tasks / targetTasks / loadShader
+accessible	field	net/minecraft/world/entity/Mob	goalSelector	Lnet/minecraft/world/entity/ai/goal/GoalSelector;
+accessible	field	net/minecraft/world/entity/Mob	targetSelector	Lnet/minecraft/world/entity/ai/goal/GoalSelector;
+accessible	method	net/minecraft/client/renderer/GameRenderer	loadEffect	(Lnet/minecraft/resources/ResourceLocation;)V

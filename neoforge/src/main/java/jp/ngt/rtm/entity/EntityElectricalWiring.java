@@ -58,6 +58,16 @@ public abstract class EntityElectricalWiring extends EntityInstalledObject
         return this.connections;
     }
 
+    private jp.ngt.rtm.electric.TileEntityDummyEW tileEW;
+
+    public jp.ngt.rtm.electric.TileEntityDummyEW getTileEW() {
+        if (this.tileEW == null) {
+            this.tileEW = new jp.ngt.rtm.electric.TileEntityDummyEW(this);
+        }
+        jp.ngt.mccompat.tileentity.TileEntityCompat.moveTo(this.tileEW, this.blockPosition());
+        return this.tileEW;
+    }
+
     @Override
     public Level wiringLevel() {
         return this.level();

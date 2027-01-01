@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 
 /** 鉄柱 */
-public class BlockIronPillar extends Block {
+public class BlockIronPillar extends Block implements LegacyForgeBlock {
     public static final MapCodec<BlockIronPillar> CODEC = simpleCodec(p -> new BlockIronPillar());
 
     public BlockIronPillar() {

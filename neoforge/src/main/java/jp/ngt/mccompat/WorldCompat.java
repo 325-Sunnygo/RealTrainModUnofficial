@@ -33,28 +33,37 @@ public class WorldCompat {
     public static final class ChunkProviderCompat {
         private final Level world;
         public ChunkProviderCompat(Level world) {this.world=world;}
+        public Level level() {return world;}
         public boolean func_73149_a(int x,int z) {return world.hasChunk(x,z);}
-        public ChunkCompat func_73154_d(int x,int z) {return new ChunkCompat(world.getChunk(x,z));}
-    }
-    public static final class ChunkCompat {
-        public final java.util.Map<net.minecraft.core.BlockPos,net.minecraft.world.level.block.entity.BlockEntity> field_150816_i;
-        ChunkCompat(net.minecraft.world.level.chunk.LevelChunk chunk) {field_150816_i=chunk.getBlockEntities();}
+        /** provideChunk, loadChunk */
+        public net.minecraft.world.level.chunk.LevelChunk func_73154_d(int x,int z) {return world.getChunk(x,z);}
+        public net.minecraft.world.level.chunk.LevelChunk func_186025_d(int x,int z) {return world.getChunk(x,z);}
+        public net.minecraft.world.level.chunk.LevelChunk func_73158_c(int x,int z) {return world.getChunk(x,z);}
+        public net.minecraft.world.level.chunk.LevelChunk func_186028_c(int x,int z) {return world.getChunk(x,z);}
+        /** getLoadedChunk。読み込んでいなければ null */
+        public net.minecraft.world.level.chunk.LevelChunk func_186026_b(int x,int z) {return world.getChunkSource().getChunkNow(x,z);}
+        public boolean func_191062_e(int x,int z) {return world.hasChunk(x,z);}
+        /** makeString, getLoadedChunkCount */
+        public String func_73148_d() {return world.gatherChunkSourceStats();}
+        public int func_73152_e() {return world.getChunkSource().getLoadedChunksCount();}
+        public boolean func_73157_c() {return true;}
     }
 
-    private static final java.util.Map<Level, WorldCompat> CACHE =
+    private static final java.util.Map<Level, java.lang.ref.WeakReference<WorldCompat>> CACHE =
             java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     public static WorldCompat of(Level level) {
         if (level == null) {
             return null;
         }
-        WorldCompat cached = CACHE.get(level);
+        var known = CACHE.get(level);
+        WorldCompat cached = known == null ? null : known.get();
         if (cached != null) {
             cached.field_73008_k = level.getSkyDarken();
             return cached;
         }
         WorldCompat created = new WorldCompat(level);
-        CACHE.put(level, created);
+        CACHE.put(level, new java.lang.ref.WeakReference<>(created));
         return created;
     }
 
@@ -201,9 +210,8 @@ public class WorldCompat {
     }
 
     /** getChunkFromChunkCoords */
-    public ChunkCompat func_72964_e(int chunkX, int chunkZ) {
-        net.minecraft.world.level.chunk.LevelChunk chunk = this.level.getChunk(chunkX, chunkZ);
-        return chunk != null ? new ChunkCompat(chunk) : null;
+    public net.minecraft.world.level.chunk.LevelChunk func_72964_e(int chunkX, int chunkZ) {
+        return this.level.getChunk(chunkX, chunkZ);
     }
 
     /** playerEntities */
@@ -226,27 +234,7 @@ public class WorldCompat {
             return false;
         }
         BlockPos pos = new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z));
-        boolean placed = this.level.setBlock(pos, withMeta(b, meta), flag);
-        if (placed) {
-            applyLegacyMeta(pos, meta);
-        }
-        return placed;
-    }
-
-    private void applyLegacyMeta(BlockPos pos, int meta) {
-        if (meta < 0 || meta > 5) {
-            return;
-        }
-        if (this.level.getBlockEntity(pos)
-                instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity be) {
-            be.setMountFace(meta);
-        }
-    }
-
-    private static net.minecraft.world.level.block.state.BlockState withMeta(
-            net.minecraft.world.level.block.Block block, int meta) {
-        if(block instanceof jp.ngt.rtm.rail.BlockLargeRailCore && block.defaultBlockState().hasProperty(jp.ngt.rtm.rail.BlockLargeRailCore.SECTIONED))return block.defaultBlockState().setValue(jp.ngt.rtm.rail.BlockLargeRailCore.SECTIONED,meta==1);
-        return jp.ngt.mccompat.init.Blocks.stateFor(block, meta);
+        return LegacyBlockNames.place(this.level, pos, jp.ngt.mccompat.init.Blocks.stateFor(b, meta), flag);
     }
 
     /** setBlockToAir */
@@ -275,18 +263,13 @@ public class WorldCompat {
     /** getBlock */
     public net.minecraft.world.level.block.Block func_147439_a(double x, double y, double z) {
         BlockPos pos = new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z));
-        return jp.ngt.mccompat.init.Blocks.canonical(this.level.getBlockState(pos).getBlock());
+        return jp.ngt.mccompat.init.Blocks.canonical(LegacyBlockNames.view(this.level, pos).getBlock());
     }
 
     /** getBlockMetadata */
     public int func_72805_g(double x, double y, double z) {
         BlockPos pos = new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z));
-        if (this.level.getBlockEntity(pos)
-                instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity be
-                && be.getMountFace() >= 0) {
-            return be.getMountFace();
-        }
-        return jp.ngt.mccompat.init.Blocks.metaOf(this.level.getBlockState(pos));
+        return jp.ngt.mccompat.init.Blocks.metaOf(LegacyBlockNames.view(this.level, pos));
     }
 
     /** markBlockForUpdate */
@@ -298,13 +281,12 @@ public class WorldCompat {
 
     /** getBlockState */
     public BlockStateCompat func_180495_p(BlockPos pos) {
-        return pos != null ? new BlockStateCompat(this.level.getBlockState(pos)) : null;
+        return pos != null ? new BlockStateCompat(LegacyBlockNames.view(this.level, pos)) : null;
     }
 
     /** getBlockState */
     public BlockStateCompat func_180495_p(double x, double y, double z) {
-        return new BlockStateCompat(this.level.getBlockState(
-                new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z))));
+        return new BlockStateCompat(LegacyBlockNames.view(this.level, new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z))));
     }
 
     private static net.minecraft.world.level.block.Block asBlock(Object block) {
@@ -321,23 +303,21 @@ public class WorldCompat {
     /** spawnParticle */
     public void func_175688_a(Object particleType, double x, double y, double z,
                              double vx, double vy, double vz, int... params) {
-        net.minecraft.core.particles.ParticleOptions options = null;
-        if (particleType instanceof jp.ngt.mccompat.EnumParticleTypes t) {
-            options = t.particle;
-        } else if (particleType instanceof net.minecraft.core.particles.ParticleOptions p) {
-            options = p;
+        if (this.level == null || !this.level.isClientSide) {
+            return;
         }
-        if (options != null && this.level != null && this.level.isClientSide) {
+        if (particleType instanceof EnumParticleTypes type) {
+            EnumParticleTypes.spawn(this.level, type, false, x, y, z, vx, vy, vz, params);
+        } else if (particleType instanceof net.minecraft.core.particles.ParticleOptions options) {
             this.level.addParticle(options, x, y, z, vx, vy, vz);
         }
     }
 
     /** spawnParticle */
-    public void func_72869_a(String name, double x, double y, double z,
-                            double vx, double vy, double vz) {
-        if (this.level != null && this.level.isClientSide) {
-            this.level.addParticle(jp.ngt.mccompat.EnumParticleTypes.particleByLegacyName(name),
-                    x, y, z, vx, vy, vz);
+    public void func_72869_a(String name, double x, double y, double z, double vx, double vy, double vz) {
+        EnumParticleTypes.Named found = EnumParticleTypes.named(name);
+        if (found != null) {
+            this.func_175688_a(found.type(), x, y, z, vx, vy, vz, found.data());
         }
     }
 

@@ -1,296 +1,374 @@
 package jp.ngt.ngtlib.block;
 
+import com.google.common.collect.HashBiMap;
+import jp.ngt.mccompat.nbt.NBTTagCompound;
+import jp.ngt.mccompat.nbt.NBTTagList;
+import jp.ngt.ngtlib.io.NGTLog;
+import jp.ngt.ngtlib.util.NGTUtil;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.level.block.Block;
+import org.openjdk.nashorn.api.scripting.ScriptObjectMirror;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
-/** ブロックのかたまり (.ngto) */
+/** ブロックのかたまり (.ngto)。並びは x, y, z の順 */
 public class NGTObject {
-    public long objId;
-    public List<BlockSet> blockList = new ArrayList<>();
-    public int xSize;
-    public int ySize;
-    public int zSize;
-    public int origX;
-    public int origY;
-    public int origZ;
+    private static final int MAX_LOADED = 256;
+    /** 同じ中身は 1 つにする */
+    private static final List<NGTObject> LOADED = new ArrayList<>();
 
-    private BlockSet[] grid;
-
-    protected NGTObject() {
+    public interface Visitor {
+        void accept(BlockSet set, int x, int y, int z);
     }
+
+    public long objId;
+    public HashBiMap<Integer, BlockSet> blockIdMap = HashBiMap.create();
+    /** 空気も入る */
+    public List<BlockSet> blockList;
+    public int xSize, ySize, zSize;
+    public int origX, origY, origZ;
+    private final ListTag entityList;
+    private final int contentHash;
+    private int lightValue = -1, version;
 
     public static NGTObject createNGTO(Object blocks, int w, int h, int d, int x, int y, int z) {
-        NGTObject obj = new NGTObject();
-        obj.objId = jp.ngt.ngtlib.util.NGTUtil.getUniqueId();
-        obj.xSize = Math.max(w, 1);
-        obj.ySize = Math.max(h, 1);
-        obj.zSize = Math.max(d, 1);
-        obj.origX = x;
-        obj.origY = y;
-        obj.origZ = z;
-        obj.grid = new BlockSet[obj.xSize * obj.ySize * obj.zSize];
-        for (Object o : coerceList(blocks)) {
-            if (o instanceof BlockSet set) {
-                obj.blockList.add(set);
-                obj.put(set);
+        return createNGTO(blocks, null, w, h, d, x, y, z);
+    }
+
+    public static NGTObject createNGTO(Object blocks, Object entities, int w, int h, int d, int x, int y, int z) {
+        return createNGTO(NGTUtil.getUniqueId(), blocks, entities, w, h, d, x, y, z);
+    }
+
+    public static NGTObject createNGTO(long id, Object blocks, Object entities, int w, int h, int d, int x, int y, int z) {
+        ListTag list = entities instanceof NBTTagList tags ? tags.list : entities instanceof ListTag tags ? tags : new ListTag();
+        NGTObject made = new NGTObject(id, arrange(blocks, Math.max(w, 1), Math.max(h, 1), Math.max(d, 1)), list, w, h, d, x, y, z);
+        synchronized (LOADED) {
+            for (int i = LOADED.size() - 1; i >= 0; i--) {
+                NGTObject loaded = LOADED.get(i);
+                if (loaded.contentHash == made.contentHash && loaded.equals(made)) {
+                    LOADED.add(LOADED.remove(i));
+                    return loaded;
+                }
+            }
+            LOADED.add(made);
+            if (LOADED.size() > MAX_LOADED) LOADED.remove(0);
+        }
+        return made;
+    }
+
+    private NGTObject(long id, List<BlockSet> blocks, ListTag entities, int w, int h, int d, int x, int y, int z) {
+        this.objId = id;
+        this.blockList = blocks;
+        this.entityList = entities;
+        this.xSize = Math.max(w, 1);
+        this.ySize = Math.max(h, 1);
+        this.zSize = Math.max(d, 1);
+        this.origX = x;
+        this.origY = y;
+        this.origZ = z;
+        int hash = Objects.hash(this.xSize, this.ySize, this.zSize);
+        for (BlockSet set : blocks) hash = 31 * (31 * hash + set.state.hashCode()) + (set.nbt == null ? 0 : set.nbt.hashCode());
+        this.contentHash = 31 * hash + entities.hashCode();
+    }
+
+    /** 全部に別々の位置があれば位置で、無ければ来た順に並べる */
+    private static List<BlockSet> arrange(Object blocks, int w, int h, int d) {
+        Collection<?> source = switch (blocks) {
+            case null -> List.of();
+            case Collection<?> list -> list;
+            case Object[] array -> Arrays.asList(array);
+            case ScriptObjectMirror array when array.isArray() -> array.values();
+            default -> List.of(blocks);
+        };
+        int size = w * h * d;
+        BlockSet[] placed = new BlockSet[size];
+        boolean positioned = true;
+        for (Object value : source) {
+            if (!(value instanceof BlockSet set)) continue;
+            if (set.x < 0 || set.y < 0 || set.z < 0 || set.x >= w || set.y >= h || set.z >= d
+                || placed[index(set.x, set.y, set.z, h, d)] != null) {
+                positioned = false;
+                break;
+            }
+            placed[index(set.x, set.y, set.z, h, d)] = set.asKey();
+        }
+        if (!positioned) {
+            Arrays.fill(placed, null);
+            int i = 0;
+            for (Object value : source) {
+                if (i == size) break;
+                placed[i++] = value instanceof BlockSet set ? set : null;
             }
         }
-        return obj;
+        for (int i = 0; i < size; i++) if (placed[i] == null) placed[i] = BlockSet.AIR;
+        return new ArrayList<>(Arrays.asList(placed));
     }
 
-    private static List<Object> coerceList(Object blocks) {
-        List<Object> out = new ArrayList<>();
-        if (blocks instanceof List<?> l) {
-            out.addAll(l);
-        } else if (blocks instanceof Object[] arr) {
-            java.util.Collections.addAll(out, arr);
-        } else if (blocks != null) {
-            out.add(blocks);
-        }
-        return out;
+    private static int index(int x, int y, int z, int h, int d) {
+        return (x * h + y) * d + z;
     }
 
-    private void put(BlockSet set) {
-        int x = set.x;
-        int y = Math.max(set.y, 0);
-        int z = set.z;
-        if (x >= 0 && x < xSize && y < ySize && z >= 0 && z < zSize) {
-            grid[x + z * xSize + y * xSize * zSize] = set;
-        }
+    public boolean isValidPos(int x, int y, int z) {
+        return x >= 0 && y >= 0 && z >= 0 && x < this.xSize && y < this.ySize && z < this.zSize;
     }
 
+    /** 範囲の外は空気 */
     public BlockSet getBlockSet(int x, int y, int z) {
-        if (x >= 0 && y >= 0 && z >= 0 && x < xSize && y < ySize && z < zSize) {
-            BlockSet set = grid[x + z * xSize + y * xSize * zSize];
-            return set != null ? set : BlockSet.AIR;
-        }
-        return BlockSet.AIR;
+        return this.isValidPos(x, y, z) ? this.blockList.get(index(x, y, z, this.ySize, this.zSize)) : BlockSet.AIR;
     }
 
-    public boolean setBlockSet(int x, int y, int z, net.minecraft.world.level.block.Block block, int meta) {
-        if (x < 0 || y < 0 || z < 0 || x >= this.xSize || y >= this.ySize || z >= this.zSize) {
-            return false;
-        }
+    /** 範囲の外か同じ物なら false */
+    public boolean setBlockSet(int x, int y, int z, Block block, int meta) {
+        if (!this.isValidPos(x, y, z)) return false;
         BlockSet old = this.getBlockSet(x, y, z);
-        if (old != null && old.block == block && old.metadata == (byte) meta) {
-            return false;
-        }
-        BlockSet set = new BlockSet(x, y, z, block, meta);
-        this.grid[x + z * this.xSize + y * this.xSize * this.zSize] = set;
-        this.blockList.removeIf(b -> b.x == x && b.y == y && b.z == z);
-        this.blockList.add(set);
+        if (old.block == block && old.metadata == meta) return false;
+        this.blockList.set(index(x, y, z, this.ySize, this.zSize), new BlockSet(block, meta));
         this.lightValue = -1;
+        this.version++;
         return true;
     }
 
-    public java.util.List<Object> getEntityList() {
-        return java.util.List.of();
+    /** setBlockSet のたびに増える */
+    public int version() {
+        return this.version;
     }
 
+    /** 空気は飛ばす */
+    public void forEachBlock(Visitor visitor) {
+        int i = 0;
+        for (int x = 0; x < this.xSize; x++) {
+            for (int y = 0; y < this.ySize; y++) {
+                for (int z = 0; z < this.zSize; z++) {
+                    BlockSet set = this.blockList.get(i++);
+                    if (!set.state.isAir()) visitor.accept(set, x, y, z);
+                }
+            }
+        }
+    }
+
+    public boolean isEmpty() {
+        return this.blockList.stream().allMatch(set -> set.state.isAir());
+    }
+
+    public NBTTagList getEntityList() {
+        return new NBTTagList(this.entityList);
+    }
+
+    /** 光る物の合計 - 光らない物の数 (本家) */
     public int getLightValue() {
         if (this.lightValue < 0) {
             int brightness = 0;
             for (BlockSet set : this.blockList) {
-                if (set == null) {
-                    continue;
-                }
-                brightness = Math.max(brightness, set.getState().getLightEmission());
+                int light = set.state.getLightEmission();
+                brightness += light > 0 ? light : -1;
             }
-            this.lightValue = brightness;
+            this.lightValue = Math.max(0, Math.min(15, brightness));
         }
         return this.lightValue;
     }
 
-    private int lightValue = -1;
-
-    public void exportToFile(java.io.File file) {
-        try {
-            net.minecraft.nbt.NbtIo.writeCompressed(this.writeToNBT(), file.toPath());
-        } catch (java.io.IOException e) {
-            jp.ngt.ngtlib.io.NGTLog.debug("[NGTObject] export failed: " + e);
-        }
+    @Override
+    public int hashCode() {
+        return this.contentHash;
     }
 
-    public static NGTObject importFromFile(java.io.File file) {
-        try {
-            byte[] bytes = java.nio.file.Files.readAllBytes(file.toPath());
-            CompoundTag tag = readNbtBytes(bytes);
-            return tag == null ? null : readFromNBT(tag);
-        } catch (java.io.IOException e) {
-            jp.ngt.ngtlib.io.NGTLog.debug("[NGTObject] import failed: " + e);
-            return null;
-        }
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof NGTObject ngto && ngto.xSize == this.xSize && ngto.ySize == this.ySize && ngto.zSize == this.zSize
+            && this.blockList.equals(ngto.blockList) && this.entityList.equals(ngto.entityList);
     }
 
-    public static NGTObject load(java.io.InputStream stream) {
-        try {
-            byte[] bytes = stream.readAllBytes();
-            CompoundTag tag = readNbtBytes(bytes);
-            return tag == null ? null : readFromNBT(tag);
-        } catch (java.io.IOException e) {
-            jp.ngt.ngtlib.io.NGTLog.debug("[NGTObject] load failed: " + e);
-            return null;
-        }
-    }
-
-    private static CompoundTag readNbtBytes(byte[] bytes) {
-        try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes))) {
-            CompoundTag tag = net.minecraft.nbt.NbtIo.read(in, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
-            if (tag != null) {
-                return tag;
-            }
-        } catch (java.io.IOException ignored) {
-        }
-        try (java.io.ByteArrayInputStream bin = new java.io.ByteArrayInputStream(bytes)) {
-            return net.minecraft.nbt.NbtIo.readCompressed(bin, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
-        } catch (java.io.IOException e) {
-            jp.ngt.ngtlib.io.NGTLog.debug("[NGTObject] read failed: " + e);
-            return null;
-        }
-    }
-
+    /** 本家の形。今のブロックの状態も足す */
     public CompoundTag writeToNBT() {
-        CompoundTag tag = new CompoundTag();
-        tag.putLong("ObjId", this.objId);
-        tag.putInt("SizeX", this.xSize);
-        tag.putInt("SizeY", this.ySize);
-        tag.putInt("SizeZ", this.zSize);
-        tag.putInt("OrigX", this.origX);
-        tag.putInt("OrigY", this.origY);
-        tag.putInt("OrigZ", this.origZ);
+        Map<BlockSet, Integer> ids = new LinkedHashMap<>();
+        ids.put(BlockSet.AIR, 0);
+        int[] cells = new int[this.blockList.size()];
+        CompoundTag extra = new CompoundTag();
+        for (int i = 0; i < cells.length; i++) {
+            BlockSet set = this.blockList.get(i);
+            BlockSet key = set.nbt == null && set.y < 0 ? set : set.setNBT(null);
+            Integer id = ids.get(key);
+            if (id == null) ids.put(key, id = ids.size());
+            cells[i] = id;
+            if (set.nbt != null) extra.put(String.valueOf(i), set.nbt);
+        }
+        CompoundTag data = new CompoundTag();
+        if (ids.size() > 255) {
+            data.putIntArray("IData", cells);
+        } else {
+            byte[] bytes = new byte[cells.length];
+            for (int i = 0; i < bytes.length; i++) bytes[i] = (byte) (cells[i] - 128);
+            data.putByteArray("BData", bytes);
+        }
+        data.put("NBTs", extra);
         ListTag list = new ListTag();
-        for (BlockSet set : this.blockList) {
-            list.add(set.writeToVanillaNBT());
-        }
-        tag.put("BlocksData", list);
-        return tag;
+        ids.forEach((set, id) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.put("Set", set.save());
+            entry.putInt("Id", id);
+            list.add(entry);
+        });
+        data.put("IdList", list);
+        data.putInt("SizeX", this.xSize);
+        data.putInt("SizeY", this.ySize);
+        data.putInt("SizeZ", this.zSize);
+        data.putInt("OrigX", this.origX);
+        data.putInt("OrigY", this.origY);
+        data.putInt("OrigZ", this.origZ);
+        data.putLong("ObjId", this.objId);
+        data.put("Entities", this.entityList);
+        return compress(data);
     }
 
-    public static NGTObject readFromNBT(CompoundTag tag) {
-        CompoundTag data = decompressByteData(tag);
-        if (isLegacyFormat(data)) {
-            return readLegacyFromNBT(data);
+    private static CompoundTag compress(CompoundTag data) {
+        try {
+            var out = new ByteArrayOutputStream();
+            NbtIo.writeCompressed(data, out);
+            CompoundTag tag = new CompoundTag();
+            tag.putByteArray("ByteData", out.toByteArray());
+            // 開かなくても大きさは見える
+            for (String key : new String[]{"SizeX", "SizeY", "SizeZ"}) tag.putInt(key, data.getInt(key));
+            return tag;
+        } catch (IOException failure) {
+            NGTLog.debug("[NGTObject] compress failed: " + failure);
+            return data;
         }
-        return readRtmFromNBT(data);
     }
 
-    private static CompoundTag decompressByteData(CompoundTag tag) {
-        if (!tag.contains("ByteData", Tag.TAG_BYTE_ARRAY)) {
+    private static CompoundTag decompress(CompoundTag tag) {
+        if (!tag.contains("ByteData", Tag.TAG_BYTE_ARRAY)) return tag;
+        try {
+            return NbtIo.readCompressed(new ByteArrayInputStream(tag.getByteArray("ByteData")), NbtAccounter.unlimitedHeap());
+        } catch (IOException failure) {
+            NGTLog.debug("[NGTObject] decompress failed: " + failure);
             return tag;
         }
-        byte[] data = tag.getByteArray("ByteData");
-        try (java.util.zip.GZIPInputStream in =
-                     new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(data))) {
-            CompoundTag inner = net.minecraft.nbt.NbtIo.read(
-                    new java.io.DataInputStream(in), net.minecraft.nbt.NbtAccounter.unlimitedHeap());
-            return inner != null ? inner : tag;
-        } catch (java.io.IOException e) {
-            jp.ngt.ngtlib.io.NGTLog.debug("[NGTObject] decompress failed: " + e);
-            return tag;
-        }
     }
 
-    private static boolean isLegacyFormat(CompoundTag tag) {
-        return tag.contains("IdList") || tag.contains("BData")
-                || tag.contains("IData") || tag.contains("Blocks");
+    public static NGTObject readFromNBT(Object nbt) {
+        CompoundTag data = decompress(NBTTagCompound.unwrap(nbt));
+        int w = Math.max(data.getInt("SizeX"), 1), h = Math.max(data.getInt("SizeY"), 1), d = Math.max(data.getInt("SizeZ"), 1);
+        return createNGTO(data.getLong("ObjId"), data.contains("BlocksData") ? readPositions(data) : readCells(data),
+            data.getList("Entities", Tag.TAG_COMPOUND), w, h, d, data.getInt("OrigX"), data.getInt("OrigY"), data.getInt("OrigZ"));
     }
 
-    private static NGTObject readLegacyFromNBT(CompoundTag data) {
-        NGTObject obj = new NGTObject();
-        obj.objId = data.getLong("ObjId");
-        obj.xSize = Math.max(data.getInt("SizeX"), 1);
-        obj.ySize = Math.max(data.getInt("SizeY"), 1);
-        obj.zSize = Math.max(data.getInt("SizeZ"), 1);
-        obj.origX = data.getInt("OrigX");
-        obj.origY = data.getInt("OrigY");
-        obj.origZ = data.getInt("OrigZ");
-        obj.grid = new BlockSet[obj.xSize * obj.ySize * obj.zSize];
-
-        java.util.Map<Integer, BlockSet> idMap = new java.util.HashMap<>();
-        idMap.put(0, BlockSet.AIR);
-        ListTag idList = data.getList("IdList", Tag.TAG_COMPOUND);
-        for (int i = 0; i < idList.size(); i++) {
-            CompoundTag entry = idList.getCompound(i);
-            idMap.put(entry.getInt("Id"), readLegacySet(entry.getCompound("Set")));
+    private static List<BlockSet> readCells(CompoundTag data) {
+        Map<Integer, BlockSet> sets = new HashMap<>();
+        ListTag list = data.getList("IdList", Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag entry = list.getCompound(i);
+            sets.put(entry.getInt("Id"), BlockSet.readFromNBT(entry.getCompound("Set")));
         }
-
-        int[] ids = readLegacyCellIds(data);
-        if (ids != null) {
-            CompoundTag nbts = data.getCompound("NBTs");
-            int plane = obj.ySize * obj.zSize;
-            for (int i = 0; i < ids.length; i++) {
-                BlockSet base = idMap.getOrDefault(ids[i], BlockSet.AIR);
-                CompoundTag extra = nbts.contains(String.valueOf(i))
-                        ? nbts.getCompound(String.valueOf(i)) : null;
-                BlockSet set = extra != null ? base.setNBT(extra) : base;
-                if (set.block == net.minecraft.world.level.block.Blocks.AIR) {
-                    continue;
-                }
-                int bx = i / plane;
-                int rem = i % plane;
-                int by = rem / obj.zSize;
-                int bz = rem % obj.zSize;
-                BlockSet placed = new BlockSet(bx, by, bz, set.block, set.metadata, set.nbt, set.state);
-                obj.blockList.add(placed);
-                obj.put(placed);
-            }
+        int[] ids = cells(data);
+        CompoundTag extra = data.getCompound("NBTs");
+        List<BlockSet> blocks = new ArrayList<>(ids.length);
+        for (int i = 0; i < ids.length; i++) {
+            BlockSet set = sets.getOrDefault(ids[i], BlockSet.AIR);
+            String key = String.valueOf(i);
+            blocks.add(!extra.isEmpty() && extra.contains(key) ? set.setNBT(extra.getCompound(key)) : set);
         }
-        return obj;
+        return blocks;
     }
 
-    private static BlockSet readLegacySet(CompoundTag set) {
-        String name = set.getString("Block");
-        int meta = set.contains("Meta", Tag.TAG_INT) ? set.getInt("Meta") : set.getByte("Meta");
-        net.minecraft.world.level.block.state.BlockState state =
-                LegacyBlockStates.toState(name, meta);
-        CompoundTag tagData = set.contains("TagData") ? set.getCompound("TagData") : null;
-        return new BlockSet(0, -1, 0, state.getBlock(), meta, tagData, state);
-    }
-
-    private static int[] readLegacyCellIds(CompoundTag data) {
-        if (data.contains("IData", Tag.TAG_INT_ARRAY)) {
-            return data.getIntArray("IData");
-        }
-        if (data.contains("Blocks", Tag.TAG_INT_ARRAY)) {
-            return data.getIntArray("Blocks");
-        }
-        if (!data.contains("BData", Tag.TAG_BYTE_ARRAY)) {
-            return null;
-        }
-        byte[] raw = data.getByteArray("BData");
-        int[] ids = new int[raw.length];
-        for (int i = 0; i < raw.length; i++) {
-            ids[i] = (raw[i] + 128) & 0xFF;
-        }
+    private static int[] cells(CompoundTag data) {
+        if (data.contains("IData")) return data.getIntArray("IData");
+        if (data.contains("Blocks")) return data.getIntArray("Blocks");
+        byte[] bytes = data.getByteArray("BData");
+        int[] ids = new int[bytes.length];
+        for (int i = 0; i < ids.length; i++) ids[i] = bytes[i] + 128;
         return ids;
     }
 
-    private static NGTObject readRtmFromNBT(CompoundTag tag) {
-        NGTObject obj = new NGTObject();
-        obj.objId = tag.getLong("ObjId");
-        obj.xSize = Math.max(tag.getInt("SizeX"), 1);
-        obj.ySize = Math.max(tag.getInt("SizeY"), 1);
-        obj.zSize = Math.max(tag.getInt("SizeZ"), 1);
-        obj.origX = tag.getInt("OrigX");
-        obj.origY = tag.getInt("OrigY");
-        obj.origZ = tag.getInt("OrigZ");
-        obj.grid = new BlockSet[obj.xSize * obj.ySize * obj.zSize];
-        net.minecraft.core.HolderGetter<net.minecraft.world.level.block.Block> blocks =
-                net.minecraft.core.registries.BuiltInRegistries.BLOCK.asLookup();
-        ListTag list = tag.getList("BlocksData", Tag.TAG_COMPOUND);
+    /** RTMU 1.1.1 までの形 */
+    private static List<BlockSet> readPositions(CompoundTag data) {
+        List<BlockSet> blocks = new ArrayList<>();
+        ListTag list = data.getList("BlocksData", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
-            BlockSet set = BlockSet.readFromNBT(list.getCompound(i), blocks);
-            obj.blockList.add(set);
-            obj.put(set);
+            CompoundTag tag = list.getCompound(i);
+            blocks.add(new BlockSet(tag.getInt("X"), tag.getInt("Y"), tag.getInt("Z"),
+                NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), tag.getCompound("State")),
+                tag.contains("NBT") ? tag.getCompound("NBT") : null));
         }
-        return obj;
+        return blocks;
     }
 
-    public boolean isValidPos(int x, int y, int z) {
-        return x >= 0 && x < this.xSize && y >= 0 && y < this.ySize && z >= 0 && z < this.zSize;
+    /** .obj ならポリゴンで書く */
+    public void exportToFile(File file) {
+        if (jp.ngt.ngtlib.io.FileType.OBJ.match(file)) {
+            jp.ngt.ngtlib.renderer.model.VoxelUtil.exportToPolygon(this, file);
+            return;
+        }
+        try {
+            NbtIo.write(this.writeToNBT(), file.toPath());
+        } catch (IOException failure) {
+            NGTLog.debug("[NGTObject] export failed: " + failure);
+        }
+    }
+
+    /** 1.12.2: モデルは scale ごとのブロックにする */
+    public static NGTObject importFromFile(File file, float scale) {
+        return jp.ngt.ngtlib.io.FileType.OBJ.match(file) || jp.ngt.ngtlib.io.FileType.MQO.match(file)
+            ? jp.ngt.ngtlib.renderer.model.VoxelUtil.importFromPolygon(file, scale) : importFromFile(file);
+    }
+
+    public static NGTObject importFromFile(File file) {
+        try {
+            return read(Files.readAllBytes(file.toPath()));
+        } catch (IOException failure) {
+            NGTLog.debug("[NGTObject] import failed: " + failure);
+            return null;
+        }
+    }
+
+    public static NGTObject load(InputStream stream) {
+        try {
+            return read(stream.readAllBytes());
+        } catch (IOException failure) {
+            NGTLog.debug("[NGTObject] load failed: " + failure);
+            return null;
+        }
+    }
+
+    /** 全体が圧縮された物も読む */
+    private static NGTObject read(byte[] bytes) throws IOException {
+        CompoundTag tag = bytes.length > 1 && bytes[0] == 31 && bytes[1] == -117
+            ? NbtIo.readCompressed(new ByteArrayInputStream(bytes), NbtAccounter.unlimitedHeap())
+            : NbtIo.read(new DataInputStream(new ByteArrayInputStream(bytes)), NbtAccounter.unlimitedHeap());
+        return readFromNBT(tag);
+    }
+
+    /** アイテムの説明 */
+    public static void addInformation(List<Object> list, Object nbt, float scale) {
+        CompoundTag data = decompress(NBTTagCompound.unwrap(nbt));
+        list.add("\u00a77Size : " + data.getInt("SizeX") + " x " + data.getInt("SizeY") + " x " + data.getInt("SizeZ"));
+        list.add("\u00a77Scale : " + scale);
+    }
+
+    /** 1.12.2: ストラクチャーにする */
+    public net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate toTemplate(Object world) {
+        var template = new net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate();
+        var ngto = new jp.ngt.ngtlib.world.NGTWorld(jp.ngt.ngtlib.block.BlockUtil.toLevel(world), this);
+        template.fillFromWorld(ngto, net.minecraft.core.BlockPos.ZERO, new net.minecraft.core.Vec3i(this.xSize, this.ySize, this.zSize), true, null);
+        return template;
     }
 }

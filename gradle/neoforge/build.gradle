@@ -49,6 +49,7 @@ runs {
         systemProperty 'forge.logging.console.level', 'debug'
 
         modSource project.sourceSets.main
+        dependencies { runtime "org.apache.groovy:groovy:${groovy_version}" }
         workingDirectory = new File(repository, "runs/${name}")
     }
 
@@ -89,6 +90,8 @@ dependencies {
     implementation "net.neoforged:neoforge:${neo_version}"
     // Nashorn は名前を変えた別 jar で同梱 (NeoForge の物とぶつかるため)
     compileOnly "org.openjdk.nashorn:nashorn-core:${nashorn_version}"
+    // Groovy は universal jar に 1 つだけ入れる
+    implementation "org.apache.groovy:groovy:${groovy_version}"
     embeddedScriptEngine("org.openjdk.nashorn:nashorn-core:${nashorn_version}") { transitive = false }
 
     // NeoForge に無いので同梱

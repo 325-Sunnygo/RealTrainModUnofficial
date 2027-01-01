@@ -1,26 +1,25 @@
 package jp.ngt.mccompat;
 
+import jp.ngt.mccompat.gui.GuiDraw;
 import jp.ngt.ngtlib.renderer.GL11Facade;
 
 /** 旧 Gui */
-public class Gui {
-    public float zLevel;
+public class Gui implements GuiDraw {
+    /** statIcons, icons, optionsBackground */
+    public static final ResourceLocation field_110323_l = new ResourceLocation("textures/gui/container/stats_icons.png");
+    public static final ResourceLocation field_110324_m = new ResourceLocation("textures/gui/icons.png");
+    public static final ResourceLocation field_110325_k = new ResourceLocation("textures/gui/options_background.png");
 
-    public void drawTexturedModalRect(int x, int y, int u, int v, int width, int height) {
-        func_73729_b(x, y, u, v, width, height);
+    /** zLevel */
+    public float field_73735_i;
+
+    @Override
+    public float depth() {
+        return this.field_73735_i;
     }
 
-    public void func_73729_b(int x, int y, int u, int v, int width, int height) {
-        GL11Facade.glBegin(GL11Facade.GL_QUADS);
-        GL11Facade.glTexCoord2f(u / 256.0, (v + height) / 256.0);
-        GL11Facade.glVertex3f(x, y + height, zLevel);
-        GL11Facade.glTexCoord2f((u + width) / 256.0, (v + height) / 256.0);
-        GL11Facade.glVertex3f(x + width, y + height, zLevel);
-        GL11Facade.glTexCoord2f((u + width) / 256.0, v / 256.0);
-        GL11Facade.glVertex3f(x + width, y, zLevel);
-        GL11Facade.glTexCoord2f(u / 256.0, v / 256.0);
-        GL11Facade.glVertex3f(x, y, zLevel);
-        GL11Facade.glEnd();
+    public void drawTexturedModalRect(int x, int y, int u, int v, int width, int height) {
+        this.func_73729_b(x, y, u, v, width, height);
     }
 
     /** drawRect */
@@ -37,18 +36,6 @@ public class Gui {
         GL11Facade.glEnd();
         GL11Facade.glEnable(GL11Facade.GL_TEXTURE_2D);
         GL11Facade.glDisable(GL11Facade.GL_BLEND);
-    }
-
-    /** drawHorizontalLine */
-    public void func_73730_a(int x1, int x2, int y, int color) { func_73734_a(Math.min(x1, x2), y, Math.max(x1, x2) + 1, y + 1, color); }
-
-    public void func_73728_b(int x, int y1, int y2, int color) { func_73734_a(x, Math.min(y1, y2) + 1, x + 1, Math.max(y1, y2), color); }
-
-    /** drawString */
-    public void func_73731_b(Object font, String text, int x, int y, int color) { Minecraft.func_71410_x().field_71466_p.func_78261_a(text, x, y, color); }
-
-    public void func_73732_a(Object font, String text, int x, int y, int color) {
-        func_73731_b(font, text, x - Minecraft.func_71410_x().field_71466_p.func_78256_a(text) / 2, y, color);
     }
 
     public static void func_146110_a(int x, int y, float u, float v, int width, int height, float textureWidth, float textureHeight) {

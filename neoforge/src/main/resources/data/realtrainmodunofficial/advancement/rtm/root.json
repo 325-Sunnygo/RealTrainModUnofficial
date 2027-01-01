@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "realtrainmodunofficial:train"
+    },
+    "title": {
+      "translate": "achievement.rtm"
+    },
+    "description": {
+      "translate": "achievement.rtm.desc"
+    },
+    "show_toast": false,
+    "announce_to_chat": false,
+    "background": "realtrainmodunofficial:textures/block/fire_brick.png"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}

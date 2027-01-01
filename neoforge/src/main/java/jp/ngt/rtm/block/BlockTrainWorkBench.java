@@ -19,7 +19,7 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
 
 /** 作業台 */
-public class BlockTrainWorkBench extends BaseEntityBlock {
+public class BlockTrainWorkBench extends BaseEntityBlock implements LegacyForgeBlock {
     public static final MapCodec<BlockTrainWorkBench> CODEC = simpleCodec(p -> new BlockTrainWorkBench(false));
 
     /** レール用 */

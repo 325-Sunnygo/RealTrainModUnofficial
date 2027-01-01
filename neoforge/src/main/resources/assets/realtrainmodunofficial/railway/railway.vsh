@@ -28,6 +28,12 @@ uniform int uLamps;
 uniform vec3 uLamp[4];
 uniform vec3 uLampColor;
 
+// 前後の明るさの勾配 (カメラ基準)
+uniform int uSlope;
+uniform vec4 uSlopeBlock;
+uniform vec4 uSlopeSky;
+uniform vec2 uSlopeFrom;
+
 out vec2 vTexture;
 out vec4 vColor;
 out vec3 vLightMap;
@@ -36,6 +42,15 @@ flat out vec4 vOverlay;
 
 // 車体・灯・窓は同じ面を描くので深度を揃える
 invariant gl_Position;
+
+// 段の間もなめらかに
+vec3 lightMap(vec2 level) {
+    vec2 at = clamp(level, 0.0, 240.0) / 16.0;
+    ivec2 low = ivec2(at), high = min(low + 1, 15);
+    vec2 part = at - vec2(low);
+    return mix(mix(texelFetch(uLightMap, low, 0).rgb, texelFetch(uLightMap, ivec2(high.x, low.y), 0).rgb, part.x),
+        mix(texelFetch(uLightMap, ivec2(low.x, high.y), 0).rgb, texelFetch(uLightMap, high, 0).rgb, part.x), part.y);
+}
 
 void main() {
     int piece = uStream == 1 ? 0 : int(aPiece);
@@ -69,7 +84,10 @@ void main() {
         color.rgb = clamp(color.rgb * light, 0.0, 1.0);
     }
     vColor = color;
-    vLightMap = uLit == 0 ? vec3(1.0) : texelFetch(uLightMap, max(ivec2(look.zw), ivec2(aLight)) / 16, 0).rgb;
+    ivec2 level = max(ivec2(look.zw), ivec2(aLight));
+    if (uLit == 0) vLightMap = vec3(1.0);
+    else if (uSlope == 1 && level == ivec2(uSlopeFrom)) vLightMap = lightMap(vec2(dot(uSlopeBlock, vec4(position, 1.0)), dot(uSlopeSky, vec4(position, 1.0))));
+    else vLightMap = texelFetch(uLightMap, level / 16, 0).rgb;
     vOverlay = uStream == 1 ? texelFetch(uOverlayMap, ivec2(int(aPiece) & 15, int(aPiece) >> 4), 0) : vec4(0.0, 0.0, 0.0, 1.0);
     vTexture = aTexture + uTextureOffset;
 }

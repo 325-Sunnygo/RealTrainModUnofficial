@@ -138,7 +138,7 @@ public class MiniatureSettingsScreen extends RtmScreen {
 
         if (ngto != null) {
             g.drawString(this.font, Component.literal(
-                    String.format("%d x %d x %d  (%d)", ngto.xSize, ngto.ySize, ngto.zSize, ngto.blockList.size())),
+                    String.format("%d x %d x %d  (%d)", ngto.xSize, ngto.ySize, ngto.zSize, ngto.blockList.stream().filter(set -> !set.state.isAir()).count())),
                 hw - 120, h + 100, 0xA0A0A0, false);
         } else {
             g.drawString(this.font, Component.translatable("gui.realtrainmodunofficial.miniature.empty"),

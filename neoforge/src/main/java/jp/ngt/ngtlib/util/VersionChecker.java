@@ -12,7 +12,7 @@ public final class VersionChecker {
     private static final Map<String,PackInfo> CHECKS=new ConcurrentHashMap<>();
     private static volatile List<Update> updates=List.of();
     private static CompletableFuture<Void> checking;
-    private VersionChecker(){}
+    public VersionChecker(){}
     public static void addToCheckList(PackInfo info){if(info!=null&&info.name!=null&&info.version!=null)CHECKS.put(info.name+"\n"+info.version,info);}
     public static List<Update> getUpdates(){return jp.ngt.rtm.RTMConfig.versionCheck?updates:List.of();}
     public static Map<String,String> parseManifest(String text) {

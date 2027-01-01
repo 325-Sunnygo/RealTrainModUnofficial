@@ -5,8 +5,11 @@ import jp.ngt.ngtlib.io.NGTLog;
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.ngtlib.math.Vec3;
 import jp.ngt.rtm.RTMConfig;
+import jp.ngt.rtm.item.ItemRail;
 import jp.ngt.rtm.rail.util.RailMaker;
+import jp.ngt.rtm.rail.util.RailMap;
 import jp.ngt.rtm.rail.util.RailMapBasic;
+import jp.ngt.rtm.rail.util.RailMapCustom;
 import jp.ngt.rtm.rail.util.RailMapSwitch;
 import jp.ngt.rtm.rail.util.RailMapTurntable;
 import jp.ngt.rtm.rail.util.RailPosition;
@@ -44,7 +47,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /** レールマーカー。レールを敷く */
-public class BlockMarker extends BaseEntityBlock {
+public class BlockMarker extends BaseEntityBlock implements jp.ngt.rtm.block.LegacyForgeBlock {
     public static final MapCodec<BlockMarker> CODEC = simpleCodec(props -> new BlockMarker(0, props));
 
     /** 本家のメタ値 (0〜7) */
@@ -56,13 +59,34 @@ public class BlockMarker extends BaseEntityBlock {
 
     public BlockMarker(int type, Properties props) {
         super(props
-                .strength(0.5F)
+                .strength(0.0F)
                 .sound(SoundType.GLASS)
                 .lightLevel(state -> 15)
                 .noOcclusion()
-                .noCollission());
+                .forceSolidOn());
         this.markerType = type;
         this.registerDefaultState(this.stateDefinition.any().setValue(META, 0));
+    }
+
+    public int getColor() {
+        return switch (this.markerType) {
+            case 1 -> MarkerType.SWITCH.color;
+            case 10 -> 0xEC008C;
+            case 11 -> 0xFFFFFF;
+            default -> MarkerType.STANDARD.color;
+        };
+    }
+
+    /** 1.12.2 の種類 */
+    public enum MarkerType {
+        STANDARD(0xFF0000),
+        SWITCH(0x0000FF);
+
+        public final int color;
+
+        MarkerType(int color) {
+            this.color = color;
+        }
     }
 
     @Override
@@ -104,17 +128,7 @@ public class BlockMarker extends BaseEntityBlock {
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        // 向き 0〜7
-        LivingEntity placer = context.getPlayer();
-        float yaw = placer != null ? placer.getYRot() : 0.0F;
-        int playerFacing = Mth.floor(NGTMath.normalizeAngle(yaw + 180.0D) / 45.0D + 0.5D) & 7;
-        playerFacing = playerFacing / 2 + (playerFacing % 2 == 0 ? 0 : 4);
-        // 斜めマーカー
-        if (context.getItemInHand().getItem() instanceof com.portofino.realtrainmodunofficial.item.MarkerItem mi
-                && mi.isDiagonal() && playerFacing < 4) {
-            playerFacing += 4;
-        }
-        return this.defaultBlockState().setValue(META, playerFacing);
+        return this.defaultBlockState().setValue(META, context.getPlayer() == null ? 0 : getFacing(context.getPlayer(), false));
     }
 
     @Override
@@ -129,18 +143,13 @@ public class BlockMarker extends BaseEntityBlock {
                 world.sendBlockUpdated(pos, state, state, 3);
             }
         }
-        // 置いたらすぐ仮表示
-        if (!world.isClientSide && placer instanceof Player player && (this.markerType == 0 || this.markerType == 1)) {
-            BlockEntity be = world.getBlockEntity(pos);
-            if (be instanceof TileEntityMarker marker) {
-                marker.tick(); // rp を作る
-                this.onMarkerActivated(world, pos.getX(), pos.getY(), pos.getZ(), player, false);
-            }
-        }
     }
 
     public static byte getMarkerDir(BlockState state) {
-        int meta = state.getValue(META);
+        return getMarkerDir(state.getBlock(), state.getValue(META));
+    }
+
+    public static byte getMarkerDir(@Nullable Block block, int meta) {
         int i0 = meta & 3;
         int i1 = ((6 - i0) & 3) * 2;
         if (meta >= 4) {
@@ -157,16 +166,8 @@ public class BlockMarker extends BaseEntityBlock {
         }
 
         if (!item.isEmpty()) {
-            // レンチ: 線形を作る
             if (item.getItem() instanceof com.portofino.realtrainmodunofficial.item.RtmWrenchItem wrench
                     && (this.markerType == 0 || this.markerType == 1)) {
-                // スニーク: 数値入力
-                if (player.isShiftKeyDown()) {
-                    if (world.isClientSide) {
-                        com.portofino.realtrainmodunofficial.ClientHooks.openRailMarkerScreen(marker);
-                    }
-                    return ItemInteractionResult.SUCCESS;
-                }
                 if (!world.isClientSide) {
                     this.makeRailMap(marker, pos.getX(), pos.getY(), pos.getZ(), player);
                 }
@@ -188,6 +189,7 @@ public class BlockMarker extends BaseEntityBlock {
 
         if (!world.isClientSide) {
             if (this.onMarkerActivated(world, pos.getX(), pos.getY(), pos.getZ(), player, true)) {
+                com.portofino.realtrainmodunofficial.registry.RtmAdvancements.grant(player, com.portofino.realtrainmodunofficial.registry.RtmAdvancements.LAY_RAIL);
                 if (!player.getAbilities().instabuild) {
                     item.shrink(1);
                 }
@@ -213,6 +215,10 @@ public class BlockMarker extends BaseEntityBlock {
         }
     }
 
+    public void makeRailMap(TileEntityMarker marker, int x, int y, int z) {
+        this.makeRailMap(marker, x, y, z, null);
+    }
+
     public boolean onMarkerActivated(Level world, int x, int y, int z, Player player, boolean makeRail) {
         RailProperty prop = this.hasRail(player, makeRail);
         if (prop != null) {
@@ -225,6 +231,9 @@ public class BlockMarker extends BaseEntityBlock {
 
             if (type == 0 || type == 10) {
                 RailPosition rpS = this.getRailPosition(world, x, y, z);
+                if (rpS != null && rpS.hasScript()) {
+                    return createCustomRail(world, rpS, prop, makeRail, isCreative);
+                }
 
                 List<TileEntityMarker> markers = MarkerManager.getMarkers(world);
                 if (!markers.isEmpty()) {
@@ -291,36 +300,21 @@ public class BlockMarker extends BaseEntityBlock {
     public static boolean createRail(Level world, int x, int y, int z, List<RailPosition> rps, RailProperty prop,
                                      boolean makeRail, boolean isCreative, int railMapVersion) {
         rps = rps.stream().sorted(Comparator.comparingInt(o -> o.blockY)).collect(Collectors.toList());
-        if (rps.size() == 2) {
+        if (rps.size() == 1) {
+            return rps.getFirst().hasScript() && createCustomRail(world, rps.getFirst(), prop, makeRail, isCreative);
+        } else if (rps.size() == 2) {
             if (rps.stream().allMatch(rp -> rp.switchType == 1)) {
                 return createTurntable(world, rps.get(0), rps.get(1), prop, makeRail, isCreative);
             } else {
                 return createRail0(world, rps.get(0), rps.get(1), prop, makeRail, isCreative, railMapVersion);
             }
         } else if (rps.size() > 2) {
-            return createRail1(world, x, y, z, null, rps, prop, makeRail, isCreative, railMapVersion);
+            createRail1(world, x, y, z, null, rps, prop, makeRail, isCreative, railMapVersion);
         }
-        return false;
+        return false; // 分岐は成功でも false (本家)
     }
 
     /** y0 <= y1 であること */
-    /** 別のコアがあるか */
-    public static boolean hasRailCore(Level world, int x, int y, int z) {
-        return world.getBlockEntity(new BlockPos(x, y, z)) instanceof TileEntityLargeRailCore;
-    }
-
-    /** 並べ替えずに敷く (ペンマーカー) */
-    public static boolean createRailKeepOrder(Level world, RailPosition start, RailPosition end,
-                                              RailProperty prop, boolean makeRail, boolean isCreative) {
-        return createRail0(world, start, end, prop, makeRail, isCreative);
-    }
-
-    /** 並べ替えずに分岐を敷く (ペンマーカー) */
-    public static boolean createSwitchAt(Level world, int x, int y, int z, List<RailPosition> list,
-                                         RailProperty prop, boolean makeRail, boolean isCreative) {
-        return createRail1(world, x, y, z, null, list, prop, makeRail, isCreative);
-    }
-
     private static boolean createRail0(Level world, RailPosition start, RailPosition end, RailProperty prop, boolean makeRail, boolean isCreative) {
         return createRail0(world, start, end, prop, makeRail, isCreative, RailMapBasic.fixRTMRailMapVersionCurrent);
     }
@@ -328,11 +322,6 @@ public class BlockMarker extends BaseEntityBlock {
     private static boolean createRail0(Level world, RailPosition start, RailPosition end, RailProperty prop,
                                        boolean makeRail, boolean isCreative, int railMapVersion) {
         RailMapBasic railMap = new RailMapBasic(start, end, railMapVersion);
-
-        // 別のレールを消すので中止
-        if (hasRailCore(world, start.blockX, start.blockY, start.blockZ)) {
-            return false;
-        }
 
         if (makeRail && railMap.canPlaceRail(world, isCreative, prop)) {
             if(prop.autoSplit) {
@@ -372,11 +361,33 @@ public class BlockMarker extends BaseEntityBlock {
         }
     }
 
+    /** スクリプトの線形。点は 1 つ */
+    private static boolean createCustomRail(Level world, RailPosition start, RailProperty prop, boolean makeRail, boolean isCreative) {
+        BlockPos corePos = new BlockPos(start.blockX, start.blockY, start.blockZ);
+        RailMap railMap = RailMapCustom.between(start, null, RailMapBasic.fixRTMRailMapVersionCurrent);
+        if (railMap == null || !makeRail || !railMap.canPlaceRail(world, isCreative, prop)) {
+            if (world.getBlockEntity(corePos) instanceof TileEntityMarker marker) {
+                marker.setMarkersPos(List.of(new int[]{start.blockX, start.blockY, start.blockZ}));
+            }
+            return false;
+        }
+        railMap.setRail(world, RTMRailBlocks.LARGE_RAIL_BASE.get(), start.blockX, start.blockY, start.blockZ, prop);
+        world.setBlock(corePos, RTMRailBlocks.LARGE_RAIL_NORMAL_CORE.get().defaultBlockState(), 2);
+        TileEntityLargeRailCore tile = (TileEntityLargeRailCore) world.getBlockEntity(corePos);
+        tile.setRailPositions(new RailPosition[]{start, railMap.getEndRP()});
+        tile.setProperty(prop);
+        tile.setStartPoint(start.blockX, start.blockY, start.blockZ);
+        tile.createRailMap();
+        tile.setChanged();
+        BlockState state = world.getBlockState(corePos);
+        world.sendBlockUpdated(corePos, state, state, 3);
+        return true;
+    }
+
     private static boolean createSectionedRail(Level world,RailMapBasic source,java.util.List<jp.kaiz.kaizpatch.rtm.rail.util.RailChunkSectioner.RailSection> sections,RailProperty prop,boolean creative) {
         var id=java.util.UUID.randomUUID();var logical=new RailPosition[]{source.getStartRP(),source.getEndRP()};
         var cores=sections.stream().map(section -> new BlockPos(section.startRP().blockX,section.startRP().blockY,section.startRP().blockZ)).toList();
         for(var section:sections) {
-            var point=section.startRP();if(hasRailCore(world,point.blockX,point.blockY,point.blockZ))return false;
             var map=new jp.kaiz.kaizpatch.rtm.rail.util.RailMapSection(source,section.startRP(),section.endRP(),section.startRatio(),section.endRatio());
             if(!map.canPlaceRail(world,creative,prop))return false;
         }
@@ -404,10 +415,6 @@ public class BlockMarker extends BaseEntityBlock {
 
     private static boolean createRail1(Level world, int x, int y, int z, Player player, List<RailPosition> list,
                                        RailProperty prop, boolean makeRail, boolean isCreative, int railMapVersion) {
-        // 別のレールを消すので中止
-        if (hasRailCore(world, x, y, z)) {
-            return false;
-        }
         RailMaker railMaker = new RailMaker(world, list, railMapVersion);
         SwitchType st = railMaker.getSwitch();
         if (st == null) {
@@ -439,10 +446,6 @@ public class BlockMarker extends BaseEntityBlock {
             railMapSwitch.setRail(world, RTMRailBlocks.LARGE_RAIL_BASE.get(), x, y, z, prop);
         }
         for (RailPosition rp : list) {
-            // 別のコアの上には置かない
-            if (hasRailCore(world, rp.blockX, rp.blockY, rp.blockZ)) {
-                continue;
-            }
             BlockPos rpPos = new BlockPos(rp.blockX, rp.blockY, rp.blockZ);
             world.setBlock(rpPos, RTMRailBlocks.LARGE_RAIL_SWITCH_BASE.get().defaultBlockState(), 3);
             TileEntityLargeRailSwitchBase switchBase = (TileEntityLargeRailSwitchBase) world.getBlockEntity(rpPos);
@@ -515,96 +518,25 @@ public class BlockMarker extends BaseEntityBlock {
         return null;
     }
 
-    /** 最後に使ったレール */
-    private static RailProperty lastUsedProperty;
-
-    public static void setLastUsedProperty(RailProperty prop) {
-        if (prop != null && prop.railModel != null && !prop.railModel.isEmpty()) {
-            lastUsedProperty = prop;
-        }
-    }
-
-    public static RailProperty getLastUsedProperty() {
-        return lastUsedProperty;
-    }
-
     /** 手のレールの設定 */
     public RailProperty hasRail(Player player, boolean par2) {
         if (player == null) {
-            return RailProperty.getDefaultProperty();
+            return ItemRail.getDefaultProperty();
         }
 
+        if (!jp.ngt.ngtlib.util.PermissionManager.INSTANCE.hasPermission(player, jp.ngt.rtm.RTMCore.EDIT_RAIL)) {
+            return null;
+        }
         ItemStack item = player.getInventory().getSelected();
-        if (!item.isEmpty() && item.getItem() instanceof jp.ngt.rtm.item.ItemRail) {
-            RailProperty prop = jp.ngt.rtm.item.ItemRail.getProperty(item);
-            if (prop != null) {
-                setLastUsedProperty(prop);
-                return prop;
-            }
-            return RailProperty.getDefaultProperty();
+        if (item.getItem() instanceof ItemRail) {
+            return ItemRail.getProperty(item);
         }
-        // 選んだモデルが最優先
-        if (!item.isEmpty() && item.getItem() instanceof com.portofino.realtrainmodunofficial.item.RailItem) {
-            RailProperty prop = jp.ngt.rtm.item.ItemRail.getProperty((Object)item);
-            setLastUsedProperty(prop);
-            return prop;
-        }
-
-        if (player.getAbilities().instabuild || !par2) {
-            // 素手なら最後に使ったレール
-            if (lastUsedProperty != null) {
-                return lastUsedProperty;
-            }
-            com.portofino.realtrainmodunofficial.rail.RailDefinition def =
-                    com.portofino.realtrainmodunofficial.rail.RailRegistry.getSelected();
-            if (def == null) {
-                java.util.List<com.portofino.realtrainmodunofficial.rail.RailDefinition> all =
-                        com.portofino.realtrainmodunofficial.rail.RailRegistry.getAll();
-                def = all.isEmpty() ? null : all.get(0);
-            }
-            if (def != null) {
-                return propertyFor(def.getId(), null);
-            }
-            return RailProperty.getDefaultProperty();
-        }
-
-        return null;
-    }
-
-    public static RailProperty propertyFor(String railModel, @javax.annotation.Nullable String ballastId) {
-        com.portofino.realtrainmodunofficial.rail.RailDefinition def =
-                (railModel == null || railModel.isEmpty()) ? null
-                        : com.portofino.realtrainmodunofficial.rail.RailRegistry.getById(railModel);
-
-        java.util.List<com.portofino.realtrainmodunofficial.rail.RailDefinition.Ballast> sets =
-                def == null ? java.util.List.of() : def.getBallastSets();
-        String blockId = ballastId != null && !ballastId.isBlank() ? ballastId
-                : !sets.isEmpty() ? sets.get(0).blockId() : "minecraft:gravel";
-
-        // 道床の厚みとメタ値
-        int meta = 0;
-        float height = 0.0625F;
-        if (def != null) {
-            for (com.portofino.realtrainmodunofficial.rail.RailDefinition.Ballast set : def.getBallastSets()) {
-                if (set.blockId() != null && set.blockId().equals(blockId)) {
-                    meta = set.meta();
-                    if (set.height() > 0.0F) {
-                        height = set.height();
-                    }
-                    break;
-                }
-            }
-        }
-
-        net.minecraft.world.level.block.Block block = RailProperty.resolveBlock(blockId,meta);
-        return new RailProperty(railModel == null ? "" : railModel, block, meta, height);
+        return player.getAbilities().instabuild || !par2 ? ItemRail.getDefaultProperty() : null;
     }
 
     /** 向き → 0〜7 */
-    public static int getFacing(net.minecraft.world.entity.LivingEntity placer, boolean isDiagonal) {
-        int facing = net.minecraft.util.Mth.floor(
-                jp.ngt.ngtlib.math.NGTMath.normalizeAngle(placer.getYRot() + 180.0F) / 45.0D + 0.5D) & 7;
+    public static int getFacing(LivingEntity placer, boolean isDiagonal) {
+        int facing = Mth.floor(NGTMath.normalizeAngle(placer.getYRot() + 180.0D) / 45.0D + 0.5D) & 7;
         return facing / 2 + (facing % 2 == 0 ? 0 : 4);
     }
-
 }

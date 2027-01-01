@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "realtrainmodunofficial:hot_stove_brick"
+    },
+    "title": {
+      "translate": "achievement.startIronMaking2"
+    },
+    "description": {
+      "translate": "achievement.startIronMaking2.desc"
+    },
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "realtrainmodunofficial:rtm/get_steel"
+}

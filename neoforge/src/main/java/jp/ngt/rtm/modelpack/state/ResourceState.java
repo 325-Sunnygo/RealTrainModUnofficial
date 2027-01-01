@@ -1,5 +1,6 @@
 package jp.ngt.rtm.modelpack.state;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -12,7 +13,7 @@ public class ResourceState {
     public DataMap dataMap = new DataMap();
     private Supplier<String> nameSupplier;
 
-    private final Supplier<? extends jp.ngt.rtm.modelpack.modelset.ModelSetBase<?>> resourceSetSupplier;
+    private final Supplier<? extends jp.ngt.rtm.modelpack.modelset.ResourceSet<?>> resourceSetSupplier;
 
     public final Set<String> exclusionParts = ConcurrentHashMap.newKeySet();
 
@@ -21,16 +22,40 @@ public class ResourceState {
     }
 
     public ResourceState(Supplier<String> nameSupplier,
-                         Supplier<? extends jp.ngt.rtm.modelpack.modelset.ModelSetBase<?>> resourceSetSupplier) {
+                         Supplier<? extends jp.ngt.rtm.modelpack.modelset.ResourceSet<?>> resourceSetSupplier) {
         this.nameSupplier = nameSupplier;
         this.resourceSetSupplier = resourceSetSupplier == null ? () -> null : resourceSetSupplier;
     }
 
     /** owner: 同期先 */
     public ResourceState(Object owner, Supplier<String> nameSupplier,
-                         Supplier<? extends jp.ngt.rtm.modelpack.modelset.ModelSetBase<?>> resourceSetSupplier) {
+                         Supplier<? extends jp.ngt.rtm.modelpack.modelset.ResourceSet<?>> resourceSetSupplier) {
         this(nameSupplier, resourceSetSupplier);
         this.dataMap.setEntity(owner);
+    }
+
+    private jp.ngt.rtm.modelpack.ResourceType type;
+
+    /** 1.12.2: 持ち主と別に名前を持つ状態 */
+    public ResourceState(jp.ngt.rtm.modelpack.ResourceType type, Object owner) {
+        this(() -> type.defaultName);
+        this.type = type;
+        this.dataMap.setEntity(owner);
+    }
+
+    /** type: 持ち主がある物はモデルの種類から調べる */
+    public jp.ngt.rtm.modelpack.ResourceType getType() {
+        if (this.type == null && this.getResourceSet() != null
+                && this.getResourceSet().getConfig() instanceof jp.ngt.rtm.modelpack.cfg.ModelConfig config) {
+            return jp.ngt.rtm.modelpack.ResourceType.find(config.getModelType());
+        }
+        return this.type;
+    }
+
+    public void setResourceToDefault() {
+        if (this.getType() != null) {
+            this.setResourceName(this.getType().defaultName);
+        }
     }
 
     public net.minecraft.nbt.CompoundTag writeToNBT() {
@@ -41,6 +66,10 @@ public class ResourceState {
     public net.minecraft.nbt.CompoundTag writeToNBT(boolean all) {
         net.minecraft.nbt.CompoundTag tag = this.dataMap.writeToNBT(all);
         tag.putInt("Color", this.color);
+        if (this.type != null) {
+            tag.putString("ResourceName", this.getResourceName());
+            tag.putInt("Version", this.version);
+        }
         if (this.customName != null && !this.customName.isEmpty()) {
             tag.putString("CustomName", this.customName);
         }
@@ -64,6 +93,9 @@ public class ResourceState {
     public void readFromNBT(net.minecraft.nbt.CompoundTag tag) {
         if (tag != null && !tag.isEmpty()) {
             this.dataMap.readFromNBT(tag.contains("DataMap") ? tag.getCompound("DataMap") : tag);
+            if (this.type != null && tag.contains("ResourceName")) {
+                this.setResourceName(tag.getString("ResourceName"));
+            }
             if (tag.contains("Color")) {
                 this.color = tag.getInt("Color");
             }
@@ -99,8 +131,26 @@ public class ResourceState {
         this.dataMap.setArg(arg, overwrite);
     }
 
-    public jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getResourceSet() {
-        return this.resourceSetSupplier.get();
+    private jp.ngt.rtm.modelpack.modelset.ResourceSet<?> resourceSet;
+
+    public jp.ngt.rtm.modelpack.modelset.ResourceSet<?> getResourceSet() {
+        if (this.type == null) {
+            return this.resourceSetSupplier.get();
+        }
+        if (this.resourceSet == null || this.resourceSet.isDummy()) {
+            this.resourceSet = jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getResourceSet(this.type, this.getResourceName());
+            if (!this.resourceSet.isDummy()) {
+                this.resourceSet.dataFormatter.initDataMap(this.dataMap);
+            }
+        }
+        return this.resourceSet;
+    }
+
+    /** 1.12.2: 当たり判定のあるモデルなら箱を足す */
+    public void applyCollison(Object target, Object myself, Object area, List<Object> list) {
+        if (this.getResourceSet() instanceof jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> set && set.getCollisionObj() != null) {
+            set.getCollisionObj().applyCollison(target, myself, area, list, List.copyOf(this.exclusionParts));
+        }
     }
 
     public String getResourceName() {
@@ -161,7 +211,8 @@ public class ResourceState {
         if (name == null || name.isEmpty()) {
             return;
         }
-        if (this.dataMap.getEntity() instanceof jp.ngt.rtm.modelpack.IModelSelector selector) {
+        this.resourceSet = null;
+        if (this.type == null && this.dataMap.getEntity() instanceof jp.ngt.rtm.modelpack.IModelSelector selector) {
             selector.setModelName(name);
         } else {
             this.nameSupplier = () -> name;

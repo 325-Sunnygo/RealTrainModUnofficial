@@ -304,7 +304,7 @@ public final class LegacyEntityMembers {
         /** addChatMessage */
         public static void func_145747_a(Entity e, Component text) { e.sendSystemMessage(text); }
         /** getDataWatcher */
-        public static Object func_70096_w(Entity e) { return e.getEntityData(); }
+        public static Object func_70096_w(Entity e) { return new jp.ngt.mccompat.DataWatcher(e); }
         /** dataWatcher */
         public static Object field_70180_af(Entity e) { return e.getEntityData(); }
         public static Iterable<ItemStack> func_184214_aD(Entity e) { return e instanceof LivingEntity living ? living.getHandSlots() : List.of(); }
@@ -393,6 +393,13 @@ public final class LegacyEntityMembers {
     }
 
     public static final class OfPlayer {
+        /** addStat */
+        public static void func_71064_a(Player p, Object stat, int amount) {
+            if (stat instanceof jp.ngt.rtm.RTMAchievement achievement) achievement.grant(p);
+            else if (stat instanceof jp.ngt.mccompat.world.Achievement old) { if (p instanceof ServerPlayer player) old.grant(player); }
+            else if (stat instanceof net.minecraft.stats.Stat<?> value) p.awardStat(value, amount);
+        }
+        public static void func_71029_a(Player p, Object stat) { func_71064_a(p, stat, 1); }
         /** inventory */
         public static Object field_71071_by(Player e) { return e.getInventory(); }
         /** capabilities */
@@ -476,7 +483,9 @@ public final class LegacyEntityMembers {
         /** sendStatusMessage */
         public static void func_146105_b(Player e, Component text) { e.sendSystemMessage(text); }
         public static void func_146105_b(Player e, Component text, boolean actionBar) { e.displayClientMessage(text, actionBar); }
-        public static void openGui(Player e, Object mod, int id, Level level, int x, int y, int z) { }
+        public static void openGui(Player e, Object mod, int id, Level level, int x, int y, int z) {
+            if (mod == jp.ngt.rtm.RTMCore.instance) jp.ngt.rtm.gui.RTMGuiHandler.INSTANCE.open(id, e, level, x, y, z);
+        }
     }
 
     public static final class OfServerPlayer {

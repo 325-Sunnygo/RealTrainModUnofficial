@@ -55,6 +55,25 @@ public class Formation {
         return formation;
     }
 
+    public static Formation readFromNBT(Object nbt, Object world, boolean withEntries) {
+        return readFromNBT(jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt), jp.ngt.ngtlib.block.BlockUtil.toLevel(world), withEntries);
+    }
+
+    /** 車両まで読むのは画面側だけ (本家) */
+    public static Formation readFromNBT(Object nbt, boolean withEntries) {
+        if (withEntries) {
+            return readFromNBT(nbt, jp.ngt.ngtlib.util.NGTUtil.getClientWorld(), true);
+        }
+        CompoundTag tag = jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt);
+        Formation formation = new Formation(tag.getLong("FormationId"), tag.getInt("Size"));
+        formation.direction = tag.getByte("Direction");
+        return formation;
+    }
+
+    public void writeToNBT(Object nbt, boolean withEntries) {
+        this.writeToNBT(jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt), withEntries);
+    }
+
     public void writeToNBT(CompoundTag nbt, boolean withEntries) {
         FormationEntry[] ents = this.entries;
         nbt.putLong("FormationId", this.id);
@@ -379,6 +398,7 @@ public class Formation {
         }
     }
 
+    /** 毎 tick エンティティの同期データで送っている */
     public void sendPacket() {
     }
 

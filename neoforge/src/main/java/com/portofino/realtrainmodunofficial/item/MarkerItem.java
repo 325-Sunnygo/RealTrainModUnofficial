@@ -8,7 +8,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
@@ -18,18 +17,11 @@ import net.minecraft.world.level.block.Block;
 import java.util.List;
 
 /** レールマーカー */
-public class MarkerItem extends BlockItem {
+public class MarkerItem extends jp.ngt.rtm.item.ItemBlockMarker {
     private static final String HEIGHT_KEY = "MarkerHeight";
 
-    private final boolean diagonal;
-
-    public MarkerItem(Block block, boolean diagonal) {
+    public MarkerItem(Block block) {
         super(block, new Properties());
-        this.diagonal = diagonal;
-    }
-
-    public boolean isDiagonal() {
-        return diagonal;
     }
 
     public static int getMarkerHeight(ItemStack stack) {

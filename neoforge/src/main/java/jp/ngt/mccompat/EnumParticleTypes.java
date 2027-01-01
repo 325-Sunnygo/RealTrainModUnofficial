@@ -91,13 +91,89 @@ public enum EnumParticleTypes {
         BY_LEGACY = java.util.Collections.unmodifiableMap(m);
     }
 
-    public static ParticleOptions particleByLegacyName(String name) {
-        if (name != null) {
-            EnumParticleTypes t = BY_LEGACY.get(name.toLowerCase(java.util.Locale.ROOT));
-            if (t != null) {
-                return t.particle;
-            }
+    /** 名前と後ろに付いた番号 (blockcrack_1_0)。無い名前は null */
+    public static Named named(String name) {
+        if (name == null) {
+            return null;
         }
-        return ParticleTypes.SMOKE;
+        String[] part = name.split("_");
+        EnumParticleTypes type = func_186831_a(part[0]);
+        if (type == null) {
+            return null;
+        }
+        int[] data = java.util.Arrays.stream(part).skip(1).mapToInt(Integer::parseInt).toArray();
+        return new Named(type, type.func_179345_d() == 1 && data.length > 1 ? new int[]{data[0] | data[1] << 12} : data);
+    }
+
+    public record Named(EnumParticleTypes type, int[] data) {
+    }
+
+    public static ParticleOptions particleByLegacyName(String name) {
+        Named found = named(name);
+        return found == null ? ParticleTypes.SMOKE : found.type.with(0.0D, 0.0D, 0.0D, found.data);
+    }
+
+    /** 速さの 3 つが色になる物 */
+    public boolean colored() {
+        return this == REDSTONE || this == SPELL_MOB || this == SPELL_MOB_AMBIENT;
+    }
+
+    /** 番号か色を付ける */
+    public ParticleOptions with(double red, double green, double blue, int... data) {
+        if (this == REDSTONE) {
+            return new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(red == 0.0D ? 1.0F : (float) red, (float) green, (float) blue), 1.0F);
+        }
+        if (this.colored()) {
+            return net.minecraft.core.particles.ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT,
+                net.minecraft.util.FastColor.ARGB32.colorFromFloat(this == SPELL_MOB ? 1.0F : 0.15F, (float) red, (float) green, (float) blue));
+        }
+        if (data == null || data.length == 0) {
+            return this.particle;
+        }
+        if (this == ITEM_CRACK) {
+            net.minecraft.world.item.ItemStack stack = LegacyItemForms.stack(net.minecraft.world.item.Item.byId(data[0]), 1, data.length > 1 ? data[1] : 0);
+            return stack.isEmpty() ? this.particle : new net.minecraft.core.particles.ItemParticleOption(ParticleTypes.ITEM, stack);
+        }
+        return this.particle instanceof net.minecraft.core.particles.BlockParticleOption block
+            ? new net.minecraft.core.particles.BlockParticleOption(block.getType(), jp.ngt.mccompat.init.Blocks.stateFor(LegacyBlockIds.block(data[0] & 4095), data[0] >> 12 & 15))
+            : this.particle;
+    }
+
+    /** spawnParticle */
+    public static void spawn(net.minecraft.world.level.Level world, EnumParticleTypes type, boolean far, double x, double y, double z, double vx, double vy, double vz, int... data) {
+        if (type != null && type.colored()) {
+            world.addParticle(type.with(vx, vy, vz, data), far, x, y, z, 0.0D, 0.0D, 0.0D);
+        } else if (type != null) {
+            world.addParticle(type.with(vx, vy, vz, data), far, x, y, z, vx, vy, vz);
+        }
+    }
+
+    /** spawnParticle: 見ている人へ */
+    public static void send(net.minecraft.server.level.ServerLevel world, EnumParticleTypes type, double x, double y, double z, int count, double dx, double dy, double dz, double speed, int... data) {
+        double scale = count == 0 ? speed : 0.0D;
+        world.sendParticles(type.with(dx * scale, dy * scale, dz * scale, data), x, y, z, count, dx, dy, dz, speed);
+    }
+
+    /** getParticleID */
+    public int func_179348_c() {
+        return this.ordinal();
+    }
+
+    public static EnumParticleTypes func_179342_a(int id) {
+        return id < 0 || id >= values().length ? null : values()[id];
+    }
+
+    public static java.util.Set<String> func_186832_a() {
+        return BY_LEGACY.keySet();
+    }
+
+    /** getArgumentCount: ブロック・アイテムの番号が要る物 */
+    public int func_179345_d() {
+        return this == ITEM_CRACK ? 2 : this == BLOCK_CRACK || this == BLOCK_DUST || this == FALLING_DUST ? 1 : 0;
+    }
+
+    /** getShouldIgnoreRange */
+    public boolean func_179344_e() {
+        return this == EXPLOSION_NORMAL || this == EXPLOSION_LARGE || this == EXPLOSION_HUGE || this == MOB_APPEARANCE || this == DRAGON_BREATH;
     }
 }

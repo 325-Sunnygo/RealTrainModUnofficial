@@ -6,22 +6,26 @@ import net.minecraft.world.phys.AABB;
 @SuppressWarnings("unused")
 public final class AxisAlignedBB {
 
-    public final AABB aabb;
+    public AABB aabb;
 
     /** minX */
-    public final double field_72340_a;
+    public double field_72340_a;
     /** minY */
-    public final double field_72338_b;
+    public double field_72338_b;
     /** minZ */
-    public final double field_72339_c;
+    public double field_72339_c;
     /** maxX */
-    public final double field_72336_d;
+    public double field_72336_d;
     /** maxY */
-    public final double field_72337_e;
+    public double field_72337_e;
     /** maxZ */
-    public final double field_72334_f;
+    public double field_72334_f;
 
     public AxisAlignedBB(AABB aabb) {
+        this.set(aabb);
+    }
+
+    private AxisAlignedBB set(AABB aabb) {
         this.aabb = aabb;
         this.field_72340_a = aabb.minX;
         this.field_72338_b = aabb.minY;
@@ -29,6 +33,16 @@ public final class AxisAlignedBB {
         this.field_72336_d = aabb.maxX;
         this.field_72337_e = aabb.maxY;
         this.field_72334_f = aabb.maxZ;
+        return this;
+    }
+
+    /** setBounds */
+    public AxisAlignedBB func_72324_b(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+        return this.set(new AABB(minX, minY, minZ, maxX, maxY, maxZ));
+    }
+
+    public void func_72328_c(Object other) {
+        this.set(unwrap(other));
     }
 
     public AxisAlignedBB(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {

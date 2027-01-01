@@ -1,22 +1,20 @@
 package com.portofino.realtrainmodunofficial.world;
 
-import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.neoforged.neoforge.common.world.chunk.TicketController;
 
 /** 無線の信号変換器の周りを読み込み続ける */
 public final class WirelessChunkLoader extends SavedData {
-    public static final TicketController CONTROLLER = new TicketController(
-        ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "wireless_chunk_loader"),
-        (level, tickets) -> java.util.List.copyOf(tickets.getBlockTickets().keySet()).forEach(tickets::removeAllTickets));
+    /** 植物の成長やモブの湧きは起きない */
+    private static final TicketType<BlockPos> TICKET = TicketType.create("rtmu_wireless", BlockPos::compareTo);
 
     private static final String NAME = "rtmu_wireless_chunks";
     /** 大きな値でサーバーを止めない */
@@ -56,13 +54,13 @@ public final class WirelessChunkLoader extends SavedData {
         data.setDirty();
     }
 
+    /** 範囲のブロックが動く 1 枚 */
     private static void force(ServerLevel level, BlockPos pos, int range, boolean add) {
-        int cx = pos.getX() >> 4;
-        int cz = pos.getZ() >> 4;
-        for (int x = cx - range; x <= cx + range; x++) {
-            for (int z = cz - range; z <= cz + range; z++) {
-                CONTROLLER.forceChunk(level, pos, x, z, add, true);
-            }
+        ChunkPos chunk = new ChunkPos(pos);
+        if (add) {
+            level.getChunkSource().addRegionTicket(TICKET, chunk, range + 1, pos);
+        } else {
+            level.getChunkSource().removeRegionTicket(TICKET, chunk, range + 1, pos);
         }
     }
 

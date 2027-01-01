@@ -27,6 +27,9 @@ public final class ClientSounds {
     }
 
     public static void play(Entity entity, Object sound, float volume, float pitch, float range) {
+        if (entity instanceof jp.ngt.rtm.entity.train.EntityBogie bogie && String.valueOf(sound).contains("joint")) {
+            jp.apple.appleextended.train.render.TrainBodySway.onJoint(bogie);
+        }
         start(new MovingSoundEntity(entity, sound, false, range), volume, pitch);
     }
 
@@ -34,7 +37,10 @@ public final class ClientSounds {
         start(new MovingSoundTileEntity(tile, location(sound), false, range), volume, pitch);
     }
 
-    private static void start(MovingSoundCustom<?> sound, float volume, float pitch) {
+    public static void start(MovingSoundCustom<?> sound, float volume, float pitch) {
+        if (jp.apple.appleextended.config.AppleConfig.isBlocked(sound.getLocation().getPath())) {
+            return;
+        }
         sound.setVolume(volume);
         sound.setPitch(pitch);
         Minecraft.getInstance().getSoundManager().play(sound);

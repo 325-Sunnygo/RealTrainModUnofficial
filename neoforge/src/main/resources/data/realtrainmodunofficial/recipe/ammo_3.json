@@ -1,16 +1,18 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "realtrainmodunofficial:work_bench",
   "pattern": [
     " B ",
-    "PPP",
+    " PP",
     " C "
   ],
   "key": {
     "B": {
-      "item": "realtrainmodunofficial:bullet"
+      "item": "realtrainmodunofficial:bullet",
+      "variant": 13
     },
     "C": {
-      "item": "realtrainmodunofficial:bullet"
+      "item": "realtrainmodunofficial:bullet",
+      "variant": 14
     },
     "P": {
       "item": "realtrainmodunofficial:material_powder"

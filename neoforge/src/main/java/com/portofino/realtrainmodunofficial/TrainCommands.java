@@ -13,6 +13,7 @@ import com.portofino.realtrainmodunofficial.item.TrainItem;
 import com.portofino.realtrainmodunofficial.network.ClientNoticePayload;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
+import jp.ngt.rtm.command.ModelCtrl;
 import jp.ngt.rtm.entity.RTMEntities;
 import jp.ngt.rtm.entity.npc.macro.MacroRecorder;
 import jp.ngt.rtm.entity.train.EntityBogie;
@@ -22,9 +23,7 @@ import jp.ngt.rtm.entity.train.parts.EntityFloor;
 import jp.ngt.rtm.entity.train.parts.EntityVehiclePart;
 import jp.ngt.rtm.entity.train.util.FormationManager;
 import jp.ngt.rtm.entity.train.util.TrainState;
-import jp.ngt.rtm.modelpack.IModelSelector;
 import jp.ngt.rtm.modelpack.cfg.TrainConfigAdapter;
-import jp.ngt.rtm.modelpack.state.ResourceState;
 import jp.ngt.rtm.rail.TileEntityLargeRailBase;
 import jp.ngt.rtm.rail.util.RailMap;
 import net.minecraft.commands.CommandSourceStack;
@@ -63,6 +62,7 @@ public final class TrainCommands {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         registerRtm(dispatcher);
         registerMctrl(dispatcher);
+        jp.ngt.ngtlib.command.NGTCommands.register(dispatcher);
         // 本家と同じく 1 つで開始と終了
         dispatcher.register(Commands.literal("trec").executes(ctx -> {
             ServerPlayer player = ctx.getSource().getPlayerOrException();
@@ -248,10 +248,11 @@ public final class TrainCommands {
 
     private static int mctrlHelp(CommandSourceStack source) {
         reply(source, "Target filter -> @a...all, @n...nearest, @r:00...range, or name");
-        reply(source, "mctrl <train> notch <-8 ~ 5>");
-        reply(source, "mctrl <train> dir <0 or 1>");
-        reply(source, "mctrl <?> dm:<data name> <(type)value>");
-        reply(source, "mctrl <train> state:<data name> <value>");
+        for (ModelCtrl ctrl : ModelCtrl.values()) {
+            if (ctrl != ModelCtrl.NO_FUNC) {
+                reply(source, ctrl.discription);
+            }
+        }
         return 1;
     }
 
@@ -276,53 +277,21 @@ public final class TrainCommands {
             order = order + ":" + pair[0];
             value = pair[1];
         }
-        Predicate<Entity> filter;
-        Predicate<Entity> action;
-        String text = value;
-        try {
-            if (order.equals("notch")) {
-                int notch = Integer.parseInt(value);
-                filter = EntityTrainBase.class::isInstance;
-                action = entity -> ((EntityTrainBase) entity).setNotch(notch);
-            } else if (order.equals("dir")) {
-                int dir = Integer.parseInt(value);
-                filter = EntityTrainBase.class::isInstance;
-                action = entity -> {
-                    ((EntityTrainBase) entity).setTrainDirection(dir);
-                    return true;
-                };
-            } else if (order.startsWith("dm:")) {
-                String name = order.substring(3);
-                filter = entity -> entity instanceof IModelSelector selector && selector.getResourceState() instanceof ResourceState;
-                action = entity -> {
-                    if (((ResourceState) ((IModelSelector) entity).getResourceState()).getDataMap().set(name, text, 3)) {
-                        return true;
-                    }
-                    source.sendFailure(Component.literal("[" + name + "] is not key."));
-                    return false;
-                };
-            } else if (order.startsWith("state:")) {
-                TrainState state = TrainState.valueOf(value);
-                TrainState.TrainStateType type = TrainState.TrainStateType.valueOf(order.substring(6));
-                filter = EntityTrainBase.class::isInstance;
-                action = entity -> {
-                    ((EntityTrainBase) entity).setTrainStateData(type.id, state.data);
-                    return true;
-                };
-            } else {
-                source.sendFailure(Component.literal("Target not found."));
-                return 0;
-            }
-        } catch (IllegalArgumentException e) {
-            source.sendFailure(Component.literal("Illegal argument."));
-            return 0;
-        }
-        List<Entity> targets = resolveTargets(source, args[0], filter);
+        ModelCtrl ctrl = ModelCtrl.getCommand(order);
+        List<Entity> targets = resolveTargets(source, args[0], ctrl.filter::match);
         if (targets.isEmpty()) {
             source.sendFailure(Component.literal("Target not found."));
             return 0;
         }
-        return (int) targets.stream().filter(action).count();
+        int done = 0;
+        try {
+            for (Entity target : targets) {
+                done += ctrl.executor.exec(target, source, order, value) ? 1 : 0;
+            }
+        } catch (IllegalArgumentException e) {
+            source.sendFailure(Component.literal("Illegal argument."));
+        }
+        return done;
     }
 
     private static List<Entity> resolveTargets(CommandSourceStack source, String target, Predicate<Entity> filter) {

@@ -53,6 +53,21 @@ public class BogieController {
         return this.bogies[bogieId];
     }
 
+    // 1.12.2
+    public EntityBogie getBogie(EntityTrainBase train, int bogieId) {
+        return train.getBogie(bogieId);
+    }
+
+    public void updateBogies(EntityTrainBase train) {
+        if (train.existBogies()) {
+            this.updateBogies();
+        }
+    }
+
+    public void setDead(EntityTrainBase train) {
+        this.setDead();
+    }
+
     private EntityBogie getBogie(boolean isFront) {
         return this.getBogie(0).isFront() == isFront ? this.getBogie(0) : this.getBogie(1);
     }
@@ -77,11 +92,11 @@ public class BogieController {
         }
     }
 
-    public void moveTrainWithBogie(EntityTrainBase train, EntityTrainBase prevTrain, float speed, boolean forceMove) {
+    public MotionState moveTrainWithBogie(EntityTrainBase train, EntityTrainBase prevTrain, float speed, boolean forceMove) {
         if (speed == 0.0F && !forceMove) {
             this.updateBogiePos(train, 0, UpdateFlag.NONE);
             this.updateBogiePos(train, 1, UpdateFlag.NONE);
-            return;
+            return MotionState.STOP;
         }
         EntityBogie frontBogie = getBogie(true);
         EntityBogie backBogie = getBogie(false);
@@ -102,8 +117,11 @@ public class BogieController {
             flag = frontBogie.updateBogiePos(speed, disBogie, prevBogie);
         }
         if (flag && backBogie.updateBogiePos(speed, trainLength, frontBogie)) {
+            train.onRail = true;
             this.updateTrainPos(train, lengthF, lengthB);
+            return MotionState.MOVE;
         }
+        return train.onRail ? MotionState.STOP : MotionState.FLY;
     }
 
     private void updateTrainPos(EntityTrainBase train, float lf, float lb) {
@@ -142,6 +160,14 @@ public class BogieController {
         v31 = v31.rotateAroundX(train.getXRot());
         v31 = v31.rotateAroundY(train.getYRot());
         this.getBogie(bogieIndex).moveBogie(train, train.getX() + v31.getX(), train.getY() + v31.getY(), train.getZ() + v31.getZ(), flag);
+    }
+
+    /** FLY: レールが無い */
+    public enum MotionState {
+        MOVE,
+        STOP,
+        FLY,
+        NULL
     }
 
     public enum UpdateFlag {

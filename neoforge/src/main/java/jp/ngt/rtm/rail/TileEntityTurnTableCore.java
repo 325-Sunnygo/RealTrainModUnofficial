@@ -24,6 +24,11 @@ public class TileEntityTurnTableCore extends TileEntityLargeRailCore {
     private float prevRotation;
     private float rotation;
 
+    /** 先に作って後から置く */
+    public TileEntityTurnTableCore() {
+        this(BlockPos.ZERO, RTMRailBlocks.TURNTABLE_CORE.get().defaultBlockState());
+    }
+
     public TileEntityTurnTableCore(BlockPos pos, BlockState state) {
         super(RTMRailBlockEntities.TURNTABLE_CORE.get(), pos, state);
     }
@@ -112,8 +117,6 @@ public class TileEntityTurnTableCore extends TileEntityLargeRailCore {
             if (!this.level.isClientSide) {
                 ((RailMapTurntable) this.railmap).setRotation(this.rotation);
             }
-            // 当たり判定も作り直す
-            this.invalidateCollisionCache();
         }
     }
 

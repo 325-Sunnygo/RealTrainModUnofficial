@@ -13,6 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class StandingFloorMixin {
     @Inject(method = "noBlocksAround", at = @At("HEAD"), cancellable = true)
     private void rtmu$standing(Entity entity, CallbackInfoReturnable<Boolean> cir) {
-        if (StandingRide.riding(entity)) cir.setReturnValue(false);
+        if (StandingRide.riding(entity) || jp.ngt.rtm.entity.util.CollisionHelper.INSTANCE.supports(entity)) cir.setReturnValue(false);
     }
 }

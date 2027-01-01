@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    "realtrainmodunofficial:iron_pillar",
+    "realtrainmodunofficial:fire_brick",
+    "realtrainmodunofficial:hot_stove_brick",
+    "realtrainmodunofficial:slot",
+    "realtrainmodunofficial:brick_slab",
+    "realtrainmodunofficial:brick_double_slab",
+    "realtrainmodunofficial:steel_slab",
+    "realtrainmodunofficial:steel_material",
+    "realtrainmodunofficial:station_core",
+    "realtrainmodunofficial:train_workbench",
+    "realtrainmodunofficial:rail_workbench",
+    "realtrainmodunofficial:moving_machine",
+    "realtrainmodunofficial:vehicle_generator",
+    "realtrainmodunofficial:signal_converter",
+    "realtrainmodunofficial:converter_core",
+    "realtrainmodunofficial:converter_base"
+  ]
+}

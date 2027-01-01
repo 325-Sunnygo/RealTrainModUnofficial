@@ -6,10 +6,6 @@ import net.minecraft.util.Mth;
 public class Vec3 {
     public static final Vec3 ZERO = new Vec3(0.0D, 0.0D, 0.0D);
 
-    private double x;
-    private double y;
-    private double z;
-
     /** xCoord */
     public double field_72450_a;
     /** yCoord */
@@ -22,24 +18,21 @@ public class Vec3 {
     }
 
     protected void set(double x, double y, double z) {
-        this.x = x;
-        this.y = y;
-        this.z = z;
         this.field_72450_a = x;
         this.field_72448_b = y;
         this.field_72449_c = z;
     }
 
     public double getX() {
-        return this.x;
+        return this.field_72450_a;
     }
 
     public double getY() {
-        return this.y;
+        return this.field_72448_b;
     }
 
     public double getZ() {
-        return this.z;
+        return this.field_72449_c;
     }
 
     public double length() {
@@ -73,9 +66,9 @@ public class Vec3 {
         float rad = NGTMath.toRadians(par1);
         float f1 = Mth.cos(rad);
         float f2 = Mth.sin(rad);
-        double d0 = this.x;
-        double d1 = this.y * (double) f1 + this.z * (double) f2;
-        double d2 = this.z * (double) f1 - this.y * (double) f2;
+        double d0 = this.field_72450_a;
+        double d1 = this.field_72448_b * (double) f1 + this.field_72449_c * (double) f2;
+        double d2 = this.field_72449_c * (double) f1 - this.field_72448_b * (double) f2;
         return new Vec3(d0, d1, d2);
     }
 
@@ -83,9 +76,9 @@ public class Vec3 {
         float rad = NGTMath.toRadians(par1);
         float f1 = Mth.cos(rad);
         float f2 = Mth.sin(rad);
-        double d0 = this.x * (double) f1 + this.z * (double) f2;
-        double d1 = this.y;
-        double d2 = this.z * (double) f1 - this.x * (double) f2;
+        double d0 = this.field_72450_a * (double) f1 + this.field_72449_c * (double) f2;
+        double d1 = this.field_72448_b;
+        double d2 = this.field_72449_c * (double) f1 - this.field_72450_a * (double) f2;
         return new Vec3(d0, d1, d2);
     }
 
@@ -93,10 +86,26 @@ public class Vec3 {
         float rad = NGTMath.toRadians(par1);
         float f1 = Mth.cos(rad);
         float f2 = Mth.sin(rad);
-        double d0 = this.x * (double) f1 + this.y * (double) f2;
-        double d1 = this.y * (double) f1 - this.x * (double) f2;
-        double d2 = this.z;
+        double d0 = this.field_72450_a * (double) f1 + this.field_72448_b * (double) f2;
+        double d1 = this.field_72448_b * (double) f1 - this.field_72450_a * (double) f2;
+        double d2 = this.field_72449_c;
         return new Vec3(d0, d1, d2);
+    }
+
+    /** rotateAroundX (1.7.10、ラジアン、自分を回す) */
+    public void func_72440_a(float angle) {
+        float cos = Mth.cos(angle), sin = Mth.sin(angle);
+        this.set(this.field_72450_a, this.field_72448_b * cos + this.field_72449_c * sin, this.field_72449_c * cos - this.field_72448_b * sin);
+    }
+
+    public void func_72442_b(float angle) {
+        float cos = Mth.cos(angle), sin = Mth.sin(angle);
+        this.set(this.field_72450_a * cos + this.field_72449_c * sin, this.field_72448_b, this.field_72449_c * cos - this.field_72450_a * sin);
+    }
+
+    public void func_72446_c(float angle) {
+        float cos = Mth.cos(angle), sin = Mth.sin(angle);
+        this.set(this.field_72450_a * cos + this.field_72448_b * sin, this.field_72448_b * cos - this.field_72450_a * sin, this.field_72449_c);
     }
 
     public Vec3 add(double x, double y, double z) {
@@ -117,28 +126,28 @@ public class Vec3 {
 
     public Vec3 crossProduct(Vec3 par1) {
         return new Vec3(
-                this.y * par1.z - this.z * par1.y,
-                this.z * par1.x - this.x * par1.z,
-                this.x * par1.y - this.y * par1.x
+                this.field_72448_b * par1.field_72449_c - this.field_72449_c * par1.field_72448_b,
+                this.field_72449_c * par1.field_72450_a - this.field_72450_a * par1.field_72449_c,
+                this.field_72450_a * par1.field_72448_b - this.field_72448_b * par1.field_72450_a
         );
     }
 
     public double dotProduct(Vec3 vec) {
-        return this.x * vec.x + this.y * vec.y + this.z * vec.z;
+        return this.field_72450_a * vec.field_72450_a + this.field_72448_b * vec.field_72448_b + this.field_72449_c * vec.field_72449_c;
     }
 
     public Vec3 normalize() {
         double d1 = 1.0D / this.length();
-        return new Vec3(this.x * d1, this.y * d1, this.z * d1);
+        return new Vec3(this.field_72450_a * d1, this.field_72448_b * d1, this.field_72449_c * d1);
     }
 
     public float getYaw() {
-        return (float) NGTMath.toDegrees(Math.atan2(this.x, this.z));
+        return (float) NGTMath.toDegrees(Math.atan2(this.field_72450_a, this.field_72449_c));
     }
 
     public float getPitch() {
-        double xz = Math.sqrt(this.x * this.x + this.z * this.z);
-        return (float) NGTMath.toDegrees(Math.atan2(this.y, xz));
+        double xz = Math.sqrt(this.field_72450_a * this.field_72450_a + this.field_72449_c * this.field_72449_c);
+        return (float) NGTMath.toDegrees(Math.atan2(this.field_72448_b, xz));
     }
 
     @Override

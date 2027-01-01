@@ -16,6 +16,10 @@ public class EntityTrainDetector extends EntityElectricalWiring {
         super(type, level);
     }
 
+    public EntityTrainDetector(Object world) {
+        this(com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.TRAIN_DETECTOR.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
+    }
+
     @Override
     public void tick() {
         super.tick();

@@ -83,13 +83,18 @@ public final class MaterialCompat {
 
     private final String name;
 
-    private MaterialCompat(String name) {
+    public MaterialCompat(String name) {
         this.name = name;
     }
 
     public static MaterialCompat of(BlockState state) {
         Block block = state.getBlock();
         if (state.isAir()) return field_151579_a;
+        if (block instanceof jp.ngt.rtm.rail.BlockLargeRailBase) return jp.ngt.rtm.RTMMaterial.rail;
+        if (block instanceof jp.ngt.rtm.block.BlockFireBrick || block instanceof jp.ngt.rtm.block.BlockBrickSlab || block instanceof jp.ngt.rtm.block.BlockMetalSlab
+            || block instanceof jp.ngt.rtm.block.BlockSlot || block instanceof jp.ngt.rtm.block.BlockPipe) return jp.ngt.rtm.RTMMaterial.fireproof;
+        if (block instanceof jp.ngt.rtm.block.BlockFurnaceFire) return jp.ngt.rtm.RTMMaterial.melted;
+        if (block instanceof jp.ngt.rtm.block.BlockMeltedMetal) return field_151587_i;
         if (state.getFluidState().is(Fluids.WATER) && block instanceof LiquidBlock) return field_151586_h;
         if (block instanceof LiquidBlock) return field_151587_i;
         if (state.is(BlockTags.LEAVES)) return field_151584_j;
@@ -176,5 +181,40 @@ public final class MaterialCompat {
     @Override
     public String toString() {
         return this.name;
+    }
+
+    /** getPushReaction */
+    public net.minecraft.world.level.material.PushReaction func_186274_m() {
+        return net.minecraft.world.level.material.PushReaction.values()[this.func_76227_m()];
+    }
+
+    /** getMaterialMobility: 0 動く、1 壊れる、2 動かない */
+    public int func_76227_m() {
+        return java.util.Set.of("anvil", "portal", "barrier").contains(this.name) ? 2 : java.util.Set.of("water", "lava", "leaves", "plants", "vine", "fire", "circuits", "snow", "cactus", "gourd", "dragonEgg", "cake", "web").contains(this.name) ? 1 : 0;
+    }
+
+    /** getMaterialMapColor */
+    public net.minecraft.world.level.material.MapColor func_151565_r() {
+        return net.minecraft.world.level.material.MapColor.byId(switch (this.name) {
+            case "grass" -> 1;
+            case "sand" -> 2;
+            case "cloth", "web", "sponge" -> 3;
+            case "lava", "tnt" -> 4;
+            case "ice", "packedIce" -> 5;
+            case "iron", "anvil" -> 6;
+            case "leaves", "plants", "vine", "coral", "cactus", "gourd", "dragonEgg" -> 7;
+            case "snow", "craftedSnow" -> 8;
+            case "clay" -> 9;
+            case "ground" -> 10;
+            case "rock", "piston", "barrier" -> 11;
+            case "water" -> 12;
+            case "wood" -> 13;
+            default -> 0;
+        });
+    }
+
+    /** isAdventureModeExempt */
+    public boolean func_85157_q() {
+        return this.func_76229_l();
     }
 }

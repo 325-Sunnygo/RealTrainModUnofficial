@@ -1,37 +1,20 @@
 package com.portofino.realtrainmodunofficial.client.model;
 
-import java.io.ByteArrayInputStream;
-import java.io.InputStream;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.zip.GZIPInputStream;
-
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
-
+import jp.ngt.ngtlib.block.NGTObject;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.Half;
+
+import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 /** NGTO 形式の車両モデル */
 public final class NgtoModelGeometry {
@@ -51,16 +34,21 @@ public final class NgtoModelGeometry {
 
     /** 材質 0: 透けない, 1: 透ける。画像はブロックの一覧 */
     public static jp.ngt.ngtlib.renderer.model.PolygonModel model(byte[] bytes, String file, float scale) {
+        var model = model(buildParts(bytes, file, scale), file);
+        if (model.groupObjects.isEmpty()) throw new jp.ngt.ngtlib.renderer.model.ModelFormatException("Can't load NGTO : " + file);
+        return model;
+    }
+
+    static jp.ngt.ngtlib.renderer.model.PolygonModel model(List<Part> parts, String file) {
         var model = new jp.ngt.ngtlib.renderer.model.PolygonModel(file, 7, jp.ngt.ngtlib.renderer.model.VecAccuracy.MEDIUM);
         model.getMaterials().put("default", new jp.ngt.ngtlib.renderer.model.Material((byte) 0,
             new jp.ngt.mccompat.ResourceLocation("textures/atlas/blocks.png")));
-        for (Part part : buildParts(bytes, file, scale)) {
+        for (Part part : parts) {
             var group = new jp.ngt.ngtlib.renderer.model.GroupObject(part.name(), 7);
             ModelShapes.quads(group, part.opaque(), 0, STRIDE);
             ModelShapes.quads(group, part.translucent(), 1, STRIDE);
             model.groupObjects.add(group);
         }
-        if (model.groupObjects.isEmpty()) throw new jp.ngt.ngtlib.renderer.model.ModelFormatException("Can't load NGTO : " + file);
         ModelShapes.bounds(model);
         return model;
     }
@@ -102,84 +90,95 @@ public final class NgtoModelGeometry {
     }
 
     public static Geometry build(byte[] fileBytes, float scale) {
-        CompoundTag root = readNgto(fileBytes);
-        if (root == null) {
-            return null;
-        }
-        int sizeX = Math.max(root.getInt("SizeX"), 1);
-        int sizeY = Math.max(root.getInt("SizeY"), 1);
-        int sizeZ = Math.max(root.getInt("SizeZ"), 1);
-        int[] ids = readCellIds(root, sizeX * sizeY * sizeZ);
-        if (ids == null) {
-            RealTrainModUnofficial.LOGGER.warn("[NGTO] BData/IData がありません");
-            return null;
-        }
-        Map<Integer, BlockState> palette = readPalette(root);
-        BlockState[] cells = new BlockState[ids.length];
-        for (int i = 0; i < ids.length; i++) {
-            BlockState state = palette.get(ids[i]);
-            cells[i] = state == null ? Blocks.AIR.defaultBlockState() : state;
-        }
+        NGTObject ngto = NGTObject.load(new ByteArrayInputStream(fileBytes));
+        return ngto == null ? null : build(ngto, scale > 0.0F ? scale : 1.0F, true);
+    }
 
+    /** center: 底の中心を原点にする */
+    public static Geometry build(NGTObject ngto, float scale, boolean center) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc == null) {
-            return null;
-        }
+        if (mc == null) return null;
         // 本家と同じく Minecraft のブロック描画に任せる (AO・面の明るさ・草や葉の色)
-        View view = new View(cells, sizeX, sizeY, sizeZ);
+        View view = new View(ngto);
         Capture opaque = new Capture(), translucent = new Capture();
         RandomSource random = RandomSource.create();
         var renderer = mc.getBlockRenderer().getModelRenderer();
         var pose = new com.mojang.blaze3d.vertex.PoseStack();
-        float unit = scale > 0.0F ? scale : 1.0F;
-        pose.scale(unit, unit, unit);
-        pose.translate(-sizeX * 0.5F, 0.0F, -sizeZ * 0.5F);
+        pose.scale(scale, scale, scale);
+        if (center) pose.translate(-ngto.xSize * 0.5F, 0.0F, -ngto.zSize * 0.5F);
         var pos = new net.minecraft.core.BlockPos.MutableBlockPos();
-        for (int x = 0; x < sizeX; x++) {
-            for (int y = 0; y < sizeY; y++) {
-                for (int z = 0; z < sizeZ; z++) {
-                    BlockState state = cells[index(x, y, z, sizeY, sizeZ)];
-                    if (state.isAir() || state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) {
-                        continue;
-                    }
-                    pos.set(x, y, z);
-                    pose.pushPose();
-                    pose.translate(x, y, z);
-                    renderer.tesselateBlock(view, mc.getBlockRenderer().getBlockModel(state), state, pos, pose,
-                        ItemBlockRenderTypes.getChunkRenderType(state) == RenderType.translucent() ? translucent : opaque,
-                        true, random, state.getSeed(pos), net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
-                    pose.popPose();
-                }
+        ngto.forEachBlock((set, x, y, z) -> {
+            BlockState state = set.state;
+            pos.set(x, y, z);
+            pose.pushPose();
+            pose.translate(x, y, z);
+            if (state.getRenderShape() == net.minecraft.world.level.block.RenderShape.MODEL) {
+                renderer.tesselateBlock(view, mc.getBlockRenderer().getBlockModel(state), state, pos, pose,
+                    ItemBlockRenderTypes.getChunkRenderType(state) == RenderType.translucent() ? translucent : opaque,
+                    true, random, state.getSeed(pos), net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
             }
-        }
+            if (!state.getFluidState().isEmpty()) {
+                // 液体は 16 マスごとの位置で出る
+                Capture out = ItemBlockRenderTypes.getRenderLayer(state.getFluidState()) == RenderType.translucent() ? translucent : opaque;
+                mc.getBlockRenderer().renderLiquid(pos, view, out.at(pose.last(), x & 15, y & 15, z & 15), state, state.getFluidState());
+                out.at(null, 0, 0, 0);
+            }
+            pose.popPose();
+        });
         Geometry geometry = new Geometry(opaque.toArray(), translucent.toArray());
         return geometry.isEmpty() ? null : geometry;
     }
 
+    /** 彫刻: 1 マスずつの箱に、ブロックの画像の同じ場所を貼る (本家) */
+    public static Geometry sculpture(NGTObject ngto) {
+        FloatList opaque = new FloatList(), translucent = new FloatList();
+        View view = new View(ngto);
+        var shaper = Minecraft.getInstance().getBlockRenderer().getBlockModelShaper();
+        float size = ngto.xSize;
+        ngto.forEachBlock((set, x, y, z) -> {
+            var at = new net.minecraft.core.BlockPos(x, y, z);
+            FloatList out = ItemBlockRenderTypes.getChunkRenderType(set.state) == RenderType.translucent() ? translucent : opaque;
+            for (Direction side : Direction.values()) {
+                if (!Block.shouldRenderFace(set.state, view, at, side, at.relative(side))) continue;
+                List<BakedQuad> quads = shaper.getBlockModel(set.state).getQuads(set.state, side, RandomSource.create(42L));
+                var icon = quads.isEmpty() ? shaper.getParticleIcon(set.state) : quads.get(0).getSprite();
+                int shade = Math.round(view.getShade(side, true) * 255.0F);
+                float color = Float.intBitsToFloat(0xFF000000 | shade << 16 | shade << 8 | shade);
+                for (float[] corner : SIDES[side.ordinal()]) {
+                    float px = x + corner[0], py = y + corner[1], pz = z + corner[2];
+                    float u = switch (side.getAxis()) { case Y, Z -> side == Direction.NORTH ? 2 * x + 1 - px : px; default -> side == Direction.EAST ? 2 * z + 1 - pz : pz; };
+                    float v = side.getAxis() == Direction.Axis.Y ? pz : size - py;
+                    for (float value : new float[]{px, py, pz, side.getStepX(), side.getStepY(), side.getStepZ(),
+                        icon.getU(u / size), icon.getV(v / size), color, 0.0F}) out.add(value);
+                }
+            }
+        });
+        Geometry geometry = new Geometry(opaque.toArray(), translucent.toArray());
+        return geometry.isEmpty() ? null : geometry;
+    }
+
+    /** 下 上 北 南 西 東 */
+    private static final float[][][] SIDES = {
+        {{0, 0, 1}, {0, 0, 0}, {1, 0, 0}, {1, 0, 1}}, {{1, 1, 1}, {1, 1, 0}, {0, 1, 0}, {0, 1, 1}},
+        {{0, 1, 0}, {1, 1, 0}, {1, 0, 0}, {0, 0, 0}}, {{0, 1, 1}, {0, 0, 1}, {1, 0, 1}, {1, 1, 1}},
+        {{0, 1, 1}, {0, 1, 0}, {0, 0, 0}, {0, 0, 1}}, {{1, 0, 1}, {1, 0, 0}, {1, 1, 0}, {1, 1, 1}}};
+
     /** ブロックの並びを小さな世界として見せる (本家 NGTWorld) */
     private static final class View implements net.minecraft.world.level.BlockAndTintGetter {
-        private final BlockState[] cells;
-        private final int sizeX, sizeY, sizeZ;
+        private final NGTObject ngto;
 
-        View(BlockState[] cells, int sizeX, int sizeY, int sizeZ) {
-            this.cells = cells;
-            this.sizeX = sizeX;
-            this.sizeY = sizeY;
-            this.sizeZ = sizeZ;
-        }
-
-        private boolean inside(int x, int y, int z) {
-            return x >= 0 && y >= 0 && z >= 0 && x < this.sizeX && y < this.sizeY && z < this.sizeZ;
+        View(NGTObject ngto) {
+            this.ngto = ngto;
         }
 
         private BlockState state(int x, int y, int z) {
-            return this.inside(x, y, z) ? this.cells[index(x, y, z, this.sizeY, this.sizeZ)] : Blocks.AIR.defaultBlockState();
+            return this.ngto.getBlockSet(x, y, z).state;
         }
 
         @Override public BlockState getBlockState(net.minecraft.core.BlockPos pos) { return this.state(pos.getX(), pos.getY(), pos.getZ()); }
         @Override public net.minecraft.world.level.material.FluidState getFluidState(net.minecraft.core.BlockPos pos) { return this.getBlockState(pos).getFluidState(); }
         @Override public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(net.minecraft.core.BlockPos pos) { return null; }
-        @Override public int getHeight() { return this.sizeY; }
+        @Override public int getHeight() { return Math.max(64, this.ngto.ySize); }
         @Override public int getMinBuildHeight() { return 0; }
         @Override public net.minecraft.world.level.lighting.LevelLightEngine getLightEngine() { return null; }
 
@@ -209,7 +208,7 @@ public final class NgtoModelGeometry {
         public int getBrightness(net.minecraft.world.level.LightLayer layer, net.minecraft.core.BlockPos pos) {
             int x = pos.getX(), y = pos.getY(), z = pos.getZ();
             BlockState state = this.state(x, y, z);
-            if (this.inside(x, y, z) && state.canOcclude()) return state.getLightEmission();
+            if (this.ngto.isValidPos(x, y, z) && state.canOcclude()) return state.getLightEmission();
             int light = this.special(layer, x, y + 1, z);
             light = Math.max(light, this.special(layer, x + 1, y, z));
             light = Math.max(light, this.special(layer, x - 1, y, z));
@@ -219,7 +218,7 @@ public final class NgtoModelGeometry {
 
         private int special(net.minecraft.world.level.LightLayer layer, int x, int y, int z) {
             if (layer == net.minecraft.world.level.LightLayer.BLOCK) return this.state(x, y, z).getLightEmission();
-            for (int above = y + 1; above < this.sizeY; above++) {
+            for (int above = y + 1; above < this.ngto.ySize; above++) {
                 if (!this.state(x, above, z).isAir()) return 0;
             }
             return 15;
@@ -237,6 +236,17 @@ public final class NgtoModelGeometry {
         final FloatList out = new FloatList();
         private final float[] vertex = new float[STRIDE];
         private boolean open;
+        private com.mojang.blaze3d.vertex.PoseStack.Pose shifted;
+        private float originX, originY, originZ;
+
+        /** 位置を引いてから置く。null で元に戻す */
+        Capture at(com.mojang.blaze3d.vertex.PoseStack.Pose pose, float x, float y, float z) {
+            this.shifted = pose;
+            this.originX = x;
+            this.originY = y;
+            this.originZ = z;
+            return this;
+        }
 
         private void flush() {
             if (this.open) for (float value : this.vertex) this.out.add(value);
@@ -247,6 +257,12 @@ public final class NgtoModelGeometry {
         public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x, float y, float z) {
             this.flush();
             this.open = true;
+            if (this.shifted != null) {
+                var at = this.shifted.pose().transformPosition(x - this.originX, y - this.originY, z - this.originZ, new org.joml.Vector3f());
+                x = at.x;
+                y = at.y;
+                z = at.z;
+            }
             this.vertex[0] = x;
             this.vertex[1] = y;
             this.vertex[2] = z;
@@ -288,68 +304,6 @@ public final class NgtoModelGeometry {
             this.flush();
             return this.out.toArray();
         }
-    }
-
-    private static int index(int x, int y, int z, int sizeY, int sizeZ) {
-        return x * sizeY * sizeZ + y * sizeZ + z;
-    }
-
-    private static CompoundTag readNgto(byte[] bytes) {
-        if (bytes == null || bytes.length == 0) {
-            return null;
-        }
-        try {
-            CompoundTag outer = NbtIo.read(new java.io.DataInputStream(new ByteArrayInputStream(bytes)),
-                NbtAccounter.unlimitedHeap());
-            if (outer == null) {
-                return null;
-            }
-            if (!outer.contains("ByteData", Tag.TAG_BYTE_ARRAY)) {
-                return outer;
-            }
-            byte[] inner = outer.getByteArray("ByteData");
-            try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(inner))) {
-                return NbtIo.read(new java.io.DataInputStream(in), NbtAccounter.unlimitedHeap());
-            }
-        } catch (Exception e) {
-            RealTrainModUnofficial.LOGGER.warn("[NGTO] 読み込みに失敗", e);
-            return null;
-        }
-    }
-
-    private static int[] readCellIds(CompoundTag root, int expected) {
-        if (root.contains("IData", Tag.TAG_INT_ARRAY)) {
-            return root.getIntArray("IData");
-        }
-        if (root.contains("Blocks", Tag.TAG_INT_ARRAY)) {
-            return root.getIntArray("Blocks");
-        }
-        if (!root.contains("BData", Tag.TAG_BYTE_ARRAY)) {
-            return null;
-        }
-        byte[] raw = root.getByteArray("BData");
-        int[] ids = new int[raw.length];
-        for (int i = 0; i < raw.length; i++) {
-            ids[i] = (raw[i] + 128) & 0xFF;
-        }
-        if (ids.length < expected) {
-            RealTrainModUnofficial.LOGGER.warn("[NGTO] セル数が足りません ({} < {})", ids.length, expected);
-        }
-        return ids;
-    }
-
-    private static Map<Integer, BlockState> readPalette(CompoundTag root) {
-        Map<Integer, BlockState> palette = new HashMap<>();
-        palette.put(0, Blocks.AIR.defaultBlockState());
-        ListTag list = root.getList("IdList", Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) {
-            CompoundTag entry = list.getCompound(i);
-            CompoundTag set = entry.getCompound("Set");
-            String name = set.getString("Block");
-            int meta = set.getInt("Meta");
-            palette.put(entry.getInt("Id"), jp.ngt.ngtlib.block.LegacyBlockStates.toState(name, meta));
-        }
-        return palette;
     }
 
     private static final class FloatList {

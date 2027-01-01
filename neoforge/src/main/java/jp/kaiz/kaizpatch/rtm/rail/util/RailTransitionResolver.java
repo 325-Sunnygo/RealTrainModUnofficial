@@ -10,6 +10,7 @@ import java.util.*;
 
 /** 次のレールへの乗り移り */
 public final class RailTransitionResolver {
+    public static final RailTransitionResolver INSTANCE=new RailTransitionResolver();
     private RailTransitionResolver() {}
     public static int findNearestPointAround(RailMap map,int split,int previous,double x,double z,float movement) {
         if(split<=0)return 0;

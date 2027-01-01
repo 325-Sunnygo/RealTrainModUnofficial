@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "realtrainmodunofficial:steel_material"
+    },
+    "title": {
+      "translate": "achievement.buildConverter"
+    },
+    "description": {
+      "translate": "achievement.buildConverter.desc"
+    },
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "realtrainmodunofficial:rtm/start_iron_making2"
+}

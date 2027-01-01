@@ -25,6 +25,10 @@ public class RailItemScreen extends RtmContainerScreen<RailItemMenu> {
         super(menu, inventory, title, 176, 202);
     }
 
+    public RailItemScreen(Object inventory) {
+        this(new RailItemMenu(RtmGuis.NO_MENU, RtmGuis.inventory()), RtmGuis.inventory(), Component.empty());
+    }
+
     @Override
     protected void init() {
         String height = this.heightField == null ? String.valueOf(this.menu.getProperty().blockHeight) : this.heightField.getValue();
@@ -108,7 +112,7 @@ public class RailItemScreen extends RtmContainerScreen<RailItemMenu> {
         g.drawString(this.font, "->", 82, 40, TEXT, false);
         g.drawString(this.font, "Height", 94, 64, TEXT, false);
         g.drawString(this.font, "Inventory", 8, this.imageHeight - 94, TEXT, false);
-        ItemStack current = new ItemStack(this.menu.getProperty().block);
+        ItemStack current = new ItemStack(this.menu.getProperty().blockState().getBlock());
         if (!current.isEmpty()) {
             g.renderItem(current, 56, 35);
             // 変えない時は今の道床を薄く出す

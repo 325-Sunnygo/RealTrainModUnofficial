@@ -1,5 +1,11 @@
 package jp.ngt.rtm.render;
 
+import jp.ngt.rtm.modelpack.modelset.ModelSetBase;
+import jp.ngt.rtm.modelpack.ModelPackManager;
+import jp.ngt.ngtlib.renderer.model.VecAccuracy;
+import jp.ngt.ngtlib.renderer.model.ModelLoader;
+import jp.ngt.ngtlib.io.ScriptUtil;
+import com.portofino.realtrainmodunofficial.script.PackScriptSource;
 import jp.ngt.mccompat.ResourceLocation;
 import jp.ngt.ngtlib.io.FileType;
 import jp.ngt.ngtlib.renderer.GL11Facade;
@@ -24,9 +30,85 @@ public class ModelObject {
 
     public ModelObject() { this(new PolygonModel(), new String[][]{{"default", ""}}); }
 
+    /**
+     * 本家の作り方。
+     * (ModelSource, ModelSet, 描画かスクリプト名の代わりの null, 引数…) か (モデル, TextureSet の配列, ModelSet)
+     */
+    public ModelObject(Object source, Object second, Object third, Object... arguments) {
+        this(Source.of(source, second));
+        ModelSetBase<?> modelSet = source instanceof ModelConfig.ModelSource ? (ModelSetBase<?>) second : third instanceof ModelSetBase<?> set ? set : null;
+        if (third instanceof PartsRenderer given) {
+            this.renderer = given;
+            if (modelSet == null) {
+                return; // 1.12.2: 描画を渡したら初期化もしない
+            }
+        } else {
+            String path = source instanceof ModelConfig.ModelSource config ? config.rendererPath : null;
+            this.renderer = path == null || path.isBlank() ? new BasicPartsRenderer() : script(path, arguments);
+        }
+        this.renderer.init(modelSet, this);
+    }
+
+    /** 1.12.2: 本体だけを描く */
+    public ModelObject(PolygonModel model, TextureSet[] sets) {
+        this(model, new String[0][], sets);
+        this.renderer = new BasicPartsRenderer();
+    }
+
+    private static ModelObject dummy;
+
+    /** 1.12.2: 19g コンテナ */
+    public static ModelObject getDummy() {
+        if (dummy == null) {
+            dummy = new ModelObject(ModelLoader.loadModel("models/ModelContainer_19g.obj", VecAccuracy.LOW),
+                new TextureSet[]{new TextureSet(new Material((byte) 0, resource("textures/container/19g_JRF_0.png")), 0, false, false)});
+        }
+        return dummy;
+    }
+
+    private static PartsRenderer script(String path, Object[] arguments) {
+        try {
+            String source = ModelPackManager.INSTANCE.getScript(path);
+            if (source == null) throw new IllegalArgumentException("Script not found: " + path);
+            PartsRenderer renderer = PartsRenderer.getRendererWithScript(ScriptUtil.doScript(PackScriptSource.prepare(source, path), path),
+                Arrays.stream(arguments).map(String::valueOf).toArray(String[]::new));
+            renderer.scriptName = path;
+            return renderer;
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    /** rows か sets のどちらか */
+    private record Source(PolygonModel model, String[][] rows, TextureSet[] sets) {
+        static Source of(Object source, Object second) {
+            if (source instanceof ModelConfig.ModelSource config) {
+                var accuracy = second instanceof ModelSetBase<?> set && set.getConfig() instanceof ModelConfig model && "LOW".equals(model.accuracy)
+                    ? VecAccuracy.LOW : VecAccuracy.MEDIUM;
+                return new Source(ModelLoader.loadModel(ModelPackManager.INSTANCE.getResource("models/" + config.modelFile), accuracy), config.textures, null);
+            }
+            return new Source((PolygonModel) source, null, second instanceof TextureSet[] sets ? sets
+                : ((java.util.Collection<?>) second).toArray(new TextureSet[0]));
+        }
+    }
+
+    private ModelObject(Source source) {
+        this(source.model, source.rows != null ? source.rows : new String[][]{{"default", ""}}, source.sets);
+    }
+
     /** rows: {材質, 画像, 指定, 灯の画像…} */
     public ModelObject(PolygonModel model, String[][] rows) {
+        this(model, rows, null);
+    }
+
+    private ModelObject(PolygonModel model, String[][] rows, TextureSet[] sets) {
         this.model = model;
+        this.useTexture = model.getType() != FileType.NGTO && model.getType() != FileType.NGTZ;
+        if (sets != null) {
+            this.textures = sets;
+            this.light = this.alphaBlend = false;
+            return;
+        }
         Material[] materials = this.getMaterials(this.getTextureMap(rows));
         // 数が違えば最初の材質だけ (本家)
         int size = materials.length == rows.length ? materials.length : 1;
@@ -48,7 +130,12 @@ public class ModelObject {
         }
         this.light = anyLight;
         this.alphaBlend = anyAlpha;
-        this.useTexture = model.getType() != FileType.NGTO && model.getType() != FileType.NGTZ;
+    }
+
+    /** 1.12.2: single: 画像が 1 枚なら材質も 1 つにする */
+    public Material[] getMaterials(Map<String, String> paths, boolean single) {
+        return single && paths.size() == 1 && paths.containsKey("default") ? new Material[]{new Material((byte) 0, resource(paths.get("default")))}
+            : this.getMaterials(paths);
     }
 
     public Material[] getMaterials(Map<String, String> paths) {

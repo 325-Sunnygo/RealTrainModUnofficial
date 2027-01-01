@@ -91,17 +91,13 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
                             blockEntity.getMountFace() >= 0 ? blockEntity.getMountFace() : 1);
                     } else if (blockEntity.getCategory() == InstalledObjectCategory.SCAFFOLD
                             || blockEntity.getCategory() == InstalledObjectCategory.STAIR
-                            || blockEntity.getCategory() == InstalledObjectCategory.PLANT
-                            || blockEntity.getCategory() == InstalledObjectCategory.MECHANISM) {
+                            || blockEntity.getCategory() == InstalledObjectCategory.PLANT) {
                         poseStack.translate(0.5D, 0.5D, 0.5D);
                         Vec3 renderOffset = blockEntity.getRenderOffset();
                         poseStack.translate(renderOffset.x, renderOffset.y, renderOffset.z);
                         applyAdjustments(poseStack, blockEntity);
                         if (blockEntity.getCategory() == InstalledObjectCategory.PLANT) {
                             poseStack.mulPose(Axis.YP.rotationDegrees(blockEntity.getYaw()));
-                        } else if (blockEntity.getCategory() == InstalledObjectCategory.MECHANISM) {
-                            poseStack.mulPose(Axis.YP.rotationDegrees(
-                                net.minecraft.util.Mth.wrapDegrees(blockEntity.getDir() * 90.0F)));
                         }
                     } else {
                         poseStack.translate(0.5D, 0.0D, 0.5D);
@@ -229,7 +225,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
     }
 
     /** 手元の位置 */
-    static Vec3 playerHandPos(net.minecraft.world.entity.player.Player p, float partialTick) {
+    public static Vec3 playerHandPos(net.minecraft.world.entity.player.Player p, float partialTick) {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (p == null) {
             p = mc.player;

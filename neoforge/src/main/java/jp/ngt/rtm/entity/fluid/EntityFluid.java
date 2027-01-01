@@ -62,8 +62,12 @@ public class EntityFluid extends Entity {
         }
     }
 
-    public EntityFluid(Level level) {
-        this(RTMEntities.FLUID.get(), level);
+    public EntityFluid(Object world) {
+        this(RTMEntities.FLUID.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
+    }
+
+    public boolean shouldRenderInPass(int pass) {
+        return pass == 0 || pass == 1;
     }
 
     @Override

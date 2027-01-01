@@ -58,6 +58,7 @@ public class RealTrainModUnofficial {
         output.accept(RealTrainModUnofficialItems.MARKER_ITEM.get());
         output.accept(RealTrainModUnofficialItems.MARKER_SWITCH_ITEM.get());
         output.accept(RealTrainModUnofficialItems.MARKER_STRAIGHT_ITEM.get());
+        output.accept(RealTrainModUnofficialItems.MARKER_VOID_ITEM.get());
         output.accept(RealTrainModUnofficialItems.SIGNAL_CONVERTER_ITEM.get());
         output.accept(RealTrainModUnofficialItems.SIGNAL_CONVERTER_RS_ITEM.get());
         output.accept(RealTrainModUnofficialItems.SIGNAL_CONVERTER_INC_ITEM.get());
@@ -91,7 +92,6 @@ public class RealTrainModUnofficial {
         output.accept(RealTrainModUnofficialItems.SCAFFOLD_ITEM.get());
         output.accept(RealTrainModUnofficialItems.SPEAKER_ITEM.get());
         output.accept(RealTrainModUnofficialItems.TRANSPONDER_ITEM.get());
-        output.accept(RealTrainModUnofficialItems.MECHANISM_ITEM.get());
 
         output.accept(RealTrainModUnofficialItems.TRAIN_DIESEL_ITEM.get());
         output.accept(RealTrainModUnofficialItems.TRAIN_ITEM.get());
@@ -104,9 +104,11 @@ public class RealTrainModUnofficial {
             output.accept(jp.ngt.rtm.item.ItemCargo.create(
                 RealTrainModUnofficialItems.ITEM_CARGO.get(), i));
         }
-        output.accept(RealTrainModUnofficialItems.RAIL_ITEM.get());
-        acceptRailItems(output);
-        output.accept(RealTrainModUnofficialItems.CAR_ITEM.get());
+        jp.ngt.rtm.item.ItemRail.getSubItems().forEach(output::accept);
+        for (int kind = 0; kind < com.portofino.realtrainmodunofficial.item.CarItem.DEFAULT_MODELS.length; ++kind) {
+            output.accept(kind == 0 ? RealTrainModUnofficialItems.CAR_ITEM.get().getDefaultInstance()
+                : jp.ngt.mccompat.LegacyItemForms.stack(RealTrainModUnofficialItems.CAR_ITEM.get(), 1, kind));
+        }
         output.accept(RealTrainModUnofficialItems.WIRE_ITEM.get());
         output.accept(RealTrainModUnofficialItems.ITEM_DECORATION.get());
         output.accept(RealTrainModUnofficialItems.BOGIE_ITEM.get()); // メタ値 0, 1, 2, 3, 4, 8
@@ -124,6 +126,8 @@ public class RealTrainModUnofficial {
         output.accept(RealTrainModUnofficialItems.FIRE_BRICK_ITEM.get());
         output.accept(RealTrainModUnofficialItems.HOT_STOVE_BRICK_ITEM.get());
         output.accept(RealTrainModUnofficialItems.BRICK_SLAB_ITEM.get());
+        output.accept(RealTrainModUnofficialItems.BRICK_DOUBLE_SLAB_ITEM.get());
+        output.accept(RealTrainModUnofficialItems.FRAMEWORK_ITEM.get());
         output.accept(RealTrainModUnofficialItems.MIRROR_ITEM.get());
         output.accept(RealTrainModUnofficialItems.MIRROR_CUBE_ITEM.get());
         for (jp.ngt.rtm.entity.fluid.FluidType type : jp.ngt.rtm.item.ItemBucketLiquid.FLUID_LIST) {
@@ -141,6 +145,7 @@ public class RealTrainModUnofficial {
         output.accept(RealTrainModUnofficialItems.EFFECT_ITEM.get());
         output.accept(RealTrainModUnofficialItems.CROWBAR_ITEM.get());
         output.accept(RealTrainModUnofficialItems.WRENCH_ITEM.get());
+        output.accept(RealTrainModUnofficialItems.PAINT_TOOL_ITEM.get());
         output.accept(RealTrainModUnofficialItems.PAINTER_ITEM.get());
         output.accept(RealTrainModUnofficialItems.NVD_ITEM.get());
         output.accept(RealTrainModUnofficialItems.HANDGUN_ITEM.get());
@@ -149,6 +154,7 @@ public class RealTrainModUnofficial {
         output.accept(RealTrainModUnofficialItems.SNIPER_RIFLE_ITEM.get());
         output.accept(RealTrainModUnofficialItems.SMG_ITEM.get());
         output.accept(RealTrainModUnofficialItems.AMR_ITEM.get());
+        output.accept(RealTrainModUnofficialItems.RAZER_GUN_ITEM.get());
         output.accept(RealTrainModUnofficialItems.CAMERA_ITEM.get());
         for (var entry : RealTrainModUnofficialItems.MONEY_ITEMS.entrySet()) {
             output.accept(entry.getValue().get());
@@ -161,26 +167,6 @@ public class RealTrainModUnofficial {
         output.accept(RealTrainModUnofficialItems.MAGAZINE_AMR_ITEM.get());
         jp.ngt.rtm.item.ItemAmmunition.forEachSubItem(
             output::accept, RealTrainModUnofficialItems.BULLET_ITEM.get());
-    }
-
-    private static void acceptRailItems(net.minecraft.world.item.CreativeModeTab.Output output) {
-        java.util.List<com.portofino.realtrainmodunofficial.rail.RailDefinition> defs =
-            com.portofino.realtrainmodunofficial.rail.RailRegistry.getAll();
-        if (defs.isEmpty()) {
-            output.accept(RealTrainModUnofficialItems.RAIL_ITEM.get());
-            return;
-        }
-        for (var def : defs) {
-            net.minecraft.world.item.ItemStack stack =
-                new net.minecraft.world.item.ItemStack(RealTrainModUnofficialItems.RAIL_ITEM.get());
-            stack.set(com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents.SELECTED_MODEL_ID.get(), def.getId());
-            var ballastSets = def.getBallastSets();
-            if (ballastSets != null && !ballastSets.isEmpty()) {
-                stack.set(com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents.SELECTED_BALLAST.get(),
-                    ballastSets.get(0).blockId());
-            }
-            output.accept(stack);
-        }
     }
 
     public RealTrainModUnofficial(IEventBus modEventBus, ModContainer modContainer, Dist dist) {
@@ -206,15 +192,14 @@ public class RealTrainModUnofficial {
                 jp.ngt.rtm.electric.ElectricalWiringManager.get(level).removePlayerConnections(event.getEntity());
             }
         });
+        jp.ngt.mccompat.forge.ForgeEvents.register(net.neoforged.neoforge.common.NeoForge.EVENT_BUS);
         modEventBus.addListener(FMLCommonSetupEvent.class, this::commonSetup);
         modEventBus.addListener(RegisterPayloadHandlersEvent.class, this::registerNetwork);
-        modEventBus.addListener(net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent.class, event ->
-            {
-                event.register(com.portofino.realtrainmodunofficial.world.TrainChunkLoader.CONTROLLER);
-                event.register(com.portofino.realtrainmodunofficial.world.WirelessChunkLoader.CONTROLLER);
-            });
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class,
-            event -> com.portofino.realtrainmodunofficial.world.WirelessChunkLoader.start(event.getServer()));
+            event -> {
+                com.portofino.realtrainmodunofficial.world.WirelessChunkLoader.start(event.getServer());
+                com.portofino.realtrainmodunofficial.world.TrainChunkLoader.start(event.getServer());
+            });
 
         RealTrainModUnofficialBlocks.BLOCKS.register(modEventBus);
         jp.apple.appleextended.AppleExtended.register(modEventBus);
@@ -253,6 +238,7 @@ public class RealTrainModUnofficial {
 
     private void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
+            jp.ngt.rtm.RTMTooltip.init();
             BundledPackInstaller.installDefaultPacks();
             com.portofino.realtrainmodunofficial.rail.RailPackLoader.load();
             com.portofino.realtrainmodunofficial.vehicle.VehiclePackLoader.load();
@@ -262,6 +248,8 @@ public class RealTrainModUnofficial {
 
     private void registerNetwork(RegisterPayloadHandlersEvent event) {
         com.portofino.realtrainmodunofficial.network.RealTrainModUnofficialNetwork.registerPayloadHandlers(event);
+        jp.ngt.ngtlib.NGTCore.init();
+        jp.ngt.rtm.RTMPacket.init();
     }
 
 }

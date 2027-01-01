@@ -13,8 +13,8 @@ public class EntityPlane extends EntityVehicle {
         super(type, level);
     }
 
-    public EntityPlane(Level level) {
-        this(RTMEntities.NGTO_PLANE.get(), level);
+    public EntityPlane(Object world) {
+        this(RTMEntities.NGTO_PLANE.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
     }
 
     @Override

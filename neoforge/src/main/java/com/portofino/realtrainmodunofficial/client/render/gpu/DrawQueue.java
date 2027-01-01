@@ -49,6 +49,8 @@ public final class DrawQueue {
 
     public void begin(Matrix4fc modelView, Matrix4fc projection, boolean shaderPack, boolean ordered) {
         clear();
+        // 前のフレームで外し忘れた物
+        ScriptShader.activate(null);
         inOrder = ordered;
         pack = shaderPack;
         instanceFloats = shaderPack ? PACK_INSTANCE_FLOATS : INSTANCE_FLOATS;
@@ -143,14 +145,15 @@ public final class DrawQueue {
             break;
         }
         View view = pieces.view(surface, from, to);
+        ScriptShader.Use shader = ScriptShader.current();
         Draw draw;
         if (inOrder || surface.ordered()) {
             draw = ordered.isEmpty() ? null : ordered.getLast();
-            if (draw == null || draw.view != view || draw.table != geometry.scopeTable || draw.surface != surface || draw.lamps != lamps(surface))
+            if (draw == null || draw.view != view || draw.table != geometry.scopeTable || draw.surface != surface || draw.lamps != lamps(surface) || draw.shader != shader)
                 ordered.add(draw = next(surface, view, geometry.scopeTable));
         } else {
             draw = view.draw;
-            if (view.drawScope != geometry.scope || draw.surface != surface || draw.layer != layer || draw.lamps != lamps(surface)) {
+            if (view.drawScope != geometry.scope || draw.surface != surface || draw.layer != layer || draw.lamps != lamps(surface) || draw.shader != shader) {
                 draw = next(surface, view, geometry.scopeTable);
                 view.draw = draw;
                 view.drawScope = geometry.scope;
@@ -173,7 +176,7 @@ public final class DrawQueue {
     }
 
     /** 光が当たる物だけ */
-    private Lamps lamps(Surface surface) { return surface.diffuse() ? lamps : null; }
+    private Lamps lamps(Surface surface) { return lamps != null && lamps.affects(surface) ? lamps : null; }
 
     private int scopeFloor;
 
@@ -204,12 +207,13 @@ public final class DrawQueue {
         engine.upload(geometry);
         int instance = instance(transform, light, red, green, blue, a);
         boolean image = a == 255;
+        ScriptShader.Use shader = ScriptShader.current();
         Draw draw = null;
         if (inOrder || surface.ordered()) {
             if (!ordered.isEmpty()) {
                 Draw last = ordered.getLast();
                 if (last.itemCount > 0 && last.surface.equals(surface) && last.items[0] == geometry && last.image == image
-                        && last.lamps == lamps(surface)) draw = last;
+                        && last.lamps == lamps(surface) && last.shader == shader) draw = last;
             }
             if (draw == null) {
                 ordered.add(draw = item(surface, image));
@@ -218,7 +222,7 @@ public final class DrawQueue {
         } else {
             for (int i = itemDrawCount - 1; i >= 0; i--) {
                 Draw known = itemDraws[i];
-                if (known.layer == layer && known.image == image && known.lamps == lamps(surface)
+                if (known.layer == layer && known.image == image && known.lamps == lamps(surface) && known.shader == shader
                         && (known.surface == surface || known.surface.equals(surface))) {
                     draw = known;
                     break;
@@ -247,15 +251,16 @@ public final class DrawQueue {
         work.identity();
         if (!view.equals(modelView)) work.set(inverse).mul(modelView);
         int instance = instance(work, 0, 1, 1, 1, 255);
+        ScriptShader.Use shader = ScriptShader.current();
         boolean last = inOrder || surface.ordered();
         if (last) {
             if (!ordered.isEmpty()) draw = ordered.getLast();
-            if (draw != null && (draw.stream == null || draw.stream.instance != instance || draw.lamps != lamps(surface)
+            if (draw != null && (draw.stream == null || draw.stream.instance != instance || draw.lamps != lamps(surface) || draw.shader != shader
                     || !draw.surface.equals(surface))) draw = null;
         } else {
             for (int i = solid.size() - 1; i >= 0; i--) {
                 Draw known = solid.get(i);
-                if (known.stream != null && known.layer == layer && known.stream.instance == instance && known.lamps == lamps(surface)
+                if (known.stream != null && known.layer == layer && known.stream.instance == instance && known.lamps == lamps(surface) && known.shader == shader
                         && known.surface.equals(surface)) {
                     draw = known;
                     break;
@@ -278,6 +283,7 @@ public final class DrawQueue {
         if (pooled == pool.size()) pool.add(new Draw());
         Draw draw = pool.get(pooled++).begin(surface, view, layer, table);
         draw.lamps = lamps(surface);
+        draw.shader = ScriptShader.current();
         return draw;
     }
 

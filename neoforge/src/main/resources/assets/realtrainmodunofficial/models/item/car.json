@@ -2,5 +2,31 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "realtrainmodunofficial:item/car"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "realtrainmodunofficial:variant": 1
+      },
+      "model": "realtrainmodunofficial:item/car_1"
+    },
+    {
+      "predicate": {
+        "realtrainmodunofficial:variant": 2
+      },
+      "model": "realtrainmodunofficial:item/car_2"
+    },
+    {
+      "predicate": {
+        "realtrainmodunofficial:variant": 3
+      },
+      "model": "realtrainmodunofficial:item/car_3"
+    },
+    {
+      "predicate": {
+        "realtrainmodunofficial:variant": 4
+      },
+      "model": "realtrainmodunofficial:item/car_4"
+    }
+  ]
 }

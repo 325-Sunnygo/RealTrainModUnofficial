@@ -1,11 +1,10 @@
 package com.portofino.realtrainmodunofficial.item;
 
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.UseOnContext;
 
 /** カメラ */
-public class CameraItem extends Item {
+public class CameraItem extends jp.ngt.rtm.item.ItemCamera {
 
     public CameraItem() {
         super(new Properties().stacksTo(1));

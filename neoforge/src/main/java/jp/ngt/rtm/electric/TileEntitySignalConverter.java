@@ -14,7 +14,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** 信号変換器の動作 */
-public class TileEntitySignalConverter extends BlockEntity implements IProvideElectricity {
+public class TileEntitySignalConverter extends BlockEntity implements IProvideElectricity, jp.ngt.mccompat.tileentity.LegacyTile {
 
     private ComparatorType comparator = ComparatorType.EQUAL;
     private int signalOnTrue;
@@ -23,6 +23,11 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
 
     /** 旧版の電線へ最後に流した値 */
     private int prevInputSignal = Integer.MIN_VALUE;
+
+    /** 先に作って後から置く */
+    public TileEntitySignalConverter() {
+        this(BlockPos.ZERO, com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlocks.SIGNAL_CONVERTER.get().defaultBlockState());
+    }
 
     public TileEntitySignalConverter(BlockPos pos, BlockState state) {
         super(com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlockEntities.SIGNAL_CONVERTER.get(),
@@ -183,6 +188,13 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
         return this.getChunkLoadRange() > 0;
     }
 
+    /** 読み込む範囲を今の設定にする */
+    public void forceChunkLoading(Object... chunk) {
+        if (this.getConverterType() == SignalConverterType.Wireless && this.level instanceof net.minecraft.server.level.ServerLevel server) {
+            com.portofino.realtrainmodunofficial.world.WirelessChunkLoader.set(server, this.worldPosition, this.getChunkLoadRange());
+        }
+    }
+
     private void registerWireless() {
         this.unregisterWireless();
         this.registeredChannel = this.getChannel();
@@ -266,5 +278,10 @@ public class TileEntitySignalConverter extends BlockEntity implements IProvideEl
 
     public void setSignalLevel(int par1, int par2) {
         this.setSignalProp(par1, par2, this.comparator);
+    }
+
+    public static TileEntitySignalConverter createTileEntity(int type) {
+        return new TileEntitySignalConverter(BlockPos.ZERO, com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlocks.SIGNAL_CONVERTER.get()
+            .defaultBlockState().setValue(BlockSignalConverter.TYPE, (int) SignalConverterType.getType(type).id));
     }
 }

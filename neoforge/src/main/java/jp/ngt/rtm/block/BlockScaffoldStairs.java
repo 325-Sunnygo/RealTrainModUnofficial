@@ -5,8 +5,11 @@ import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCateg
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 
-/** 本家の足場階段クラス */
-public final class BlockScaffoldStairs {
+/** 足場の階段 */
+public class BlockScaffoldStairs extends BlockOrnamentBase {
+    public BlockScaffoldStairs() {
+        super(InstalledObjectCategory.STAIR, 2.0F, 10.0F);
+    }
 
     private static BlockGetter unwrapWorld(Object world) {
         if (world instanceof BlockGetter bg) return bg;
@@ -48,6 +51,7 @@ public final class BlockScaffoldStairs {
         return level.getBlockEntity(pos) instanceof InstalledObjectBlockEntity be ? be.getCategory() : null;
     }
 
-    private BlockScaffoldStairs() {
+    public Boolean isEntityInsideMaterial(Object world, Object pos, Object state, Object entity, double y, Object material, boolean head) {
+        return BlockScaffold.getSpeed(world, pos) != 0.0F;
     }
 }

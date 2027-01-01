@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "realtrainmodunofficial:rail"
+    },
+    "title": {
+      "translate": "achievement.layRail"
+    },
+    "description": {
+      "translate": "achievement.layRail.desc"
+    },
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "realtrainmodunofficial:rtm/root"
+}

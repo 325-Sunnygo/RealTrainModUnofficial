@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** 装飾ブロック */
-public class BlockDecoration extends BaseEntityBlock {
+public class BlockDecoration extends BaseEntityBlock implements LegacyForgeBlock {
 
     public static final MapCodec<BlockDecoration> CODEC = simpleCodec(p -> new BlockDecoration(p));
 

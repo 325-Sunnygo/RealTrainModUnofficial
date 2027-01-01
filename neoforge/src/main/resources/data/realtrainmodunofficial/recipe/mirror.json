@@ -1,0 +1,23 @@
+{
+  "type": "realtrainmodunofficial:work_bench",
+  "pattern": [
+    "GGGGG",
+    "GSSSG",
+    "GSSSG",
+    "GSSSG",
+    "GGGGG"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass_pane"
+    },
+    "S": {
+      "item": "realtrainmodunofficial:material_sheet_steel"
+    }
+  },
+  "result": {
+    "id": "realtrainmodunofficial:mirror",
+    "count": 9
+  },
+  "category": "misc"
+}

@@ -14,8 +14,8 @@ public class EntityShip extends EntityVehicle {
         super(type, level);
     }
 
-    public EntityShip(Level level) {
-        this(RTMEntities.NGTO_SHIP.get(), level);
+    public EntityShip(Object world) {
+        this(RTMEntities.NGTO_SHIP.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
     }
 
     @Override

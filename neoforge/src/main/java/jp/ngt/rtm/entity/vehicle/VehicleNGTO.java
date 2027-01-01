@@ -25,6 +25,14 @@ public final class VehicleNGTO {
         this.scale = par5;
     }
 
+    private jp.ngt.ngtlib.world.NGTWorld world;
+
+    /** 中のワールド */
+    public jp.ngt.ngtlib.world.NGTWorld world(net.minecraft.world.level.Level level) {
+        if (this.world == null || this.world.world != level) this.world = new jp.ngt.ngtlib.world.NGTWorld(level, this.ngto);
+        return this.world;
+    }
+
     public CompoundTag writeToNBT() {
         CompoundTag nbt = new CompoundTag();
         nbt.putFloat("OffsetX", this.offsetX);

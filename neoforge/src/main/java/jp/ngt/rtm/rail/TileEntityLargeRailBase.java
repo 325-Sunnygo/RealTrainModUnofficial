@@ -1,5 +1,6 @@
 package jp.ngt.rtm.rail;
 
+import jp.ngt.ngtlib.block.TileEntityCustom;
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.rtm.rail.util.RailMap;
 import net.minecraft.core.BlockPos;
@@ -13,25 +14,39 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** レール 1 ブロックの値 */
-public class TileEntityLargeRailBase extends BlockEntity implements ILargeRail {
+public class TileEntityLargeRailBase extends BlockEntity implements ILargeRail, TileEntityCustom, jp.ngt.ngtlib.protection.Lockable, jp.ngt.mccompat.tileentity.LegacyTile {
     private static final int SPLIT = 128;
+
+    /** 鍵は核に掛かる */
+    @Override
+    public Object getTarget(Level world, int x, int y, int z) {
+        return this.getRailCore();
+    }
+
+    private static final float[] FLAT_HEIGHTS = {0.0625F, 0.0625F, 0.0625F, 0.0625F};
     protected int[] startPoint = new int[3];
 
+    /** 高さを線形から取るか。サーバーは平らな板のまま (スクリプトも書き換える) */
     private boolean finishSetupBlockBounds;
 
-    /** 四隅の高さ {xNzP, xPzP, xPzN, xNzN} */
+    /** 四隅の高さ {xNzP, xPzP, xPzN, xNzN} (スクリプトも消す) */
     private float[] blockHeights;
+    /** 高さを取った線形 */
+    private RailMap[] heightMaps;
 
-    /** 形の控え */
-    private net.minecraft.world.phys.shapes.VoxelShape cachedShape;
-    private int cachedShapeVersion = -1;
+    /** 当たり判定の箱 */
+    private VoxelShape box;
+    private VoxelShape mobBox;
+    private float[] boxHeights;
 
     /** xCoord / yCoord / zCoord */
-    public final int field_145851_c;
-    public final int field_145848_d;
-    public final int field_145849_e;
+    public int field_145851_c;
+    public int field_145848_d;
+    public int field_145849_e;
 
     public TileEntityLargeRailBase(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -40,14 +55,24 @@ public class TileEntityLargeRailBase extends BlockEntity implements ILargeRail {
         this.field_145849_e = pos.getZ();
     }
 
+    @Override
+    public void onPositionChanged() {
+        this.field_145851_c = this.worldPosition.getX();
+        this.field_145848_d = this.worldPosition.getY();
+        this.field_145849_e = this.worldPosition.getZ();
+        this.blockHeights = null;
+    }
+
+    /** 先に作って後から置く */
+    public TileEntityLargeRailBase() {
+        this(BlockPos.ZERO, RTMRailBlocks.LARGE_RAIL_BASE.get().defaultBlockState());
+    }
+
     public TileEntityLargeRailBase(BlockPos pos, BlockState state) {
         this(RTMRailBlockEntities.LARGE_RAIL_BASE.get(), pos, state);
     }
 
     public jp.ngt.mccompat.WorldCompat func_145831_w() {return level==null?null:new jp.ngt.mccompat.WorldCompat(level);}
-    public int getX() { return this.getBlockPos().getX(); }
-    public int getY() { return this.getBlockPos().getY(); }
-    public int getZ() { return this.getBlockPos().getZ(); }
     public Block getBlockType() { return this.getBlockState().getBlock(); }
 
     @Override
@@ -57,10 +82,7 @@ public class TileEntityLargeRailBase extends BlockEntity implements ILargeRail {
         this.startPoint[0] = nbt.getInt("spX");
         this.startPoint[1] = nbt.getInt("spY");
         this.startPoint[2] = nbt.getInt("spZ");
-        // 読み直したら高さも取り直す
-        this.blockHeights = null;
-        this.cachedShape = null;
-        this.finishSetupBlockBounds = false;
+        this.blockHeights = null; // 高さも取り直す
         this.refreshBallastModel();
     }
 
@@ -122,6 +144,13 @@ public class TileEntityLargeRailBase extends BlockEntity implements ILargeRail {
         this.startPoint[2] = z;
     }
 
+    @Override
+    public void setPos(int x, int y, int z, int prevX, int prevY, int prevZ) {
+        this.setStartPoint(this.startPoint[0] + x - prevX, this.startPoint[1] + y - prevY, this.startPoint[2] + z - prevZ);
+        this.blockHeights = null;
+        this.refreshBallastModel();
+    }
+
     public boolean isTrainOnRail() {
         TileEntityLargeRailCore tile = this.getRailCore();
         if (tile != null) {
@@ -166,11 +195,20 @@ public class TileEntityLargeRailBase extends BlockEntity implements ILargeRail {
         return level == null ? null : getRailFromCoordinates(level, px, py, pz);
     }
 
+    /** minY まで下へ探す */
+    public static TileEntityLargeRailBase getRailFromCoordinates(Object world, double px, double py, double pz, int minY) {
+        Level level = jp.ngt.ngtlib.block.BlockUtil.toLevel(world);
+        return level == null ? null : findRail(level, px, py, pz, minY);
+    }
+
     public static TileEntityLargeRailBase getRailFromCoordinates(Level world, double px, double py, double pz) {
+        return findRail(world, px, py, pz, world.getMinBuildHeight());
+    }
+
+    private static TileEntityLargeRailBase findRail(Level world, double px, double py, double pz, int minY) {
         int x = Mth.floor(px);
         int y = Mth.floor(py);
         int z = Mth.floor(pz);
-        int minY = world.getMinBuildHeight();
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, y, z);
         while (y > minY) {
             cursor.setY(y);
@@ -189,8 +227,7 @@ public class TileEntityLargeRailBase extends BlockEntity implements ILargeRail {
         return null;
     }
 
-    /** 真下のレール */
-    /** スクリプト用 */
+    /** 真下のレール。スクリプト用 */
     public static RailMap getRailMapFromCoordinates(Object world, Object entity, double px, double py, double pz) {
         Level level = jp.ngt.ngtlib.block.BlockUtil.toLevel(world);
         Entity e = jp.ngt.mccompat.EntityCompatUtil.unwrapEntity(entity);
@@ -205,83 +242,40 @@ public class TileEntityLargeRailBase extends BlockEntity implements ILargeRail {
         return null;
     }
 
-    /** 坂に沿った当たり判定 */
-    public net.minecraft.world.phys.shapes.VoxelShape getRailCollisionShape(int x, int y, int z, float thickness) {
+    /** 四隅の平均の高さの箱。Mob には壁にする */
+    public VoxelShape getBox(boolean wall) {
+        float[] heights = this.getBlockHeights(this.worldPosition.getX(), this.worldPosition.getY(),
+                this.worldPosition.getZ(), BlockLargeRailBase.THICKNESS, true);
+        if (this.boxHeights != heights) {
+            double top = Math.max((heights[0] + heights[1] + heights[2] + heights[3]) * 0.25F, BlockLargeRailBase.THICKNESS);
+            this.box = Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, top, 1.0D);
+            this.mobBox = Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, top + 256.0D, 1.0D);
+            this.boxHeights = heights;
+        }
+        return wall ? this.mobBox : this.box;
+    }
+
+    /** allowCrossing でないレールは Mob が渡れない */
+    public boolean preventMobMovement() {
         TileEntityLargeRailCore core = this.getRailCore();
-        if (core == null) {
-            // コアを待つ間は薄い板
-            return net.minecraft.world.phys.shapes.Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, thickness, 1.0D);
-        }
-        net.minecraft.world.phys.shapes.VoxelShape shape = this.cachedShape;
-        if (shape != null && this.cachedShapeVersion == core.getCollisionVersion()) {
-            return shape;
-        }
-        this.cachedShapeVersion = core.getCollisionVersion();
-
-        float[] grid = core.getCollisionGrid(this.worldPosition);
-        if (grid == null) {
-            // レールが通らない所は薄い板
-            shape = net.minecraft.world.phys.shapes.Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, thickness, 1.0D);
-            this.cachedShape = shape;
-            return shape;
-        }
-
-        int n = TileEntityLargeRailCore.COLLISION_SPLIT;
-        shape = net.minecraft.world.phys.shapes.Shapes.empty();
-        for (int j = 0; j < n; j++) {
-            for (int i = 0; i < n; i++) {
-                float surfaceY = grid[j * n + i];
-                // 絶対 Y → ブロック内
-                double h = surfaceY - y;
-                if (h < thickness) {
-                    h = thickness;
-                }
-                if (h > 1.0D) {
-                    h = 1.0D;
-                }
-                shape = net.minecraft.world.phys.shapes.Shapes.or(shape,
-                        net.minecraft.world.phys.shapes.Shapes.box(
-                                (double) i / n, 0.0D, (double) j / n,
-                                (double) (i + 1) / n, h, (double) (j + 1) / n));
-            }
-        }
-        shape = shape.optimize();
-        this.cachedShape = shape;
-        return shape;
+        return core != null && !core.getProperty().getModelSet().getConfig().allowCrossing;
     }
 
     public float[] getBlockHeights(int x, int y, int z, float defaultHeight, boolean useCache) {
-        if (useCache && this.blockHeights != null) {
-            return this.blockHeights;
+        if (!useCache) {
+            float[] heights = this.getBlockHeights(x, y, z, defaultHeight);
+            return heights == null ? FLAT_HEIGHTS : heights;
         }
-
-        if (this.finishSetupBlockBounds || !useCache) {
-            float[] fa = this.getBlockHeights(x, y, z, defaultHeight);
-            if (fa != null) {
-                if (useCache) {
-                    this.blockHeights = fa;
-                    this.cachedShape = null;
-                    if (this.level != null && !this.level.isClientSide) {
-                        this.finishSetupBlockBounds = true;
-                    }
-                }
-                return fa;
-            }
-        } else {
-            if (this.getRailCore() != null) {
-                this.finishSetupBlockBounds = true;
-                float[] fa = this.getBlockHeights(x, y, z, defaultHeight);
-                if (fa != null) {
-                    if (useCache) {
-                        this.blockHeights = fa;
-                        this.cachedShape = null;
-                    }
-                    return fa;
-                }
-            }
+        if (!this.finishSetupBlockBounds && (this.level == null || !this.level.isClientSide)) {
+            return FLAT_HEIGHTS;
         }
-
-        return new float[]{0.0625F, 0.0625F, 0.0625F, 0.0625F};
+        TileEntityLargeRailCore core = this.getRailCore();
+        RailMap[] maps = core == null ? null : core.getAllRailMaps();
+        if (this.blockHeights == null || this.heightMaps != maps) {
+            this.blockHeights = blockHeightsOf(maps, x, y, z, defaultHeight);
+            this.heightMaps = maps;
+        }
+        return this.blockHeights == null ? FLAT_HEIGHTS : this.blockHeights;
     }
 
     private float[] getBlockHeights(int x, int y, int z, float defaultHeight) {
@@ -334,7 +328,7 @@ public class TileEntityLargeRailBase extends BlockEntity implements ILargeRail {
     public boolean isReberbSound() {
         TileEntityLargeRailCore core = this.getRailCore();
         if (core != null && this.level != null) {
-            if (!core.getProperty().block.defaultBlockState().isSolidRender(this.level, this.worldPosition)) {
+            if (!core.getProperty().blockState().isSolidRender(this.level, this.worldPosition)) {
                 BlockState state = this.level.getBlockState(this.worldPosition.below());
                 return !state.isSolidRender(this.level, this.worldPosition.below());
             }

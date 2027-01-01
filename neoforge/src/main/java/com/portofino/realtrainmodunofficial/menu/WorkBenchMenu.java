@@ -1,6 +1,5 @@
 package com.portofino.realtrainmodunofficial.menu;
 
-import com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialMenus;
 import com.portofino.realtrainmodunofficial.recipe.RealTrainModUnofficialRecipes;
@@ -8,7 +7,6 @@ import jp.ngt.rtm.block.tileentity.TileEntityTrainWorkBench;
 import jp.ngt.rtm.item.ItemRail;
 import jp.ngt.rtm.rail.util.RailProperty;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
@@ -92,6 +90,31 @@ public class WorkBenchMenu extends AbstractContainerMenu {
         return this.craftingTime.get();
     }
 
+    /** 1.7.10: 押した後の材料消費まで */
+    public void startCrafting() {
+        this.clickMenuButton(this.player, BUTTON_CRAFT);
+    }
+
+    public ItemStack getSampeItem() {
+        return this.getSample();
+    }
+
+    public ItemStack getResultItem() {
+        return this.result.getItem(0);
+    }
+
+    public void setRailProp(String name, float height) {
+        this.setRail(name, height);
+    }
+
+    public String getModelName() {
+        return this.railModel;
+    }
+
+    public float getRailHeight() {
+        return this.railHeight;
+    }
+
     public ItemStack getSample() {
         return this.sample.getItem(0);
     }
@@ -135,11 +158,7 @@ public class WorkBenchMenu extends AbstractContainerMenu {
     }
 
     private ItemStack createRail(Block block) {
-        ItemStack stack = new ItemStack(RealTrainModUnofficialItems.RAIL_ITEM.get());
-        ItemRail.writePropToItem(new RailProperty(this.railModel, block, 0, this.railHeight), stack);
-        stack.set(RealTrainModUnofficialComponents.SELECTED_MODEL_ID.get(), this.railModel);
-        stack.set(RealTrainModUnofficialComponents.SELECTED_BALLAST.get(), BuiltInRegistries.BLOCK.getKey(block).toString());
-        return stack;
+        return ItemRail.getRailItem(new RailProperty(this.railModel, block, 0, this.railHeight));
     }
 
     public void setRail(String model, float height) {

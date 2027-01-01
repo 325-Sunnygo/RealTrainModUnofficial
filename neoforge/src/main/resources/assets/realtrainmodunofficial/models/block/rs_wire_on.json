@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "render_type": "cutout",
+  "textures": {
+    "all": "realtrainmodunofficial:block/rs_wire_on"
+  }
+}

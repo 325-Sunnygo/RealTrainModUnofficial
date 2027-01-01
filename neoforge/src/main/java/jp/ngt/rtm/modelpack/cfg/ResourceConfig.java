@@ -51,5 +51,11 @@ public abstract class ResourceConfig {
         public String[] suggestions;
         public double[] minmax;
         public String[] pattern;
+
+        public DMInitValue() {
+        }
+
+        public DMInitValue(ResourceConfig outer) {
+        }
     }
 }

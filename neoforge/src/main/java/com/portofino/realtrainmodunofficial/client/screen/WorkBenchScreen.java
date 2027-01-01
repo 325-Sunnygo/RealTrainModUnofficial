@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import com.portofino.realtrainmodunofficial.client.screen.widget.PlainText;
 import com.portofino.realtrainmodunofficial.client.PackButtonTextureCache;
 import com.portofino.realtrainmodunofficial.menu.WorkBenchMenu;
@@ -7,18 +8,28 @@ import com.portofino.realtrainmodunofficial.network.WorkBenchRailPayload;
 import com.portofino.realtrainmodunofficial.rail.RailDefinition;
 import com.portofino.realtrainmodunofficial.rail.RailRegistry;
 import com.portofino.realtrainmodunofficial.recipe.RealTrainModUnofficialRecipes;
+import com.portofino.realtrainmodunofficial.recipe.WorkBenchPattern;
 import com.portofino.realtrainmodunofficial.recipe.WorkBenchRecipe;
+import jp.ngt.rtm.block.BlockTrainWorkBench;
 import jp.ngt.rtm.block.tileentity.TileEntityTrainWorkBench;
+import jp.ngt.rtm.modelpack.IModelSelector;
+import jp.ngt.rtm.modelpack.modelset.ModelSetBase;
+import jp.ngt.rtm.modelpack.state.ResourceState;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
@@ -26,7 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** 作業台 */
-public class WorkBenchScreen extends RtmContainerScreen<WorkBenchMenu> {
+public class WorkBenchScreen extends RtmContainerScreen<WorkBenchMenu> implements IModelSelector {
     private static final int LIST_ROWS = 9;
     private static final int LIST_COLUMNS = 9;
 
@@ -39,6 +50,7 @@ public class WorkBenchScreen extends RtmContainerScreen<WorkBenchMenu> {
     private EditBox heightField;
     private String height = "0.0625";
     private RailDefinition rail;
+    private final ResourceState state = new ResourceState(this::getModelName);
 
     public WorkBenchScreen(WorkBenchMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 176, 188);
@@ -46,6 +58,58 @@ public class WorkBenchScreen extends RtmContainerScreen<WorkBenchMenu> {
         if (this.rail == null) {
             this.rail = RailRegistry.getSelected();
         }
+    }
+
+    public WorkBenchScreen(Object inventory, Object world, TileEntityTrainWorkBench bench, boolean creative) {
+        this(new WorkBenchMenu(RtmGuis.NO_MENU, RtmGuis.inventory(), bench.getBlockState().getBlock() instanceof BlockTrainWorkBench block && block.railType),
+            RtmGuis.inventory(), Component.empty());
+    }
+
+    /** 0: クラフト, 1: アイテム一覧, 2: レシピ */
+    public int getPageIndex() {
+        return this.page.ordinal();
+    }
+
+    public void setPageIndex(int page) {
+        this.page = Page.values()[page];
+    }
+
+    @Override
+    public String getModelType() {
+        return "ModelRail";
+    }
+
+    @Override
+    public String getModelName() {
+        return this.rail == null ? "" : this.rail.getConfig().getName();
+    }
+
+    @Override
+    public void setModelName(String name) {
+        this.rail = RailRegistry.getById(name);
+    }
+
+    @Override
+    public int[] getPos() {
+        return new int[]{0, -1, 0};
+    }
+
+    /** 選んだらこの画面に戻る */
+    @Override
+    public boolean closeGui(String name, Object state) {
+        this.rail = RailRegistry.getById(name);
+        Minecraft.getInstance().setScreen(this);
+        return false;
+    }
+
+    @Override
+    public ModelSetBase<?> getModelSet() {
+        return this.rail == null ? null : this.rail.getModelSet();
+    }
+
+    @Override
+    public ResourceState getResourceState() {
+        return this.state;
     }
 
     private static ResourceLocation texture(int id) {
@@ -56,10 +120,7 @@ public class WorkBenchScreen extends RtmContainerScreen<WorkBenchMenu> {
     protected void init() {
         super.init();
         if (this.recipes.isEmpty()) {
-            for (RecipeHolder<WorkBenchRecipe> holder : this.minecraft.level.getRecipeManager()
-                    .getAllRecipesFor(RealTrainModUnofficialRecipes.WORK_BENCH_TYPE.get())) {
-                this.recipes.add(holder.value());
-            }
+            this.recipes.addAll(recipes());
         }
         this.menu.slotsVisible = this.page == Page.CRAFT;
         this.heightField = null;
@@ -84,6 +145,28 @@ public class WorkBenchScreen extends RtmContainerScreen<WorkBenchMenu> {
             this.addRenderableWidget(new RailButton(this.leftPos + 8, this.topPos + 126));
             this.sendRail();
         }
+    }
+
+    /** 作れる RTM の物 */
+    public static List<WorkBenchRecipe> recipes() {
+        List<WorkBenchRecipe> recipes = new ArrayList<>();
+        ClientLevel level = Minecraft.getInstance().level;
+        for (RecipeHolder<WorkBenchRecipe> holder : level.getRecipeManager().getAllRecipesFor(RealTrainModUnofficialRecipes.WORK_BENCH_TYPE.get())) {
+            recipes.add(holder.value());
+        }
+        // 普通の作業台でも作れる RTM の物
+        for (RecipeHolder<CraftingRecipe> holder : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+            if (!holder.id().getNamespace().equals(RealTrainModUnofficial.MODID)) {
+                continue;
+            }
+            if (holder.value() instanceof WorkBenchRecipe recipe) {
+                recipes.add(recipe);
+            } else if (holder.value() instanceof ShapedRecipe shaped) {
+                recipes.add(new WorkBenchRecipe(shaped.getGroup(), shaped.category(), new WorkBenchPattern(
+                    shaped.getWidth(), shaped.getHeight(), shaped.getIngredients()), shaped.getResultItem(level.registryAccess())));
+            }
+        }
+        return recipes;
     }
 
     private void setPage(Page page) {

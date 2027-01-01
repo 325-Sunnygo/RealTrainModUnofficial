@@ -40,7 +40,7 @@ public final class ItemMiniature {
             return null;
         }
         CompoundTag data = tag.contains(KEY_BLOCKS) ? tag.getCompound(KEY_BLOCKS) : tag;
-        if (!data.contains("Blocks") && !data.contains("SizeX")) {
+        if (!data.contains("ByteData") && !data.contains("SizeX")) {
             return null;
         }
         try {
@@ -64,7 +64,7 @@ public final class ItemMiniature {
         if (tag == null) {
             return false;
         }
-        return tag.contains(KEY_BLOCKS) || tag.contains("SizeX");
+        return tag.contains(KEY_BLOCKS) || tag.contains("ByteData") || tag.contains("SizeX");
     }
 
     public static float getScale(Object nbtLike) {

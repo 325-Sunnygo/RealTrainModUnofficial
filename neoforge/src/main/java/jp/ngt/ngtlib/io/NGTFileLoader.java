@@ -104,7 +104,7 @@ public final class NGTFileLoader {
         OPEN_ZIP_CACHE.clear();
         SHIFT_JIS_CONTAINERS.clear();
     }
-    private NGTFileLoader() {
+    public NGTFileLoader() {
     }
 
     public static InputStream getInputStream(Object resource) {
@@ -140,6 +140,40 @@ public final class NGTFileLoader {
             }
         }
         return null;
+    }
+
+    /** パックの置き場所の一覧 */
+    public static List<Path> getContainers() {
+        return collectContainers();
+    }
+
+    /** このファイルを持つパック。無ければ null */
+    public static Path getContainer(String path) {
+        String key = normalize(path);
+        AssetRef ref = getIndex().get(key);
+        if (ref == null && !key.startsWith("assets/")) {
+            ref = suffixIndex.get(key);
+        }
+        return ref == null ? null : ref.container;
+    }
+
+    public static boolean hasAsset(Path container, String path) {
+        return container.equals(getContainer(path))
+            || shared.getOrDefault(normalize(path), List.of()).stream().anyMatch(ref -> ref.container.equals(container));
+    }
+
+    /** assets のすぐ下の名前 */
+    public static java.util.Set<String> getDomains(Path container) {
+        java.util.Set<String> domains = new java.util.TreeSet<>();
+        java.util.function.Consumer<AssetRef> collect = ref -> {
+            String[] parts = ref.entryName.replace('\\', '/').split("/", 3);
+            if (ref.container.equals(container) && parts.length == 3 && parts[0].equals("assets")) {
+                domains.add(parts[1]);
+            }
+        };
+        getIndex().values().forEach(collect);
+        shared.values().forEach(refs -> refs.forEach(collect));
+        return domains;
     }
 
     public static byte[] findAsset(String path) {
@@ -415,23 +449,15 @@ public final class NGTFileLoader {
         if (zip == null) {
             throw new java.io.FileNotFoundException("On get stream : " + file.getName());
         }
-        var entries = zip.entries();
-        while (entries.hasMoreElements()) {
-            ZipEntry ze = entries.nextElement();
-            if (ze.isDirectory()) {
-                continue;
-            }
-            String entryName = ze.getName();
-            int slash = entryName.lastIndexOf('/');
-            String base = slash < 0 ? entryName : entryName.substring(slash + 1);
-            if (base.equals(file.getName())) {
-                byte[] bytes = zip.getInputStream(ze).readAllBytes();
-                zip.close();
-                return new ByteArrayInputStream(bytes);
-            }
+        try (zip) {
+            String inside = file.getAbsolutePath().substring(zipPath.length()).replace('\\', '/');
+            ZipEntry found = inside.length() > 1 ? zip.getEntry(inside.substring(1)) : null;
+            // 無ければ名前だけで探す (本家)
+            if (found == null) found = zip.stream().filter(entry -> !entry.isDirectory()
+                && entry.getName().substring(entry.getName().lastIndexOf('/') + 1).equals(file.getName())).findFirst().orElse(null);
+            if (found == null) throw new java.io.FileNotFoundException("On get stream : " + file.getName());
+            return new ByteArrayInputStream(zip.getInputStream(found).readAllBytes());
         }
-        zip.close();
-        throw new java.io.FileNotFoundException("On get stream : " + file.getName());
     }
 
     public static InputStream getInputStreamFromFile(java.io.File file) throws IOException {
@@ -446,46 +472,50 @@ public final class NGTFileLoader {
         return Files.readAllBytes(file.toPath());
     }
 
-    public static List<java.io.File> findFile(Object matcher) {
-        List<java.io.File> out = new ArrayList<>();
-        for (java.io.File dir : getModsDir()) {
-            findFileInDirectory(out, dir, matcher);
-        }
-        return out;
+    private static final java.util.Set<String> EXCEPT_WORD = java.util.Set.of("lang", "block", "item", "gui");
+
+    public static List<java.io.File> findFile(FileMatcher matcher) {
+        return findFile(new FileMatcher[]{matcher}).asList();
     }
 
-    public static List<java.io.File> findFileInDirectory(java.io.File dir, Object matcher) {
-        List<java.io.File> out = new ArrayList<>();
-        findFileInDirectory(out, dir, matcher);
-        return out;
+    /** zip の中も探す */
+    public static ScanResult findFile(FileMatcher... matchers) {
+        ScanResult result = new ScanResult();
+        for (java.io.File dir : getModsDir()) findFileInDirectory(result, dir, matchers);
+        return result;
     }
 
-    private static void findFileInDirectory(List<java.io.File> out, java.io.File dir, Object matcher) {
-        if (dir == null || !dir.isDirectory()) {
-            return;
-        }
+    public static List<java.io.File> findFileInDirectory(java.io.File dir, FileMatcher matcher) {
+        ScanResult result = new ScanResult();
+        findFileInDirectory(result, dir, matcher);
+        return result.asList();
+    }
+
+    public static void findFileInDirectory(ScanResult result, java.io.File dir, FileMatcher... matchers) {
         java.io.File[] files = dir.listFiles();
-        if (files == null) {
-            return;
-        }
+        if (files == null) return;
         for (java.io.File entry : files) {
             if (entry.isDirectory()) {
-                findFileInDirectory(out, entry, matcher);
-            } else if (matches(matcher, entry)) {
-                out.add(entry);
+                // sounds の中の block, item は見る (本家)
+                if (!EXCEPT_WORD.contains(entry.getName()) || entry.getAbsolutePath().contains("sounds")) findFileInDirectory(result, entry, matchers);
+            } else if (FileType.ZIP.match(entry) || FileType.JAR.match(entry)) {
+                findFileInZip(result, entry, "", matchers);
+            } else {
+                for (FileMatcher matcher : matchers) if (matcher.match(entry)) result.add(NO_ZIP, matcher, entry);
             }
         }
     }
 
-    private static boolean matches(Object matcher, java.io.File file) {
-        if (matcher == null) {
-            return true;
-        }
-        try {
-            Object r = matcher.getClass().getMethod("match", java.io.File.class).invoke(matcher, file);
-            return !(r instanceof Boolean b) || b;
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return true;
+    private static void findFileInZip(ScanResult result, java.io.File archive, String encoding, FileMatcher... matchers) {
+        try (ZipFile zip = getArchive(archive, encoding)) {
+            zip.stream().filter(entry -> !entry.isDirectory()).forEach(entry -> {
+                java.io.File file = new java.io.File(zip.getName(), entry.getName());
+                for (FileMatcher matcher : matchers) if (matcher.match(file)) result.add(archive.getName(), matcher, file);
+            });
+        } catch (IOException | IllegalArgumentException failure) {
+            // 日本語の名前なら SJIS で読み直す
+            if (encoding.isEmpty()) findFileInZip(result, archive, "MS932", matchers);
+            else NGTLog.debug("[NGTFL] Unreadable archive : " + archive.getName());
         }
     }
 
@@ -558,27 +588,42 @@ public final class NGTFileLoader {
         } catch (IOException ignored) {
         }
     }
+
     public static void log(String message, Object... args) {
-        jp.ngt.ngtlib.io.NGTLog.debug("[NGTFileLoader] " + String.format(message.replace("%s", "%s"), args));
+        if (jp.ngt.ngtlib.NGTCore.debugLog) NGTLog.debug(message, args);
     }
 
-    public static java.nio.file.Path createTempFile(java.io.InputStream is, String name) {
-        try {
-            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("rtmu");
-            java.nio.file.Path file = dir.resolve(name == null ? "temp" : name);
-            java.nio.file.Files.copy(is, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            return file;
-        } catch (java.io.IOException e) {
-            return null;
+    public static java.io.File createTempFile(InputStream stream, String name) throws IOException {
+        java.io.File file = new java.io.File(System.getProperty("java.io.tmpdir"), name);
+        file.deleteOnExit();
+        Files.copy(stream, file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        return file;
+    }
+
+    /** extensions: {説明, 拡張子} */
+    public static java.io.File selectFile(String[][] extensions) {
+        FileType[] types = new FileType[extensions.length];
+        for (int i = 0; i < types.length; i++) {
+            types[i] = FileType.getType(extensions[i][1]);
+            if (types[i] == null) return null;
         }
+        return selectFile(types);
     }
 
-    public static String saveFile(String[] extensions) {
-        return null;
+    public static java.io.File saveFile(String[] extension) {
+        FileType type = FileType.getType(extension[1]);
+        return type == null ? null : saveFile(type);
     }
 
-    public static String selectFile(String[][] extensions) {
-        return null;
+    public static java.io.File selectFile(FileType... types) {
+        return dialogs() ? FileDialogs.open(types) : null;
     }
 
+    public static java.io.File saveFile(FileType... types) {
+        return dialogs() ? FileDialogs.save(types) : null;
+    }
+
+    private static boolean dialogs() {
+        return net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT;
+    }
 }

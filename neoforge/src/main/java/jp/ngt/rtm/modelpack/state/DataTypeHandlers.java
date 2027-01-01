@@ -8,15 +8,39 @@ import java.util.List;
 
 /** 型ごとの読み取りと検査 */
 public final class DataTypeHandlers {
+    public static final DataTypeHandlers INSTANCE = new DataTypeHandlers();
+
     public static final int MAX_LIST_ITEMS = 64;
     public static final int DEFAULT_MAX_LIST_ITEMS = 16;
     public static final int MAX_LIST_ELEMENT_LENGTH = 1024;
 
+    private static final java.util.Map<DataType, DataTypeHandler> HANDLERS = new java.util.concurrent.ConcurrentHashMap<>();
+
     private DataTypeHandlers() {
     }
 
+    public static DataTypeHandler get(DataType type) {
+        return HANDLERS.computeIfAbsent(type, DataTypeHandler::new);
+    }
+
+    public static Object parseElementValue(DataType type, String raw) {
+        return coerceElementValue(type, raw);
+    }
+
+    public static String defaultElementValue(DataType type) {
+        return switch (type) {
+            case INT -> "0";
+            case HEX -> "0x0";
+            case DOUBLE -> "0.0";
+            case BOOLEAN -> "false";
+            case STRING -> "";
+            case VEC -> "0.0 0.0 0.0";
+            case LIST -> throw new IllegalArgumentException("Nested lists are not supported");
+        };
+    }
+
     /** 読めなければ例外 */
-    private static DataEntry<?> parse(DataType type, String raw, DMInitValue definition, int flag) {
+    static DataEntry<?> parse(DataType type, String raw, DMInitValue definition, int flag) {
         return type == DataType.LIST
             ? DataEntryList.fromString(raw, DataEntryList.supportedElementType(definition.elementType), flag)
             : createElementEntry(type, raw, flag);
@@ -73,7 +97,7 @@ public final class DataTypeHandlers {
         }
     }
 
-    private static String validate(DataType type, DataEntry<?> entry, DMInitValue definition, boolean suggestions) {
+    static String validate(DataType type, DataEntry<?> entry, DMInitValue definition, boolean suggestions) {
         if (entry.getType() != type) {
             return "Expected " + type.key + " value";
         }
@@ -95,7 +119,7 @@ public final class DataTypeHandlers {
         }
     }
 
-    private static String validateConstraints(DataType type, DMInitValue definition) {
+    static String validateConstraints(DataType type, DMInitValue definition) {
         if (type == DataType.LIST) {
             DataType elementType = DataEntryList.supportedElementType(definition.elementType);
             if (elementType == null) {
@@ -121,7 +145,7 @@ public final class DataTypeHandlers {
             ? type.key + " minmax must contain two finite values" : null;
     }
 
-    private static String validateList(List<?> values, DMInitValue definition, boolean suggestions) {
+    static String validateList(List<?> values, DMInitValue definition, boolean suggestions) {
         if (values.size() < minItems(definition) || values.size() > maxItems(definition)) {
             return "List item count is outside the configured constraints";
         }
@@ -138,7 +162,7 @@ public final class DataTypeHandlers {
         return null;
     }
 
-    private static String validateValue(DataType type, Object raw, DMInitValue definition, boolean suggestions) {
+    static String validateValue(DataType type, Object raw, DMInitValue definition, boolean suggestions) {
         Object value;
         try {
             value = coerceElementValue(type, raw);

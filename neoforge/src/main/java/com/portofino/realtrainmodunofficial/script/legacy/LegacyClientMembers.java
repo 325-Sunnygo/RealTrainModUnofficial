@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.script.legacy;
 
+import com.portofino.realtrainmodunofficial.mixin.ChatComponentAccessor;
 import jp.ngt.mccompat.input.Keyboard;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
@@ -50,6 +51,12 @@ public final class LegacyClientMembers {
         registry.add(net.minecraft.server.packs.resources.ResourceManager.class, OfResources.class, null);
         registry.add(LegacyResource.class, OfResource.class, null);
         registry.add(Camera.class, null, CameraStatics.class);
+        LegacyRenderMembers.register(registry);
+        LegacyScreenMembers.register(registry);
+        LegacyPaintMembers.register(registry);
+        LegacyAssetMembers.register(registry);
+        LegacyDrawMembers.register(registry);
+        LegacyPanelMembers.register(registry);
     }
 
     /** 違えば null */
@@ -117,6 +124,14 @@ public final class LegacyClientMembers {
         return Minecraft.getInstance().level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
     }
 
+    static net.minecraft.core.RegistryAccess registries() {
+        return Minecraft.getInstance().level.registryAccess();
+    }
+
+    static net.minecraft.world.damagesource.DamageSources damageSources() {
+        return Minecraft.getInstance().level.damageSources();
+    }
+
     public static final class TimerCompat {
         public float getField_74281_c() { return partialTicks(); }
         public float getField_194147_b() { return partialTicks(); }
@@ -159,7 +174,8 @@ public final class LegacyClientMembers {
         public static boolean field_71425_J(Minecraft mc) { return mc.isRunning(); }
         /** renderManager */
         public static Object field_175616_W(Minecraft mc) { return mc.getEntityRenderDispatcher(); }
-        public static Object field_175621_X(Minecraft mc) { return mc.getItemRenderer(); }
+        public static Object field_175621_X(Minecraft mc) { return jp.ngt.ngtlib.renderer.LegacyItemRenderer.INSTANCE; }
+        public static Object func_175599_af(Minecraft mc) { return jp.ngt.ngtlib.renderer.LegacyItemRenderer.INSTANCE; }
         /** getResourceManager */
         public static Object func_110442_L(Minecraft mc) { return mc.getResourceManager(); }
         public static Object field_110451_am(Minecraft mc) { return mc.getResourceManager(); }
@@ -321,7 +337,19 @@ public final class LegacyClientMembers {
     public static final class OfChat {
         /** printChatMessage */
         public static void func_146227_a(ChatComponent c, Component text) { c.addMessage(text); }
-        public static void func_146234_a(ChatComponent c, Component text, int id) { c.addMessage(text); }
+        /** printChatMessageWithOptionalDeletion, deleteChatLine: 番号 0 は消えない */
+        public static void func_146234_a(ChatComponent c, Component text, int id) {
+            func_146242_c(c, id);
+            c.addMessage(text);
+            if (id != 0) IDS.put(((ChatComponentAccessor) c).rtmu$messages().getFirst(), id);
+        }
+        public static void func_146242_c(ChatComponent c, int id) {
+            if (id != 0 && ((ChatComponentAccessor) c).rtmu$messages().removeIf(message -> id(message) == id)) c.rescaleChat();
+        }
+
+        private static final java.util.Map<net.minecraft.client.GuiMessage, Integer> IDS = new java.util.WeakHashMap<>();
+
+        static int id(net.minecraft.client.GuiMessage message) { return IDS.getOrDefault(message, 0); }
         /** clearChatMessages */
         public static void func_146231_a(ChatComponent c) { c.clearMessages(true); }
         public static Object func_146238_c(ChatComponent c) { return c.getRecentChat(); }

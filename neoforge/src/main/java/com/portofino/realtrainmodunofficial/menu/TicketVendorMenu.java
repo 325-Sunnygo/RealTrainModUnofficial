@@ -3,7 +3,7 @@ package com.portofino.realtrainmodunofficial.menu;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialMenus;
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCategory;
-import net.minecraft.world.SimpleContainer;
+import jp.ngt.rtm.gui.InventoryVendor;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 public class TicketVendorMenu extends AbstractContainerMenu {
     private static final int PLAYER_SLOTS = 36;
 
-    private final SimpleContainer vendor = new SimpleContainer(12);
+    private final InventoryVendor vendor = new InventoryVendor(this);
     private final ContainerLevelAccess access;
 
     public TicketVendorMenu(int containerId, Inventory inventory) {

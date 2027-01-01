@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "realtrainmodunofficial:work_bench",
   "pattern": [
     "  S",
     "  S",
@@ -12,7 +12,10 @@
   },
   "result": {
     "id": "realtrainmodunofficial:magazine_rifle",
-    "count": 1
+    "count": 3,
+    "components": {
+      "minecraft:damage": 5
+    }
   },
   "category": "misc"
 }

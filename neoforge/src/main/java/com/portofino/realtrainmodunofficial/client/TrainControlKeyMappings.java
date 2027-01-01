@@ -19,6 +19,8 @@ public final class TrainControlKeyMappings {
     public static final KeyMapping KEY_PANTOGRAPH = key("key.rtm.pantograph", GLFW.GLFW_KEY_UNKNOWN);
     public static final KeyMapping KEY_DEST_PREV = key("key.rtm.destination_prev", GLFW.GLFW_KEY_UNKNOWN);
     public static final KeyMapping KEY_DEST_NEXT = key("key.rtm.destination_next", GLFW.GLFW_KEY_UNKNOWN);
+    public static final KeyMapping KEY_FRONT_LIGHT = key("key.rtm.front_light", GLFW.GLFW_KEY_L);
+    public static final KeyMapping KEY_HIGH_BEAM = key("key.rtm.high_beam", GLFW.GLFW_KEY_H);
 
     private TrainControlKeyMappings() {
     }
@@ -35,6 +37,8 @@ public final class TrainControlKeyMappings {
         event.register(KEY_PANTOGRAPH);
         event.register(KEY_DEST_PREV);
         event.register(KEY_DEST_NEXT);
+        event.register(KEY_FRONT_LIGHT);
+        event.register(KEY_HIGH_BEAM);
     }
 
     public static boolean matchesInventory(net.minecraft.client.Minecraft mc, int key, int scanCode) {

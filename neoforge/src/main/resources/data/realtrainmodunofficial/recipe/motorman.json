@@ -9,7 +9,7 @@
   ],
   "key": {
     "W": {
-      "item": "minecraft:player_head"
+      "item": "minecraft:wither_skeleton_skull"
     },
     "I": {
       "item": "realtrainmodunofficial:ingot_steel"
@@ -18,5 +18,6 @@
   "result": {
     "id": "realtrainmodunofficial:motorman",
     "count": 1
-  }
+  },
+  "category": "misc"
 }

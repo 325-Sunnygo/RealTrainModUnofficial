@@ -1,16 +1,21 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "realtrainmodunofficial:work_bench",
   "pattern": [
-    "SSS",
-    "SDS",
-    "SSS"
+    "SS SS",
+    "SI IS",
+    "SM MS",
+    "SI IS",
+    "SS SS"
   ],
   "key": {
     "S": {
-      "item": "minecraft:cobblestone"
+      "item": "realtrainmodunofficial:material_sheet_steel"
     },
-    "D": {
-      "item": "minecraft:dispenser"
+    "I": {
+      "item": "realtrainmodunofficial:ingot_steel"
+    },
+    "M": {
+      "item": "realtrainmodunofficial:material_motor"
     }
   },
   "result": {

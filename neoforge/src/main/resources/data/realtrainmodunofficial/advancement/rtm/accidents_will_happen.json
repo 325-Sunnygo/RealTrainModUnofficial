@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "realtrainmodunofficial:diesel_train"
+    },
+    "title": {
+      "translate": "achievement.accidentsWillHappen"
+    },
+    "description": {
+      "translate": "achievement.accidentsWillHappen.desc"
+    },
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "realtrainmodunofficial:rtm/ride_train"
+}

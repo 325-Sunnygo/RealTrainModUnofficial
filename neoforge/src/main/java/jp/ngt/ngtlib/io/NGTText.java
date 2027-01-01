@@ -6,23 +6,31 @@ import java.util.List;
 /** テキストの読み書き */
 public final class NGTText {
 
-    private NGTText() {
+    public NGTText() {
+    }
+
+    public static List<String> readText(java.io.File file, String encoding) {
+        return readTextL(file, encoding);
     }
 
     public static List<String> readText(Object resource, String encoding) {
-        if (resource instanceof java.io.File file) {
-            try {
-                String text = decodeText(java.nio.file.Files.readAllBytes(file.toPath()));
-                return new ArrayList<>(java.util.Arrays.asList(LINE_SEPARATOR_REGEX.split(text)));
-            } catch (java.io.IOException e) {
-                throw new java.io.UncheckedIOException(e);
-            }
+        try (java.io.InputStream in = NGTFileLoader.getInputStream(resource)) {
+            return in == null ? new ArrayList<>() : readTextL(in, encoding);
+        } catch (java.io.IOException failure) {
+            return new ArrayList<>();
         }
-        return readTextLines(resource);
     }
 
     public static String readText(java.io.File file, boolean indention, String encoding) {
         return append(readText(file, encoding), indention);
+    }
+
+    public static String readText(java.io.File file, boolean indention) {
+        return append(readTextL(file, ""), indention);
+    }
+
+    public static String[] readText(java.io.File file) {
+        return readTextL(file, "").toArray(String[]::new);
     }
 
     public static List<String> readText(Object resource) {
@@ -30,16 +38,7 @@ public final class NGTText {
     }
 
     public static List<String> readTextLines(Object resource) {
-        List<String> lines = new ArrayList<>();
-        try (java.io.InputStream in = NGTFileLoader.getInputStream(resource)) {
-            if (in == null) {
-                return lines;
-            }
-            String text = decodeText(in.readAllBytes());
-            java.util.Collections.addAll(lines, LINE_SEPARATOR_REGEX.split(text, -1));
-        } catch (Exception ignored) {
-        }
-        return lines;
+        return readText(resource, "");
     }
 
     private static final java.nio.charset.Charset MS932_CHARSET;
@@ -62,24 +61,6 @@ public final class NGTText {
 
     private static final String LINE_SEPARATOR_PATTERN = "\r\n|[\n\r\u2028\u2029\u0085]";
     private static final java.util.regex.Pattern LINE_SEPARATOR_REGEX = java.util.regex.Pattern.compile(LINE_SEPARATOR_PATTERN);
-
-    public static String loadText(Object resource) {
-        return "";
-    }
-
-    public static String createText(Object... args) {
-        return "";
-    }
-
-    public static void writeText(Object... args) {
-    }
-
-    public static void appendText(Object... args) {
-    }
-
-    public static String applyTextStyles(Object... args) {
-        return args != null && args.length > 0 ? String.valueOf(args[0]) : "";
-    }
 
     public static String append(java.util.List<String> list, boolean indention) {
         StringBuilder sb = new StringBuilder();
@@ -104,32 +85,29 @@ public final class NGTText {
         }
     }
 
-    public static java.util.List<String> readTextL(java.io.InputStream is, String encoding) {
-        java.util.List<String> list = new java.util.ArrayList<>();
+    public static List<String> readTextL(java.io.File file, String encoding) {
         try {
-            java.nio.charset.Charset cs = (encoding == null || encoding.isEmpty())
-                ? java.nio.charset.StandardCharsets.UTF_8 : java.nio.charset.Charset.forName(encoding);
-            java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(is, cs));
-            String line;
-            while ((line = reader.readLine()) != null) {
-                list.add(line);
-            }
-        } catch (Exception ignored) {
+            return readTextL(NGTFileLoader.getInputStreamFromFile(file), encoding);
+        } catch (java.io.IOException failure) {
+            return new ArrayList<>();
         }
-        return list;
+    }
+
+    /** encoding が空なら UTF-8 か SJIS */
+    public static List<String> readTextL(java.io.InputStream is, String encoding) {
+        try (is) {
+            byte[] bytes = is.readAllBytes();
+            String text = encoding == null || encoding.isEmpty() ? decodeText(bytes) : new String(bytes, java.nio.charset.Charset.forName(encoding));
+            List<String> lines = new ArrayList<>(java.util.Arrays.asList(LINE_SEPARATOR_REGEX.split(text, -1)));
+            if (lines.getLast().isEmpty()) lines.removeLast();
+            return lines;
+        } catch (java.io.IOException failure) {
+            return new ArrayList<>();
+        }
     }
 
     public static String[][] readCSV(java.io.File file, String encoding) {
-        try (java.io.InputStream in = new java.io.FileInputStream(file)) {
-            java.util.List<String> texts = readTextL(in, encoding);
-            String[][] out = new String[texts.size()][];
-            for (int i = 0; i < texts.size(); i++) {
-                out[i] = texts.get(i).split(",");
-            }
-            return out;
-        } catch (Exception e) {
-            return new String[0][];
-        }
+        return readText(file, encoding).stream().map(line -> line.split(",")).toArray(String[][]::new);
     }
 
     public static boolean writeToText(java.io.File file, String... texts) {

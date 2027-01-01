@@ -159,6 +159,31 @@ public final class NGTTessellator implements IRenderer {
 
         public int getVertexCount() { return this.draw.verts.length / 9; }
         public int getDrawMode() { return this.draw.mode; }
+
+        /** getRawBuffer: 1 点 8 個 (x y z u v 色 法線 明るさ) */
+        public int[] func_147572_a() {
+            int count = this.getVertexCount();
+            int[] raw = new int[count * 8];
+            for (int i = 0; i < count; i++) {
+                for (int j = 0; j < 5; j++) raw[i * 8 + j] = Float.floatToRawIntBits(this.draw.verts[i * 9 + j]);
+                for (int j = 0; j < 4; j++) raw[i * 8 + 5] |= ((int) (this.draw.verts[i * 9 + 5 + j] * 255.0F) & 255) << j * 8;
+                for (int j = 0; j < 3; j++) raw[i * 8 + 6] |= ((int) (this.draw.normals[i * 3 + j] * 127.0F) & 255) << j * 8;
+                raw[i * 8 + 7] = this.draw.lights == null ? 0 : this.draw.lights[i];
+            }
+            return raw;
+        }
+
+        public int[] func_179013_a() { return this.func_147572_a(); }
+        public int func_147576_b() { return this.getVertexCount() * 8; }
+        public int func_147575_c() { return this.getVertexCount(); }
+        public int func_179014_c() { return this.getVertexCount(); }
+        public int func_179015_d() { return this.draw.mode; }
+        /** getHasTexture, getHasBrightness, getHasNormals, getHasColor */
+        public boolean func_147573_d() { return true; }
+        public boolean func_147571_e() { return this.draw.lights != null; }
+        public boolean func_147570_f() { return this.draw.normals != null; }
+        public boolean func_147574_g() { return !this.draw.useCurrentColor; }
+        public Object func_179016_d() { return com.mojang.blaze3d.vertex.DefaultVertexFormat.BLOCK; }
     }
 
     private GLRecorder.TessDraw content() {
@@ -188,11 +213,82 @@ public final class NGTTessellator implements IRenderer {
 
     public void abortDrawing() { this.count = 0; }
 
+    public int vertexCount() { return this.count; }
+
+    public int mode() { return this.mode; }
+
+    public float[] translation() { return new float[]{this.xOffset, this.yOffset, this.zOffset}; }
+
+    /** 終わりから back 番目の頂点の色に掛ける。set なら置き換え */
+    public void recolor(int back, float red, float green, float blue, boolean set) {
+        int i = (this.count - back) * 9 + 5;
+        if (i >= 5) {
+            this.hasColor = true;
+            this.vertices[i] = set ? red : this.vertices[i] * red;
+            this.vertices[i + 1] = set ? green : this.vertices[i + 1] * green;
+            this.vertices[i + 2] = set ? blue : this.vertices[i + 2] * blue;
+        }
+    }
+
+    public void relight(int back, int packed) {
+        if (this.count >= back) {
+            this.hasBrightness = true;
+            this.lights[this.count - back] = packed;
+        }
+    }
+
+    /** 最後の 4 頂点を動かす */
+    public void moveQuad(float x, float y, float z) {
+        for (int i = Math.max(0, this.count - 4) * 9; i < this.count * 9; i += 9) {
+            this.vertices[i] += x + this.xOffset;
+            this.vertices[i + 1] += y + this.yOffset;
+            this.vertices[i + 2] += z + this.zOffset;
+        }
+    }
+
+    public void normalQuad(float x, float y, float z) {
+        this.setNormal(x, y, z);
+        for (int i = Math.max(0, this.count - 4) * 3; i < this.count * 3; i += 3) {
+            this.normals[i] = this.normalX;
+            this.normals[i + 1] = this.normalY;
+            this.normals[i + 2] = this.normalZ;
+        }
+    }
+
+    /** 遠い面から並べる */
+    public void sortQuads(float x, float y, float z) {
+        int quads = this.count / 4;
+        Integer[] order = new Integer[quads];
+        float[] distance = new float[quads];
+        for (int i = 0; i < quads; i++) {
+            order[i] = i;
+            float dx = -x, dy = -y, dz = -z;
+            for (int k = 0; k < 4; k++) {
+                dx += this.vertices[(i * 4 + k) * 9] / 4.0F;
+                dy += this.vertices[(i * 4 + k) * 9 + 1] / 4.0F;
+                dz += this.vertices[(i * 4 + k) * 9 + 2] / 4.0F;
+            }
+            distance[i] = dx * dx + dy * dy + dz * dz;
+        }
+        Arrays.sort(order, (a, b) -> Float.compare(distance[b], distance[a]));
+        float[] oldVertices = this.vertices.clone(), oldNormals = this.normals.clone();
+        int[] oldLights = this.lights.clone();
+        for (int i = 0; i < quads; i++) {
+            System.arraycopy(oldVertices, order[i] * 36, this.vertices, i * 36, 36);
+            System.arraycopy(oldNormals, order[i] * 12, this.normals, i * 12, 12);
+            System.arraycopy(oldLights, order[i] * 4, this.lights, i * 4, 4);
+        }
+    }
+
     public int draw() {
         int size = this.count;
         GLRecorder recorder = GLRecorder.active();
         if (recorder != null && size > 0) recorder.drawTess(this.content());
         this.count = 0;
         return size * 32;
+    }
+
+    public void resetTranslation() {
+        this.setTranslation(0.0D, 0.0D, 0.0D);
     }
 }

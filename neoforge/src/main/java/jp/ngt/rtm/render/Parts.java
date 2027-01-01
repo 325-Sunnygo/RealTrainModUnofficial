@@ -16,6 +16,7 @@ public class Parts {
     /** 無ければ null */
     private final Set<String> names;
     private GroupObject[] objs;
+    protected boolean ignoreCollision;
 
     public Parts(String... names) {
         this.objNames = names == null ? new String[0] : names;
@@ -66,8 +67,13 @@ public class Parts {
         if (smooth) recorder.state().shade(LegacyRenderState.FLAT);
     }
 
-    /** 1.12.2: 影響なし */
+    /** 1.12.2: 当たり判定に入れない印 */
     public void ignoreCollision(boolean ignore) {
+        this.ignoreCollision = ignore;
+    }
+
+    public boolean isCollisionIgnored() {
+        return this.ignoreCollision;
     }
 
     public boolean ignoreMatId(PartsRenderer renderer) {

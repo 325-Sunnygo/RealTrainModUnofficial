@@ -6,6 +6,10 @@ import com.portofino.realtrainmodunofficial.client.ShaderCompat;
 import com.portofino.realtrainmodunofficial.client.mirror.MirrorRenderer;
 import com.portofino.realtrainmodunofficial.client.model.ModelMesh;
 import com.portofino.realtrainmodunofficial.modelpack.ModelSpec;
+import com.portofino.realtrainmodunofficial.client.render.gpu.ScriptShader;
+import jp.ngt.mccompat.forge.MinecraftForgeClient;
+import jp.ngt.ngtlib.io.NGTText;
+import jp.ngt.ngtlib.renderer.GLHelper;
 import jp.ngt.ngtlib.renderer.GLRecorder;
 import jp.ngt.ngtlib.renderer.LegacySelection;
 import jp.ngt.ngtlib.renderer.model.TextureSet;
@@ -16,6 +20,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
+import org.lwjgl.opengl.GL20;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +41,8 @@ public final class PackModel {
     private final Map<Object, ScriptRecorder.Slot[]> recordings = new WeakHashMap<>();
     private final GLRecorder picking = new GLRecorder();
     private MaterialLayer once;
+    /** spec のシェーダー。0 は未作成、負は失敗 */
+    private int program;
 
     PackModel(ModelSpec spec, ModelObject object, ModelMesh mesh, boolean perMaterial) {
         this.spec = spec;
@@ -87,11 +94,36 @@ public final class PackModel {
         ScriptRecorder.Slot slot = this.recordings.computeIfAbsent(target == null ? this : target, key -> slots())[pass];
         ScriptRecorder.record(slot, ScriptRecorder.currentTick(), partialTick, ScriptRecorder.samples(target),
             out -> this.record(out, target, pass, look, cull, partialTick, layer));
-        for (int i = 0; i < slot.count(); i++) {
-            ScriptReplay.replay(slot.get(i), new ScriptReplay.Target(this.mesh, this.object.model, look, depth, layer,
-                slot.from(i), slot.to(i, layer.count())), brush);
+        ScriptShader.Use previous = this.beginShader();
+        try {
+            for (int i = 0; i < slot.count(); i++) {
+                ScriptReplay.replay(slot.get(i), new ScriptReplay.Target(this.mesh, this.object.model, look, depth, layer,
+                    slot.from(i), slot.to(i, layer.count())), brush);
+            }
+        } finally {
+            ScriptShader.activate(previous);
         }
     }
+
+    /** モデルの設定のシェーダー (1.12.2)。前の物を返す */
+    private ScriptShader.Use beginShader() {
+        ScriptShader.Use previous = ScriptShader.current();
+        if (this.spec.shaders() == null || this.program < 0) return previous;
+        if (this.program == 0) {
+            this.program = GLHelper.getShaderProgram(shader(this.spec.shaders()[0]), shader(this.spec.shaders()[1]));
+            if (this.program < 0) return previous;
+        }
+        ScriptGl.glUseProgram(this.program);
+        ScriptGl.glUniform1i(GL20.glGetUniformLocation(this.program, "texture"), 0);
+        ScriptGl.glUniform1i(GL20.glGetUniformLocation(this.program, "time"), (int) (System.currentTimeMillis() % (24000 * 50)));
+        return previous;
+    }
+
+    void close() {
+        if (this.program > 0) ScriptGl.glDeleteProgram(this.program);
+    }
+
+    private static String shader(String path) { return NGTText.getText(new jp.ngt.mccompat.ResourceLocation(path), true); }
 
     /** 材質を回さない物 (架線・レール)。最初の画像を貼って 1 回だけ動かす */
     public void recordOnce(GLRecorder recorder, MaterialPass look, boolean cull, Runnable body) {
@@ -150,6 +182,7 @@ public final class PackModel {
                         float partialTick, MaterialLayer layer) {
         String pack = PackTextures.enter(this.spec.pack());
         GLRecorder previous = null;
+        MinecraftForgeClient.setRenderPass(Math.min(pass, 1));
         try {
             for (int i = 0; i < layer.count(); i++) {
                 GLRecorder recorder = slot.next(i);
@@ -174,6 +207,7 @@ public final class PackModel {
             }
         } finally {
             this.renderer.currentMatId = 0;
+            MinecraftForgeClient.setRenderPass(-1);
             PackTextures.enter(pack);
         }
     }

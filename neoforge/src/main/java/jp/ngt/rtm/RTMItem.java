@@ -5,6 +5,10 @@ import net.minecraft.world.item.Item;
 /** 本家のアイテム名 */
 @SuppressWarnings("unused")
 public final class RTMItem {
+    /** レールアイテムの描画の種類 */
+    public static final byte RAIL_ICON = 6;
+    public static final byte RAIL_SHAPE = 8;
+
     private RTMItem() {
     }
 
@@ -39,6 +43,7 @@ public final class RTMItem {
     public static Item sniper_rifle;
     public static Item smg;
     public static Item amr;
+    public static Item razer_gun;
     public static Item magazine_handgun;
     public static Item magazine_rifle;
     public static Item magazine_alr;
@@ -86,6 +91,7 @@ public final class RTMItem {
             sniper_rifle = find("sniper_rifle");
             smg = find("smg");
             amr = find("amr");
+            razer_gun = find("razer_gun");
             magazine_handgun = find("magazine_handgun");
             magazine_rifle = find("magazine_rifle");
             magazine_alr = find("magazine_alr");
@@ -108,7 +114,7 @@ public final class RTMItem {
             bucketLiquid = find("bucket_liquid");
             money = find("money_0");
             steel_ingot = find("ingot_steel");
-            paintTool = find("painter");
+            paintTool = find("paint_tool");
             decoration_block = find("item_decoration");
             signboard = com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.SIGNBOARD_ITEM.get();
             speaker = com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.SPEAKER_ITEM.get();
@@ -122,6 +128,22 @@ public final class RTMItem {
             miniature = com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.MINIATURE_ITEM.get();
         } catch (Throwable t) {
             jp.ngt.ngtlib.io.NGTLog.debug("[RTMItem] item statics not ready: " + t);
+        }
+    }
+
+    /** 鏡のアイテムの番号 */
+    public enum MirrorType implements jp.ngt.ngtlib.item.SerializableItemType {
+        PANE(0), CUBE_A6(21), CUBE_A20(23), CUBE_A33(25), CUBE_A46(27), CUBE_A60(29), CUBE_A73(31), CUBE_A86(33), CUBE_A100(35);
+
+        private final int id;
+
+        MirrorType(int id) {
+            this.id = id;
+        }
+
+        @Override
+        public int getId() {
+            return this.id;
         }
     }
 

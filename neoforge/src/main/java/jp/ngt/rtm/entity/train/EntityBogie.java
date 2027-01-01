@@ -26,14 +26,13 @@ import java.util.List;
 import java.util.UUID;
 
 /** 台車 */
-public class EntityBogie extends Entity {
+public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lockable {
     private static final int SPLITS_PER_METER = 360;
 
-    private static final EntityDataAccessor<Integer> DATA_TRAIN_ID =
+    public static final EntityDataAccessor<Integer> TRAIN_ID =
             SynchedEntityData.defineId(EntityBogie.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Byte> DATA_IS_FRONT =
-            SynchedEntityData.defineId(EntityBogie.class, EntityDataSerializers.BYTE);
-    private static final EntityDataAccessor<Byte> DATA_BOGIE_ID =
+    /** 下 4 ビットが番号、上が前向きか */
+    public static final EntityDataAccessor<Byte> BOGIE_STATE =
             SynchedEntityData.defineId(EntityBogie.class, EntityDataSerializers.BYTE);
 
     private EntityTrainBase parentTrain;
@@ -57,6 +56,29 @@ public class EntityBogie extends Entity {
     public float rotationRoll;
     public float prevRotationRoll;
 
+    /** 鍵は車両に掛かる */
+    @Override
+    public Object getTarget(Level world, int x, int y, int z) {
+        return this.getTrain();
+    }
+
+    @Override
+    public net.minecraft.world.item.ItemStack getPickResult() {
+        return this.getTrain() == null ? null : this.getTrain().getPickResult();
+    }
+
+    public net.minecraft.world.item.ItemStack getPickedResult(Object target) {
+        return this.getPickResult();
+    }
+
+    public float getRoll() {
+        return this.rotationRoll;
+    }
+
+    public void setRoll(float roll) {
+        this.rotationRoll = roll;
+    }
+
     /** rotationYaw */
     public float field_70177_z;
     public float field_70125_A;
@@ -73,6 +95,10 @@ public class EntityBogie extends Entity {
         this.noCulling = true;
     }
 
+    public EntityBogie(Object world) {
+        this(jp.ngt.rtm.entity.RTMEntities.BOGIE.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
+    }
+
     public EntityBogie(EntityType<?> type, Level level, byte id) {
         this(type, level);
         this.setBogieId(id);
@@ -80,9 +106,8 @@ public class EntityBogie extends Entity {
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(DATA_TRAIN_ID, 0);
-        builder.define(DATA_IS_FRONT, (byte) 0);
-        builder.define(DATA_BOGIE_ID, (byte) 0);
+        builder.define(TRAIN_ID, 0);
+        builder.define(BOGIE_STATE, (byte) 0);
     }
 
     @Override
@@ -156,6 +181,7 @@ public class EntityBogie extends Entity {
 
         if (!this.resetRailObj(px, py, pz)) {
             if (this.getTrain() != null) {
+                this.getTrain().onRail = false;
                 this.getTrain().stopTrain(true);
             }
             return false;
@@ -513,6 +539,7 @@ public class EntityBogie extends Entity {
         double dis = NGTMath.pow((EntityTrainBase.TRAIN_WIDTH / 2.0F) + 0.375F, 2);
         if (train != null && train.getTrainDirection() == this.getBogieId() && this.distanceToSqr(entity) <= dis) {
             train.stopTrain(true);
+            com.portofino.realtrainmodunofficial.registry.RtmAdvancements.grant(train.getControllingPassenger(), com.portofino.realtrainmodunofficial.registry.RtmAdvancements.ACCIDENTS_WILL_HAPPEN);
         }
     }
 
@@ -607,6 +634,7 @@ public class EntityBogie extends Entity {
                 entity.push(d2 / d4 * 10.0D, 0.3D, d3 / d4 * 10.0D);
                 float damage = speed * 7.2F;
                 entity.hurt(this.damageSources().mobAttack(null), damage);
+                com.portofino.realtrainmodunofficial.registry.RtmAdvancements.grant(train.getControllingPassenger(), com.portofino.realtrainmodunofficial.registry.RtmAdvancements.ACCIDENTS_WILL_HAPPEN);
             }
         }
     }
@@ -630,13 +658,13 @@ public class EntityBogie extends Entity {
     }
 
     public void setTrain(EntityTrainBase train) {
-        this.entityData.set(DATA_TRAIN_ID, train.getId());
+        this.entityData.set(TRAIN_ID, train.getId());
         this.parentTrain = train;
     }
 
     public EntityTrainBase getTrain() {
         if (this.parentTrain == null || this.parentTrain.isRemoved()) {
-            Entity entity = this.level().getEntity(this.entityData.get(DATA_TRAIN_ID));
+            Entity entity = this.level().getEntity(this.entityData.get(TRAIN_ID));
             if (entity instanceof EntityTrainBase train) {
                 this.parentTrain = train;
             }
@@ -645,19 +673,40 @@ public class EntityBogie extends Entity {
     }
 
     public void setFront(boolean par1) {
-        this.entityData.set(DATA_IS_FRONT, par1 ? (byte) 1 : (byte) 0);
+        this.entityData.set(BOGIE_STATE, (byte) (this.getBogieId() | (par1 ? 16 : 0)));
     }
 
     public boolean isFront() {
-        return this.entityData.get(DATA_IS_FRONT) == 1;
+        return this.entityData.get(BOGIE_STATE) >> 4 == 1;
     }
 
     public byte getBogieId() {
-        return this.entityData.get(DATA_BOGIE_ID);
+        return (byte) (this.entityData.get(BOGIE_STATE) & 15);
     }
 
     public void setBogieId(byte par1) {
-        this.entityData.set(DATA_BOGIE_ID, par1);
+        this.entityData.set(BOGIE_STATE, (byte) (this.entityData.get(BOGIE_STATE) & 0xF0 | par1 & 15));
+    }
+
+    // 1.12.2
+    public void onBogieUpdate() {
+        this.updateBogie();
+    }
+
+    public boolean isChunkLoaderEnable() {
+        EntityTrainBase train = this.getTrain();
+        return !this.isRemoved() && train != null && train.isChunkLoaderEnable();
+    }
+
+    public void forceChunkLoading() {
+        this.forceChunkLoading(this.chunkPosition().x, this.chunkPosition().z);
+    }
+
+    public void forceChunkLoading(int x, int z) {
+        EntityTrainBase train = this.getTrain();
+        if (train != null) {
+            train.forceChunkLoading(x, z);
+        }
     }
 
     public static float fixBogieYaw(float yaw1, float yaw2) {

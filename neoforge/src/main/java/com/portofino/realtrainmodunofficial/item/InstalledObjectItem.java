@@ -53,12 +53,18 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
 
     public String getModelName(Object stackLike) {
         InstalledObjectDefinition def = selectedDefinition(stackLike);
-        return def == null ? "" : def.getBareName();
+        return def == null ? this.getDefaultModelName(stackLike) : def.getBareName();
     }
 
     public String getSubType(Object stackLike) {
         InstalledObjectDefinition def = selectedDefinition(stackLike);
-        return def == null ? "" : def.getSubType();
+        return def == null ? super.getSubType(stackLike) : def.getSubType();
+    }
+
+    @Override
+    protected String modelId(ItemStack stack, String name) {
+        InstalledObjectDefinition def = InstalledObjectRegistry.getByBareName(name, this.category);
+        return def == null ? name : def.getId();
     }
 
     private InstalledObjectDefinition selectedDefinition(Object stackLike) {
@@ -78,9 +84,16 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
         return InteractionResultHolder.success(player.getItemInHand(hand));
     }
 
+    /** その種類を置くアイテム。無ければ AIR */
+    public static Item of(InstalledObjectCategory category) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.stream()
+            .filter(item -> item instanceof InstalledObjectItem object && object.category == category)
+            .findFirst().orElse(net.minecraft.world.item.Items.AIR);
+    }
+
     /** 選ばずに置いた時のモデル */
     @javax.annotation.Nullable
-    static InstalledObjectDefinition defaultDefinition(InstalledObjectCategory category) {
+    public static InstalledObjectDefinition defaultDefinition(InstalledObjectCategory category) {
         String name = switch (category) {
             case FLUORESCENT -> "Fluorescent01";
             case PLANT -> "Tree01";
@@ -106,6 +119,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
             case SIGNBOARD -> "SignBoard_ngt_a01";
             case FLAG -> "flag_RTM3Anniversary";
             case RAILROAD_SIGN -> "rrs_01";
+            case MECHANISM -> "gear_1000mm";
             default -> "";
         };
         InstalledObjectDefinition def = InstalledObjectRegistry.getByBareName(name, category);
@@ -133,12 +147,16 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
             net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack, tag -> tag.put(OFFSET_KEY, offset));
     }
 
+    public static boolean hasOffset(ItemStack stack) {
+        return offsetOf(stack) != null;
+    }
+
     private static net.minecraft.nbt.CompoundTag offsetOf(ItemStack stack) {
         var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
         return data == null || !data.contains(OFFSET_KEY) ? null : data.copyTag().getCompound(OFFSET_KEY);
     }
 
-    private static void applyOffset(ItemStack stack, InstalledObjectBlockEntity be) {
+    public static void applyOffset(ItemStack stack, InstalledObjectBlockEntity be) {
         net.minecraft.nbt.CompoundTag offset = offsetOf(stack);
         if (offset == null) {
             return;
@@ -416,7 +434,8 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
                     level.setBlockEntity(new InstalledObjectBlockEntity(placePos, state));
                 }
             }
-            level.setBlock(placePos, RealTrainModUnofficialBlocks.INSTALLED_OBJECT.get().defaultBlockState(), 3);
+            level.setBlock(placePos, (category == InstalledObjectCategory.MECHANISM ? RealTrainModUnofficialBlocks.MECHANISM
+                : RealTrainModUnofficialBlocks.INSTALLED_OBJECT).get().defaultBlockState(), 3);
             if (level.getBlockEntity(placePos) instanceof InstalledObjectBlockEntity blockEntity) {
                 blockEntity.setDefinition(definition.getId(), category, placeYaw);
                 applySelectedStateToBlock(stack, blockEntity);
@@ -428,7 +447,9 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
                     }
                     blockEntity.setSignalBodyYaw(honkeRotation(player));
                 }
-                if (railSnap != null) {
+                if (blockEntity instanceof jp.ngt.rtm.block.tileentity.TileEntityMechanism mechanism) {
+                    mechanism.setSide(clickedFace.get3DDataValue());
+                } else if (railSnap != null) {
                     blockEntity.setRenderOffset(railSnap.offX(), railSnap.offY(), railSnap.offZ());
                     blockEntity.setMountRoll(railSnap.roll());
                 } else if (fluorescent) {
@@ -454,7 +475,7 @@ public class InstalledObjectItem extends jp.ngt.rtm.item.ItemInstalledObject imp
                 } else {
                     blockEntity.setRenderOffset(0.0D, 0.0D, 0.0D);
                 }
-                if (category != InstalledObjectCategory.PIPE && category != InstalledObjectCategory.FLAG
+                if (category != InstalledObjectCategory.PIPE && category != InstalledObjectCategory.FLAG && category != InstalledObjectCategory.MECHANISM
                         && category != InstalledObjectCategory.SPEAKER && category != InstalledObjectCategory.RAILROAD_SIGN) {
                     applyOffset(stack, blockEntity);
                 }

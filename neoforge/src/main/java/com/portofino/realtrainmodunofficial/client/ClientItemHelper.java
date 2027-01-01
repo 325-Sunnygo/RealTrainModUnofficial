@@ -124,17 +124,11 @@ public final class ClientItemHelper {
             return;
         }
         if (vehicleObj instanceof com.portofino.realtrainmodunofficial.entity.CarEntity car) {
-            List<ModelSelectScreen.ModelInfo> cars = VehicleRegistry.getAll().stream()
-                .filter(d -> d != null && d.isCarType())
-                .sorted(Comparator.comparing(d -> safe(d.getDisplayName()), String.CASE_INSENSITIVE_ORDER))
-                .map(ModelSelectScreen.ModelInfo::of).toList();
-            var state = car.getResourceState();
-            Minecraft.getInstance().setScreen(new ModelSelectScreen(
-                Component.translatable("screen.realtrainmodunofficial.select_car"), cars,
-                selection -> PacketDistributor.sendToServer(new com.portofino.realtrainmodunofficial.network.ChangeEntityModelPayload(
-                    car.getId(), selection.modelId(), selection.dataMapValue() == null ? "" : selection.dataMapValue(),
-                    selection.customName() == null ? "" : selection.customName(), selection.color())),
-                car.getVehicleId(), state.getArg(), "", state.color));
+            openVehicleModelScreen(car.getId(), car.getVehicleId(), car.getResourceState());
+            return;
+        }
+        if (vehicleObj instanceof jp.ngt.rtm.entity.vehicle.EntityTrolley trolley) {
+            openVehicleModelScreen(trolley.getId(), trolley.getVehicleId(), trolley.getResourceState());
             return;
         }
         if (!(vehicleObj instanceof jp.ngt.rtm.entity.vehicle.EntityVehicleBase<?> vehicle)) {
@@ -162,6 +156,21 @@ public final class ClientItemHelper {
             currentName,
             currentColor
         ));
+    }
+
+    /** 同じ種類のモデルだけ */
+    private static void openVehicleModelScreen(int entityId, String vehicleId, jp.ngt.rtm.modelpack.state.ResourceState state) {
+        int kind = com.portofino.realtrainmodunofficial.item.CarItem.kindOf(VehicleRegistry.getById(vehicleId));
+        List<ModelSelectScreen.ModelInfo> infos = VehicleRegistry.getAll().stream()
+            .filter(d -> isKind(d, kind))
+            .sorted(Comparator.comparing(d -> safe(d.getDisplayName()), String.CASE_INSENSITIVE_ORDER))
+            .map(ModelSelectScreen.ModelInfo::of).toList();
+        Minecraft.getInstance().setScreen(new ModelSelectScreen(
+            Component.translatable("screen.realtrainmodunofficial.select_car"), infos,
+            selection -> PacketDistributor.sendToServer(new com.portofino.realtrainmodunofficial.network.ChangeEntityModelPayload(
+                entityId, selection.modelId(), selection.dataMapValue() == null ? "" : selection.dataMapValue(),
+                selection.customName() == null ? "" : selection.customName(), selection.color())),
+            vehicleId, state.getArg(), "", state.color));
     }
 
     public static void openTrainSelectScreen(Player player, ItemStack stack) {
@@ -197,7 +206,7 @@ public final class ClientItemHelper {
 
     private static List<ModelSelectScreen.ModelInfo> getVisibleTrainModels() {
         return VehicleRegistry.getAll().stream()
-            .filter(d -> d != null && !d.isCarType())
+            .filter(d -> d != null && d.getVehicleConfig() == null)
             .sorted(Comparator
                 .comparing((VehicleDefinition d) -> safe(d.getVehicleType()), String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(d -> safe(d.getDisplayName()), String.CASE_INSENSITIVE_ORDER))
@@ -205,13 +214,19 @@ public final class ClientItemHelper {
             .toList();
     }
 
+    /** 自動車・船・飛行機の別 */
+    private static boolean isKind(VehicleDefinition def, int kind) {
+        return def != null && def.getVehicleConfig() != null && com.portofino.realtrainmodunofficial.item.CarItem.kindOf(def) == kind;
+    }
+
     private static String safe(String value) {
         return value == null ? "" : value;
     }
 
     public static void openCarSelectScreen(Player player, ItemStack stack) {
+        int kind = jp.ngt.mccompat.LegacyItemForms.damage(stack);
         List<ModelSelectScreen.ModelInfo> infos = VehicleRegistry.getAll().stream()
-            .filter(d -> d != null && d.isCarType())
+            .filter(d -> isKind(d, kind))
             .sorted(Comparator.comparing(d -> safe(d.getDisplayName()), String.CASE_INSENSITIVE_ORDER))
             .map(ModelSelectScreen.ModelInfo::of)
             .toList();

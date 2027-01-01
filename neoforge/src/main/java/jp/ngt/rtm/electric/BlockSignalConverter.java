@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
 /** 信号変換器 */
-public class BlockSignalConverter extends BaseEntityBlock {
+public class BlockSignalConverter extends BaseEntityBlock implements IBlockConnective, jp.ngt.rtm.block.LegacyForgeBlock {
     public static final MapCodec<BlockSignalConverter> CODEC = simpleCodec(p -> new BlockSignalConverter(p));
     public static final IntegerProperty TYPE = IntegerProperty.create("type", 0, 4);
 

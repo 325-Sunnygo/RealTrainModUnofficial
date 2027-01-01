@@ -4,7 +4,7 @@ import jp.ngt.ngtlib.math.Vec3;
 import net.minecraft.util.Mth;
 
 /** 頂点 */
-public final class Vertex {
+public final class Vertex implements Comparable<Vertex> {
     public float x, y, z;
     private final boolean low;
 
@@ -76,5 +76,13 @@ public final class Vertex {
         hash = hash * 31 + Float.floatToIntBits(this.y + 0.0F);
         hash = (hash * 31 + Float.floatToIntBits(this.z + 0.0F)) * 0x9E3779B1;
         return hash ^ hash >>> 15;
+    }
+
+    /** x, y, z の順 */
+    @Override
+    public int compareTo(Vertex other) {
+        int order = Float.compare(this.x, other.x);
+        if (order == 0) order = Float.compare(this.y, other.y);
+        return order != 0 ? order : Float.compare(this.z, other.z);
     }
 }

@@ -60,7 +60,18 @@ public record WorkBenchRecipe(String group, CraftingBookCategory category,
 
     @Override
     public RecipeType<?> getType() {
-        return RealTrainModUnofficialRecipes.WORK_BENCH_TYPE.get();
+        return this.isSmall() ? RecipeType.CRAFTING : RealTrainModUnofficialRecipes.WORK_BENCH_TYPE.get();
+    }
+
+    /** 普通の作業台でも作れる大きさ */
+    private boolean isSmall() {
+        return this.pattern.width() <= 3 && this.pattern.height() <= 3;
+    }
+
+    /** レシピ本には出さない */
+    @Override
+    public boolean isSpecial() {
+        return true;
     }
 
     @Override
@@ -81,7 +92,8 @@ public record WorkBenchRecipe(String group, CraftingBookCategory category,
                 CraftingBookCategory.CODEC.optionalFieldOf("category", CraftingBookCategory.MISC)
                     .forGetter(WorkBenchRecipe::category),
                 WorkBenchPattern.MAP_CODEC.forGetter(WorkBenchRecipe::pattern),
-                ItemStack.STRICT_CODEC.fieldOf("result").forGetter(WorkBenchRecipe::result)
+                // 切符は 9 枚できるが、1 枚ずつしか重ならない
+                ItemStack.CODEC.fieldOf("result").forGetter(WorkBenchRecipe::result)
             ).apply(instance, WorkBenchRecipe::new));
 
         private static final StreamCodec<RegistryFriendlyByteBuf, WorkBenchRecipe> STREAM_CODEC =

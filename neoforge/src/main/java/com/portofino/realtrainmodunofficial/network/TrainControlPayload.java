@@ -79,6 +79,10 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
         }
     }
 
+    private static void chat(ServerPlayer player, String message) {
+        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(message));
+    }
+
     /** 後ろ向きの車両では左右を入れ替える */
     private static byte toFormationDoor(jp.ngt.rtm.entity.train.EntityTrainBase train, int state) {
         return (byte) (train.getTrainDirection() == 0 ? state : (state & 1) << 1 | state >> 1 & 1);
@@ -109,8 +113,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                 if (next >= dirType.min && next <= dirType.max) {
                     train.setTrainStateData(dirType.id, (byte) next);
                     train.playReversalSound(player);
-                    player.sendSystemMessage(net.minecraft.network.chat.Component.literal("direction: "
-                        + jp.ngt.rtm.entity.train.util.TrainState.getState(dirType.id, (byte) next).stateName));
+                    chat(player, "direction: " + jp.ngt.rtm.entity.train.util.TrainState.getState(dirType.id, (byte) next).stateName);
                 }
             }
             case "toggle_door" -> {
@@ -136,6 +139,18 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                 jp.ngt.rtm.entity.npc.macro.MacroRecorder.recDoor(player,
                         jp.ngt.rtm.entity.train.util.TrainState.getState(doorType.id, next));
             }
+            // ジャンプ + 左右。走行中は開かない
+            case "door_key" -> {
+                byte data = train.getTrainStateData(doorType.id);
+                boolean cab = train.getCabDirection() == 0;
+                byte next = toFormationDoor(train, data ^ (cab == (value != 0) ? 2 : 1));
+                boolean open = next > data;
+                if (open && train.getSpeed() != 0.0F) {
+                    return;
+                }
+                chat(player, (value != 0 ? "Right" : "Left") + " door: " + (open ? "open" : "close"));
+                train.setTrainStateData(doorType.id, next);
+            }
             case "decouple_rtm" -> {
                 jp.ngt.rtm.entity.train.util.Formation formation = train.getFormation();
                 if (formation != null) {
@@ -159,6 +174,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
             case "toggle_pantograph" -> {
                 byte data = train.getTrainStateData(pantoType.id);
                 train.setTrainStateData(pantoType.id, (byte) (data == 0 ? 1 : 0));
+                chat(player, "Pantograph " + (data == 0 ? "Up" : "Down"));
             }
             case "set_direction" -> train.setTrainStateData(
                     jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Direction.id, (byte) value);
@@ -166,16 +182,21 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                     jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Destination.id, (byte) value);
             case "next_destination", "prev_destination" -> {
                 VehicleDefinition destDef = VehicleRegistry.getById(train.getModelName());
-                int count = destDef != null ? Math.max(1, destDef.getRollsignNames().size()) : 1;
+                int count = destDef != null ? destDef.getRollsignNames().size() : 0;
+                if (count == 0) {
+                    return;
+                }
                 var destType = jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Destination;
                 int cur = train.getTrainStateData(destType.id);
                 int step = "next_destination".equals(action) ? 1 : -1;
                 int next = Math.floorMod(cur + step, count);
                 train.setTrainStateData(destType.id, (byte) next);
+                chat(player, "Destination : " + destDef.getRollsignNames().get(next));
             }
             case "set_announcement" -> train.setTrainStateData(
                     jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Announcement.id, (byte) value);
             case "ats" -> {
+                chat(player, "ATS Key Pushed");
                 int signal = train.getSignal();
                 if (signal == 1) {
                     train.setSignal2(-1);
@@ -188,6 +209,7 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                 int ebNotch = cfg != null && cfg.deccelerations != null ? -(cfg.deccelerations.length - 1) : -8;
                 train.syncTrainStateData(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Notch.id, (byte) ebNotch);
                 playHorn(train, player);
+                chat(player, "Push EB");
             }
             case "next_sound", "prev_sound" -> {
                 jp.ngt.rtm.entity.train.util.TrainState.TrainStateType announceType =
@@ -199,7 +221,9 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                 }
                 int cur = train.getTrainStateData(announceType.id);
                 int step = "next_sound".equals(action) ? 1 : -1;
-                train.syncTrainStateData(announceType.id, (byte) Math.floorMod(cur + step, count));
+                int next = Math.floorMod(cur + step, count);
+                train.syncTrainStateData(announceType.id, (byte) next);
+                chat(player, (step > 0 ? "Next" : "Prev") + " chime(" + cfg.sound_Announcement[next][0] + ")");
             }
             // 編成の全車両から 32m
             case "play_selected_announcement" -> {
@@ -236,6 +260,13 @@ public record TrainControlPayload(int trainEntityId, String action, int value) i
                 byte data = (byte) value;
                 if (type.id >= lightType.id && type.id == value >> 8 && data >= type.min && data <= type.max) {
                     train.setTrainStateData(type.id, data);
+                }
+            }
+            // 運転台が変わっても続くように編成全体へ
+            case "apple_ats" -> {
+                if (train.getFormation() != null) {
+                    train.getFormation().getTrainStream().filter(java.util.Objects::nonNull)
+                        .forEach(car -> jp.apple.appleextended.ats.AtsAeTickHandler.setEnabled(car, value != 0));
                 }
             }
             case "set_custom_button_formation" -> {

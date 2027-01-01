@@ -54,7 +54,8 @@ final class LegacyLinker implements TypeBasedGuardingDynamicLinker {
         Object self = request.getReceiver();
         if (self == null || !(request.getCallSiteDescriptor().getOperation() instanceof NamedOperation named)
             || !(named.getName() instanceof String name)
-            || !(name.startsWith("func_") || name.startsWith("field_"))) {
+            || !(name.startsWith("func_") || name.startsWith("field_") || (name.startsWith("gl") || name.startsWith("GL_"))
+                && self instanceof StaticClass owner && LegacyMembers.isGl(owner.getRepresentedClass()))) {
             return null;
         }
         Operation operation = NamespaceOperation.getBaseOperation(named.getBaseOperation());

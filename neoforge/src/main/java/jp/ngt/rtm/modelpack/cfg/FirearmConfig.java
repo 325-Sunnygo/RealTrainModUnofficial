@@ -18,6 +18,11 @@ public class FirearmConfig extends ModelConfig {
     public float rotationSpeedY;
     public float rotationSpeedX;
     public float recoil;
+    /** 1.12.2: 部品を別々に描く */
+    public boolean useOldSystem;
+    public int rateOfFire, magazineSize;
+    /** 1.12.2: コマンドで撃つ弾。0: 40cm, 4: 12.7mm */
+    public byte ammoType;
     /** 1.12.2 */
     public String bulletType;
     /** 一人称では描かない */
@@ -26,7 +31,12 @@ public class FirearmConfig extends ModelConfig {
     @Override
     public void init() {
         super.init();
-        if (this.model == null) this.model = single(this.firearmModel, this.firearmTexture);
+        if (this.model == null) {
+            this.model = single(this.firearmModel, this.firearmTexture);
+            this.useOldSystem = true;
+        }
+        if (this.rateOfFire < 0) this.rateOfFire = 20;
+        if (this.magazineSize < 0) this.magazineSize = 1;
         if (this.modelPartsN == null) this.modelPartsN = new Parts();
         if (this.modelPartsY == null) this.modelPartsY = new Parts();
         if (this.modelPartsX == null) this.modelPartsX = new Parts();

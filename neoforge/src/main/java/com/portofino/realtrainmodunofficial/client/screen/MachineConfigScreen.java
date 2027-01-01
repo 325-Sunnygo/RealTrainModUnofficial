@@ -1,10 +1,16 @@
 package com.portofino.realtrainmodunofficial.client.screen;
 
+import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
 import com.portofino.realtrainmodunofficial.client.screen.widget.DropdownButton;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition.CustomForm;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition.DefaultValue;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition.FormField;
+import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectRegistry;
+import com.portofino.realtrainmodunofficial.network.SetBlockDataMapPayload;
+import com.portofino.realtrainmodunofficial.network.SetEntityDataMapPayload;
+import jp.ngt.rtm.entity.EntityInstalledObject;
+import jp.ngt.rtm.modelpack.state.DataMap;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -13,6 +19,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -137,17 +144,31 @@ public class MachineConfigScreen extends RtmScreen {
         }
     }
 
-    public MachineConfigScreen(InstalledObjectDefinition definition, Map<String, String> values,
-                               Consumer<Map<String, String>> sender) {
+    public MachineConfigScreen(InstalledObjectBlockEntity tile) {
+        this(tile.getDefinition(), tile.getResourceState().getDataMap(),
+            values -> PacketDistributor.sendToServer(new SetBlockDataMapPayload(tile.getBlockPos(), values)));
+    }
+
+    public MachineConfigScreen(EntityInstalledObject entity) {
+        this(InstalledObjectRegistry.getById(entity.getModelId()), entity.getResourceState().getDataMap(),
+            values -> PacketDistributor.sendToServer(new SetEntityDataMapPayload(entity.getId(), values)));
+    }
+
+    private MachineConfigScreen(InstalledObjectDefinition definition, DataMap values, Consumer<Map<String, String>> sender) {
+        this(definition.getCustomForm(), definition.getDisplayName(), definition.getDefaultValues(), values, sender);
+    }
+
+    protected MachineConfigScreen(CustomForm form, String name, List<DefaultValue> definitions, DataMap values,
+                                  Consumer<Map<String, String>> sender) {
         super(Component.empty());
-        this.form = definition.getCustomForm();
+        this.form = form;
         this.sender = sender;
-        String title = this.form.title();
-        this.formTitle = title == null || title.isEmpty() ? definition.getDisplayName() : title;
-        for (FormField field : this.form.fields()) {
-            DefaultValue value = definition.getDefaultValues().stream()
+        String title = form.title();
+        this.formTitle = title == null || title.isEmpty() ? name : title;
+        for (FormField field : form.fields()) {
+            DefaultValue value = definitions.stream()
                 .filter(candidate -> candidate.key().equals(field.key())).findFirst().orElse(null);
-            this.entries.add(new Entry(field, value, values.get(field.key())));
+            this.entries.add(new Entry(field, value, values.getValueText(field.key())));
         }
     }
 

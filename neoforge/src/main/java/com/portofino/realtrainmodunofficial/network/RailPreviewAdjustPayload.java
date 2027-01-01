@@ -2,8 +2,8 @@ package com.portofino.realtrainmodunofficial.network;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents;
-import com.portofino.realtrainmodunofficial.item.RailItem;
 import io.netty.buffer.ByteBuf;
+import jp.ngt.rtm.item.ItemRail;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -43,7 +43,7 @@ public record RailPreviewAdjustPayload(int dx, int dy, int dz) implements Custom
             }
             for (InteractionHand hand : InteractionHand.values()) {
                 ItemStack stack = player.getItemInHand(hand);
-                if (stack.getItem() instanceof RailItem && apply(stack, payload.dx(), payload.dy(), payload.dz())) {
+                if (stack.getItem() instanceof ItemRail && apply(stack, payload.dx(), payload.dy(), payload.dz())) {
                     return;
                 }
             }

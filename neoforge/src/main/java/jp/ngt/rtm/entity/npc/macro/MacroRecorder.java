@@ -25,7 +25,18 @@ public final class MacroRecorder {
     private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd_HH.mm.ss");
     private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
 
+    public static final MacroRecorder INSTANCE = new MacroRecorder();
+
     private MacroRecorder() {
+    }
+
+    /** 誰かが記録しているか */
+    public boolean isRecording() {
+        return !SESSIONS.isEmpty();
+    }
+
+    public java.io.File getMacroFolder() {
+        return macroFolder().toFile();
     }
 
     private static final class Session {

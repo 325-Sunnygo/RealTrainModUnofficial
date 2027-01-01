@@ -19,6 +19,10 @@ public class SoundPlayer {
         return false;
     }
 
+    public static SoundPlayer create() {
+        return create(net.neoforged.fml.loading.FMLEnvironment.dist.isClient());
+    }
+
     public static SoundPlayer create(boolean client) {
         return client ? new SoundPlayerClient() : new SoundPlayer();
     }

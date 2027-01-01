@@ -20,18 +20,6 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.FloatGoal;
-import net.minecraft.world.entity.ai.goal.LeapAtTargetGoal;
-import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
-import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.RangedAttackGoal;
-import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
-import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
-import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
-import net.minecraft.world.entity.ai.goal.target.OwnerHurtByTargetGoal;
-import net.minecraft.world.entity.ai.goal.target.OwnerHurtTargetGoal;
-import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -40,11 +28,11 @@ import net.minecraft.world.level.Level;
 
 /** NPC */
 public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.rtm.modelpack.IModelSelector {
-    private static final EntityDataAccessor<String> MODEL_ID =
+    public static final EntityDataAccessor<String> MODEL_ID =
         SynchedEntityData.defineId(EntityNPC.class, EntityDataSerializers.STRING);
-    private static final EntityDataAccessor<Boolean> USE_ITEM =
+    public static final EntityDataAccessor<Boolean> USE_ITEM =
         SynchedEntityData.defineId(EntityNPC.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<String> MENU =
+    public static final EntityDataAccessor<String> MENU =
         SynchedEntityData.defineId(EntityNPC.class, EntityDataSerializers.STRING);
 
     public static final float MAX_HEALTH = 40.0F;
@@ -56,15 +44,15 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
     private Role role = Role.MANNEQUIN;
     private boolean roleDirty = true;
 
-    public final jp.ngt.rtm.modelpack.ScriptExecuter scriptExecuter = new jp.ngt.rtm.modelpack.ScriptExecuter();
+    public final jp.ngt.rtm.modelpack.ScriptExecuter scriptExecuter = new jp.ngt.rtm.entity.ai.ScriptExecuterNPC();
     private int useItemCount;
 
     public EntityNPC(EntityType<? extends EntityNPC> type, Level level) {
         super(type, level);
     }
 
-    public EntityNPC(Level level) {
-        this(RTMEntities.NPC.get(), level);
+    public EntityNPC(Object world) {
+        this(RTMEntities.NPC.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -145,57 +133,22 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
 
     public void applyRole() {
         NpcDefinition def = this.getDefinition();
-        this.role = Role.byName(def == null ? "" : def.getRole());
+        this.role = Role.getRole(def == null ? "" : def.getRole());
         if (def != null) {
             this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(def.getHealth());
             this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(def.getSpeed());
             this.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(def.getDamage());
         }
-        this.goalSelector.removeAllGoals(goal -> true);
-        this.targetSelector.removeAllGoals(goal -> true);
-        this.getNavigation().stop();
-        this.setTarget(null);
         this.setNoGravity(false);
+        this.role.init(this);
+    }
 
-        switch (this.role) {
-            case PASSENGER -> {
-                this.goalSelector.addGoal(1, new FloatGoal(this));
-                this.goalSelector.addGoal(2, new jp.ngt.rtm.entity.ai.EntityAITravelByTrain(this, 1.0D));
-                this.goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, SPEED));
-                this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 4.0F));
-                this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
-            }
-            case ATTENDANT -> {
-                this.goalSelector.addGoal(1, new FloatGoal(this));
-                this.goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, SPEED));
-                this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 4.0F));
-                this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
-            }
-            case GUARD -> {
-                this.goalSelector.addGoal(1, new FloatGoal(this));
-                ItemStack held = this.getMainHandItem();
-                if (held.getItem() instanceof ItemGun) {
-                    this.goalSelector.addGoal(3, new RangedAttackGoal(this, SPEED * 1.5D, 20, 30, 20.0F));
-                } else {
-                    this.goalSelector.addGoal(2, new LeapAtTargetGoal(this, SPEED));
-                    this.goalSelector.addGoal(3, new MeleeAttackGoal(this, SPEED * 1.5D, true));
-                }
-                this.goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, SPEED));
-                this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 4.0F));
-                this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
-                this.targetSelector.addGoal(1, new OwnerHurtByTargetGoal(this));
-                this.targetSelector.addGoal(2, new OwnerHurtTargetGoal(this));
-                this.targetSelector.addGoal(3, new HurtByTargetGoal(this));
-                this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, Monster.class, true));
-            }
-            case SALESPERSON, BUYER -> {
-                this.goalSelector.addGoal(1, new LookAtPlayerGoal(this, Player.class, 4.0F));
-                this.goalSelector.addGoal(3, new RandomLookAroundGoal(this));
-            }
-            case MANNEQUIN, MOTORMAN -> {
-                this.setNoGravity(false);
-            }
-        }
+    public net.minecraft.world.entity.ai.goal.GoalSelector goals() {
+        return this.goalSelector;
+    }
+
+    public net.minecraft.world.entity.ai.goal.GoalSelector targetGoals() {
+        return this.targetSelector;
     }
 
     @Override
@@ -226,12 +179,35 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
             this.useItemCount = 0;
         } else if (!this.level().isClientSide() && held.getDamageValue() != held.getMaxDamage()
                 && gun.firesAt(this.useItemCount)) {
-            LivingEntity target = this.getTarget();
-            gun.shoot(this.level(), this, target == null
-                ? new EntityBullet(this.level(), this, gun.gunType.speed, gun.gunType.bulletType)
-                : new EntityBullet(this.level(), this, target, gun.gunType.speed));
+            if (gun.gunType != ItemGun.GunType.razer_gun) {
+                gun.shoot(this.level(), this, this.getBullet(gun.gunType));
+            } else if (!jp.ngt.ngtlib.util.NGTUtil.isSMP()
+                    || jp.ngt.ngtlib.util.PermissionManager.INSTANCE.hasPermissionInternal(this, jp.ngt.rtm.RTMCore.USE_RAZER)) {
+                gun.shootRazer(this);
+            }
         }
         ++this.useItemCount;
+    }
+
+    public EntityBullet getBullet(ItemGun.GunType type) {
+        LivingEntity target = this.getTarget();
+        return target == null ? new EntityBullet(this.level(), this, type.speed, type.bulletType)
+            : new EntityBullet(this.level(), this, target, type.speed);
+    }
+
+    /** 銃を構えている間だけ */
+    @Override
+    public boolean isUsingItem() {
+        return this.isAimingGun() || super.isUsingItem();
+    }
+
+    /** 手の物 */
+    public ItemStack getHeldItem() {
+        return this.getMainHandItem();
+    }
+
+    public void setUseItem(boolean use) {
+        this.entityData.set(USE_ITEM, use);
     }
 
     /** 本家 isUsingItem */
@@ -297,7 +273,7 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
     }
 
     public void onInventoryChanged() {
-        this.roleDirty = true;
+        this.role.onInventoryChanged(this);
     }
 
     /** 見始めた人へ今の状態を送る */
@@ -356,11 +332,19 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
             }
         }
         if (source.getEntity() instanceof Player player && !player.getAbilities().instabuild) {
-            ItemStack drop = new ItemStack(
-                com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.NPC_ITEM.get());
-            com.portofino.realtrainmodunofficial.item.NpcItem.setModelId(drop, this.getModelId());
-            this.spawnAtLocation(drop);
+            this.spawnAtLocation(this.getPickResult());
         }
+    }
+
+    @Override
+    public ItemStack getPickResult() {
+        ItemStack stack = new ItemStack(com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.NPC_ITEM.get());
+        com.portofino.realtrainmodunofficial.item.NpcItem.setModelId(stack, this.getModelId());
+        return stack;
+    }
+
+    public ItemStack getPickedResult(Object target) {
+        return this.getPickResult();
     }
 
     @Override
@@ -381,21 +365,5 @@ public class EntityNPC extends TamableAnimal implements RangedAttackMob, jp.ngt.
     @Override
     protected int getBaseExperienceReward() {
         return 0;
-    }
-
-    public enum Role {
-        PASSENGER, ATTENDANT, MANNEQUIN, GUARD, MOTORMAN, SALESPERSON, BUYER;
-
-        public static Role byName(String name) {
-            if (name == null) {
-                return MANNEQUIN;
-            }
-            for (Role role : values()) {
-                if (role.name().equalsIgnoreCase(name)) {
-                    return role;
-                }
-            }
-            return MANNEQUIN;
-        }
     }
 }

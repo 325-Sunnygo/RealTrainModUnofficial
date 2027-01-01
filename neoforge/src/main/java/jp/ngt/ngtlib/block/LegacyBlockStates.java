@@ -37,6 +37,10 @@ public final class LegacyBlockStates {
     }
 
     private static BlockState resolve(String rawName, int meta) {
+        BlockState known = jp.ngt.mccompat.LegacyBlockNames.state(rawName, meta);
+        if (known != null) {
+            return known;
+        }
         String name = rawName.contains(":") ? rawName.substring(rawName.indexOf(':') + 1) : rawName;
         name = name.toLowerCase(Locale.ROOT);
         if (name.equals("air") || name.equals("cave_air") || name.equals("void_air")) {

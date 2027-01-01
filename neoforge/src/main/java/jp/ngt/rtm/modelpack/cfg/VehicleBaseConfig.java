@@ -118,6 +118,12 @@ public abstract class VehicleBaseConfig extends ModelConfig {
 
         public boolean doAnimation;
         public boolean disableLighting;
+
+        public Rollsign() {
+        }
+
+        public Rollsign(VehicleBaseConfig outer) {
+        }
     }
 
     public static class Light {
@@ -126,10 +132,22 @@ public abstract class VehicleBaseConfig extends ModelConfig {
         public float[] pos;
         public float r;
         public boolean reverse;
+
+        public Light() {
+        }
+
+        public Light(VehicleBaseConfig outer) {
+        }
     }
 
     public static class VehicleParts extends Parts {
         public VehicleParts[] childParts;
         public float[][] transform;
+
+        public VehicleParts() {
+        }
+
+        public VehicleParts(VehicleBaseConfig outer) {
+        }
     }
 }

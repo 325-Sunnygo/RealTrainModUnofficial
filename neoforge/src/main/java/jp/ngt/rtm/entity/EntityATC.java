@@ -13,6 +13,10 @@ public class EntityATC extends EntityElectricalWiring {
         super(type, level);
     }
 
+    public EntityATC(Object world) {
+        this(com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.ATC.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
+    }
+
     @Override
     public int getElectricity() {
         return -1; // 受けた値をレールへ流すだけ

@@ -32,6 +32,8 @@ public class PartsRenderer {
     }
 
     public static final String PACKAGE_NAME = "jp.ngt.rtm.render";
+    public static final net.minecraft.resources.ResourceLocation TEX_LIGHT =
+        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("rtm", "textures/effect/light.png");
     public static java.util.Map<String, Class<?>> rendererMap = new java.util.HashMap<>();
     protected static final double BRIGHTNESS_RATE = 1.0D / 256.0D;
     protected static final boolean DEBUG = false;
@@ -146,6 +148,10 @@ public class PartsRenderer {
     /** 枠を付ける部品 */
     public ActionParts hovered() {
         return this.hittedParts.get(this.hittedEntity);
+    }
+
+    public boolean shouldRenderOutline(Object entity) {
+        return this.hittedEntity == entity && this.hittedParts.get(entity) != null;
     }
 
     static boolean rightDown() {

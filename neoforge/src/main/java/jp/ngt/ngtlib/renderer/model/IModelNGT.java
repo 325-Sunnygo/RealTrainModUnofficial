@@ -20,4 +20,9 @@ public interface IModelNGT {
     Map<String, Material> getMaterials();
 
     FileType getType();
+
+    /** 1.12.2: [最小 xyz, 最大 xyz]。分からなければ 0 */
+    default float[] getSize() {
+        return new float[6];
+    }
 }

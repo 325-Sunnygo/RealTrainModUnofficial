@@ -7,7 +7,6 @@ import jp.ngt.rtm.item.ItemAmmunition.BulletType;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
@@ -30,7 +29,7 @@ public class BulletRenderer extends EntityRenderer<EntityBullet> {
     }
 
     /** mod に入っているモデル */
-    private static com.portofino.realtrainmodunofficial.client.model.ModelMesh mesh(String path) {
+    static com.portofino.realtrainmodunofficial.client.model.ModelMesh mesh(String path) {
         return MESHES.computeIfAbsent(path, key -> {
             try (var in = com.portofino.realtrainmodunofficial.util.BundledResourceStreams.open(BulletRenderer.class,
                     "/assets/" + com.portofino.realtrainmodunofficial.RealTrainModUnofficial.MODID + "/" + key)) {

@@ -54,6 +54,8 @@ dependencies {
     // ASM は Fabric Loader の物を使う
     implementation "org.openjdk.nashorn:nashorn-core:${nashorn_version}"
     include "org.openjdk.nashorn:nashorn-core:${nashorn_version}"
+    // Groovy は universal jar に 1 つだけ入れる
+    implementation "org.apache.groovy:groovy:${groovy_version}"
     compileOnly "org.ow2.asm:asm:9.7"
     compileOnly "org.ow2.asm:asm-util:9.7"
 

@@ -36,10 +36,13 @@ public final class RTMUConfig {
     private RTMUConfig() {}
     public static void onConfig(ModConfigEvent event) {
         if (event.getConfig().getSpec() != SPEC || !SPEC.isLoaded()) return;
-        if (!(event instanceof ModConfigEvent.Loading) && !(event instanceof ModConfigEvent.Reloading)) return;
+        if (event instanceof ModConfigEvent.Loading || event instanceof ModConfigEvent.Reloading) sync(event instanceof ModConfigEvent.Loading);
+    }
+    /** read なら RTM.cfg を読み、違えば書く */
+    public static void sync(boolean read) {
         var file = FMLPaths.CONFIGDIR.get().resolve("RTM.cfg");
         try {
-            boolean readFile = event instanceof ModConfigEvent.Loading && java.nio.file.Files.isRegularFile(file);
+            boolean readFile = read && java.nio.file.Files.isRegularFile(file);
             Map<RTMConfigOptions.Option,Object> fileValues = readFile ? RTMConfigOptions.readLegacy(file) : Map.of();
             Map<RTMConfigOptions.Option,Object> current = new LinkedHashMap<>();
             for (var entry : VALUES.entrySet()) {

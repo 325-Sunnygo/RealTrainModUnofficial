@@ -24,7 +24,7 @@ import net.minecraft.world.level.Level;
 public class EntityTrain extends EntityTrainBase {
     private static final int CARGO_SLOTS = 5;
 
-    private final SimpleContainer cargo = new SimpleContainer(CARGO_SLOTS) {
+    public final SimpleContainer cargo = new SimpleContainer(CARGO_SLOTS) {
         @Override
         public int getMaxStackSize() {
             return 1;
@@ -36,10 +36,14 @@ public class EntityTrain extends EntityTrainBase {
         }
     };
     /** 見た目だけ。保存しない */
-    private final EntityCargo[] cargoEntities = new EntityCargo[CARGO_SLOTS];
+    public final EntityCargo[] cargoEntities = new EntityCargo[CARGO_SLOTS];
 
     public EntityTrain(EntityType<?> type, Level level) {
         super(type, level);
+    }
+
+    public EntityTrain(Object world) {
+        this(jp.ngt.rtm.entity.RTMEntities.TRAIN.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
     }
 
     public boolean isFreightCar() {
@@ -59,7 +63,7 @@ public class EntityTrain extends EntityTrainBase {
     }
 
     @Override
-    protected void onVehicleUpdate() {
+    public void onVehicleUpdate() {
         super.onVehicleUpdate();
         if (this.level().isClientSide) {
             return;

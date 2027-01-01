@@ -1,11 +1,11 @@
 package com.portofino.realtrainmodunofficial.client.render;
 
+import jp.ngt.rtm.rail.BlockLargeRailBase;
 import jp.ngt.rtm.rail.TileEntityLargeRailBase;
 import jp.ngt.rtm.rail.util.RailProperty;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** 道床の形 */
@@ -17,21 +17,15 @@ public final class BallastGeometry {
     private BallastGeometry() {
     }
 
-    public record Shape(float[] heights, BlockState source, boolean[] sides, boolean bottom) {
-
-        public boolean isFlat() {
-            return heights[0] == heights[1] && heights[1] == heights[2] && heights[2] == heights[3];
-        }
+    /** 四隅の高さと元のブロック。null なら道床なし */
+    public record Shape(float[] heights, BlockState source) {
     }
 
     public record Face(Direction dir, float[] xs, float[] ys, float[] zs, float[] us, float[] vs) {
     }
 
-    private static final Direction[] SIDE_ORDER = {
-        Direction.SOUTH, Direction.EAST, Direction.NORTH, Direction.WEST
-    };
-
-    public static java.util.List<Face> faces(Shape shape) {
+    /** @param open 隠れない面 (Direction の番号のビット) */
+    public static java.util.List<Face> faces(Shape shape, int open) {
         float[] h = shape.heights();
         float y0 = h[0];
         float y1 = h[1];
@@ -40,22 +34,22 @@ public final class BallastGeometry {
 
         java.util.List<Face> out = new java.util.ArrayList<>(6);
 
-        if (shape.sides()[0]) {
+        if (isOpen(open, Direction.SOUTH)) {
             out.add(new Face(Direction.SOUTH,
                 new float[]{0, 0, 1, 1}, new float[]{y0, 0, 0, y1}, new float[]{1, 1, 1, 1},
                 new float[]{0, 0, 1, 1}, new float[]{1 - v(y0), 1, 1, 1 - v(y1)}));
         }
-        if (shape.sides()[1]) {
+        if (isOpen(open, Direction.EAST)) {
             out.add(new Face(Direction.EAST,
                 new float[]{1, 1, 1, 1}, new float[]{y1, 0, 0, y2}, new float[]{1, 1, 0, 0},
                 new float[]{0, 0, 1, 1}, new float[]{1 - v(y1), 1, 1, 1 - v(y2)}));
         }
-        if (shape.sides()[2]) {
+        if (isOpen(open, Direction.NORTH)) {
             out.add(new Face(Direction.NORTH,
                 new float[]{1, 1, 0, 0}, new float[]{y2, 0, 0, y3}, new float[]{0, 0, 0, 0},
                 new float[]{0, 0, 1, 1}, new float[]{1 - v(y2), 1, 1, 1 - v(y3)}));
         }
-        if (shape.sides()[3]) {
+        if (isOpen(open, Direction.WEST)) {
             out.add(new Face(Direction.WEST,
                 new float[]{0, 0, 0, 0}, new float[]{y3, 0, 0, y0}, new float[]{0, 0, 1, 1},
                 new float[]{0, 0, 1, 1}, new float[]{1 - v(y3), 1, 1, 1 - v(y0)}));
@@ -65,7 +59,7 @@ public final class BallastGeometry {
             new float[]{0, 1, 1, 0}, new float[]{y0, y1, y2, y3}, new float[]{1, 1, 0, 0},
             new float[]{0, 0, 1, 1}, new float[]{0, 1, 1, 0}));
 
-        if (shape.bottom()) {
+        if (isOpen(open, Direction.DOWN)) {
             out.add(new Face(Direction.DOWN,
                 new float[]{0, 1, 1, 0}, new float[]{0, 0, 0, 0}, new float[]{0, 0, 1, 1},
                 new float[]{0, 0, 1, 1}, new float[]{0, 1, 1, 0}));
@@ -89,26 +83,11 @@ public final class BallastGeometry {
             return null;
         }
         RailProperty prop = core.getProperty();
-        if (prop == null || prop.block == null || prop.block == Blocks.AIR) {
+        if (prop.blockState().isAir()) {
             return null; // 道床なし
         }
-        BlockState source = prop.blockState();
-
         float[] heights = rail.getBlockHeights(pos.getX(), pos.getY(), pos.getZ(), prop.blockHeight, false);
-        if (heights == null || heights.length < 4) {
-            heights = new float[]{prop.blockHeight, prop.blockHeight, prop.blockHeight, prop.blockHeight};
-        } else {
-            heights = heights.clone(); // 元の配列を書き換えない
-        }
-        heights = finiteHeights(heights,prop.blockHeight);
-
-        boolean[] sides = new boolean[SIDE_ORDER.length];
-        for (int i = 0; i < SIDE_ORDER.length; i++) {
-            sides[i] = drawSide(level, pos.relative(SIDE_ORDER[i]));
-        }
-        BlockPos below = pos.below();
-        boolean bottom = !level.getBlockState(below).isSolidRender(level, below);
-        return new Shape(heights, source, sides, bottom);
+        return new Shape(finiteHeights(heights, prop.blockHeight), prop.blockState());
     }
 
     static float[] finiteHeights(float[] source,float fallback) {
@@ -117,11 +96,20 @@ public final class BallastGeometry {
         return result;
     }
 
-    private static boolean drawSide(BlockGetter level, BlockPos neighbor) {
-        BlockState state = level.getBlockState(neighbor);
-        if (state.isSolidRender(level, neighbor)) {
-            return false;
+    private static boolean isOpen(int open, Direction side) {
+        return (open >> side.ordinal() & 1) != 0;
+    }
+
+    /** 隠れない面。隣が変わるたびチャンクと一緒に見直す */
+    static int openSides(BlockGetter level, BlockPos pos) {
+        int open = 0;
+        BlockPos.MutableBlockPos neighbor = new BlockPos.MutableBlockPos();
+        for (Direction side : Direction.values()) {
+            BlockState state = level.getBlockState(neighbor.setWithOffset(pos, side));
+            if (!state.isSolidRender(level, neighbor) && (side == Direction.DOWN || !(state.getBlock() instanceof BlockLargeRailBase))) {
+                open |= 1 << side.ordinal();
+            }
         }
-        return !(state.getBlock() instanceof jp.ngt.rtm.rail.BlockLargeRailBase);
+        return open;
     }
 }

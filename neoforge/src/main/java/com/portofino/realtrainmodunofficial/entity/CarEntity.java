@@ -1,10 +1,11 @@
 package com.portofino.realtrainmodunofficial.entity;
 
+import com.portofino.realtrainmodunofficial.item.CarItem;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems;
-import com.portofino.realtrainmodunofficial.item.CrowbarItem;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
+import jp.ngt.rtm.entity.vehicle.VehicleNGTO;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -19,7 +20,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
@@ -27,14 +27,14 @@ import org.jetbrains.annotations.NotNull;
 import static com.portofino.realtrainmodunofficial.util.UnitConverter.*;
 
 /** 自動車・スクリプト車両 */
-public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSelector {
+public class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IModelSelector {
     @Override
     public net.minecraft.world.phys.Vec3 getLightProbePosition(float partialTicks) {
         return new net.minecraft.world.phys.Vec3(
             this.getX(), this.getY() + this.getBbHeight() * 0.5D, this.getZ());
     }
 
-    private static final EntityDataAccessor<String> DATA_VEHICLE_ID =
+    public static final EntityDataAccessor<String> DATA_VEHICLE_ID =
         SynchedEntityData.defineId(CarEntity.class, EntityDataSerializers.STRING);
 
     public final jp.ngt.rtm.modelpack.ScriptExecuter scriptExecuter = new jp.ngt.rtm.modelpack.ScriptExecuter();
@@ -101,7 +101,12 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
 
     @Override
     public float maxUpStep() {
-        return 2.0F;
+        return this.kind() == CarItem.CAR ? 2.0F : 0.5F;
+    }
+
+    /** CarItem の種類 */
+    protected int kind() {
+        return CarItem.kindOf(VehicleRegistry.getById(this.getVehicleId()));
     }
 
     @Override
@@ -117,22 +122,87 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
             }
         }
         this.getResourceState().readFromNBT(tag.getCompound("State"));
+        if (tag.contains("NGTO")) {
+            this.setNGTO(VehicleNGTO.readFromNBT(tag.getCompound("NGTO"), false));
+        }
     }
 
     @Override
     protected void addAdditionalSaveData(@NotNull CompoundTag tag) {
         tag.putString("VehicleId", getVehicleId());
         tag.put("State", this.getResourceState().writeToNBT());
+        if (this.getNGTO() != null) {
+            tag.put("NGTO", this.getNGTO().writeToNBT());
+        }
     }
 
     @Override
     protected void defineSynchedData(SynchedEntityData.@NotNull Builder builder) {
         builder.define(DATA_VEHICLE_ID, "");
         builder.define(DATA_SPEED, 0.0F);
+        builder.define(DATA_FORWARD, 0.0F);
+        builder.define(DATA_STRAFE, 0.0F);
+        builder.define(DATA_NGTO, new CompoundTag());
     }
 
-    private static final EntityDataAccessor<Float> DATA_SPEED =
+    public static final EntityDataAccessor<Float> DATA_SPEED =
         SynchedEntityData.defineId(CarEntity.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<Float> DATA_FORWARD =
+        SynchedEntityData.defineId(CarEntity.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<Float> DATA_STRAFE =
+        SynchedEntityData.defineId(CarEntity.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<CompoundTag> DATA_NGTO =
+        SynchedEntityData.defineId(CarEntity.class, EntityDataSerializers.COMPOUND_TAG);
+
+    /** 1.12.2: 前後と左右の入力。画面側は get で読む */
+    public float accelerationForward;
+    public float accelerationStrafe;
+    private VehicleNGTO vngto;
+
+    public float getAccelerationForward() {
+        return this.entityData.get(DATA_FORWARD);
+    }
+
+    public void setAccelerationForward(float par1) {
+        this.accelerationForward = par1;
+        this.entityData.set(DATA_FORWARD, par1);
+    }
+
+    public float getAccelerationStrafe() {
+        return this.entityData.get(DATA_STRAFE);
+    }
+
+    public void setAccelerationStrafe(float par1) {
+        this.accelerationStrafe = par1;
+        this.entityData.set(DATA_STRAFE, par1);
+    }
+
+    /** 1.12.2: モデルの代わりに載せた NGTO。無ければ null */
+    public VehicleNGTO getNGTO() {
+        if (this.vngto == null && !this.entityData.get(DATA_NGTO).isEmpty()) {
+            this.vngto = VehicleNGTO.readFromNBT(this.entityData.get(DATA_NGTO), false);
+        }
+        return this.vngto;
+    }
+
+    public void setNGTO(VehicleNGTO obj) {
+        this.vngto = obj;
+        this.entityData.set(DATA_NGTO, obj == null ? new CompoundTag() : obj.writeToNBT());
+    }
+
+    /** 乗る人の、車両から見た位置 */
+    public jp.ngt.ngtlib.math.Vec3 getRiderPos(Object passenger) {
+        VehicleNGTO obj = this.getNGTO();
+        if (obj != null) {
+            return new jp.ngt.ngtlib.math.Vec3(obj.riderPosX * obj.scale, obj.riderPosY * obj.scale, obj.riderPosZ * obj.scale);
+        }
+        float[] pos = this.config().getPlayerPos()[0];
+        return new jp.ngt.ngtlib.math.Vec3(pos[0], pos[1], pos[2]);
+    }
+
+    public void onVehicleUpdate() {
+        this.tick();
+    }
 
     public String getModelName() {return getScriptResourceName();}
     public String getModelType() {return "ModelVehicle";}
@@ -164,6 +234,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
     public void onSyncedDataUpdated(@NotNull EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (DATA_VEHICLE_ID.equals(key)) this.refreshDimensions();
+        if (DATA_NGTO.equals(key) && this.level().isClientSide()) this.vngto = null;
     }
 
     /** 見始めた人へ今の状態を送る */
@@ -289,8 +360,7 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
     @Override
     @NotNull
     protected Vec3 getPassengerAttachmentPoint(@NotNull Entity passenger, @NotNull EntityDimensions dimensions, float partialTick) {
-        float[] pos = this.config().getPlayerPos()[0];
-        jp.ngt.ngtlib.math.Vec3 vec = new jp.ngt.ngtlib.math.Vec3(pos[0], pos[1] + this.vibration, pos[2])
+        jp.ngt.ngtlib.math.Vec3 vec = this.getRiderPos(passenger).add(0.0D, this.vibration, 0.0D)
             .rotateAroundZ(-this.rotationRoll).rotateAroundX(this.getXRot()).rotateAroundY(this.getYRot());
         return new Vec3(vec.getX(), vec.getY(), vec.getZ());
     }
@@ -332,10 +402,10 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
     /** 壊せる人が叩くと消える。クリエイティブ以外はアイテムを落とす (本家) */
     @Override
     public boolean hurt(@NotNull DamageSource source, float amount) {
-        if (!this.level().isClientSide && source.getEntity() instanceof Player player
-                && (player.getAbilities().instabuild || player.getMainHandItem().getItem() instanceof CrowbarItem)) {
+        if (!this.level().isClientSide && source.getEntity() instanceof Player player && jp.ngt.ngtlib.util.PermissionManager.INSTANCE
+                .hasPermission(player, jp.ngt.rtm.RTMCore.EDIT_VEHICLE)) {
             if (!player.getAbilities().instabuild) {
-                this.spawnAtLocation(new ItemStack(RealTrainModUnofficialItems.CAR_ITEM.get()), 0.5F);
+                this.spawnAtLocation(jp.ngt.mccompat.LegacyItemForms.stack(RealTrainModUnofficialItems.CAR_ITEM.get(), 1, this.kind()), 0.5F);
             }
             this.discard();
         }
@@ -436,13 +506,22 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         this.prevRotationRoll = this.rotationRoll;
 
         if (!level.isClientSide) {
+            if (this.disableUnmount() && this.getControllingPassenger() instanceof Player rider) {
+                rider.setShiftKeyDown(false);
+            }
             // 本家 EntityVehicle と同じ順番
             this.updateFallState();
             if (this.shouldUpdateMotion() && this.getControllingPassenger() instanceof LivingEntity living) {
                 this.updateMotion(living, living.xxa, living.zza);
+            } else {
+                this.controller.onUpdate(this);
+            }
+            if (this.getFirstPassenger() == null && !this.controller.isActive() && (this.accelerationForward != 0.0F || this.accelerationStrafe != 0.0F)) {
+                this.setAccelerationForward(0.0F);
+                this.setAccelerationStrafe(0.0F);
             }
             this.applyPhysicalEffect();
-            this.move(MoverType.SELF, this.getDeltaMovement());
+            this.updateMovement();
             this.field_70165_t = getX();
             this.field_70163_u = getY();
             this.field_70161_v = getZ();
@@ -454,13 +533,32 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         }
     }
 
-    protected boolean shouldUpdateMotion() {
-        return this.onGround();
+    protected void updateMovement() {
+        this.move(MoverType.SELF, this.getDeltaMovement());
     }
 
-    protected void updateMotion(LivingEntity entity, float moveStrafe, float moveForward) {
+    /** 船は水の上、飛行機はいつでも操れる */
+    protected boolean shouldUpdateMotion() {
+        return switch (this.kind()) {
+            case CarItem.SHIP -> this.isInWater();
+            case CarItem.PLANE -> true;
+            default -> this.onGround();
+        };
+    }
+
+    /** 1.12.2: 無人の時に動かす */
+    public final jp.ngt.rtm.entity.vehicle.VehicleController controller = new jp.ngt.rtm.entity.vehicle.VehicleController();
+
+    public void updateMotion(LivingEntity entity, float moveStrafe, float moveForward) {
+        this.setAccelerationForward(moveForward);
+        this.setAccelerationStrafe(moveStrafe);
         var cfg = this.config();
         boolean ground = this.onGround();
+        int kind = this.kind();
+        if (kind == CarItem.PLANE) {
+            this.fly(cfg, ground, moveStrafe, moveForward);
+            return;
+        }
         this.speed += moveForward * cfg.getAcceleration(ground);
         float maxSpeed = cfg.getMaxSpeed(ground);
         float turn = moveStrafe * cfg.getYawCoefficient(ground);
@@ -478,10 +576,46 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
             this.speed = 0.0F;
             this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
         }
+        if (kind == CarItem.SHIP && this.speed > 0.0F && this.isInWater()) {
+            this.rotationRoll = moveStrafe * (this.speed / maxSpeed) * -5.0F;
+        }
+    }
+
+    /** 飛行機。遅いほど落ちる */
+    private void fly(jp.ngt.rtm.modelpack.cfg.VehicleConfig cfg, boolean ground, float moveStrafe, float moveForward) {
+        this.speed += moveForward * cfg.getAcceleration(ground);
+        float maxSpeed = cfg.getMaxSpeed(ground), maxYaw = cfg.getMaxYaw(ground);
+        float turn = (moveStrafe + 0.02F) * cfg.getYawCoefficient(ground) * (cfg.changeYawOnStopping ? 1.0F : this.speed / maxSpeed);
+        this.setYRot(this.getYRot() + Mth.clamp(turn, -maxYaw, maxYaw));
+        this.speed = Mth.clamp(this.speed, 0.0F, maxSpeed);
+
+        Vec3 vec = this.getMotionVec();
+        this.setDeltaMovement(vec.x, vec.y - 0.05D * (1.0D - this.speed / maxSpeed), vec.z);
+        if (moveForward == 0.0F) {
+            this.speed *= cfg.getFriction(ground);
+        }
+        if (this.speed < 0.001F) {
+            this.speed = 0.0F;
+            this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+        }
+        this.rotationRoll = this.speed > 0.0F && !ground ? moveStrafe * (this.speed / maxSpeed) * -cfg.getRollCoefficient(ground) : this.rotationRoll * 0.75F;
+        if (Math.abs(this.rotationRoll) < 0.01F) {
+            this.rotationRoll = 0.0F;
+        }
+    }
+
+    /** 飛んでいる間は降りられない */
+    public boolean disableUnmount() {
+        return this.kind() == CarItem.PLANE && !this.onGround() && this.getSpeed() > 0.0F;
     }
 
     /** 速いほど前の向きへ滑る。向きは本家と同じ数え方 */
     protected Vec3 getMotionVec() {
+        if (this.kind() == CarItem.PLANE && !this.isInWater() && !(this.onGround() && this.getXRot() < 0.0F)) {
+            float pitch = (float) Math.toRadians(this.getXRot()), heading = (float) Math.toRadians(this.getYRot());
+            double flat = Mth.cos(pitch) * this.speed;
+            return new Vec3(Mth.sin(heading) * flat, Mth.sin(pitch) * this.speed, Mth.cos(heading) * flat);
+        }
         float slip = 1.0F - this.speed / this.config().getMaxSpeed(this.onGround());
         float yaw = this.onGround() || this.isInWater() ? this.yRotO + Mth.wrapDegrees(this.getYRot() - this.yRotO) * slip : this.getYRot();
         float rad = (float) Math.toRadians(yaw);
@@ -498,6 +632,19 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
     }
 
     protected void updateFallState() {
+        int kind = this.kind();
+        if (kind == CarItem.PLANE && this.speed != 0.0F) {
+            return;
+        }
+        if (kind == CarItem.SHIP && (this.isInWater() || this.onGround())) {
+            // 水面より下なら浮かぶ
+            var box = this.getBoundingBox();
+            boolean sunk = this.level().getBlockStates(new net.minecraft.world.phys.AABB(box.minX, box.minY + 0.0625D, box.minZ, box.maxX, box.maxY, box.maxZ))
+                .anyMatch(state -> state.getFluidState().is(net.minecraft.tags.FluidTags.WATER));
+            Vec3 motion = this.getDeltaMovement();
+            this.setDeltaMovement(motion.x, sunk ? motion.y + 0.05D : 0.0D, motion.z);
+            return;
+        }
         if (this.onGround()) {
             this.setDeltaMovement(this.getDeltaMovement().x, 0.0D, this.getDeltaMovement().z);
         } else {
@@ -511,6 +658,11 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
     }
 
     protected void updateRotation() {
+        if (this.kind() == CarItem.PLANE) {
+            float held = this.getXRot() * 0.99F;
+            this.setXRot(Math.abs(held) < 0.01F ? 0.0F : held);
+            return;
+        }
         float prevPitch = this.getXRot();
         float prevRoll = this.rotationRoll;
         float pitch = prevPitch;
@@ -607,13 +759,13 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
         if (type == null) {
             return 0;
         }
-        int value = this.getResourceState().getDataMap().getInt(stateKey(type));
+        int value = this.getResourceState().getDataMap().getInt(type.getLegacyName());
         return (byte) net.minecraft.util.Mth.clamp(value, type.min, type.max);
     }
 
     public void setVehicleState(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType type, byte data) {
         if (type != null) {
-            this.getResourceState().getDataMap().setInt(stateKey(type),
+            this.getResourceState().getDataMap().setInt(type.getLegacyName(),
                 net.minecraft.util.Mth.clamp(data, type.min, type.max), 3);
         }
     }
@@ -628,11 +780,6 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
 
     public void setTrainStateData(int id, byte data) {
         this.setVehicleState(jp.ngt.rtm.entity.train.util.TrainState.getStateType(id), data);
-    }
-
-    private static String stateKey(jp.ngt.rtm.entity.train.util.TrainState.TrainStateType type) {
-        return type == jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_TrainDir ? "Direction"
-            : type == jp.ngt.rtm.entity.train.util.TrainState.TrainStateType.State_Direction ? "Role" : type.name().substring("State_".length());
     }
 
     /** 編成は組まない */
@@ -684,7 +831,12 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
     }
 
     public String getDefaultName() {
-        return "CV33";
+        return CarItem.DEFAULT_MODELS[this.kind()];
+    }
+
+    public String getSubType() {
+        VehicleDefinition def = VehicleRegistry.getById(this.getVehicleId());
+        return def == null ? "" : def.getVehicleType();
     }
 
     public boolean shouldUseInteriorLight() {
@@ -692,6 +844,14 @@ public final class CarEntity extends Entity implements jp.ngt.rtm.modelpack.IMod
             net.minecraft.util.Mth.floor(this.getY() + 0.5D), net.minecraft.util.Mth.floor(this.getZ())) < 7;
     }
 
-    public void setUpDown(int par1) {
+    /** 機首の上げ下げ */
+    public void setUpDown(int direction) {
+        if (this.kind() != CarItem.PLANE || this.speed <= 0.0F || direction == 0) {
+            return;
+        }
+        var cfg = this.config();
+        boolean ground = this.onGround();
+        float pitch = this.getXRot() + cfg.getPitchCoefficient(ground) * direction * (this.speed / cfg.getMaxSpeed(ground));
+        this.setXRot(ground && pitch < 1.0F ? 0.0F : pitch);
     }
 }

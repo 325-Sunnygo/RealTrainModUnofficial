@@ -11,8 +11,11 @@ public enum EnumSkyBlock {
     public static final EnumSkyBlock BLOCK = Block;
 
     public final LightLayer layer;
+    /** defaultLightValue */
+    public final int field_77198_c;
 
     EnumSkyBlock(LightLayer layer) {
         this.layer = layer;
+        this.field_77198_c = layer == LightLayer.SKY ? 15 : 0;
     }
 }

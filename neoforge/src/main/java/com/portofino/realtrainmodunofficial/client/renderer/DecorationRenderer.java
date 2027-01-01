@@ -7,6 +7,7 @@ import jp.ngt.rtm.block.decoration.DecorationStore;
 import jp.ngt.rtm.block.decoration.Element;
 import jp.ngt.rtm.block.decoration.Face;
 import jp.ngt.rtm.block.tileentity.TileEntityDecoration;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -14,7 +15,9 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** 装飾ブロック */
@@ -28,6 +31,17 @@ public class DecorationRenderer implements BlockEntityRenderer<TileEntityDecorat
                        MultiBufferSource buffer, int packedLight, int packedOverlay) {
         DecorationModel model = DecorationStore.INSTANCE.getModel(tile.getModelName());
         renderModel(model, poseStack, buffer, LightTexture.FULL_BRIGHT);
+    }
+
+    /** 選べるテクスチャの名前 */
+    public static List<String> listTextures() {
+        List<String> names = new ArrayList<>();
+        for (String dir : new String[]{"textures/block", "textures/decoration"}) {
+            Minecraft.getInstance().getResourceManager().listResources(dir, loc -> loc.getPath().endsWith(".png")).keySet().forEach(loc ->
+                names.add(loc.getNamespace() + ":" + loc.getPath().substring("textures/".length(), loc.getPath().length() - ".png".length())));
+        }
+        names.sort(null);
+        return names;
     }
 
     public static ResourceLocation toTexture(String texture) {

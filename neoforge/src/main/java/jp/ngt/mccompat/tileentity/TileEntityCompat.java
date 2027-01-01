@@ -1,7 +1,9 @@
 package jp.ngt.mccompat.tileentity;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /** 旧 TileEntity */
@@ -36,8 +38,36 @@ public final class TileEntityCompat {
     private TileEntityCompat() {
     }
 
-    private static HolderLookup.Provider registries(BlockEntity tile) {
-        return tile != null && tile.getLevel() != null ? tile.getLevel().registryAccess() : null;
+    /** 置く前でも読み書きできる */
+    public static HolderLookup.Provider registries(BlockEntity tile) {
+        return tile.getLevel() != null ? tile.getLevel().registryAccess()
+            : net.minecraft.core.RegistryAccess.fromRegistryOfRegistries(net.minecraft.core.registries.BuiltInRegistries.REGISTRY);
+    }
+
+    /** 位置だけ変える。world.setTileEntity は先に作った物をその位置へ移す */
+    public static void moveTo(BlockEntity tile, BlockPos pos) {
+        if (!tile.getBlockPos().equals(pos)) {
+            ((com.portofino.realtrainmodunofficial.mixin.BlockEntityPositionAccessor) tile).rtmu$setWorldPosition(pos.immutable());
+            if (tile instanceof LegacyTile legacy) {
+                legacy.onPositionChanged();
+            }
+        }
+    }
+
+    public static void setTile(Level level, BlockPos pos, BlockEntity tile) {
+        if (tile != null) {
+            moveTo(tile, pos);
+            if (tile instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity object) {
+                object.takeBlockMeta(level.getBlockEntity(pos));
+            }
+            level.setBlockEntity(tile);
+        }
+    }
+
+    static void read(BlockEntity tile, CompoundTag tag) {
+        if (tag != null) {
+            tile.loadWithComponents(tag, registries(tile));
+        }
     }
 
     /** readFromNBT */
@@ -46,11 +76,17 @@ public final class TileEntityCompat {
             return;
         }
         CompoundTag tag = jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt);
-        HolderLookup.Provider registries = registries(tile);
-        if (tag == null || registries == null) {
+        if (tag == null) {
             return;
         }
-        tile.loadWithComponents(tag, registries);
+        if (tile.getLevel() == null && tag.contains("x") && tag.contains("y") && tag.contains("z")) {
+            moveTo(tile, new BlockPos(tag.getInt("x"), tag.getInt("y"), tag.getInt("z")));
+        }
+        if (tile instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity object) {
+            object.func_145839_a(tag);
+            return;
+        }
+        read(tile, tag);
         tile.setChanged();
     }
 
@@ -60,11 +96,11 @@ public final class TileEntityCompat {
             return nbt;
         }
         CompoundTag tag = jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt);
-        HolderLookup.Provider registries = registries(tile);
-        if (tag == null || registries == null) {
+        if (tag == null) {
             return nbt;
         }
-        tag.merge(tile.saveWithFullMetadata(registries));
+        tag.merge(tile instanceof com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity object
+            ? object.saveLegacy() : tile.saveWithFullMetadata(registries(tile)));
         return nbt;
     }
 }

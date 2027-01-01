@@ -10,6 +10,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /** マーカーの曲線の変更 (C→S) */
@@ -28,6 +29,15 @@ public record MarkerAnchorPayload(BlockPos markerPos, CompoundTag railPositionTa
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;
+    }
+
+    /** 組のマーカーを全部送る */
+    public static void send(TileEntityMarker core) {
+        for (RailPosition rp : core.getAllRP()) {
+            CompoundTag tag = rp.writeToNBT();
+            tag.putInt("MarkerState", core.getMarkerState());
+            PacketDistributor.sendToServer(new MarkerAnchorPayload(new BlockPos(rp.blockX, rp.blockY, rp.blockZ), tag));
+        }
     }
 
     public static void handleOnServer(MarkerAnchorPayload payload, IPayloadContext context) {

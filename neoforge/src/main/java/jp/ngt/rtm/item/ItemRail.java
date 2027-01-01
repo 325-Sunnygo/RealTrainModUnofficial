@@ -1,7 +1,20 @@
 package jp.ngt.rtm.item;
 
+import com.portofino.realtrainmodunofficial.ClientHooks;
+import com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents;
+import com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems;
+import com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge;
+import com.portofino.realtrainmodunofficial.item.ModelSelectableItem;
+import com.portofino.realtrainmodunofficial.menu.RailItemMenu;
+import com.portofino.realtrainmodunofficial.rail.RailDefinition;
+import com.portofino.realtrainmodunofficial.rail.RailRegistry;
+import jp.ngt.mccompat.ItemStackCompat;
 import jp.ngt.ngtlib.math.PooledVec3;
 import jp.ngt.ngtlib.math.Vec3;
+import jp.ngt.ngtlib.util.PermissionManager;
+import jp.ngt.rtm.RTMCore;
+import jp.ngt.rtm.modelpack.cfg.RailConfig;
+import jp.ngt.rtm.modelpack.cfg.RailConfig.BallastSet;
 import jp.ngt.rtm.rail.BlockMarker;
 import jp.ngt.rtm.rail.TileEntityLargeRailBase;
 import jp.ngt.rtm.rail.TileEntityLargeRailCore;
@@ -13,25 +26,44 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackLinkedSet;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.Blocks;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
-/** レールアイテムの中身 */
-public class ItemRail extends Item {
+/** レール。種類と道床は Property に持つ */
+public class ItemRail extends ItemWithModel implements ModelSelectableItem {
 
     public ItemRail(Properties props) {
-        super(props.stacksTo(1));
+        super(props);
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        // スニーク: 設定画面
+        if (player.isShiftKeyDown() && player.getAbilities().instabuild && hand == InteractionHand.MAIN_HAND) {
+            if (!level.isClientSide) {
+                player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new RailItemMenu(id, inventory), Component.empty()));
+            }
+        } else if (level.isClientSide) {
+            ClientHooks.openRailSelectScreen(player, stack);
+        }
+        return InteractionResultHolder.success(stack);
     }
 
     @Override
@@ -40,40 +72,79 @@ public class ItemRail extends Item {
         BlockPos pos = context.getClickedPos();
         Player player = context.getPlayer();
         ItemStack itemStack = context.getItemInHand();
-
-        Block block = world.getBlockState(pos).getBlock();
-        if (block instanceof BlockMarker) {
+        if (player == null || world.getBlockState(pos).getBlock() instanceof BlockMarker) {
             return InteractionResult.PASS;
         }
-        if (!world.isClientSide && player != null) {
-            BlockEntity tile = world.getBlockEntity(pos);
-            if (tile instanceof TileEntityLargeRailBase) {
-                TileEntityLargeRailCore core = ((TileEntityLargeRailBase) tile).getRailCore();
-                if (core != null) {
-                    RailProperty property = ItemRail.getProperty(itemStack);
-                    if (property != null) {
-                        if (player.isShiftKeyDown()) {
-                            core.replaceRail(property);
-                        } else {
-                            core.addSubRail(property);
-                        }
-                    }
-                }
-            } else {
-                this.placeRail(world, pos.getX(), pos.getY() + 1, pos.getZ(), itemStack, player);
-                return InteractionResult.SUCCESS;
+
+        boolean editable = !world.isClientSide && PermissionManager.INSTANCE.hasPermission(player, RTMCore.EDIT_RAIL);
+        if (world.getBlockEntity(pos) instanceof TileEntityLargeRailBase rail) {
+            TileEntityLargeRailCore core = rail.getRailCore();
+            if (editable && core != null) {
+                changeRail(core, getProperty(itemStack), player);
             }
+        } else if (editable) {
+            this.placeRail(world, pos.getX(), pos.getY() + 1, pos.getZ(), itemStack, player);
         }
-        return InteractionResult.SUCCESS;
+        return InteractionResult.sidedSuccess(world.isClientSide);
+    }
+
+    /** スニークで置き換え、普通は重ねる */
+    private static void changeRail(TileEntityLargeRailCore core, RailProperty prop, Player player) {
+        String message;
+        if (prop == null) {
+            message = "rail_model_none";
+        } else if (player.isShiftKeyDown()) {
+            core.replaceRail(prop);
+            message = "rail_model_changed";
+        } else {
+            boolean had = core.subRails.stream().anyMatch(sub -> sub.railModel.equals(prop.railModel));
+            core.addSubRail(prop);
+            message = had ? "rail_subrail_removed" : "rail_subrail_added";
+        }
+        player.displayClientMessage(Component.translatable("message.realtrainmodunofficial." + message,
+            prop == null ? "" : prop.railModel), true);
+    }
+
+    /** defaultBallast 1 つにつき 1 つ。無いレールは出さない */
+    public static Collection<ItemStack> getSubItems() {
+        Set<ItemStack> list = ItemStackLinkedSet.createTypeAndComponentsSet();
+        RailRegistry.getAll().stream().sorted(Comparator.comparing(RailDefinition::getId)).forEach(def -> {
+            for (BallastSet set : ballastSets(def)) {
+                list.add(getRailItem(propertyOf(def.getId(), set)));
+            }
+        });
+        return list;
+    }
+
+    private static BallastSet[] ballastSets(RailDefinition def) {
+        BallastSet[] sets = def == null ? null : def.getConfig().defaultBallast;
+        return sets == null ? new BallastSet[0] : sets;
+    }
+
+    private static RailProperty propertyOf(String model, BallastSet set) {
+        return new RailProperty(model, RailProperty.getBlock(set.blockName), set.blockMetadata, set.height);
+    }
+
+    @Override
+    public Component getName(ItemStack stack) {
+        RailProperty prop = getProperty(stack);
+        if (prop == null) {
+            return super.getName(stack);
+        }
+        var name = Component.empty().append(super.getName(stack)).append(" (" + prop.railModel);
+        if (!prop.blockState().isAir()) {
+            name.append(", ").append(Component.translatable(prop.unlocalizedName));
+        }
+        return name.append(")");
     }
 
     @Override
     public void appendHoverText(ItemStack itemStack, TooltipContext context, List<Component> list, TooltipFlag flag) {
         RailProperty prop = getProperty(itemStack);
         if (prop == null) {
+            list.add(Component.translatable("tooltip.realtrainmodunofficial.model.none").withStyle(ChatFormatting.DARK_GRAY));
             return;
         }
-        list.add(Component.literal("Model:" + prop.railModel).withStyle(ChatFormatting.GRAY));
         list.add(Component.literal("Height:" + prop.blockHeight).withStyle(ChatFormatting.GRAY));
         String shape = getShapeName(itemStack);
         if (!shape.isEmpty()) {
@@ -100,12 +171,38 @@ public class ItemRail extends Item {
         writePropToItem(new RailProperty(property.railModel,property.block,property.blockMetadata,property.blockHeight,enabled),stack);
     }
 
+    @Override
+    public String getModelType(Object stack) {
+        return RailConfig.TYPE;
+    }
+
+    @Override
+    public String getDefaultModelName(Object stack) {
+        return "1067mm_Wood";
+    }
+
+    @Override
+    public String getModelName(Object stack) {
+        RailProperty prop = getProperty(stack);
+        return prop == null ? this.getDefaultModelName(stack) : prop.railModel;
+    }
+
+    /** 道床は変えない */
+    @Override
+    public void setModelName(Object stack, String name) {
+        RailProperty prop = getProperty(stack);
+        if (prop == null) {
+            prop = getDefaultProperty();
+        }
+        writePropToItem(new RailProperty(name, prop.block, prop.blockMetadata, prop.blockHeight, prop.autoSplit), ItemStackCompat.unwrap(stack));
+    }
+
     public static RailProperty getDefaultProperty() {
-        return new RailProperty("1067mm_Wood", net.minecraft.world.level.block.Blocks.GRAVEL, 0, 0.0625F);
+        return new RailProperty("1067mm_Wood", Blocks.GRAVEL, 0, 0.0625F);
     }
 
     public static ItemStack getRailItem(RailProperty prop) {
-        ItemStack itemStack = new ItemStack(RTMItems.ITEM_LARGE_RAIL.get(), 1);
+        ItemStack itemStack = new ItemStack(RealTrainModUnofficialItems.RAIL_ITEM.get());
         writePropToItem(prop, itemStack);
         return itemStack;
     }
@@ -116,48 +213,33 @@ public class ItemRail extends Item {
         CompoundTag nbt = getTag(itemStack);
         nbt.put("Property", nbtP);
         setTag(itemStack, nbt);
-    }
-
-    public static RailProperty getProperty(ItemStack stack) {
-        CompoundTag nbt = getTag(stack);
-        return nbt.contains("Property") ? RailProperty.readFromNBT(nbt.getCompound("Property")) : null;
+        itemStack.set(RealTrainModUnofficialComponents.SELECTED_MODEL_ID.get(), prop.railModel);
+        itemStack.remove(RealTrainModUnofficialComponents.SELECTED_BALLAST.get());
     }
 
     public static RailProperty getProperty(Object stackLike) {
-        ItemStack stack = jp.ngt.mccompat.ItemStackCompat.unwrap(stackLike);
-        if (stack == null || stack.isEmpty()) {
-            return null;
+        ItemStack stack = ItemStackCompat.unwrap(stackLike);
+        return stack == null ? null : getProperty(stack);
+    }
+
+    /** 種類を選んでいなければ null */
+    public static RailProperty getProperty(ItemStack stack) {
+        CompoundTag nbt = getTag(stack);
+        if (nbt.contains("Property")) {
+            return RailProperty.readFromNBT(nbt.getCompound("Property"));
         }
-        if (stack.getItem() instanceof ItemRail) {
-            RailProperty prop = getProperty(stack);
-            if (prop != null) {
-                jp.ngt.rtm.rail.BlockMarker.setLastUsedProperty(prop);
-                return prop;
+        String model = LegacyItemStackBridge.getSelectedModelId(stack);
+        return model.isEmpty() ? null : propertyOfOldItem(model, stack.get(RealTrainModUnofficialComponents.SELECTED_BALLAST.get()));
+    }
+
+    /** 前の版は種類とブロック名だけ */
+    private static RailProperty propertyOfOldItem(String model, String ballast) {
+        for (BallastSet set : ballastSets(RailRegistry.getById(model))) {
+            if (ballast == null || RailProperty.getBlock(set.blockName) == RailProperty.getBlock(ballast)) {
+                return propertyOf(model, set);
             }
-            return RailProperty.getDefaultProperty();
         }
-        if (stack.getItem() instanceof com.portofino.realtrainmodunofficial.item.RailItem) {
-            String model = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedModelId(stack);
-            if (model == null || model.isEmpty()) {
-                com.portofino.realtrainmodunofficial.rail.RailDefinition def =
-                        com.portofino.realtrainmodunofficial.rail.RailRegistry.getSelected();
-                model = def != null ? def.getId() : getDefaultProperty().railModel;
-            }
-            RailProperty saved=getProperty(stack);
-            if(saved!=null) {
-                RailProperty selected=new RailProperty(model==null || model.isEmpty()?saved.railModel:model,
-                        saved.block,saved.blockMetadata,saved.blockHeight,saved.autoSplit);
-                jp.ngt.rtm.rail.BlockMarker.setLastUsedProperty(selected);
-                return selected;
-            }
-            String ballastId = stack.get(
-                    com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents.SELECTED_BALLAST.get());
-            RailProperty prop = jp.ngt.rtm.rail.BlockMarker.propertyFor(
-                    model == null ? "" : model, ballastId);
-            jp.ngt.rtm.rail.BlockMarker.setLastUsedProperty(prop);
-            return prop;
-        }
-        return null;
+        return new RailProperty(model, ballast == null ? Blocks.GRAVEL : RailProperty.getBlock(ballast), 0, 0.0625F);
     }
 
     private static String getShapeName(ItemStack stack) {
@@ -188,7 +270,7 @@ public class ItemRail extends Item {
 
     public static ItemStack copyItemFromRail(TileEntityLargeRailCore core) {
         ItemStack stack = ItemRail.getRailItem(core.getProperty());
-        RailPosition[] rps = core.getRailPositions();
+        RailPosition[] rps = core.getLogicalRailPositions();
         setRPToItem(stack, rps);
         String shape = core.getRailShapeName();
         CompoundTag nbt = getTag(stack);
@@ -200,19 +282,14 @@ public class ItemRail extends Item {
     private boolean placeRail(Level world, int x, int y, int z, ItemStack stack, Player player) {
         List<RailPosition> rps = getRPFromItem(stack);
         if (!rps.isEmpty()) {
-            int playerFacing = Mth.floor(jp.ngt.ngtlib.math.NGTMath.normalizeAngle(player.getYRot() + 180.0D) / 45.0D + 0.5D) & 7;
-            playerFacing = playerFacing / 2 + (playerFacing % 2 == 0 ? 0 : 4);
-            int i0 = playerFacing & 3;
-            int dir = ((6 - i0) & 3) * 2;
-            if (playerFacing >= 4) {
-                dir = (dir + 7) & 7;
-            }
+            int dir = BlockMarker.getMarkerDir(null, BlockMarker.getFacing(player, false));
             RailPosition topRP = rps.get(0); // 並べ替え済み
             int difDir = dir - topRP.direction;
             int origX = topRP.blockX;
             int origY = topRP.blockY;
             int origZ = topRP.blockZ;
             for (RailPosition rp : rps) {
+                Vec3 offset = PooledVec3.create(rp.offsetX, rp.offsetY, rp.offsetZ).rotateAroundY(difDir * 45.0F);
                 double dif2X = (rp.blockX + 0.5D) - (origX + 0.5D);
                 double dif2Y = (rp.blockY + 0.5D) - (origY + 0.5D);
                 double dif2Z = (rp.blockZ + 0.5D) - (origZ + 0.5D);
@@ -223,12 +300,12 @@ public class ItemRail extends Item {
                 rp.blockZ = Mth.floor(z + 0.5D + vec.getZ());
                 rp.direction = (byte) ((rp.direction + difDir + 8) & 7);
                 rp.anchorYaw = Mth.wrapDegrees(rp.anchorYaw + difDir * 45.0F);
+                rp.offsetX = offset.getX();
+                rp.offsetY = offset.getY();
+                rp.offsetZ = offset.getZ();
                 rp.init();
             }
             RailProperty state = ItemRail.getProperty(stack);
-            if (state == null) {
-                state = getDefaultProperty();
-            }
             boolean isCreative = player.getAbilities().instabuild;
             return BlockMarker.createRail(world, x, y, z, rps, state, true, isCreative);
         }

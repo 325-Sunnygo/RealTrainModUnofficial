@@ -21,8 +21,11 @@ public class ModelSetSignal extends ModelSetBase<SignalConfig> {
 
     public ModelSetSignal(SignalConfig config) {
         super(config);
-        this.maxSignalLevel = config.lights == null ? 6
-            : Arrays.stream(parseLightParts(config.lights)).mapToInt(light -> light.signalLevel).filter(level -> level >= 0).max().orElse(0);
+        if (config.maxSignalLevel == 0) {
+            config.maxSignalLevel = config.lights == null ? 6
+                : Arrays.stream(parseLightParts(config.lights)).mapToInt(light -> light.signalLevel).filter(level -> level >= 0).max().orElse(0);
+        }
+        this.maxSignalLevel = config.maxSignalLevel;
     }
 
     @Override public SignalConfig getDummyConfig() { return SignalConfig.getDummyConfig(); }

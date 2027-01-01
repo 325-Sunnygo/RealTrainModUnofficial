@@ -2,9 +2,14 @@ package jp.ngt.rtm.item;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems;
+import jp.ngt.mccompat.ItemStackCompat;
+import jp.ngt.mccompat.MovingObjectPosition;
+import jp.ngt.mccompat.PlayerCompat;
+import jp.ngt.ngtlib.block.BlockUtil;
 import jp.ngt.rtm.entity.fluid.EntityFluid;
 import jp.ngt.rtm.entity.fluid.FluidType;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
@@ -42,15 +47,8 @@ public class ItemBucketLiquid extends Item {
         if (hit.getType() != HitResult.Type.BLOCK) {
             return InteractionResultHolder.pass(itemStack);
         }
-        int amount = MAX_COUNT - itemStack.getDamageValue();
-        int x = hit.getBlockPos().getX() + hit.getDirection().getStepX();
-        int y = hit.getBlockPos().getY() + hit.getDirection().getStepY();
-        int z = hit.getBlockPos().getZ() + hit.getDirection().getStepZ();
         if (!level.isClientSide()) {
-            setFluid(level, x, y, z, type, amount, getTemperture(itemStack));
-            if (!player.getAbilities().instabuild) {
-                player.setItemInHand(hand, new ItemStack(Items.BUCKET));
-            }
+            player.setItemInHand(hand, useBucket(level, player, hit, type, MAX_COUNT - itemStack.getDamageValue(), itemStack, player.getAbilities().instabuild));
         }
         return InteractionResultHolder.sidedSuccess(itemStack, level.isClientSide());
     }
@@ -62,6 +60,21 @@ public class ItemBucketLiquid extends Item {
             return net.minecraft.world.InteractionResult.PASS;
         }
         return this.use(context.getLevel(), player, context.getHand()).getResult();
+    }
+
+    /** 当たった面の前に流して、残ったアイテムを返す */
+    public static ItemStack useBucket(Object world, Object player, Object target, FluidType type, int amount, Object item, boolean isCreative) {
+        ItemStack stack = ItemStackCompat.unwrap(item);
+        MovingObjectPosition hit = target instanceof HitResult result ? MovingObjectPosition.of(result) : (MovingObjectPosition) target;
+        if (type == null || hit == null || hit.field_72313_a != MovingObjectPosition.MovingObjectType.BLOCK) {
+            return stack;
+        }
+        BlockPos pos = hit.func_178782_a().relative(hit.field_178784_b);
+        if (!PlayerCompat.unwrap(player).mayUseItemAt(pos, hit.field_178784_b, stack)) {
+            return stack;
+        }
+        setFluid(BlockUtil.toLevel(world), pos.getX(), pos.getY(), pos.getZ(), type, amount, getTemperture(stack));
+        return isCreative ? stack : new ItemStack(Items.BUCKET);
     }
 
     public static boolean setFluid(Level level, int x, int y, int z, FluidType type, int amount, float temperature) {

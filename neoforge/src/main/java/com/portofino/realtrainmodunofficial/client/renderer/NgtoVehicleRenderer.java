@@ -2,16 +2,15 @@ package com.portofino.realtrainmodunofficial.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import jp.ngt.ngtlib.block.BlockSet;
+import com.portofino.realtrainmodunofficial.client.render.NgtoDrawing;
 import jp.ngt.rtm.entity.vehicle.EntityVehicle;
 import jp.ngt.rtm.entity.vehicle.VehicleNGTO;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
 
 /** NGTO の乗り物 */
 public class NgtoVehicleRenderer extends EntityRenderer<EntityVehicle> {
@@ -32,23 +31,18 @@ public class NgtoVehicleRenderer extends EntityRenderer<EntityVehicle> {
         poseStack.mulPose(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, entity.xRotO, entity.getXRot())));
         poseStack.mulPose(Axis.ZP.rotationDegrees(
             Mth.lerp(partialTicks, entity.prevRotationRoll, entity.rotationRoll)));
+        draw(obj, entity.level(), partialTicks, poseStack, buffer, packedLight);
+        poseStack.popPose();
+        super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
+    }
+
+    /** 向きを付けた後に描く */
+    static void draw(VehicleNGTO obj, Level level, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         float scale = obj.scale <= 0.0F ? 1.0F : obj.scale;
         poseStack.scale(scale, scale, scale);
         poseStack.translate(-obj.ngto.xSize / 2.0D + obj.offsetX,
             obj.offsetY, -obj.ngto.zSize / 2.0D + obj.offsetZ);
-
-        var dispatcher = Minecraft.getInstance().getBlockRenderer();
-        for (BlockSet set : obj.ngto.blockList) {
-            if (set == null || set.state == null || set.state.isAir()) {
-                continue;
-            }
-            poseStack.pushPose();
-            poseStack.translate(set.x, set.y, set.z);
-            dispatcher.renderSingleBlock(set.state, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY);
-            poseStack.popPose();
-        }
-        poseStack.popPose();
-        super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
+        NgtoDrawing.draw(obj.world(level), poseStack, buffer, packedLight, partialTicks, 0);
     }
 
     @Override

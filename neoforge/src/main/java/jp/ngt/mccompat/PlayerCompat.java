@@ -31,15 +31,17 @@ public final class PlayerCompat {
     public final InventoryCompat field_71071_by = new InventoryCompat();
     public WorldCompat field_70170_p;
     /** playerNetServerHandler */
-    public final ConnectionCompat field_71135_a = new ConnectionCompat();
+    public final ConnectionCompat field_71135_a;
 
     private PlayerCompat(Player player) {
         this.player = player;
+        this.field_71135_a = new ConnectionCompat(player);
         this.refresh();
     }
 
     private PlayerCompat() {
         this.player = null;
+        this.field_71135_a = new ConnectionCompat(null);
     }
 
     public static final PlayerCompat EMPTY = new PlayerCompat();

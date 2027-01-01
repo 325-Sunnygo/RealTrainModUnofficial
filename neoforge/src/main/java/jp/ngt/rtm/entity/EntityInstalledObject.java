@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 public abstract class EntityInstalledObject extends Entity
         implements jp.ngt.rtm.modelpack.IModelSelector,
                    net.neoforged.neoforge.entity.IEntityWithComplexSpawn {
-    private static final EntityDataAccessor<String> DATA_MODEL_NAME =
+    public static final EntityDataAccessor<String> DATA_MODEL_NAME =
         SynchedEntityData.defineId(EntityInstalledObject.class, EntityDataSerializers.STRING);
 
     private final jp.ngt.rtm.modelpack.state.ResourceState state;
@@ -66,6 +66,20 @@ public abstract class EntityInstalledObject extends Entity
                     stack, this.getModelId(), this.getResourceState().getDataMap().getArg());
         }
         return stack;
+    }
+
+    /** 光る所や透ける所があれば 2 回目も描く */
+    public boolean shouldRenderInPass(int pass) {
+        if (pass <= 0) {
+            return pass == 0;
+        }
+        var model = this.getModelSet().getModelObject();
+        return model != null && (model.light || model.alphaBlend);
+    }
+
+    // 1.12.2
+    public void syncData() {
+        this.updateResourceState();
     }
 
     public javax.script.ScriptEngine getServerScriptEngine() {

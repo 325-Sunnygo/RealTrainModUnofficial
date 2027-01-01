@@ -1,8 +1,10 @@
 package com.portofino.realtrainmodunofficial.client.render;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
+import jp.ngt.rtm.rail.BlockLargeRailBase;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -17,19 +19,13 @@ public final class BallastModelHook {
     private BallastModelHook() {
     }
 
-    private static java.util.List<net.minecraft.world.level.block.Block> targets() {
-        return java.util.List.of(
-            jp.ngt.rtm.rail.RTMRailBlocks.LARGE_RAIL_BASE.get(),
-            jp.ngt.rtm.rail.RTMRailBlocks.LARGE_RAIL_NORMAL_CORE.get(),
-            jp.ngt.rtm.rail.RTMRailBlocks.LARGE_RAIL_SWITCH_BASE.get(),
-            jp.ngt.rtm.rail.RTMRailBlocks.LARGE_RAIL_SWITCH_CORE.get(),
-            jp.ngt.rtm.rail.RTMRailBlocks.LARGE_RAIL_SLOPE_CORE.get());
-    }
-
     @SubscribeEvent
     public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
         int replaced = 0;
-        for (var target : targets()) {
+        for (var target : BuiltInRegistries.BLOCK) {
+            if (!(target instanceof BlockLargeRailBase)) {
+                continue;
+            }
             for (BlockState state : target.getStateDefinition().getPossibleStates()) {
                 ModelResourceLocation key = net.minecraft.client.renderer.block.BlockModelShaper
                     .stateToModelLocation(state);

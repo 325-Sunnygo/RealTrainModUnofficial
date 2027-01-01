@@ -10,9 +10,14 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** 装飾ブロックの値 */
-public class TileEntityDecoration extends BlockEntity {
+public class TileEntityDecoration extends BlockEntity implements jp.ngt.mccompat.tileentity.LegacyTile {
 
     private String modelName = DecorationModel.DEFAULT_MODEL.name;
+
+    /** 先に作って後から置く */
+    public TileEntityDecoration() {
+        this(BlockPos.ZERO, com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlocks.DECORATION.get().defaultBlockState());
+    }
 
     public TileEntityDecoration(BlockPos pos, BlockState state) {
         super(RealTrainModUnofficialBlockEntities.DECORATION.get(), pos, state);

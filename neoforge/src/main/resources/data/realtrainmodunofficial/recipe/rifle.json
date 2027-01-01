@@ -9,7 +9,7 @@
       "item": "realtrainmodunofficial:material_sheet_steel"
     },
     "W": {
-      "item": "minecraft:oak_planks"
+      "tag": "minecraft:planks"
     },
     "M": {
       "item": "realtrainmodunofficial:magazine_rifle"
@@ -18,5 +18,6 @@
   "result": {
     "id": "realtrainmodunofficial:rifle",
     "count": 1
-  }
+  },
+  "category": "misc"
 }

@@ -18,22 +18,23 @@ import java.util.Arrays;
 final class Program {
     static final int INSTANCES = 3, TABLE = 4;
     final int id;
-    private final int viewProjection, base, stride, stream, textureOffset, modulator, diffuse, light0, light1, fogShape,
-        lamps, lamp, lampColor, textured, lit, fog, fogStart, fogEnd, fogColor, alphaFunction, alphaReference;
+    private final int viewProjection, view, base, stride, stream, textureOffset, modulator, diffuse, light0, light1, fogShape,
+        lamps, lamp, lampColor, slope, slopeBlock, slopeSky, slopeFrom, textured, lit, fog, fogStart, fogEnd, fogColor, alphaFunction, alphaReference;
     private int lastBase, lastStride, lastStream, lastFlags, lastAlpha;
     private float lastReference, lastU, lastV;
     private Lamps lastLamps;
     int frame = -1;
 
-    Program(AlphaTest test) throws IOException {
+    Program(AlphaTest test) throws IOException { this(link(test)); }
+
+    private static int link(AlphaTest test) throws IOException {
         String header = "#version 150\n#define ALPHA " + test.ordinal() + "\n";
         int vertex = compile(GL20.GL_VERTEX_SHADER, header + source("railway.vsh"));
         int fragment = compile(GL20.GL_FRAGMENT_SHADER, header + source("railway.fsh"));
-        id = GL20.glCreateProgram();
+        int id = GL20.glCreateProgram();
         GL20.glAttachShader(id, vertex);
         GL20.glAttachShader(id, fragment);
-        String[] attributes = {"aPosition", "aTexture", "aNormal", "aColor", "aPiece", "aLight"};
-        for (int i = 0; i < attributes.length; i++) GL20.glBindAttribLocation(id, i, attributes[i]);
+        for (int i = 0; i < OldGlsl.ATTRIBUTES.length; i++) GL20.glBindAttribLocation(id, i, OldGlsl.ATTRIBUTES[i]);
         GL30.glBindFragDataLocation(id, 0, "fragColor");
         GL20.glLinkProgram(id);
         GL20.glDeleteShader(vertex);
@@ -43,11 +44,18 @@ final class Program {
             GL20.glDeleteProgram(id);
             throw new IllegalStateException("Railway shader did not link: " + log);
         }
-        viewProjection = at("uViewProjection");
+        return id;
+    }
+
+    /** 繋ぎ終わった物 */
+    Program(int id) {
+        this.id = id;
+        viewProjection = at("uViewProjection"); view = at("uView");
         base = at("uBase"); stride = at("uStride"); stream = at("uStream");
         textureOffset = at("uTextureOffset"); modulator = at("uModulator");
         diffuse = at("uDiffuse"); light0 = at("uLight0"); light1 = at("uLight1");
         fogShape = at("uFogShape"); lamps = at("uLamps"); lamp = at("uLamp"); lampColor = at("uLampColor");
+        slope = at("uSlope"); slopeBlock = at("uSlopeBlock"); slopeSky = at("uSlopeSky"); slopeFrom = at("uSlopeFrom");
         textured = at("uTextured"); lit = at("uLit"); fog = at("uFog");
         fogStart = at("uFogStart"); fogEnd = at("uFogEnd"); fogColor = at("uFogColor");
         alphaFunction = at("uAlphaFunction"); alphaReference = at("uAlphaReference");
@@ -81,7 +89,7 @@ final class Program {
     }
 
     /** 1 回の描画で共通の値 */
-    void begin(int frame, Matrix4f matrix, Vector3f[] lights) {
+    void begin(int frame, Matrix4f matrix, Matrix4f view, Vector3f[] lights) {
         if (this.frame == frame) return;
         this.frame = frame;
         lastFlags = lastAlpha = -1;
@@ -90,6 +98,7 @@ final class Program {
         lastLamps = null;
         try (var stack = MemoryStack.stackPush()) {
             GL20.glUniformMatrix4fv(viewProjection, false, matrix.get(stack.mallocFloat(16)));
+            if (this.view >= 0) GL20.glUniformMatrix4fv(this.view, false, view.get(stack.mallocFloat(16)));
         }
         float[] color = RenderSystem.getShaderColor(), fogged = RenderSystem.getShaderFogColor();
         GL20.glUniform4f(modulator, color[0], color[1], color[2], color[3]);
@@ -100,6 +109,7 @@ final class Program {
         GL20.glUniform1f(fogEnd, RenderSystem.getShaderFogEnd());
         GL20.glUniform4f(fogColor, fogged[0], fogged[1], fogged[2], fogged[3]);
         GL20.glUniform1i(lamps, 0);
+        GL20.glUniform1i(slope, 0);
     }
 
     void surface(Surface surface) {
@@ -124,6 +134,13 @@ final class Program {
         lastLamps = value;
         int count = value == null ? 0 : Math.min(Lamps.MAX, value.positions().length / 3);
         GL20.glUniform1i(lamps, count);
+        float[] s = value == null ? null : value.slope();
+        GL20.glUniform1i(slope, s == null ? 0 : 1);
+        if (s != null) {
+            GL20.glUniform4f(slopeBlock, s[0], s[1], s[2], s[3]);
+            GL20.glUniform4f(slopeSky, s[4], s[5], s[6], s[7]);
+            GL20.glUniform2f(slopeFrom, s[8], s[9]);
+        }
         if (count == 0) return;
         GL20.glUniform3fv(lamp, Arrays.copyOf(value.positions(), count * 3));
         GL20.glUniform3f(lampColor, value.red(), value.green(), value.blue());

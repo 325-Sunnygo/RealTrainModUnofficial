@@ -9,10 +9,10 @@ import jp.ngt.mccompat.MaterialCompat;
 import jp.ngt.mccompat.MovingObjectPosition;
 import jp.ngt.mccompat.WorldCompat;
 import jp.ngt.mccompat.init.Blocks;
+import jp.ngt.mccompat.tileentity.TileEntityCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -75,11 +75,11 @@ public final class LegacyWorldMembers {
         return Direction.from3DDataValue(side);
     }
 
-    private static boolean set(Level level, BlockPos pos, BlockState state, int flags) {
-        return level.setBlock(pos, state, flags);
+    static boolean set(Level level, BlockPos pos, BlockState state, int flags) {
+        return jp.ngt.mccompat.LegacyBlockNames.place(level, pos, state, flags);
     }
 
-    private static BlockState state(Block block, int meta) {
+    static BlockState state(Block block, int meta) {
         return Blocks.stateFor(block, meta);
     }
 
@@ -141,7 +141,12 @@ public final class LegacyWorldMembers {
 
         // ブロックを読む
         /** getBlock */
-        public static Block func_147439_a(Level w, int x, int y, int z) { return Blocks.canonical(w.getBlockState(new BlockPos(x, y, z)).getBlock()); }
+        public static Block func_147439_a(Level w, int x, int y, int z) { return Blocks.canonical(jp.ngt.mccompat.LegacyBlockNames.view(w, new BlockPos(x, y, z)).getBlock()); }
+        /** getBlockState */
+        public static BlockState func_180495_p(Level w, BlockPos p) { return jp.ngt.mccompat.LegacyBlockNames.view(w, p); }
+        /** setBlockState */
+        public static boolean func_180501_a(Level w, BlockPos p, BlockState s, int flags) { return set(w, p, s, flags); }
+        public static boolean func_175656_a(Level w, BlockPos p, BlockState s) { return set(w, p, s, 3); }
         /** getBlockMetadata */
         public static int func_72805_g(Level w, int x, int y, int z) { return WorldCompat.of(w).func_72805_g(x, y, z); }
         /** getTileEntity */
@@ -171,7 +176,7 @@ public final class LegacyWorldMembers {
         public static boolean func_147469_q(Level w, int x, int y, int z) { return func_175665_u(w, new BlockPos(x, y, z)); }
         public static boolean func_175665_u(Level w, BlockPos p) { return w.getBlockState(p).isCollisionShapeFullBlock(w, p); }
         /** getChunkFromBlockCoords */
-        public static Object func_72938_d(Level w, int x, int z) { return new jp.ngt.mccompat.ChunkCompat(w.getChunk(x >> 4, z >> 4)); }
+        public static Object func_72938_d(Level w, int x, int z) { return w.getChunk(x >> 4, z >> 4); }
         /** isOutsideBuildHeight */
         public static boolean func_189509_E(Level w, BlockPos p) { return w.isOutsideBuildHeight(p); }
 
@@ -182,7 +187,7 @@ public final class LegacyWorldMembers {
         /** setBlockMetadataWithNotify */
         public static boolean func_72921_c(Level w, int x, int y, int z, int meta, int flags) {
             BlockPos pos = new BlockPos(x, y, z);
-            BlockState old = w.getBlockState(pos);
+            BlockState old = jp.ngt.mccompat.LegacyBlockNames.view(w, pos);
             int index = LegacyBlockIds.index(old);
             if (index < 0) {
                 return WorldCompat.of(w).func_147465_d(x, y, z, old.getBlock(), meta, flags);
@@ -196,8 +201,8 @@ public final class LegacyWorldMembers {
         /** breakBlock */
         public static boolean func_147480_a(Level w, int x, int y, int z, boolean drop) { return w.destroyBlock(new BlockPos(x, y, z), drop); }
         /** setTileEntity */
-        public static void func_147455_a(Level w, int x, int y, int z, BlockEntity tile) { if (tile != null) w.setBlockEntity(tile); }
-        public static void func_175690_a(Level w, BlockPos p, BlockEntity tile) { if (tile != null) w.setBlockEntity(tile); }
+        public static void func_147455_a(Level w, int x, int y, int z, BlockEntity tile) { TileEntityCompat.setTile(w, new BlockPos(x, y, z), tile); }
+        public static void func_175690_a(Level w, BlockPos p, BlockEntity tile) { TileEntityCompat.setTile(w, p, tile); }
         public static void func_147475_p(Level w, int x, int y, int z) { w.removeBlockEntity(new BlockPos(x, y, z)); }
         public static boolean func_175700_a(Level w, BlockEntity tile) { w.setBlockEntity(tile); return true; }
         /** markTileEntityChunkModified */
@@ -415,14 +420,15 @@ public final class LegacyWorldMembers {
             if (sound != null) w.playLocalSound(x, y, z, sound, SoundSource.BLOCKS, volume, pitch, delay);
         }
         /** playAuxSFX */
-        public static void func_72926_e(Level w, int id, int x, int y, int z, int data) { w.levelEvent(id, new BlockPos(x, y, z), data); }
-        public static void func_72889_a(Level w, Player except, int id, int x, int y, int z, int data) { w.levelEvent(except, id, new BlockPos(x, y, z), data); }
-        public static void func_175718_b(Level w, int id, BlockPos p, int data) { w.levelEvent(id, p, data); }
-        public static void func_180498_a(Level w, Player except, int id, BlockPos p, int data) { w.levelEvent(except, id, p, data); }
+        public static void func_72926_e(Level w, int id, int x, int y, int z, int data) { LegacyEvents.old(id, data).play(w, null, new BlockPos(x, y, z)); }
+        public static void func_72889_a(Level w, Player except, int id, int x, int y, int z, int data) { LegacyEvents.old(id, data).play(w, except, new BlockPos(x, y, z)); }
+        public static void func_175718_b(Level w, int id, BlockPos p, int data) { LegacyEvents.of(id, data).play(w, null, p); }
+        public static void func_180498_a(Level w, Player except, int id, BlockPos p, int data) { LegacyEvents.of(id, data).play(w, except, p); }
+        public static void func_175669_a(Level w, int id, BlockPos p, int data) { LegacyEvents.of(id, data).playAll(w, p); }
         /** spawnParticle */
         public static void func_72869_a(Level w, String name, double x, double y, double z, double vx, double vy, double vz) { WorldCompat.of(w).func_72869_a(name, x, y, z, vx, vy, vz); }
-        public static void func_175688_a(Level w, EnumParticleTypes type, double x, double y, double z, double vx, double vy, double vz, int... data) { w.addParticle(type.particle, x, y, z, vx, vy, vz); }
-        public static void func_175682_a(Level w, EnumParticleTypes type, boolean far, double x, double y, double z, double vx, double vy, double vz, int... data) { w.addParticle(type.particle, far, x, y, z, vx, vy, vz); }
+        public static void func_175688_a(Level w, EnumParticleTypes type, double x, double y, double z, double vx, double vy, double vz, int... data) { EnumParticleTypes.spawn(w, type, false, x, y, z, vx, vy, vz, data); }
+        public static void func_175682_a(Level w, EnumParticleTypes type, boolean far, double x, double y, double z, double vx, double vy, double vz, int... data) { EnumParticleTypes.spawn(w, type, far, x, y, z, vx, vy, vz, data); }
         /** createExplosion */
         public static Object func_72876_a(Level w, Entity e, double x, double y, double z, float power, boolean smoke) { return w.explode(e, x, y, z, power, smoke ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE); }
         public static Object func_72885_a(Level w, Entity e, double x, double y, double z, float power, boolean fire, boolean smoke) { return w.explode(e, x, y, z, power, fire, smoke ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE); }
@@ -459,9 +465,12 @@ public final class LegacyWorldMembers {
         public static Object func_152344_a(ServerLevel w, Runnable task) { w.getServer().execute(task); return null; }
         public static boolean func_152345_ab(ServerLevel w) { return w.getServer().isSameThread(); }
         /** spawnParticle */
-        public static void func_175739_a(ServerLevel w, EnumParticleTypes type, double x, double y, double z, int count, double dx, double dy, double dz, double speed, int... data) { w.sendParticles(type.particle, x, y, z, count, dx, dy, dz, speed); }
-        public static void func_180505_a(ServerLevel w, EnumParticleTypes type, boolean far, double x, double y, double z, int count, double dx, double dy, double dz, double speed, int... data) { w.sendParticles(type.particle, x, y, z, count, dx, dy, dz, speed); }
-        public static void func_147487_a(ServerLevel w, String name, double x, double y, double z, int count, double dx, double dy, double dz, double speed) { w.sendParticles(EnumParticleTypes.particleByLegacyName(name), x, y, z, count, dx, dy, dz, speed); }
+        public static void func_175739_a(ServerLevel w, EnumParticleTypes type, double x, double y, double z, int count, double dx, double dy, double dz, double speed, int... data) { EnumParticleTypes.send(w, type, x, y, z, count, dx, dy, dz, speed, data); }
+        public static void func_180505_a(ServerLevel w, EnumParticleTypes type, boolean far, double x, double y, double z, int count, double dx, double dy, double dz, double speed, int... data) { EnumParticleTypes.send(w, type, x, y, z, count, dx, dy, dz, speed, data); }
+        public static void func_147487_a(ServerLevel w, String name, double x, double y, double z, int count, double dx, double dy, double dz, double speed) {
+            EnumParticleTypes.Named found = EnumParticleTypes.named(name);
+            if (found != null) EnumParticleTypes.send(w, found.type(), x, y, z, count, dx, dy, dz, speed, found.data());
+        }
         /** getSpawnCoordinate */
         public static BlockPos func_180504_m(ServerLevel w) { return w.getSharedSpawnPos(); }
     }
@@ -478,10 +487,10 @@ public final class LegacyWorldMembers {
         public static long field_111204_q(LevelChunk c) { return c.getInhabitedTime(); }
         /** getBlock */
         public static Block func_150810_a(LevelChunk c, int x, int y, int z) { return Blocks.canonical(func_186032_a(c, x, y, z).getBlock()); }
-        public static BlockState func_177435_g(LevelChunk c, BlockPos p) { return c.getBlockState(p); }
-        public static BlockState func_186032_a(LevelChunk c, int x, int y, int z) { return c.getBlockState(new BlockPos(c.getPos().getBlockX(x & 15), y, c.getPos().getBlockZ(z & 15))); }
+        public static BlockState func_177435_g(LevelChunk c, BlockPos p) { return jp.ngt.mccompat.LegacyBlockNames.view(c, p); }
+        public static BlockState func_186032_a(LevelChunk c, int x, int y, int z) { return jp.ngt.mccompat.LegacyBlockNames.view(c, new BlockPos(c.getPos().getBlockX(x & 15), y, c.getPos().getBlockZ(z & 15))); }
         /** getBlockMetadata */
-        public static int func_76628_c(LevelChunk c, int x, int y, int z) { return LegacyBlockIds.meta(func_186032_a(c, x, y, z)); }
+        public static int func_76628_c(LevelChunk c, int x, int y, int z) { return Blocks.metaOf(func_186032_a(c, x, y, z)); }
         /** getHeightValue */
         public static int func_76611_b(LevelChunk c, int x, int z) { return c.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 1; }
         /** setChunkModified */
@@ -514,10 +523,20 @@ public final class LegacyWorldMembers {
         public static int field_76759_H(Biome b) { return b.getWaterColor(); }
 
         private static String name(Biome b) {
+            net.minecraft.resources.ResourceKey<Biome> key = key(b);
+            return key == null ? "" : key.location().getPath();
+        }
+
+        /** 画面側とサーバー側で別の実体。無ければ null */
+        static net.minecraft.resources.ResourceKey<Biome> key(Biome b) {
+            var found = registry().getResourceKey(b);
+            return found.isEmpty() && net.neoforged.fml.loading.FMLEnvironment.dist.isClient()
+                ? LegacyClientMembers.biomes().getResourceKey(b).orElse(null) : found.orElse(null);
+        }
+
+        static net.minecraft.core.Registry<Biome> registry() {
             MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
-            var registry = server != null ? server.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME) : LegacyClientMembers.biomes();
-            ResourceLocation id = registry.getKey(b);
-            return id == null ? "" : id.getPath();
+            return server != null ? server.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME) : LegacyClientMembers.biomes();
         }
     }
 
@@ -569,6 +588,13 @@ public final class LegacyWorldMembers {
             Entity entity = jp.ngt.mccompat.EntityCompatUtil.unwrapEntity(sender);
             this.server.getCommands().performPrefixedCommand(entity == null ? this.server.createCommandSourceStack() : entity.createCommandSourceStack(), command);
             return 1;
+        }
+
+        /** getCommands */
+        public java.util.Map<String, Object> func_71555_a() {
+            java.util.Map<String, Object> result = new java.util.HashMap<>();
+            this.server.getCommands().getDispatcher().getRoot().getChildren().forEach(each -> result.put(each.getName(), each));
+            return result;
         }
     }
 

@@ -6,7 +6,7 @@ import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 
 /** 加速・減速 */
 public final class TrainSpeedManager {
-    private TrainSpeedManager() {
+    public TrainSpeedManager() {
     }
 
     public static float nextSpeed(EntityTrainBase train, int notch, float speed) {

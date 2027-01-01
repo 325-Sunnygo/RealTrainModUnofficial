@@ -14,7 +14,12 @@ import java.util.Set;
 
 /** 設定画面の JSON */
 public class DataFormConfig {
-    private static final int MAX_COLUMNS = 8, MAX_ROWS = 64, MAX_FIELDS = 64, MAX_KEY = 128, MAX_LABEL = 128, MAX_TEXT = 512;
+    public static final Companion Companion = new Companion();
+    public static final int MAX_COLUMNS = 8, MAX_ROWS = 64, MAX_FIELDS = 64;
+    public static final int MAX_KEY_LENGTH = 128, MAX_LABEL_LENGTH = 128, MAX_TEXT_LENGTH = 512;
+    public static final int MAX_SCALAR_VALUE_LENGTH = DataTypeHandlers.MAX_LIST_ELEMENT_LENGTH;
+    public static final int MAX_LIST_ITEMS = DataTypeHandlers.MAX_LIST_ITEMS;
+    public static final int DEFAULT_MAX_LIST_ITEMS = DataTypeHandlers.DEFAULT_MAX_LIST_ITEMS;
 
     public String title = "";
     public int columns = 1;
@@ -22,7 +27,7 @@ public class DataFormConfig {
     private transient String validationError;
     private transient Map<String, DMInitValue> defaults = new HashMap<>();
 
-    void initialize(DMInitValue[] defaultValues, String modelName) {
+    public void initialize(DMInitValue[] defaultValues, String modelName) {
         this.defaults = new HashMap<>();
         if (defaultValues != null) {
             for (DMInitValue value : defaultValues) if (value.key != null && !value.key.isEmpty()) this.defaults.put(value.key, value);
@@ -35,7 +40,7 @@ public class DataFormConfig {
         List<DataFormField> list = this.getFieldList();
         if (this.columns < 1 || this.columns > MAX_COLUMNS) return "columns must be between 1 and " + MAX_COLUMNS;
         if (list.size() > MAX_FIELDS) return "too many fields";
-        if (this.title != null && this.title.length() > MAX_LABEL) return "title is too long";
+        if (this.title != null && this.title.length() > MAX_LABEL_LENGTH) return "title is too long";
         Set<String> keys = new HashSet<>();
         Set<Long> cells = new HashSet<>();
         for (DataFormField field : list) {
@@ -62,11 +67,11 @@ public class DataFormConfig {
         if (field.column + field.columnSpan > this.columns) return "columnSpan exceeds the grid: " + name;
         if (text) {
             if (!key.isEmpty()) return "text field cannot have a key: " + key;
-            return field.text.length() > MAX_TEXT ? "field text is too long: " + name : null;
+            return field.text.length() > MAX_TEXT_LENGTH ? "field text is too long: " + name : null;
         }
         if (key.isEmpty()) return "field key is empty";
-        if (key.length() > MAX_KEY) return "field key is too long: " + key;
-        if (field.label != null && field.label.length() > MAX_LABEL) return "field label is too long: " + key;
+        if (key.length() > MAX_KEY_LENGTH) return "field key is too long: " + key;
+        if (field.label != null && field.label.length() > MAX_LABEL_LENGTH) return "field label is too long: " + key;
         if (!keys.add(key)) return "duplicate field key: " + key;
         DMInitValue definition = this.defaults.get(key);
         if (definition == null) return "field does not exist in defaultValues: " + key;
@@ -77,7 +82,19 @@ public class DataFormConfig {
     }
 
     public List<DataFormField> getFieldList() { return this.fields == null ? List.of() : Arrays.asList(this.fields); }
+    public List<DataFormField> getValueFieldList() { return this.getFieldList().stream().filter(field -> !field.isTextElement()).toList(); }
+    public int getRowCount() { return this.getFieldList().stream().mapToInt(field -> field.row + field.rowSpan).max().orElse(0); }
+    public static int getMinItems(DMInitValue value) { return value.minItems == null ? 0 : value.minItems; }
+    public static int getMaxItems(DMInitValue value) { return value.maxItems == null ? DEFAULT_MAX_LIST_ITEMS : value.maxItems; }
     public DMInitValue getDefaultValue(String key) { return this.defaults.get(key); }
     public String getValidationError() { return this.validationError; }
     public boolean isValid() { return this.validationError == null; }
+
+    public static final class Companion {
+        private Companion() {
+        }
+
+        public int getMinItems(DMInitValue value) { return DataFormConfig.getMinItems(value); }
+        public int getMaxItems(DMInitValue value) { return DataFormConfig.getMaxItems(value); }
+    }
 }

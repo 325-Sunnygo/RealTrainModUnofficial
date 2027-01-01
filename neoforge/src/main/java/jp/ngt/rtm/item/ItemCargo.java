@@ -100,6 +100,18 @@ public class ItemCargo extends Item {
         };
     }
 
+    /** 置いた貨物 */
+    public EntityCargo createCargoEntity(Object world, Object stack, int x, int y, int z, int damage) {
+        EntityCargo cargo = createCargoEntity(jp.ngt.ngtlib.block.BlockUtil.toLevel(world), damage);
+        cargo.initPlaced(jp.ngt.mccompat.ItemStackCompat.unwrap(stack).copyWithCount(1));
+        return cargo;
+    }
+
+    public String getModelType(Object stack) {
+        return getVariant(jp.ngt.mccompat.ItemStackCompat.unwrap(stack)) == 1 ? jp.ngt.rtm.modelpack.cfg.FirearmConfig.TYPE
+            : jp.ngt.rtm.modelpack.cfg.ContainerConfig.TYPE;
+    }
+
     public static CargoDefinition.Kind kindOf(int variant) {
         return variant == 1 ? CargoDefinition.Kind.FIREARM : CargoDefinition.Kind.CONTAINER;
     }

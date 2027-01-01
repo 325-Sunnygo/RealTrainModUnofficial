@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": {
+    "item": "minecraft:coal"
+  },
+  "result": {
+    "id": "realtrainmodunofficial:coke"
+  },
+  "experience": 0.25,
+  "cookingtime": 200
+}

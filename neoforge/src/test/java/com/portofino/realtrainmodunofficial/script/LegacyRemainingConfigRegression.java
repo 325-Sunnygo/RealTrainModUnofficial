@@ -48,10 +48,10 @@ public final class LegacyRemainingConfigRegression {
         }finally{capture.setBoolean(null,oldCapture);nativeView.setBoolean(null,oldNative);active.setBoolean(null,oldActive);}
         for(int i=0;i<6;i++) {
             var eye=new Vec3(0,.85+.6*i,-5);var hit=MarkerPanel.pick(eye,new Vec3(0,0,1),Vec3.ZERO,0);
-            check(hit!=null&&hit.button()==i&&Math.abs(hit.distance()-5)<1e-8,"marker panel picked wrong state");
-            check(MarkerPanel.pick(eye,new Vec3(0,0,-1),Vec3.ZERO,0)==null,"marker panel picked behind camera");
+            check(hit==i,"marker panel picked wrong state");
+            check(MarkerPanel.pick(eye,new Vec3(0,0,-1),Vec3.ZERO,0)<0,"marker panel picked behind camera");
         }
-        check(MarkerPanel.pick(new Vec3(2,1,-5),new Vec3(0,0,1),Vec3.ZERO,0)==null,"marker panel hit outside width");
+        check(MarkerPanel.pick(new Vec3(2,1,-5),new Vec3(0,0,1),Vec3.ZERO,0)<0,"marker panel hit outside width");
         var versions=VersionChecker.parseManifest("Example:2\nOther:alpha\ninvalid\nBad:too:many");
         var updates=VersionChecker.compare(List.of(new PackInfo("Example","https://example.invalid/","", "1"),new PackInfo("Other",null,"","alpha")),versions);
         check(updates.size()==1&&updates.getFirst().version().equals("2"),"original pack version comparison changed");

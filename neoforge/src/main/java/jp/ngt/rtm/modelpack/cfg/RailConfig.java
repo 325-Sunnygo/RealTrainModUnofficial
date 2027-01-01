@@ -50,6 +50,7 @@ public class RailConfig extends ModelConfig {
         RailConfig cfg = new RailConfig();
         cfg.railName = "dummy";
         cfg.railModel = "1067mm_Wood";
+        cfg.ballastWidth = 3; // 壊した時に取り残さない
         return cfg;
     }
 
@@ -57,5 +58,11 @@ public class RailConfig extends ModelConfig {
         public String blockName;
         public int blockMetadata;
         public float height;
+
+        public BallastSet() {
+        }
+
+        public BallastSet(RailConfig outer) {
+        }
     }
 }

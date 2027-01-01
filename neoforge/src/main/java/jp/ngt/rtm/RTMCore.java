@@ -7,7 +7,10 @@ public final class RTMCore {
     public static final String NAME = "RealTrainMod";
     public static final String VERSION = "1.7.10.41 KaizPatchX/remaster-1.21.1";
 
-    public static final RTMProxy proxy = new RTMProxy();
+    public static final CommonProxy proxy = CommonProxy.create();
+    public static final jp.ngt.mccompat.forge.SimpleNetworkWrapper NETWORK_WRAPPER =
+        jp.ngt.mccompat.forge.NetworkRegistry.INSTANCE.newSimpleChannel(MODID);
+    public static final jp.ngt.mccompat.forge.ModMetadata metadata = new jp.ngt.mccompat.forge.ModMetadata(MODID, NAME, VERSION);
 
     public static final byte KEY_Forward = 0;
     public static final byte KEY_Back = 1;
@@ -51,7 +54,6 @@ public final class RTMCore {
     public static int getMirrorTextureSize() { return RTMConfig.mirrorTextureSize; }
     public static byte getMirrorRenderingFrequency() { return RTMConfig.mirrorRenderingFrequency; }
     public static int getConnectorSearchRange() { return 128; }
-    public static jp.ngt.ngtlib.NGTCore.NetworkWrapper getNETWORK_WRAPPER() { return jp.ngt.ngtlib.NGTCore.NETWORK_WRAPPER; }
 
     public static short guiIdSelectEntityModel = 0;
     public static short guiIdSelectTileEntityModel = 1;
@@ -86,5 +88,9 @@ public final class RTMCore {
     public static final RTMCore instance = new RTMCore();
 
     private RTMCore() {
+    }
+
+    public String getId() {
+        return MODID;
     }
 }

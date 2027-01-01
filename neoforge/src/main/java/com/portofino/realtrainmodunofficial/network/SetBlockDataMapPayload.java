@@ -48,7 +48,8 @@ public record SetBlockDataMapPayload(BlockPos pos, Map<String, String> values) i
     public static void handleOnServer(SetBlockDataMapPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player().level().getBlockEntity(payload.pos())
-                    instanceof InstalledObjectBlockEntity be && context.player().canInteractWithBlock(payload.pos(), 4.0D)) {
+                    instanceof InstalledObjectBlockEntity be && context.player().canInteractWithBlock(payload.pos(), 4.0D)
+                    && jp.ngt.ngtlib.util.PermissionManager.INSTANCE.hasPermission(context.player(), be.getDataFormPermission())) {
                 payload.values().forEach(be.getResourceState().getDataMap()::setValueText);
             }
         });

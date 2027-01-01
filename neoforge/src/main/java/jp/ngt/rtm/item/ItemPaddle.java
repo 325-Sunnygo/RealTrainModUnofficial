@@ -34,6 +34,10 @@ public final class ItemPaddle extends Item {
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
     }
 
+    public boolean canDestroyBlockInCreative(Object world, BlockPos pos, Object stack, Object player) {
+        return false;
+    }
+
     @Override
     public boolean canAttackBlock(BlockState state, Level level, BlockPos pos, Player player) {
         return false;

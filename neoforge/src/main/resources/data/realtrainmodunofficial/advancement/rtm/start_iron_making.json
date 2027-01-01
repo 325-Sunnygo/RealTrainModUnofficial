@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "realtrainmodunofficial:fire_brick"
+    },
+    "title": {
+      "translate": "achievement.startIronMaking"
+    },
+    "description": {
+      "translate": "achievement.startIronMaking.desc"
+    },
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "realtrainmodunofficial:rtm/root"
+}

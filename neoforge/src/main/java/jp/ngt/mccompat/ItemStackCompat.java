@@ -26,11 +26,7 @@ public final class ItemStackCompat {
 
     /** getItem */
     public net.minecraft.world.item.Item func_77973_b() {
-        net.minecraft.world.item.Item item = stack.getItem();
-        if (item instanceof jp.ngt.rtm.item.ItemRail && jp.ngt.rtm.RTMItem.itemLargeRail != null) {
-            return jp.ngt.rtm.RTMItem.itemLargeRail;
-        }
-        return item;
+        return LegacyItemForms.family(stack.getItem());
     }
 
     public net.minecraft.world.item.Item rawItem() {
@@ -38,7 +34,7 @@ public final class ItemStackCompat {
     }
 
     public int func_77960_j() {
-        return stack.getDamageValue();
+        return LegacyItemForms.damage(stack);
     }
 
     /** hasTagCompound */
@@ -92,7 +88,15 @@ public final class ItemStackCompat {
         });
     }
     public int getItemDamage() { return func_77960_j(); }
-    public void setItemDamage(int damage) { stack.setDamageValue(damage); }
+    public void setItemDamage(int damage) {
+        ItemStack changed = LegacyItemForms.withDamage(stack, damage);
+        if (changed != stack) ((Transmutable) (Object) stack).rtmu$become(changed);
+    }
+
+    /** 種類を変えられる ItemStack */
+    public interface Transmutable {
+        void rtmu$become(ItemStack other);
+    }
     public void func_77964_b(int damage) { setItemDamage(damage); }
     public int getMaxDamage() { return stack.getMaxDamage(); }
     public int func_77958_k() { return getMaxDamage(); }

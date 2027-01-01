@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "IDI",
+    "SSS"
+  ],
+  "key": {
+    "I": {
+      "item": "realtrainmodunofficial:material_shaft"
+    },
+    "S": {
+      "item": "realtrainmodunofficial:material_sheet_steel"
+    },
+    "D": [
+      {
+        "item": "minecraft:light_gray_dye"
+      }
+    ]
+  },
+  "result": {
+    "id": "realtrainmodunofficial:scaffold",
+    "count": 6,
+    "components": {
+      "minecraft:custom_data": {
+        "State": {
+          "DataMap": {},
+          "Color": 5000268,
+          "Name": "no_name"
+        }
+      }
+    }
+  },
+  "category": "misc"
+}

@@ -1,11 +1,13 @@
 package jp.ngt.rtm.rail;
 
+import com.portofino.realtrainmodunofficial.network.MarkerDisplayPayload;
+import jp.ngt.rtm.RTMConfig;
 import jp.ngt.rtm.rail.util.MarkerState;
 import jp.ngt.rtm.rail.util.RailMaker;
 import jp.ngt.rtm.rail.util.RailMap;
 import jp.ngt.rtm.rail.util.RailMapBasic;
+import jp.ngt.rtm.rail.util.RailMapCustom;
 import jp.ngt.rtm.rail.util.RailPosition;
-import jp.ngt.rtm.rail.util.RailProperty;
 import jp.ngt.rtm.rail.util.SwitchType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -13,6 +15,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -23,7 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** マーカーの値と仮の線形 */
-public class TileEntityMarker extends BlockEntity {
+public class TileEntityMarker extends BlockEntity implements jp.ngt.mccompat.tileentity.LegacyTile {
     private RailPosition rp;
 
     public boolean displayDistance = true; // 同期しない
@@ -34,7 +37,7 @@ public class TileEntityMarker extends BlockEntity {
 
     /** アンカーを動かしている */
     public boolean followMouseMoving;
-    public net.minecraft.world.entity.player.Player followingPlayer;
+    public Player followingPlayer;
 
     public int startX, startY = -1, startZ;
 
@@ -50,7 +53,13 @@ public class TileEntityMarker extends BlockEntity {
 
     private int markerState;
 
+    /** 同期しない */
     public boolean fitNeighbor = true;
+
+    /** 先に作って後から置く */
+    public TileEntityMarker() {
+        this(BlockPos.ZERO, RTMRailBlocks.MARKER.get().defaultBlockState());
+    }
 
     public TileEntityMarker(BlockPos pos, BlockState state) {
         this(RTMRailBlockEntities.MARKER.get(), pos, state);
@@ -66,26 +75,25 @@ public class TileEntityMarker extends BlockEntity {
         this.markerState = MarkerState.FIT_NEIGHBOR.set(this.markerState, true);
     }
 
-    /** 編集中のマーカー */
-    public static TileEntityMarker clientEditingMarker;
+    /** 画面側で形を変えている途中 */
+    private boolean isEditing() {
+        return this.level != null && this.level.isClientSide
+                && (RTMConfig.use1122Marker ? this.editMode != 0 : this.followMouseMoving);
+    }
 
     @Override
     protected void loadAdditional(CompoundTag nbt, HolderLookup.Provider registries) {
         super.loadAdditional(nbt, registries);
 
-        if (nbt.contains("RP") && this != clientEditingMarker) {
+        if (nbt.contains("RP") && !this.isEditing()) {
             this.rp = RailPosition.readFromNBT(nbt.getCompound("RP"));
         }
         this.setMarkerState(nbt.getInt("MarkerState"));
-        // コアの位置
-        if (nbt.contains("StartY")) {
+        // 組の情報は同期だけ
+        if (nbt.contains("MarkerPosList")) {
             this.startX = nbt.getInt("StartX");
             this.startY = nbt.getInt("StartY");
             this.startZ = nbt.getInt("StartZ");
-        }
-
-        // 一緒に使うマーカー
-        if (nbt.contains("MarkerPosList")) {
             ListTag list = nbt.getList("MarkerPosList", Tag.TAG_INT_ARRAY);
             List<int[]> posList = new ArrayList<>();
             for (int i = 0; i < list.size(); i++) {
@@ -105,14 +113,14 @@ public class TileEntityMarker extends BlockEntity {
             nbt.put("RP", this.rp.writeToNBT());
         }
         nbt.putInt("MarkerState", this.markerState);
-        nbt.putInt("StartX", this.startX);
-        nbt.putInt("StartY", this.startY);
-        nbt.putInt("StartZ", this.startZ);
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag nbt = this.saveWithoutMetadata(registries);
+        nbt.putInt("StartX", this.startX);
+        nbt.putInt("StartY", this.startY);
+        nbt.putInt("StartZ", this.startZ);
         ListTag list = new ListTag();
         for (int[] pos : this.markerPosList) {
             list.add(new net.minecraft.nbt.IntArrayTag(pos));
@@ -209,8 +217,14 @@ public class TileEntityMarker extends BlockEntity {
         }
     }
 
+    /** サーバーは組の全員の画面へ送る */
     public void setDisplayMode(byte par1) {
         this.displayMode = par1;
+        if (this.level instanceof ServerLevel serverLevel && this.getCoreMarker() != null) {
+            for (int[] pos : this.getCoreMarker().markerPosList) {
+                MarkerDisplayPayload.send(serverLevel, new BlockPos(pos[0], pos[1], pos[2]), par1);
+            }
+        }
     }
 
     public byte increaseHeight() {
@@ -219,8 +233,11 @@ public class TileEntityMarker extends BlockEntity {
     }
 
     public List<int[]> getGrid() {
-        if (this.grid == null && this.railMaps == null && !this.markerPosList.isEmpty() && this.level != null && this.level.isClientSide) {
-            this.rebuildRailMaps();
+        if (this.grid == null && this.isCoreMarker() && this.getRailMaps() != null) {
+            this.grid = new ArrayList<>();
+            for (RailMap rm : this.railMaps) {
+                this.grid.addAll(rm.getRailBlockList(jp.ngt.rtm.item.ItemRail.getDefaultProperty()));
+            }
         }
         return this.grid;
     }
@@ -232,31 +249,24 @@ public class TileEntityMarker extends BlockEntity {
         return this.railMaps;
     }
 
+    /** 点から仮の線形を作る。作れなければ null */
+    private RailMap[] mapsOf(List<int[]> list) {
+        List<RailPosition> points = list.stream().map(this::getMarkerRP).filter(java.util.Objects::nonNull).toList();
+        if (points.isEmpty()) {
+            return null;
+        }
+        if (list.size() <= 2) {
+            RailMap map = points.size() == list.size()
+                ? RailMapCustom.between(points.getFirst(), points.size() == 2 ? points.get(1) : null, RailMapBasic.fixRTMRailMapVersionCurrent) : null;
+            return map == null ? null : new RailMap[]{map};
+        }
+        SwitchType type = new RailMaker(this.level, points, RailMapBasic.fixRTMRailMapVersionCurrent).getSwitch();
+        return type == null ? null : type.getAllRailMap();
+    }
+
     private void rebuildRailMaps() {
-        List<int[]> list = this.markerPosList;
-        if (list.size() == 2) {
-            RailPosition rp0 = this.getMarkerRP(list.get(0));
-            RailPosition rp1 = this.getMarkerRP(list.get(1));
-            if (rp0 != null && rp1 != null) {
-                this.railMaps = new RailMap[]{new RailMapBasic(rp0, rp1, RailMapBasic.fixRTMRailMapVersionCurrent)};
-            }
-        } else if (list.size() >= 3) {
-            List<RailPosition> list2 = new ArrayList<>();
-            for (int[] ia : list) {
-                RailPosition rp0 = this.getMarkerRP(ia[0], ia[1], ia[2]);
-                if (rp0 != null) {
-                    list2.add(rp0);
-                }
-            }
-            RailMaker rm = new RailMaker(this.level, list2, RailMapBasic.fixRTMRailMapVersionCurrent);
-            SwitchType sw = rm.getSwitch();
-            if (sw != null) {
-                this.railMaps = sw.getAllRailMap();
-            }
-        }
-        if (this.railMaps != null && this.level.isClientSide) {
-            this.createGrids();
-        }
+        this.railMaps = this.mapsOf(this.markerPosList);
+        this.grid = null;
     }
 
     public void onChangeRailShape() {
@@ -278,34 +288,15 @@ public class TileEntityMarker extends BlockEntity {
     public void setMarkersPos(List<int[]> list) {
         // 途中で差し替わるので写す
         list = new ArrayList<>(list);
-        if (list.size() == 2) {
-            RailPosition rp0 = this.getMarkerRP(list.get(0));
-            RailPosition rp1 = this.getMarkerRP(list.get(1));
-            if (rp0 != null && rp1 != null) {
-                RailMap rm = new RailMapBasic(rp0, rp1, RailMapBasic.fixRTMRailMapVersionCurrent);
-                this.railMaps = new RailMap[]{rm};
-            }
-        } else {
-            List<RailPosition> list2 = new ArrayList<>();
-            for (int[] ia : list) {
-                RailPosition rp0 = this.getMarkerRP(ia[0], ia[1], ia[2]);
-                if (rp0 != null) {
-                    list2.add(rp0);
-                }
-            }
-            RailMaker rm = new RailMaker(this.level, list2, RailMapBasic.fixRTMRailMapVersionCurrent);
-            SwitchType sw = rm.getSwitch();
-            if (sw != null) {
-                this.railMaps = sw.getAllRailMap();
-            }
+        RailMap[] maps = this.mapsOf(list);
+        if (maps != null) {
+            this.railMaps = maps;
         }
         if (this.railMaps == null) {
             return;
         }
         this.markerPosList = list;
-        if (this.level.isClientSide) {
-            this.createGrids();
-        }
+        this.grid = null;
         for (int[] pos : list) {
             BlockEntity tile = this.level.getBlockEntity(new BlockPos(pos[0], pos[1], pos[2]));
             if (tile instanceof TileEntityMarker) {
@@ -337,13 +328,6 @@ public class TileEntityMarker extends BlockEntity {
             this.markerPosList.clear();
             this.railMaps = null;
             this.grid = null;
-        }
-    }
-
-    private void createGrids() {
-        this.grid = new ArrayList<>();
-        for (RailMap rm : this.railMaps) {
-            this.grid.addAll(rm.getRailBlockList(RailProperty.getDefaultProperty()));
         }
     }
 
@@ -406,7 +390,6 @@ public class TileEntityMarker extends BlockEntity {
 
     public void setMarkerState(int markerState) {
         this.markerState = markerState;
-        this.fitNeighbor=MarkerState.FIT_NEIGHBOR.get(markerState);
     }
 
     public boolean getState(MarkerState state) {

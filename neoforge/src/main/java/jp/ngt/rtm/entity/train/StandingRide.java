@@ -31,6 +31,11 @@ public final class StandingRide {
         return train != null && train.isAlive() && !entity.isPassenger();
     }
 
+    /** 乗っていなければ null */
+    public static EntityTrainBase train(Player player) {
+        return riding(player) ? RIDING.get(player) : null;
+    }
+
     /** 列車の tick の最後に呼ぶ */
     static void tick(EntityTrainBase train) {
         double half = train.getConfig().trainDistance;

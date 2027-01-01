@@ -7,6 +7,8 @@ public class SignalConfig extends ModelConfig {
     private String signalName;
     public ModelSource model;
     public boolean rotateBody;
+    /** 受ける信号の上限。0 なら ModelSetSignal が lights から決める */
+    public int maxSignalLevel;
     public DataFormConfig customForm;
     @Deprecated public String signalModel;
     @Deprecated public String signalTexture;

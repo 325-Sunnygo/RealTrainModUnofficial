@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "DI ",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "item": "realtrainmodunofficial:ingot_steel"
+    },
+    "D": [
+      {
+        "item": "minecraft:purple_dye"
+      }
+    ]
+  },
+  "result": {
+    "id": "realtrainmodunofficial:framework",
+    "count": 6,
+    "components": {
+      "minecraft:custom_data": {
+        "State": {
+          "DataMap": {},
+          "Color": 8375321,
+          "Name": "no_name"
+        }
+      }
+    }
+  },
+  "category": "misc"
+}

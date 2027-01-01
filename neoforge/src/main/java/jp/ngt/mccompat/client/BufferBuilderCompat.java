@@ -10,6 +10,9 @@ public final class BufferBuilderCompat {
     private double z;
     private double u;
     private double v;
+    private Object format;
+    /** finishDrawing した中身 */
+    private NGTTessellator.TesselatorVertexState finished;
 
     private BufferBuilderCompat() {
     }
@@ -17,6 +20,7 @@ public final class BufferBuilderCompat {
     /** begin */
     public void func_181668_a(int mode, Object format) {
         NGTTessellator.instance.startDrawing(mode);
+        this.format = format;
     }
 
     /** pos */
@@ -69,5 +73,71 @@ public final class BufferBuilderCompat {
 
     /** finishDrawing */
     public void func_178977_d() {
+        this.finished = NGTTessellator.instance.getVertexState(0.0F, 0.0F, 0.0F);
     }
+
+    /** reset */
+    public void func_178965_a() { NGTTessellator.instance.abortDrawing(); }
+
+    /** VertexBuffer へ渡す中身 */
+    NGTTessellator.TesselatorVertexState finished() { return this.finished; }
+
+    /** getVertexState, setVertexState */
+    public Object func_181672_a() { return NGTTessellator.instance.getVertexState(0.0F, 0.0F, 0.0F); }
+
+    public void func_178993_a(Object state) { NGTTessellator.instance.setVertexState((NGTTessellator.TesselatorVertexState) state); }
+
+    /** sortVertexData */
+    public void func_181674_a(float x, float y, float z) { NGTTessellator.instance.sortQuads(x, y, z); }
+
+    /** putBrightness4 */
+    public void func_178962_a(int a, int b, int c, int d) {
+        int[] lights = {a, b, c, d};
+        for (int i = 0; i < 4; i++) {
+            NGTTessellator.instance.relight(4 - i, lights[i]);
+        }
+    }
+
+    /** putColorMultiplier, putColorRGB_F: index は終わりから */
+    public void func_178978_a(float r, float g, float b, int index) { NGTTessellator.instance.recolor(index, r, g, b, false); }
+
+    public void func_178994_b(float r, float g, float b, int index) { NGTTessellator.instance.recolor(index, r, g, b, true); }
+
+    /** putColor4, putColorRGB_F4 */
+    public void func_178968_d(int rgb) { this.func_178990_f((rgb >> 16 & 255) / 255.0F, (rgb >> 8 & 255) / 255.0F, (rgb & 255) / 255.0F); }
+
+    public void func_178990_f(float r, float g, float b) {
+        for (int i = 1; i <= 4; i++) {
+            this.func_178994_b(r, g, b, i);
+        }
+    }
+
+    /** noColor */
+    public void func_78914_f() { NGTTessellator.instance.disableColor(); }
+
+    /** putNormal, putPosition */
+    public void func_178975_e(float x, float y, float z) { NGTTessellator.instance.normalQuad(x, y, z); }
+
+    public void func_178987_a(double x, double y, double z) { NGTTessellator.instance.moveQuad((float) x, (float) y, (float) z); }
+
+    /** addVertexData: BakedQuad の 7 個並び */
+    public void func_178981_a(int[] data) {
+        int size = data.length / 4;
+        for (int i = 0; i + 6 < data.length; i += size) {
+            int color = data[i + 3];
+            NGTTessellator.instance.setColorRGBA(color & 255, color >> 8 & 255, color >> 16 & 255, color >>> 24);
+            NGTTessellator.instance.addVertexWithUV(Float.intBitsToFloat(data[i]), Float.intBitsToFloat(data[i + 1]), Float.intBitsToFloat(data[i + 2]),
+                Float.intBitsToFloat(data[i + 4]), Float.intBitsToFloat(data[i + 5]));
+        }
+    }
+
+    /** getByteBuffer。中身は VertexBuffer.bufferData が受け取る */
+    public java.nio.ByteBuffer func_178966_f() { return java.nio.ByteBuffer.allocate(0); }
+
+    /** getVertexFormat, getVertexCount, getDrawMode */
+    public Object func_178973_g() { return this.format; }
+
+    public int func_178989_h() { return NGTTessellator.instance.vertexCount(); }
+
+    public int func_178979_i() { return NGTTessellator.instance.mode(); }
 }

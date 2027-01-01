@@ -48,6 +48,9 @@ public class NpcMenu extends AbstractContainerMenu {
     public NpcMenu(int containerId, Inventory inventory, EntityNPC npc) {
         super(RealTrainModUnofficialMenus.NPC.get(), containerId);
         this.npc = npc;
+        if (npc != null) {
+            npc.inventory.startOpen(inventory.player);
+        }
         Container items = npc == null ? new SimpleContainer(InventoryNPC.MAIN_SIZE + 4) : npc.inventory;
         int id = npc == null ? -1 : npc.getId();
         this.entityId.set(0, id & 0xFFFF);
@@ -83,6 +86,14 @@ public class NpcMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         return this.npc == null || this.npc.inventory.stillValid(player);
+    }
+
+    @Override
+    public void removed(Player player) {
+        super.removed(player);
+        if (this.npc != null) {
+            this.npc.inventory.stopOpen(player);
+        }
     }
 
     /** ボタン番号 = モデル番号 */

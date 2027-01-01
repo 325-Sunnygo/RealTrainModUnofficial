@@ -1,11 +1,19 @@
 package jp.ngt.ngtlib.block;
 
 /** 向きと位置を変えられる物 */
-public interface TileEntityPlaceable {
+public interface TileEntityPlaceable extends TileEntityCustom {
 
     float getRotation();
 
     void setRotation(float rotation, boolean sync);
+
+    /** プレイヤーの方を向く */
+    default void setRotation(Object player, float interval, boolean sync) {
+        var entity = jp.ngt.mccompat.PlayerCompat.unwrap(player);
+        int step = jp.ngt.ngtlib.math.NGTMath.floor(
+            jp.ngt.ngtlib.math.NGTMath.normalizeAngle(-entity.getYRot() + 180.0D + interval / 2.0D) / (double) interval);
+        this.setRotation(step * interval, sync);
+    }
 
     float getOffsetX();
 

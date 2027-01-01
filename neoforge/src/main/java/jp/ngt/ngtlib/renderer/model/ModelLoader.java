@@ -20,7 +20,7 @@ public final class ModelLoader {
     private static final int TRIANGLES = 4;
     private static final ConfiguredModelCache<PolygonModel> PARSED = new ConfiguredModelCache<>(PolygonModel::estimateMemoryBytes, model -> {});
 
-    private ModelLoader() {
+    public ModelLoader() {
     }
 
     /** 毎回別の物を返す */
@@ -42,9 +42,14 @@ public final class ModelLoader {
         return model == null ? null : model.deepCopy();
     }
 
+    /** 1.12.2 */
+    public static PolygonModel loadModel__NGTLIB(Object resource, VecAccuracy accuracy, Object... options) {
+        return loadModel(resource, accuracy, options);
+    }
+
     /** 共有の物。書き換えない */
     public static PolygonModel shared(String path, String pack, VecAccuracy accuracy, int mode) {
-        return PARSED.computeIfAbsent(NGTFileLoader.assetKey(path, pack) + "|" + accuracy + "|" + mode, key -> {
+        return PARSED.computeIfAbsent(key(path, pack, accuracy, mode), key -> {
             byte[] bytes = NGTFileLoader.findAsset(path, pack);
             if (bytes == null) throw new ModelFormatException("Failed to load model : " + path, new FileNotFoundException(path));
             String mtl = companion(path);
@@ -53,6 +58,19 @@ public final class ModelLoader {
     }
 
     public static void clear() { PARSED.clear(); }
+
+    /** 読んであれば返す。書き換えない */
+    public static PolygonModel cached(String path, String pack, VecAccuracy accuracy) {
+        return PARSED.get(key(path, pack, accuracy, TRIANGLES));
+    }
+
+    public static void cache(String path, String pack, VecAccuracy accuracy, PolygonModel model) {
+        PARSED.put(key(path, pack, accuracy, TRIANGLES), model);
+    }
+
+    private static String key(String path, String pack, VecAccuracy accuracy, int mode) {
+        return NGTFileLoader.assetKey(path, pack) + "|" + accuracy + "|" + mode;
+    }
 
     /** streams: モデル, MTL */
     public static PolygonModel loadModel(InputStream[] streams, String name, VecAccuracy accuracy, Object... options) {
@@ -76,13 +94,13 @@ public final class ModelLoader {
     public static PolygonModel read(byte[] bytes, byte[] mtl, String name, VecAccuracy accuracy, int drawMode) {
         String lower = name.toLowerCase(Locale.ROOT);
         if (lower.endsWith("obj")) {
-            var reader = new ObjReader(new PolygonModel(name, TRIANGLES, accuracy));
+            var reader = new ObjReader(PolygonModel.create(name, TRIANGLES, accuracy));
             if (mtl != null) reader.materials(mtl);
             return reader.read(ModelReader.decode(bytes));
         }
         boolean zip = lower.endsWith("mqoz");
         if (!zip && !lower.endsWith("mqo")) return null;
-        return new MqoReader(new PolygonModel(name, zip ? TRIANGLES : drawMode, accuracy)).read(ModelReader.decode(zip ? unzip(bytes, name) : bytes));
+        return new MqoReader(PolygonModel.create(name, zip ? TRIANGLES : drawMode, accuracy)).read(ModelReader.decode(zip ? unzip(bytes, name) : bytes));
     }
 
     /** 隣の MTL */

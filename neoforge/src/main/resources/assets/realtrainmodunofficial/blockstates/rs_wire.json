@@ -1,0 +1,40 @@
+{
+  "variants": {
+    "meta=0": {
+      "model": "realtrainmodunofficial:block/rs_wire_off"
+    },
+    "meta=1": {
+      "model": "realtrainmodunofficial:block/rs_wire_off"
+    },
+    "meta=2": {
+      "model": "realtrainmodunofficial:block/rs_wire_off"
+    },
+    "meta=3": {
+      "model": "realtrainmodunofficial:block/rs_wire_off"
+    },
+    "meta=4": {
+      "model": "realtrainmodunofficial:block/rs_wire_off"
+    },
+    "meta=5": {
+      "model": "realtrainmodunofficial:block/rs_wire_off"
+    },
+    "meta=6": {
+      "model": "realtrainmodunofficial:block/rs_wire_on"
+    },
+    "meta=7": {
+      "model": "realtrainmodunofficial:block/rs_wire_on"
+    },
+    "meta=8": {
+      "model": "realtrainmodunofficial:block/rs_wire_on"
+    },
+    "meta=9": {
+      "model": "realtrainmodunofficial:block/rs_wire_on"
+    },
+    "meta=10": {
+      "model": "realtrainmodunofficial:block/rs_wire_on"
+    },
+    "meta=11": {
+      "model": "realtrainmodunofficial:block/rs_wire_on"
+    }
+  }
+}

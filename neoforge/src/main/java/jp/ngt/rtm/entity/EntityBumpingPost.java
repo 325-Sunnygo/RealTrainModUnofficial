@@ -11,6 +11,10 @@ public class EntityBumpingPost extends EntityInstalledObject {
         super(type, level);
     }
 
+    public EntityBumpingPost(Object world) {
+        this(com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.BUMPING_POST_ENTITY.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
+    }
+
     @Override
     protected void dropItems() {
         this.spawnAtLocation(new ItemStack(

@@ -11,6 +11,10 @@ public class CameraScreen extends RtmScreen {
         super(Component.literal("Camera"));
     }
 
+    public CameraScreen(Object player) {
+        this();
+    }
+
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);

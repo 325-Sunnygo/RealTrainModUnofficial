@@ -7,12 +7,18 @@ import java.util.*;
 /** レールをチャンクの境目で分ける */
 public final class RailChunkSectioner {
     private static final double EPS=1E-7;
+    public static final RailChunkSectioner INSTANCE=new RailChunkSectioner();
     private RailChunkSectioner() {}
     public record RailSection(double startRatio,double endRatio,RailPosition startRP,RailPosition endRP) {
         public double getStartRatio() {return startRatio;}
         public double getEndRatio() {return endRatio;}
         public RailPosition getStartRP() {return startRP;}
         public RailPosition getEndRP() {return endRP;}
+        public double component1() {return startRatio;}
+        public double component2() {return endRatio;}
+        public RailPosition component3() {return startRP;}
+        public RailPosition component4() {return endRP;}
+        public RailSection copy(double startRatio,double endRatio,RailPosition startRP,RailPosition endRP) {return new RailSection(startRatio,endRatio,startRP,endRP);}
     }
     private record Start(double ratio,RailPosition rp) {}
     private record Chunk(int x,int z) {}

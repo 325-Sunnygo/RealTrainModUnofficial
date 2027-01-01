@@ -1,8 +1,9 @@
 package jp.ngt.rtm.block.tileentity;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlockEntities;
-import jp.ngt.ngtlib.block.BlockSet;
 import jp.ngt.ngtlib.block.NGTObject;
+import jp.ngt.ngtlib.block.NGTOUtil;
+import jp.ngt.ngtlib.world.NGTWorld;
 import jp.ngt.rtm.entity.EntityMMBoundingBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -11,7 +12,6 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -22,7 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** 移動ブロックの動作 */
-public class TileEntityMovingMachine extends BlockEntity {
+public class TileEntityMovingMachine extends BlockEntity implements jp.ngt.mccompat.tileentity.LegacyTile {
 
     public boolean guideVisibility = true;
     public int width = 1;
@@ -53,6 +53,12 @@ public class TileEntityMovingMachine extends BlockEntity {
     private final List<EntityMMBoundingBox> bbList = new ArrayList<>();
 
     public NGTObject blocksObject;
+    public NGTWorld dummyWorld;
+
+    /** 先に作って後から置く */
+    public TileEntityMovingMachine() {
+        this(BlockPos.ZERO, com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlocks.MOVING_MACHINE.get().defaultBlockState());
+    }
 
     public TileEntityMovingMachine(BlockPos pos, BlockState state) {
         super(RealTrainModUnofficialBlockEntities.MOVING_MACHINE.get(), pos, state);
@@ -80,10 +86,38 @@ public class TileEntityMovingMachine extends BlockEntity {
         this.prevPosY = this.posY;
         this.prevPosZ = this.posZ;
         this.moveDir = nbt.getByte("moveDir");
-        this.vehicleType = nbt.getInt("vehicleType");
+        if (nbt.contains("VNGTO")) {
+            this.vngto = jp.ngt.rtm.entity.vehicle.VehicleNGTO.readFromNBT(nbt.getCompound("VNGTO"), true);
+        } else {
+            this.vngto.type = nbt.getInt("vehicleType");
+        }
         if (nbt.contains("blocks")) {
             this.blocksObject = NGTObject.readFromNBT(nbt.getCompound("blocks"));
+            // 途中で閉じたら、その場に置いてから動き直す
+            if (this.level == null && this.moveDir != 0) this.moveDir = -2;
+        } else {
+            this.blocksObject = null;
         }
+        this.updateMotion();
+    }
+
+    private void updateMotion() {
+        Vec3 motion = new Vec3(this.pairBlockX, this.pairBlockY, this.pairBlockZ).normalize()
+            .scale(Math.abs(this.moveDir) == 1 ? this.speed * this.moveDir : 0.0D);
+        this.motionX = motion.x;
+        this.motionY = motion.y;
+        this.motionZ = motion.z;
+    }
+
+    /** 動いている物の中。クライアントだけ */
+    public NGTWorld getDummyWorld() {
+        if (this.blocksObject == null) {
+            this.dummyWorld = null;
+        } else if (this.dummyWorld == null || this.dummyWorld.blockObject != this.blocksObject) {
+            this.dummyWorld = new NGTWorld(this.level, this.blocksObject, this.getBlockPos().getX() + 1 + (int) this.posX,
+                this.getBlockPos().getY() + 1 + (int) this.posY, this.getBlockPos().getZ() + 1 + (int) this.posZ);
+        }
+        return this.dummyWorld;
     }
 
     @Override
@@ -105,7 +139,7 @@ public class TileEntityMovingMachine extends BlockEntity {
         nbt.putDouble("posY", this.posY);
         nbt.putDouble("posZ", this.posZ);
         nbt.putByte("moveDir", this.moveDir);
-        nbt.putInt("vehicleType", this.vehicleType);
+        nbt.put("VNGTO", this.vngto.writeToNBT());
         if (this.blocksObject != null) {
             nbt.put("blocks", this.blocksObject.writeToNBT());
         }
@@ -209,19 +243,14 @@ public class TileEntityMovingMachine extends BlockEntity {
     public void setMovement(byte dir) {
         this.moveDir = dir;
         if (dir == 0) {
-            this.motionX = this.motionY = this.motionZ = 0.0D;
             this.prevPosX = this.posX;
             this.prevPosY = this.posY;
             this.prevPosZ = this.posZ;
             this.editBlock(1);
         } else {
-            Vec3 vec = new Vec3(this.pairBlockX, this.pairBlockY, this.pairBlockZ).normalize();
-            double d0 = (dir == 1) ? 1.0D : -1.0D;
-            this.motionX = vec.x * this.speed * d0;
-            this.motionY = vec.y * this.speed * d0;
-            this.motionZ = vec.z * this.speed * d0;
             this.editBlock(0);
         }
+        this.updateMotion();
         this.sync();
     }
 
@@ -234,53 +263,14 @@ public class TileEntityMovingMachine extends BlockEntity {
         int z0 = this.getBlockPos().getZ() + (int) this.posZ + 1 + this.offsetZ;
 
         if (mode == 0) {
-            List<BlockSet> list = new ArrayList<>();
-            for (int j = 0; j < this.height; ++j) {
-                for (int i = 0; i < this.width; ++i) {
-                    for (int k = 0; k < this.depth; ++k) {
-                        BlockPos pos = new BlockPos(x0 + i, y0 + j, z0 + k);
-                        BlockState st = this.level.getBlockState(pos);
-                        BlockEntity be = this.level.getBlockEntity(pos);
-                        CompoundTag beTag = be == null ? null
-                            : be.saveWithFullMetadata(this.level.registryAccess());
-                        list.add(new BlockSet(pos.getX(), pos.getY(), pos.getZ(), st, beTag));
-                        if (!this.level.isClientSide()) {
-                            this.spawnBoundingBox(pos);
-                        }
-                    }
-                }
-            }
-            if (!this.level.isClientSide()) {
-                for (int j = 0; j < this.height; ++j) {
-                    for (int i = 0; i < this.width; ++i) {
-                        for (int k = 0; k < this.depth; ++k) {
-                            this.level.setBlock(new BlockPos(x0 + i, y0 + j, z0 + k),
-                                Blocks.AIR.defaultBlockState(), 3);
-                        }
-                    }
-                }
-            }
-            this.blocksObject = NGTObject.createNGTO(list, this.width, this.height, this.depth, x0, y0, z0);
+            if (this.level.isClientSide()) return;
+            this.blocksObject = NGTOUtil.copyBlocks(this.level, x0, y0, z0, this.width, this.height, this.depth);
+            this.blocksObject.forEachBlock((set, x, y, z) -> this.spawnBoundingBox(new BlockPos(x0 + x, y0 + y, z0 + z)));
+            NGTOUtil.deleteBlocks(this.level, x0, y0, z0, this.width, this.height, this.depth, 3);
         } else {
             if (!this.level.isClientSide()) {
-                int count = 0;
-                for (int j = 0; j < this.height; ++j) {
-                    for (int i = 0; i < this.width; ++i) {
-                        for (int k = 0; k < this.depth; ++k) {
-                            if (count < this.blocksObject.blockList.size()) {
-                                BlockSet set = this.blocksObject.blockList.get(count);
-                                if (set != null && set.block != Blocks.AIR) {
-                                    this.level.setBlock(new BlockPos(x0 + i, y0 + j, z0 + k),
-                                        set.state != null ? set.state : set.block.defaultBlockState(), 3);
-                                }
-                            }
-                            ++count;
-                        }
-                    }
-                }
-                for (EntityMMBoundingBox entity : this.bbList) {
-                    entity.discard();
-                }
+                NGTOUtil.setBlocks(this.level, x0, y0, z0, this.blocksObject, 3);
+                for (EntityMMBoundingBox entity : this.bbList) entity.discard();
                 this.bbList.clear();
             }
             this.blocksObject = null;
@@ -317,6 +307,10 @@ public class TileEntityMovingMachine extends BlockEntity {
         this.sync();
     }
 
+    public void setData(int width, int height, int depth, float speed, boolean visible) {
+        this.setData(width, height, depth, this.offsetX, this.offsetY, this.offsetZ, speed, visible);
+    }
+
     public boolean hasPair() {
         return !(this.pairBlockX == 0 && this.pairBlockY == 0 && this.pairBlockZ == 0);
     }
@@ -336,29 +330,36 @@ public class TileEntityMovingMachine extends BlockEntity {
         this.sync();
     }
 
+    /** 相手の居ない一番近い装置と組む */
     public void searchMM() {
         if (this.level == null) {
             return;
         }
         BlockPos self = this.getBlockPos();
-        int range = 128;
-        for (int i = -range; i < range; ++i) {
-            for (int k = -range; k < range; ++k) {
-                for (int j = this.level.getMinBuildHeight(); j < this.level.getMaxBuildHeight(); ++j) {
-                    if (i == 0 && k == 0 && j == self.getY()) {
-                        continue;
-                    }
-                    BlockPos pos = new BlockPos(self.getX() + i, j, self.getZ() + k);
-                    if (this.level.getBlockEntity(pos) instanceof TileEntityMovingMachine tile
-                        && !tile.hasPair()) {
-                        this.isCore = true;
-                        this.setPair(tile);
-                        tile.setPair(this);
-                        return;
+        TileEntityMovingMachine found = null;
+        for (int cx = self.getX() - 128 >> 4; cx <= self.getX() + 127 >> 4; cx++) {
+            for (int cz = self.getZ() - 128 >> 4; cz <= self.getZ() + 127 >> 4; cz++) {
+                var chunk = this.level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) {
+                    continue;
+                }
+                for (BlockEntity tile : chunk.getBlockEntities().values()) {
+                    if (tile != this && tile instanceof TileEntityMovingMachine machine && !machine.hasPair()
+                            && (found == null || tile.getBlockPos().distSqr(self) < found.getBlockPos().distSqr(self))) {
+                        found = machine;
                     }
                 }
             }
         }
+        if (found != null) {
+            this.isCore = true;
+            this.setPair(found);
+            found.setPair(this);
+        }
+    }
+
+    public void searchMM(int x, int y, int z) {
+        this.searchMM();
     }
 
     public TileEntityMovingMachine getCore() {
@@ -394,7 +395,8 @@ public class TileEntityMovingMachine extends BlockEntity {
             this.prevPosZ + (this.posZ - this.prevPosZ) * partialTick);
     }
 
-    public int vehicleType;
+    /** 作る乗り物の種類・位置・大きさ */
+    public jp.ngt.rtm.entity.vehicle.VehicleNGTO vngto = new jp.ngt.rtm.entity.vehicle.VehicleNGTO(null, 0.5F, 0.5F, 0.5F, 1.0F);
 
     public void generateVehicle(net.minecraft.world.entity.player.Player player) {
         if (this.level == null || this.level.isClientSide()) {
@@ -404,27 +406,10 @@ public class TileEntityMovingMachine extends BlockEntity {
         int startY = this.getBlockPos().getY() + 1 + this.offsetY;
         int startZ = this.getBlockPos().getZ() + 1 + this.offsetZ;
 
-        java.util.List<BlockSet> list = new java.util.ArrayList<>();
-        for (int j = 0; j < this.height; ++j) {
-            for (int i = 0; i < this.width; ++i) {
-                for (int k = 0; k < this.depth; ++k) {
-                    BlockPos pos = new BlockPos(startX + i, startY + j, startZ + k);
-                    BlockState st = this.level.getBlockState(pos);
-                    list.add(new BlockSet(i, j, k, st, null));
-                }
-            }
-        }
-        NGTObject ngto = NGTObject.createNGTO(list, this.width, this.height, this.depth, 0, 0, 0);
-        for (int j = 0; j < this.height; ++j) {
-            for (int i = 0; i < this.width; ++i) {
-                for (int k = 0; k < this.depth; ++k) {
-                    this.level.setBlock(new BlockPos(startX + i, startY + j, startZ + k),
-                        Blocks.AIR.defaultBlockState(), 3);
-                }
-            }
-        }
+        NGTObject ngto = NGTOUtil.copyBlocks(this.level, startX, startY, startZ, this.width, this.height, this.depth);
+        NGTOUtil.deleteBlocks(this.level, startX, startY, startZ, this.width, this.height, this.depth, 3);
 
-        jp.ngt.rtm.entity.vehicle.EntityVehicle vehicle = switch (this.vehicleType) {
+        jp.ngt.rtm.entity.vehicle.EntityVehicle vehicle = switch (this.vngto.type) {
             case 1 -> new jp.ngt.rtm.entity.vehicle.EntityShip(this.level);
             case 2 -> new jp.ngt.rtm.entity.vehicle.EntityPlane(this.level);
             default -> new jp.ngt.rtm.entity.vehicle.EntityCar(this.level);
@@ -432,8 +417,10 @@ public class TileEntityMovingMachine extends BlockEntity {
         vehicle.setPos(this.getBlockPos().getX() + 0.5D,
             this.getBlockPos().getY() + 0.5D, this.getBlockPos().getZ() + 0.5D);
         jp.ngt.rtm.entity.vehicle.VehicleNGTO obj =
-            new jp.ngt.rtm.entity.vehicle.VehicleNGTO(ngto, 0.5F, 0.5F, 0.5F, 1.0F);
-        obj.riderPosY = this.height + 0.5F;
+            new jp.ngt.rtm.entity.vehicle.VehicleNGTO(ngto, this.vngto.offsetX, this.vngto.offsetY, this.vngto.offsetZ, this.vngto.scale);
+        obj.riderPosX = this.vngto.riderPosX;
+        obj.riderPosY = this.vngto.riderPosY != 0.0F ? this.vngto.riderPosY : this.height + 0.5F;
+        obj.riderPosZ = this.vngto.riderPosZ;
         vehicle.setNGTO(obj);
         this.level.addFreshEntity(vehicle);
     }
@@ -444,5 +431,20 @@ public class TileEntityMovingMachine extends BlockEntity {
 
     public static void clientTick(Level level, BlockPos pos, BlockState state, TileEntityMovingMachine tile) {
         tile.tick();
+    }
+
+    @Override
+    public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+        return INFINITE;
+    }
+
+    @Override
+    public boolean shouldRenderInPass(int pass) {
+        return pass >= 0;
+    }
+
+    @Override
+    public double func_145833_n() {
+        return Double.MAX_VALUE;
     }
 }

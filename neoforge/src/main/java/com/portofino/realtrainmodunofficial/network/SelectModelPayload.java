@@ -2,8 +2,9 @@ package com.portofino.realtrainmodunofficial.network;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge;
-import com.portofino.realtrainmodunofficial.item.RailItem;
 import io.netty.buffer.ByteBuf;
+import jp.ngt.rtm.item.ItemRail;
+import jp.ngt.rtm.rail.util.RailProperty;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -61,10 +62,12 @@ public record SelectModelPayload(String modelId, String dataMapValue, String cus
             for (InteractionHand hand : InteractionHand.values()) {
                 ItemStack stack = player.getItemInHand(hand);
                 if (stack.getItem() instanceof com.portofino.realtrainmodunofficial.item.ModelSelectableItem) {
+                    RailProperty rail = stack.getItem() instanceof ItemRail ? ItemRail.getProperty(stack) : null;
                     LegacyItemStackBridge.setSelectedModelData(stack, safeModelId, safeDataMap, safeName, color);
-                    if(stack.getItem() instanceof RailItem) {
-                        var property=jp.ngt.rtm.item.ItemRail.getProperty(stack);if(property==null)property=jp.ngt.rtm.item.ItemRail.getDefaultProperty();
-                        jp.ngt.rtm.item.ItemRail.writePropToItem(new jp.ngt.rtm.rail.util.RailProperty(safeModelId,property.block,property.blockMetadata,property.blockHeight,payload.autoSplit()),stack);
+                    if (stack.getItem() instanceof ItemRail) {
+                        RailProperty before = rail == null ? ItemRail.getDefaultProperty() : rail; // 道床はそのまま
+                        ItemRail.writePropToItem(new RailProperty(safeModelId, before.block, before.blockMetadata,
+                            before.blockHeight, payload.autoSplit()), stack);
                     }
                     break;
                 }

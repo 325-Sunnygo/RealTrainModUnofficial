@@ -252,6 +252,10 @@ final class LegacyValues {
                 }
             }
         }
+        if (type == Class.class) {
+            return value instanceof jdk.dynalink.beans.StaticClass known ? known.getRepresentedClass() : value instanceof LegacyType legacy ? legacy.type()
+                : value instanceof org.openjdk.nashorn.api.scripting.JSObject named && named.getMember("class") instanceof Class<?> found ? found : FAILED;
+        }
         Object actual = unwrap(value);
         if (type.isInstance(actual)) {
             return actual;

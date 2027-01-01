@@ -4,6 +4,7 @@ import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import com.portofino.realtrainmodunofficial.menu.NpcMenu;
 import io.netty.buffer.ByteBuf;
 import jp.ngt.rtm.entity.npc.EntityNPC;
+import jp.ngt.rtm.entity.npc.Role;
 import jp.ngt.rtm.entity.npc.Menu;
 import jp.ngt.rtm.entity.npc.MenuEntry;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -47,9 +48,9 @@ public record NpcTradePayload(int action, int index, int count, String menu) imp
                 return;
             }
             Menu menu = new Menu(npc.getMenu(), npc.getRole(), player.registryAccess());
-            if (npc.getRole() == EntityNPC.Role.BUYER) {
+            if (npc.getRole() == Role.BUYER) {
                 container.sell(player, menu);
-            } else if (npc.getRole() == EntityNPC.Role.SALESPERSON) {
+            } else if (npc.getRole() == Role.SALESPERSON) {
                 MenuEntry entry = menu.get(payload.index());
                 if (entry != null && payload.count() > 0 && payload.count() <= entry.maxCount) {
                     container.buy(player, entry, payload.count());

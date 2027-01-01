@@ -20,6 +20,11 @@ public class SounderBlockEntity extends SyncedBlockEntity {
     private boolean redstoneSwitch;
     private boolean loop = true;
 
+    /** 先に作って後から置く */
+    public SounderBlockEntity() {
+        this(BlockPos.ZERO, AppleExtended.SOUNDER.get().defaultBlockState());
+    }
+
     public SounderBlockEntity(BlockPos pos, BlockState state) {
         super(AppleExtended.SOUNDER_ENTITY.get(), pos, state);
     }
@@ -85,5 +90,35 @@ public class SounderBlockEntity extends SyncedBlockEntity {
         this.soundOff = tag.getString("SelectedSound2").isEmpty() ? DEFAULT_SOUND : tag.getString("SelectedSound2");
         this.redstoneSwitch = tag.getBoolean("UseRSIF");
         this.loop = tag.getBoolean("Loop");
+    }
+
+    /** 本家の名前 */
+    public String getSelectedSound() {
+        return this.sound;
+    }
+
+    public void setSelectedSound(String sound) {
+        this.configure(sound, this.soundOff, this.loop, this.redstoneSwitch);
+    }
+
+    /** 赤石の入力が無い時の音 */
+    public String getSelectedSound2() {
+        return this.soundOff;
+    }
+
+    public void setSelectedSound2(String sound) {
+        this.configure(this.sound, sound, this.loop, this.redstoneSwitch);
+    }
+
+    public void setLoop(boolean loop) {
+        this.configure(this.sound, this.soundOff, loop, this.redstoneSwitch);
+    }
+
+    public boolean isUseRSIF() {
+        return this.redstoneSwitch;
+    }
+
+    public void setUseRSIF(boolean use) {
+        this.configure(this.sound, this.soundOff, this.loop, use);
     }
 }

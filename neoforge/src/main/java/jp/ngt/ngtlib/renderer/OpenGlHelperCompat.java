@@ -43,4 +43,37 @@ public final class OpenGlHelperCompat {
 
     /** isFramebufferEnabled */
     public static boolean func_148822_b() { return true; }
+
+    /** initializeTextures */
+    public static void func_77474_a() { }
+
+    /** areShadersSupported */
+    public static boolean func_153193_b() { return true; }
+
+    /** useVbo */
+    public static boolean func_176075_f() { return true; }
+
+    /** getLogText */
+    public static String func_153172_c() { return ""; }
+
+    /** getCpu */
+    public static String func_183029_j() { return System.getProperty("os.arch"); }
+
+    /** renderDirections: 3 本の軸 */
+    public static void func_188785_m(int length) {
+        NGTTessellator t = NGTTessellator.instance;
+        GL11Facade.glDisable(GL11Facade.GL_TEXTURE_2D);
+        t.startDrawing(1);
+        int[] colors = {0xFF0000, 0x00FF00, 0x7F7FFF};
+        for (int i = 0; i < 3; i++) {
+            t.setColorOpaque_I(colors[i]);
+            t.addVertex(0.0F, 0.0F, 0.0F);
+            t.addVertex(i == 0 ? length : 0.0F, i == 1 ? length : 0.0F, i == 2 ? length : 0.0F);
+        }
+        t.draw();
+        GL11Facade.glEnable(GL11Facade.GL_TEXTURE_2D);
+    }
+
+    /** openFile */
+    public static void func_188786_a(java.io.File file) { net.minecraft.Util.getPlatform().openFile(file); }
 }

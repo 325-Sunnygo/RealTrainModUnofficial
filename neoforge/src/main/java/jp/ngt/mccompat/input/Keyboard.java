@@ -127,7 +127,7 @@ public final class Keyboard {
         return true;
     }
 
-    private static int toGlfw(int key) {
+    public static int toGlfw(int key) {
         return switch (key) {
             case KEY_ESCAPE -> GLFW.GLFW_KEY_ESCAPE;
             case KEY_1 -> GLFW.GLFW_KEY_1;
@@ -295,20 +295,32 @@ public final class Keyboard {
 
     public static void poll() { }
 
-    public static void enableRepeatEvents(boolean enable) { }
+    private static boolean repeat;
+    private static char eventCharacter;
+    private static int eventKey;
+    private static boolean eventState;
 
-    public static boolean areRepeatEventsEnabled() { return false; }
+    /** 今の出来事 */
+    public static void event(char c, int key, boolean state) {
+        eventCharacter = c;
+        eventKey = key;
+        eventState = state;
+    }
+
+    public static void enableRepeatEvents(boolean enable) { repeat = enable; }
+
+    public static boolean areRepeatEventsEnabled() { return repeat; }
 
     /** 押した瞬間は画面側が使うので常に空 */
     public static boolean next() { return false; }
 
     public static int getNumKeyboardEvents() { return 0; }
 
-    public static int getEventKey() { return KEY_NONE; }
+    public static int getEventKey() { return eventKey; }
 
-    public static char getEventCharacter() { return 0; }
+    public static char getEventCharacter() { return eventCharacter; }
 
-    public static boolean getEventKeyState() { return false; }
+    public static boolean getEventKeyState() { return eventState; }
 
     public static long getEventNanoseconds() { return System.nanoTime(); }
 

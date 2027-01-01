@@ -15,4 +15,7 @@ public final class RenderHelperCompat {
 
     /** enableGUIStandardItemLighting */
     public static void func_74520_c() { GL11Facade.glEnable(GL11Facade.GL_LIGHTING); }
+
+    /** setColorBuffer */
+    public static java.nio.FloatBuffer func_74521_a(float a, float b, float c, float d) { return java.nio.FloatBuffer.wrap(new float[]{a, b, c, d}); }
 }

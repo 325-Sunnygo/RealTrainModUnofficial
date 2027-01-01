@@ -48,7 +48,7 @@ public record MovingMachinePayload(BlockPos pos, int width, int height, int dept
                 tile.setData(payload.width(), payload.height(), payload.depth(),
                     payload.offsetX(), payload.offsetY(), payload.offsetZ(),
                     Math.max(0.0078125F, Math.min(1.0F, payload.speed())), payload.guide());
-                tile.vehicleType = Math.floorMod(payload.vehicleType(), 3);
+                tile.vngto.type = Math.floorMod(payload.vehicleType(), 3);
             }
         });
     }

@@ -11,7 +11,6 @@ import com.portofino.realtrainmodunofficial.client.render.gpu.Engine;
 import com.portofino.realtrainmodunofficial.client.render.gpu.Geometry;
 import com.portofino.realtrainmodunofficial.client.render.gpu.Lamps;
 import com.portofino.realtrainmodunofficial.client.render.gpu.Surface;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -238,6 +237,14 @@ public final class RailwayRenderer {
     public static VertexConsumer colors(MultiBufferSource buffer, RenderType type, boolean additive) {
         if (!streaming()) return buffer.getBuffer(type);
         return stream(additive ? ADDITIVE : COLOR);
+    }
+
+    /** 明るさだけ受ける色の面。重ねて塗る物 */
+    private static final Surface PAINT = new Surface(null, false, Surface.BACK, Surface.ALWAYS, 0, false, true, true,
+        true, 770, 771, 770, 771, true, Surface.LEQUAL, false, 0, 0, false, null);
+
+    public static VertexConsumer paint(MultiBufferSource buffer) {
+        return streaming() ? stream(PAINT) : buffer.getBuffer(RenderType.entityTranslucentCull(LegacyRenderTypes.white()));
     }
 
     /** 今の状態で頂点を書く先 */

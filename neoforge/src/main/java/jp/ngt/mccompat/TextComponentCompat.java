@@ -7,7 +7,7 @@ import net.minecraft.network.chat.Style;
 import java.util.List;
 
 /** 旧チャット文 */
-public final class TextComponentCompat {
+public class TextComponentCompat {
     public final MutableComponent component;
 
     public TextComponentCompat(String text) {
@@ -66,13 +66,14 @@ public final class TextComponentCompat {
     }
 
     /** getStyle */
-    public Style func_150256_b() {
-        return this.component.getStyle();
+    public StyleCompat func_150256_b() {
+        return new StyleCompat(this.component);
     }
 
     /** setStyle */
     public TextComponentCompat func_150255_a(Object style) {
-        if (style instanceof Style value) {
+        Style value = style instanceof StyleCompat compat ? compat.style() : style instanceof Style real ? real : null;
+        if (value != null) {
             this.component.setStyle(value);
         }
         return this;

@@ -354,7 +354,7 @@ public final class Engine {
     private int boundArray, boundTexture, boundProgram;
     private AbstractTexture boundSource;
     private Vector3f[] lights;
-    private org.joml.Matrix4f matrix;
+    private org.joml.Matrix4f matrix, view;
 
     private void setup() {
         lights = RailDrawQueue.currentShaderLights();
@@ -423,10 +423,11 @@ public final class Engine {
             source.setFilter(surface.blur(), false);
         }
         matrix = queue.viewProjection;
+        view = queue.view;
         if (draw.stream != null) {
             if (draw.stream.count < 4) return surface;
             array(streamArray);
-            Program program = program(surface.test(), surface);
+            Program program = program(surface.test(), surface, draw.shader);
             program.lamps(draw.lamps);
             program.place(draw.table, 0, true);
             int elements = draw.stream.count / 4 * 6;
@@ -438,13 +439,13 @@ public final class Engine {
         if (draw.view != null) {
             draw.view.track(source, this);
             if (draw.sureSize > 0) {
-                Program program = program(AlphaTest.NONE, surface);
+                Program program = program(AlphaTest.NONE, surface, draw.shader);
                 program.lamps(draw.lamps);
                 program.place(draw.table, 0, false);
                 ranges(draw.sure, draw.sureSize);
             }
             if (draw.testedSize > 0) {
-                Program program = program(surface.test(), surface);
+                Program program = program(surface.test(), surface, draw.shader);
                 program.lamps(draw.lamps);
                 program.place(draw.table, 0, false);
                 ranges(draw.tested, draw.testedSize);
@@ -461,7 +462,7 @@ public final class Engine {
     private void items(Draw draw, AbstractTexture source, Surface surface) {
         for (int i = 0; i < draw.itemCount; i++) draw.items[i].pieces.view(surface, 0, 1).track(source, this);
         for (int pass = 0; pass < 2; pass++) {
-            Program program = program(pass == 0 ? AlphaTest.NONE : surface.test(), surface);
+            Program program = program(pass == 0 ? AlphaTest.NONE : surface.test(), surface, draw.shader);
             program.lamps(draw.lamps);
             items(draw, surface, pass, (base, stride) -> program.place(base, stride, false));
         }
@@ -602,7 +603,15 @@ public final class Engine {
         if (boundArray != name) GlStateManager._glBindVertexArray(boundArray = name);
     }
 
-    private Program program(AlphaTest test, Surface surface) {
+    private Program program(AlphaTest test, Surface surface, ScriptShader.Use use) {
+        if (use != null) {
+            Program custom = use.shader().program;
+            if (boundProgram != custom.id) GL20.glUseProgram(boundProgram = custom.id);
+            custom.begin(flush, matrix, view, lights);
+            custom.surface(surface);
+            use.shader().apply(use);
+            return custom;
+        }
         Program program = programs[test.ordinal()];
         if (program == null) {
             try {
@@ -614,7 +623,7 @@ public final class Engine {
         } else if (boundProgram != program.id) {
             GL20.glUseProgram(boundProgram = program.id);
         }
-        program.begin(flush, matrix, lights);
+        program.begin(flush, matrix, view, lights);
         program.surface(surface);
         return program;
     }

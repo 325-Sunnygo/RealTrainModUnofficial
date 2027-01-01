@@ -17,7 +17,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** 固まりかけの金属 */
-public class BlockMetalSlab extends Block {
+public class BlockMetalSlab extends Block implements LegacyForgeBlock {
     public static final MapCodec<BlockMetalSlab> CODEC = simpleCodec(p -> new BlockMetalSlab());
     public static final IntegerProperty TEMPERATURE = IntegerProperty.create("temperature", 0, 15);
 

@@ -1,9 +1,11 @@
 package com.portofino.realtrainmodunofficial.script.legacy;
 
 import jp.ngt.mccompat.LegacyBlockIds;
+import jp.ngt.mccompat.LegacyProperty;
 import jp.ngt.mccompat.MaterialCompat;
 import jp.ngt.mccompat.MovingObjectPosition;
 import jp.ngt.mccompat.init.Blocks;
+import jp.ngt.mccompat.tileentity.TileEntityCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -20,7 +22,6 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -65,7 +66,7 @@ public final class LegacyBlockMembers {
         public static Object field_149762_H(Block b) { return b.defaultBlockState().getSoundType(); }
         public static Object func_185467_w(Block b) { return b.defaultBlockState().getSoundType(); }
         /** isBlockContainer */
-        public static boolean field_149758_A(Block b) { return b instanceof EntityBlock; }
+        public static boolean field_149758_A(Block b) { return Blocks.func_149716_u(b); }
         public static boolean func_149716_u(Block b) { return Blocks.func_149716_u(b); }
         public static boolean hasTileEntity(Block b, Object meta) { return Blocks.func_149716_u(b); }
         /** getBlockHardness */
@@ -139,13 +140,13 @@ public final class LegacyBlockMembers {
         public static String func_149732_F(Block b) { return b.getName().getString(); }
         /** getTextureName */
         public static String func_149641_N(Block b) { return BuiltInRegistries.BLOCK.getKey(b).getPath(); }
-        public static Item func_149650_a(Block b, int meta, Object random, int fortune) { return Blocks.stateFor(b, meta).getBlock().asItem(); }
-        public static Item func_180660_a(Block b, BlockState s, Object random, int fortune) { return s.getBlock().asItem(); }
+        public static Item func_149650_a(Block b, int meta, Object random, int fortune) { return jp.ngt.mccompat.LegacyItemForms.ofBlock(Blocks.stateFor(b, meta).getBlock()); }
+        public static Item func_180660_a(Block b, BlockState s, Object random, int fortune) { return jp.ngt.mccompat.LegacyItemForms.ofBlock(s.getBlock()); }
         public static int func_149692_a(Block b, int meta) { return meta; }
-        public static int func_180651_a(Block b, BlockState s) { return LegacyBlockIds.meta(s); }
+        public static int func_180651_a(Block b, BlockState s) { return Blocks.metaOf(s); }
         public static int func_149745_a(Block b, Object random) { return 1; }
-        public static Item func_149694_d(Block b, Level w, int x, int y, int z) { return w.getBlockState(at(x, y, z)).getBlock().asItem(); }
-        public static int func_149643_k(Block b, Level w, int x, int y, int z) { return LegacyBlockIds.meta(w.getBlockState(at(x, y, z))); }
+        public static Item func_149694_d(Block b, Level w, int x, int y, int z) { return jp.ngt.mccompat.LegacyItemForms.ofBlock(jp.ngt.mccompat.LegacyBlockNames.view(w, at(x, y, z)).getBlock()); }
+        public static int func_149643_k(Block b, Level w, int x, int y, int z) { return Blocks.metaOf(jp.ngt.mccompat.LegacyBlockNames.view(w, at(x, y, z))); }
         /** dropBlockAsItem */
         public static void func_149697_b(Block b, Level w, int x, int y, int z, int meta, int fortune) { Block.dropResources(Blocks.stateFor(b, meta), w, at(x, y, z)); }
         public static void func_176226_b(Block b, Level w, BlockPos p, BlockState s, int fortune) { Block.dropResources(s, w, p); }
@@ -178,7 +179,7 @@ public final class LegacyBlockMembers {
         public static boolean func_149740_M(Block b) { return b.defaultBlockState().hasAnalogOutputSignal(); }
         public static int func_149736_g(Block b, Level w, int x, int y, int z, int side) { return w.getBlockState(at(x, y, z)).getAnalogOutputSignal(w, at(x, y, z)); }
         public static int func_180641_l(Block b, BlockState s, Level w, BlockPos p) { return s.getAnalogOutputSignal(w, p); }
-        public static int func_176201_c(Block b, BlockState s) { return LegacyBlockIds.meta(s); }
+        public static int func_176201_c(Block b, BlockState s) { return Blocks.metaOf(s); }
         public static BlockState func_176203_a(Block b, int meta) { return Blocks.stateFor(b, meta); }
         public static BlockState func_176223_P(Block b) { return b.defaultBlockState(); }
         public static Object func_176194_O(Block b) { return b.getStateDefinition(); }
@@ -205,20 +206,16 @@ public final class LegacyBlockMembers {
             try {
                 return LegacyBlockIds.block(Integer.parseInt(name));
             } catch (NumberFormatException e) {
-                ResourceLocation id = ResourceLocation.tryParse(name);
-                Block found = id == null ? null : BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
-                if (found != null) return found;
-                String flat = net.minecraft.util.datafix.fixes.BlockStateData.upgradeBlock(name.contains(":") ? name : "minecraft:" + name);
-                return flat == null ? null : BuiltInRegistries.BLOCK.getOptional(ResourceLocation.tryParse(flat)).orElse(null);
+                return jp.ngt.mccompat.LegacyBlockNames.block(name);
             }
         }
-        public static Block func_149634_a(Item item) { return Block.byItem(item); }
+        public static Block func_149634_a(Item item) { return jp.ngt.mccompat.LegacyItemForms.block(item); }
         public static boolean func_149680_a(Block a, Block b) { return a != null && b != null && OfBlock.func_149667_c(a, b); }
         /** getStateId: 番号 + (メタ << 12) */
         public static int func_176210_f(BlockState s) { int i = LegacyBlockIds.index(s); return i < 0 ? LegacyBlockIds.id(s.getBlock()) : i >> 4 | (i & 15) << 12; }
         public static BlockState func_176220_d(int id) { BlockState s = LegacyBlockIds.state(id & 4095, id >> 12 & 15); return s == null ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : s; }
         /** blockRegistry */
-        public static Object field_149771_c() { return BuiltInRegistries.BLOCK; }
+        public static Object field_149771_c() { return jp.ngt.mccompat.LegacyRegistry.BLOCKS; }
         /** FULL_BLOCK_AABB */
         public static AABB field_185505_j() { return new AABB(0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D); }
         public static AABB field_185506_k() { return null; }
@@ -227,11 +224,14 @@ public final class LegacyBlockMembers {
     public static final class OfState {
         /** getValue: 旧名の文字列も受ける */
         public static Object func_177229_b(BlockState s, Object property) {
+            if (property instanceof LegacyProperty old) {
+                return old.get(s);
+            }
             Property<?> found = property instanceof Property<?> p ? p : s.getBlock().getStateDefinition().getProperty(String.valueOf(property));
             return found == null || !s.hasProperty(found) ? null : s.getValue(found);
         }
         /** withProperty */
-        public static BlockState func_177226_a(BlockState s, Property<?> property, Object value) { return set(s, property, value); }
+        public static BlockState func_177226_a(BlockState s, Object property, Object value) { return property instanceof LegacyProperty old ? old.with(s, value) : set(s, (Property<?>) property, value); }
         /** getPropertyKeys */
         public static Object func_177227_a(BlockState s) { return s.getProperties(); }
         /** cycleProperty */
@@ -275,10 +275,13 @@ public final class LegacyBlockMembers {
         public static int field_145851_c(BlockEntity t) { return t.getBlockPos().getX(); }
         public static int field_145848_d(BlockEntity t) { return t.getBlockPos().getY(); }
         public static int field_145849_e(BlockEntity t) { return t.getBlockPos().getZ(); }
+        public static void field_145851_c(BlockEntity t, int x) { TileEntityCompat.moveTo(t, new BlockPos(x, t.getBlockPos().getY(), t.getBlockPos().getZ())); }
+        public static void field_145848_d(BlockEntity t, int y) { TileEntityCompat.moveTo(t, new BlockPos(t.getBlockPos().getX(), y, t.getBlockPos().getZ())); }
+        public static void field_145849_e(BlockEntity t, int z) { TileEntityCompat.moveTo(t, new BlockPos(t.getBlockPos().getX(), t.getBlockPos().getY(), z)); }
         /** pos */
         public static BlockPos field_174879_c(BlockEntity t) { return t.getBlockPos(); }
         public static BlockPos func_174877_v(BlockEntity t) { return t.getBlockPos(); }
-        public static void func_174878_a(BlockEntity t, BlockPos p) { }
+        public static void func_174878_a(BlockEntity t, BlockPos p) { TileEntityCompat.moveTo(t, p); }
         /** setWorldObj */
         public static void func_145834_a(BlockEntity t, Level w) { t.setLevel(w); }
         /** hasWorldObj */
@@ -300,9 +303,9 @@ public final class LegacyBlockMembers {
         public static void func_145836_u(BlockEntity t) { }
         public static void func_145845_h(BlockEntity t) { }
         /** readFromNBT */
-        public static void func_145839_a(BlockEntity t, CompoundTag tag) { jp.ngt.mccompat.tileentity.TileEntityCompat.func_145839_a(t, tag); }
-        public static Object func_145841_b(BlockEntity t, CompoundTag tag) { return jp.ngt.mccompat.tileentity.TileEntityCompat.func_145841_b(t, tag); }
-        public static Object func_189515_b(BlockEntity t, CompoundTag tag) { return jp.ngt.mccompat.tileentity.TileEntityCompat.func_145841_b(t, tag); }
+        public static void func_145839_a(BlockEntity t, CompoundTag tag) { TileEntityCompat.func_145839_a(t, tag); }
+        public static Object func_145841_b(BlockEntity t, CompoundTag tag) { return TileEntityCompat.func_145841_b(t, tag); }
+        public static Object func_189515_b(BlockEntity t, CompoundTag tag) { return TileEntityCompat.func_145841_b(t, tag); }
         /** getDescriptionPacket */
         public static Object func_145844_m(BlockEntity t) { return t.getUpdatePacket(); }
         /** getUpdateTag */

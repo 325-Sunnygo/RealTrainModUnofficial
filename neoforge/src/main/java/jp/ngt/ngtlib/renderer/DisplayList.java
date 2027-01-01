@@ -1,10 +1,8 @@
 package jp.ngt.ngtlib.renderer;
 
 /** ディスプレイリスト */
-public final class DisplayList {
-    public int value;
-
-    protected DisplayList(int par1) {
-        this.value = par1;
+public final class DisplayList extends GLObject {
+    public DisplayList(int par1) {
+        super(par1);
     }
 }

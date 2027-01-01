@@ -81,4 +81,15 @@ public final class StraightLine implements ILine {
     public double getLength() {
         return this.length;
     }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof StraightLine line && this.startX == line.startX && this.startY == line.startY
+            && this.endX == line.endX && this.endY == line.endY;
+    }
+
+    @Override
+    public int hashCode() {
+        return NGTMath.floor(this.length);
+    }
 }

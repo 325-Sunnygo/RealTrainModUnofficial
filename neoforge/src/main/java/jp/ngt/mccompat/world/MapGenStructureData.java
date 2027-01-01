@@ -12,4 +12,6 @@ public final class MapGenStructureData extends SavedData {
     public jp.ngt.mccompat.nbt.NBTTagCompound func_143041_a() {return features;}
     public void func_76185_a() {setDirty();}
     @Override public CompoundTag save(CompoundTag nbt,HolderLookup.Provider registries) {nbt.put("Features",features.tag.copy());return nbt;}
+    public static String func_143042_b(int x,int z) {return "["+x+","+z+"]";}
+    public void func_143043_a(Object data,int x,int z) {features.tag.put(func_143042_b(x,z),jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(data));setDirty();}
 }

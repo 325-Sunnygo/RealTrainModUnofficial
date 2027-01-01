@@ -26,6 +26,10 @@ public class MarkerItemScreen extends RtmScreen {
         this.currentHeight = MarkerItem.getMarkerHeight(inventory.getSelected());
     }
 
+    public MarkerItemScreen(Object inventory) {
+        this();
+    }
+
     @Override
     protected void init() {
         this.addRenderableWidget(Button.builder(Component.translatable("gui.apply"), b -> this.apply())

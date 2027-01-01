@@ -1,6 +1,8 @@
 package jp.ngt.rtm.entity.train;
 
 import com.portofino.realtrainmodunofficial.network.TrainMotionPayload;
+import com.portofino.realtrainmodunofficial.world.TrainChunkLoader;
+import jp.ngt.ngtlib.util.PermissionManager;
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.ngtlib.math.Vec3;
 import jp.ngt.rtm.entity.ClientMotionBuffer;
@@ -17,33 +19,35 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Base64;
 
 /** 列車の動作 */
-public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
-    private static final EntityDataAccessor<Integer> DATA_BOGIE0 =
+public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> implements jp.ngt.rtm.world.IChunkLoader {
+    public static final EntityDataAccessor<Integer> DATA_BOGIE0 =
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Integer> DATA_BOGIE1 =
+    public static final EntityDataAccessor<Integer> DATA_BOGIE1 =
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<String> DATA_BYTE_ARRAY =
+    public static final EntityDataAccessor<String> DATA_BYTE_ARRAY =
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.STRING);
-    private static final EntityDataAccessor<Float> DATA_SPEED =
+    public static final EntityDataAccessor<Float> DATA_SPEED =
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Byte> DATA_CAB_DIR =
+    public static final EntityDataAccessor<Byte> DATA_CAB_DIR =
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.BYTE);
-    private static final EntityDataAccessor<String> DATA_MODEL_NAME =
+    public static final EntityDataAccessor<String> DATA_MODEL_NAME =
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.STRING);
-    private static final EntityDataAccessor<String> DATA_SEATS =
+    public static final EntityDataAccessor<String> DATA_SEATS =
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.STRING);
-    private static final EntityDataAccessor<String> DATA_FORMATION =
+    public static final EntityDataAccessor<String> DATA_FORMATION =
             SynchedEntityData.defineId(EntityTrainBase.class, EntityDataSerializers.STRING);
 
     public static final short MAX_AIR_COUNT = 2880;
@@ -59,6 +63,8 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     public int brakeCount = 72;
     public int brakeAirCount = MAX_AIR_COUNT;
     public boolean complessorActive;
+    /** 台車の先にレールがあるか (AE) */
+    public boolean onRail = true;
 
     private float wave;
 
@@ -337,6 +343,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         nbt.putByte("cabDir", this.entityData.get(DATA_CAB_DIR));
         nbt.putString("modelName", this.getModelName());
         nbt.put("State", this.getResourceState().writeToNBT());
+        nbt.putString("seats", this.entityData.get(DATA_SEATS));
     }
 
     private void writeFormationData(CompoundTag nbt) {
@@ -360,6 +367,8 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         this.entityData.set(DATA_CAB_DIR, nbt.getByte("cabDir"));
         this.setModelName(nbt.getString("modelName"));
         this.getResourceState().readFromNBT(nbt.getCompound("State"));
+        this.readSeats(nbt.getString("seats"));
+        this.syncSeats();
         this.updateCollisionSize();
     }
 
@@ -391,9 +400,11 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         if (this.level().isClientSide && this.formation != null) {
             this.formation.forgetTrain(this);
         }
-        if (!this.level().isClientSide && this.chunkLoaderLastChunk != Long.MIN_VALUE) {
-            com.portofino.realtrainmodunofficial.world.TrainChunkLoader.release(this, this.chunkLoaderLastChunk);
-            this.chunkLoaderLastChunk = Long.MIN_VALUE;
+        if (reason.shouldDestroy() && this.isChunkLoaderEnable() && this.level() instanceof ServerLevel level) {
+            TrainChunkLoader.forget(level, this.getUUID());
+        }
+        if (!this.level().isClientSide) {
+            jp.apple.appleextended.train.TrainSafetyManager.cleanup(this);
         }
         if (!this.level().isClientSide && reason.shouldDestroy()) {
             this.bogieController.setDead();
@@ -416,6 +427,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
             this.getSoundUpdater().update();
         } else {
             this.syncFormationData();
+            jp.apple.appleextended.train.TrainSafetyManager.handleDerailment(this);
         }
         StandingRide.tick(this);
     }
@@ -550,7 +562,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     }
 
     @Override
-    protected void onVehicleUpdate() {
+    public void onVehicleUpdate() {
         this.updateSpeed();
 
         if (this.existBogies()) {
@@ -574,6 +586,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         } else {
             this.updateChunks();
             this.updateATS();
+            APPLE_ATS.onAtsTick(this);
         }
     }
 
@@ -658,14 +671,58 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return this.motionBuffer.isEmpty() ? null : this.motionBuffer.out;
     }
 
-    private long chunkLoaderLastChunk = Long.MIN_VALUE;
+    /** 車体と台車の居るチャンク */
+    private final long[] loadedChunks = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
+    private boolean chunkLoading = true;
 
     private void updateChunks() {
-        if (this.tickCount % 10 == 0) {
-            boolean loaderOn = this.getTrainStateData(TrainState.TrainStateType.State_ChunkLoader.id) != 0
-                    && this.formation != null && this.formation.isFrontCar(this);
-            this.chunkLoaderLastChunk = com.portofino.realtrainmodunofficial.world.TrainChunkLoader
-                    .update(this, loaderOn, this.chunkLoaderLastChunk);
+        boolean enabled = this.isChunkLoaderEnable();
+        if (enabled) {
+            this.forceChunkLoading();
+        } else if (this.chunkLoading) {
+            TrainChunkLoader.forget((ServerLevel) this.level(), this.getUUID());
+        }
+        this.chunkLoading = enabled;
+    }
+
+    /** 居る所と、先頭車は行き先も。チャンクが変わった時と 1 秒ごとだけ */
+    public void forceChunkLoading() {
+        ServerLevel level = (ServerLevel) this.level();
+        level.resetEmptyTime();
+        boolean changed = false;
+        for (int i = 0; i < 3; i++) {
+            Entity part = i == 0 ? this : this.bogieController.getBogie(i - 1);
+            long chunk = (part == null ? this : part).chunkPosition().toLong();
+            if (this.loadedChunks[i] != chunk || !this.chunkLoading) {
+                this.loadedChunks[i] = chunk;
+                changed = true;
+                if (i == 0) {
+                    TrainChunkLoader.remember(level, this.getUUID(), chunk);
+                }
+            }
+        }
+        if (!changed && (this.tickCount + this.getId()) % TrainChunkLoader.RENEW != 0) {
+            return;
+        }
+        for (long chunk : this.loadedChunks) {
+            TrainChunkLoader.load(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
+        }
+        double dx = this.getX() - this.xo;
+        double dz = this.getZ() - this.zo;
+        double speed = Math.sqrt(dx * dx + dz * dz);
+        if (speed > 1.0E-3D && this.formation != null && this.formation.isFrontCar(this)) {
+            // 1 秒先まで。設定の数が上限
+            int ahead = Math.min(this.getTrainStateData(TrainStateType.State_ChunkLoader.id), 1 + (int) (speed * 20.0D / 16.0D));
+            for (int i = 1; i <= ahead; i++) {
+                TrainChunkLoader.load(level, Mth.floor(this.getX() + dx / speed * 16.0D * i) >> 4,
+                    Mth.floor(this.getZ() + dz / speed * 16.0D * i) >> 4);
+            }
+        }
+    }
+
+    public void forceChunkLoading(int x, int z) {
+        if (this.level() instanceof ServerLevel level) {
+            TrainChunkLoader.load(level, x, z);
         }
     }
 
@@ -740,6 +797,33 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
 
     public boolean hasSeat(Entity rider) {
         return rider != null && this.seatOffsets.containsKey(rider.getUUID());
+    }
+
+    /** 座っている席の種類。運転席なら -1 */
+    public int getSeatType(Entity rider) {
+        float[] seat = this.seatOffsets.get(rider.getUUID());
+        for (jp.ngt.rtm.entity.train.parts.EntityFloor floor : this.vehicleFloors) {
+            if (seat != null && floor != null && at(seat, floor)) {
+                return floor.getSeatType();
+            }
+        }
+        return -1;
+    }
+
+    /** その席の人。居なければ null */
+    public Entity getRider(jp.ngt.rtm.entity.train.parts.EntityFloor floor) {
+        for (Entity rider : this.getPassengers()) {
+            float[] seat = this.seatOffsets.get(rider.getUUID());
+            if (seat != null && at(seat, floor)) {
+                return rider;
+            }
+        }
+        return null;
+    }
+
+    private static boolean at(float[] seat, jp.ngt.rtm.entity.train.parts.EntityFloor floor) {
+        Vec3 pos = floor.getPartVec();
+        return Math.abs(seat[0] - pos.getX()) < 0.01D && Math.abs(seat[1] - pos.getY()) < 0.01D && Math.abs(seat[2] - pos.getZ()) < 0.01D;
     }
 
     public boolean isSeatOccupied(float[] pos) {
@@ -884,17 +968,17 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
 
     @Override
     public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
-        if (this.level().isClientSide || this.isRemoved()) {
+        if (this.isInvulnerableTo(source) || this.isRemoved() || source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)
+                || !(source.getEntity() instanceof Player player)) {
             return false;
         }
-        if (source.getEntity() instanceof Player player) {
-            if (player.getAbilities().instabuild
-                    || player.getMainHandItem().getItem() instanceof com.portofino.realtrainmodunofficial.item.CrowbarItem) {
-                this.kill();
-                return true;
+        if (!this.level().isClientSide && PermissionManager.INSTANCE.hasPermission(player, jp.ngt.rtm.RTMCore.EDIT_VEHICLE)) {
+            if (!player.getAbilities().instabuild) {
+                this.spawnAtLocation(new net.minecraft.world.item.ItemStack(this.getTrainItem()));
             }
+            this.kill();
         }
-        return false;
+        return true;
     }
 
     @Override
@@ -908,8 +992,33 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
         return super.interact(player, hand);
     }
 
+    /** 種別ごとの列車アイテム */
+    private net.minecraft.world.item.Item getTrainItem() {
+        return (switch (String.valueOf(this.getConfig().getSubType())) {
+            case "EC" -> com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.TRAIN_ITEM;
+            case "CC" -> com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.TRAIN_FREIGHT_ITEM;
+            case "TC" -> com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.TRAIN_TANKER_ITEM;
+            case "Test" -> com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.TRAIN_TEST_ITEM;
+            default -> com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.TRAIN_DIESEL_ITEM;
+        }).get();
+    }
+
+    /** モデルと設定も入る */
+    @Override
+    public net.minecraft.world.item.ItemStack getPickResult() {
+        net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(this.getTrainItem());
+        var state = this.getResourceState();
+        com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.setSelectedModelData(stack, this.getModelName(),
+            state.getDataMap().getArg(), state.getName(), state.color);
+        return stack;
+    }
+
+    public net.minecraft.world.item.ItemStack getPickedResult(Object target) {
+        return this.getPickResult();
+    }
+
     protected InteractionResult interactTrain(EntityBogie bogie, Player player) {
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide && PermissionManager.INSTANCE.hasPermission(player, jp.ngt.rtm.RTMCore.DRIVE_TRAIN)) {
             // 他の人が運転台にいれば操作できない
             for (Entity rider : this.getPassengers()) {
                 if (rider != player && !this.hasSeat(rider)) {
@@ -959,6 +1068,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
                 }
             } else if (id1 >= 0) {
                 this.mountEntityToTrain(player, id1);
+                com.portofino.realtrainmodunofficial.registry.RtmAdvancements.grant(player, com.portofino.realtrainmodunofficial.registry.RtmAdvancements.RIDE_TRAIN);
             }
         }
         return InteractionResult.SUCCESS;
@@ -1246,7 +1356,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
             int i = this.getNotch();
             if (this.setNotch(i + par2)) {
                 String sound = this.getConfig().sound_Notch;
-                jp.ngt.rtm.RTMProxy.playSoundAtEntity(driver, sound == null ? SOUND_LEVER : sound);
+                jp.ngt.rtm.CommonProxy.playSoundAtEntity(driver, sound == null ? SOUND_LEVER : sound);
                 jp.ngt.rtm.entity.npc.macro.MacroRecorder.recNotch(driver, par2);
                 return true;
             }
@@ -1257,7 +1367,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
     /** 運転士にだけ鳴らす */
     public void playReversalSound(net.minecraft.server.level.ServerPlayer driver) {
         String sound = this.getConfig().sound_Reversal;
-        jp.ngt.rtm.RTMProxy.playSoundTo(driver, sound == null ? SOUND_LEVER : sound);
+        jp.ngt.rtm.CommonProxy.playSoundTo(driver, sound == null ? SOUND_LEVER : sound);
     }
 
     protected void playBrakeReleaseSound(boolean isStrong) {
@@ -1454,6 +1564,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
 
     // 1.12.2
     private static final float ATS_DECEL_FALLBACK = 0.005F;
+    private static final jp.apple.appleextended.ats.AtsAeTickHandler APPLE_ATS = new jp.apple.appleextended.ats.AtsAeTickHandler();
     private boolean atsBraking;
     private float atsTargetSpeed;
     private float atsDecelPerTick;
@@ -1498,6 +1609,28 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> {
 
     public void setEmergencyBrake() {
         this.setEBNotch();
+    }
+
+    /** FLY で脱線、MOVE で戻る。脱線した車は落とさず止める */
+    public void updateTrainMovement(BogieController.MotionState state) {
+        if (state == BogieController.MotionState.FLY && this.onRail) {
+            this.onRail = false;
+            this.stopTrain(true);
+        } else if (state == BogieController.MotionState.MOVE) {
+            this.onRail = true;
+        }
+    }
+
+    /** 席か運転台の、車両から見た位置 */
+    @Override
+    public Vec3 getRiderPos(Object passenger) {
+        float[] seat = this.getSeatOffset(jp.ngt.mccompat.EntityCompatUtil.unwrapEntity(passenger));
+        return seat != null ? new Vec3(seat[0], seat[1] + 0.15D, seat[2]) : this.playerPos(this.getCabDirection()).add(0.0D, DRIVER_SEAT_Y_OFFSET, 0.0D);
+    }
+
+    public void setBogieEntityId(int bogieId, int entityId) {
+        this.entityData.set(bogieId == 0 ? DATA_BOGIE0 : DATA_BOGIE1, entityId);
+        this.bogieController.setBogie(bogieId, null);
     }
 
     /** 無ければ 0 */

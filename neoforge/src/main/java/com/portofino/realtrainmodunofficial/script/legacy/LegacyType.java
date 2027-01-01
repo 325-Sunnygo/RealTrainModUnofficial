@@ -2,7 +2,11 @@ package com.portofino.realtrainmodunofficial.script.legacy;
 
 import jdk.dynalink.beans.StaticClass;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -17,28 +21,40 @@ import java.lang.reflect.Modifier;
 /** スクリプトから見た Minecraft のクラス */
 public final class LegacyType extends AbstractJSObject {
     private final Class<?> type;
-    private final String legacyName;
+    /** 旧名 */
+    private final String name;
 
-    private LegacyType(Class<?> type, String legacyName) {
+    private LegacyType(Class<?> type, String name) {
         this.type = type;
-        this.legacyName = legacyName;
+        this.name = name;
     }
 
     /** 無ければ null */
     public static Object find(String name) {
-        Class<?> type = GeneratedCommonTypes.find(name);
-        if (type == null && net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+        Class<?> type = LegacyCommonTypes.find(name);
+        boolean client = net.neoforged.fml.loading.FMLEnvironment.dist.isClient();
+        if (type == null && client) {
+            type = LegacyClientTypes.find(name);
+        }
+        if (type == null) {
+            type = GeneratedCommonTypes.find(name);
+        }
+        if (type == null && client) {
             type = GeneratedClientTypes.find(name);
         }
         if (type == null) {
             return null;
         }
-        return LegacyValues.isWrapped(type) || type == BlockPos.class || type.isEnum()
-            ? new LegacyType(type, name.substring(name.lastIndexOf('.') + 1)) : StaticClass.forClass(type);
+        return LegacyValues.isWrapped(type) || type == BlockPos.class || type == MobEffectInstance.class || type == DamageSource.class || type.isEnum() || LegacyNew.handles(type)
+            ? new LegacyType(type, name) : StaticClass.forClass(type);
+    }
+
+    Class<?> type() {
+        return this.type;
     }
 
     public String simpleName() {
-        return this.legacyName;
+        return this.name.substring(this.name.lastIndexOf('.') + 1);
     }
 
     @Override
@@ -90,7 +106,8 @@ public final class LegacyType extends AbstractJSObject {
                 methods.addStatic(method, false);
             }
         }
-        return methods.isEmpty() ? null : methods;
+        // 中の型
+        return methods.isEmpty() ? com.portofino.realtrainmodunofficial.script.LegacyScope.resolve(this.name + "$" + name) : methods;
     }
 
     @Override
@@ -101,10 +118,22 @@ public final class LegacyType extends AbstractJSObject {
         if (this.type == ItemStack.class) {
             return newItemStack(arguments);
         }
+        if (this.type == MobEffectInstance.class) {
+            return newEffect(arguments);
+        }
+        if (this.type == DamageSource.class) {
+            return LegacyMobMembers.DamageStatics.create(arguments);
+        }
+        Object made = LegacyNew.create(this.type, arguments);
+        return made != null ? made : construct(this.type, arguments);
+    }
+
+    /** 引数に一番合うコンストラクタで作る */
+    static Object construct(Class<?> type, Object[] arguments) {
         Object[] best = null;
         Constructor<?> chosen = null;
         int bestCost = Integer.MAX_VALUE;
-        for (Constructor<?> constructor : this.type.getConstructors()) {
+        for (Constructor<?> constructor : type.getConstructors()) {
             Class<?>[] types = constructor.getParameterTypes();
             if (types.length != arguments.length) {
                 continue;
@@ -122,7 +151,7 @@ public final class LegacyType extends AbstractJSObject {
             }
         }
         if (chosen == null) {
-            throw new IllegalArgumentException("new " + this.legacyName + ": no constructor for " + arguments.length + " argument(s)");
+            throw new IllegalArgumentException("new " + type.getSimpleName() + ": no constructor for " + arguments.length + " argument(s)");
         }
         try {
             return chosen.newInstance(best);
@@ -154,6 +183,14 @@ public final class LegacyType extends AbstractJSObject {
         return Mth.floor(((Number) LegacyValues.convert(value, double.class)).doubleValue());
     }
 
+    /** (番号か効果, 時間, 強さ, 環境, 粒子) */
+    private static MobEffectInstance newEffect(Object[] arguments) {
+        Object value = LegacyValues.unwrap(arguments[0]);
+        MobEffect effect = value instanceof Number id ? LegacyMobMembers.PotionStatics.func_188412_a(id.intValue()) : (MobEffect) value;
+        return new MobEffectInstance(BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect), arguments.length > 1 ? floor(arguments[1]) : 0, arguments.length > 2 ? floor(arguments[2]) : 0,
+            arguments.length > 3 && Boolean.TRUE.equals(arguments[3]), arguments.length < 5 || Boolean.TRUE.equals(arguments[4]));
+    }
+
     /** (item, 個数, ダメージ) / 1.12.2 は (nbt) */
     private static ItemStack newItemStack(Object[] arguments) {
         if (arguments.length > 0 && LegacyValues.unwrap(arguments[0]) instanceof net.minecraft.nbt.CompoundTag tag) {
@@ -163,11 +200,7 @@ public final class LegacyType extends AbstractJSObject {
         if (item == LegacyValues.FAILED || item == null) {
             throw new IllegalArgumentException("new ItemStack: " + (arguments.length == 0 ? "no argument" : arguments[0]));
         }
-        ItemStack stack = new ItemStack((Item) item, arguments.length > 1 ? floor(arguments[1]) : 1);
-        if (arguments.length > 2 && stack.isDamageableItem()) {
-            stack.setDamageValue(floor(arguments[2]));
-        }
-        return stack;
+        return jp.ngt.mccompat.LegacyItemForms.stack((Item) item, arguments.length > 1 ? floor(arguments[1]) : 1, arguments.length > 2 ? floor(arguments[2]) : 0);
     }
 
     @Override

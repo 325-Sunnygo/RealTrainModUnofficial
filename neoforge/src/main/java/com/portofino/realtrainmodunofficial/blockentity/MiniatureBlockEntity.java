@@ -22,6 +22,7 @@ public class MiniatureBlockEntity extends BlockEntity {
 
     private NGTObject cachedObject;
     private boolean cacheBuilt;
+    private jp.ngt.ngtlib.world.NGTWorld world;
 
     public MiniatureBlockEntity(BlockPos pos, BlockState state) {
         super(RealTrainModUnofficialBlockEntities.MINIATURE.get(), pos, state);
@@ -77,6 +78,16 @@ public class MiniatureBlockEntity extends BlockEntity {
             cachedObject = ItemMiniature.getNGTObject(miniature);
         }
         return cachedObject;
+    }
+
+    /** 中のワールド。明るさはここの場所 */
+    public jp.ngt.ngtlib.world.NGTWorld getMiniatureWorld() {
+        NGTObject object = this.getNGTObject();
+        if (object == null) return null;
+        if (this.world == null || this.world.blockObject != object) {
+            this.world = new jp.ngt.ngtlib.world.NGTWorld(this.level, object, this.worldPosition.getX(), this.worldPosition.getY(), this.worldPosition.getZ());
+        }
+        return this.world;
     }
 
     @Override

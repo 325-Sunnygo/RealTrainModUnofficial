@@ -59,5 +59,19 @@ final class LegacyCommonMembers {
         registry.add(AABB.class, LegacyWorldMembers.OfBox.class, LegacyWorldMembers.BoxStatics.class);
         registry.add(net.minecraft.util.Mth.class, null, LegacyWorldMembers.MathStatics.class);
         registry.add(Component.class, LegacyWorldMembers.OfComponent.class, null);
+        LegacyServerMembers.register(registry);
+        LegacyMobMembers.register(registry);
+        LegacyMiscMembers.register(registry);
+        LegacyLevelMembers.register(registry);
+        LegacyGearMembers.register(registry);
+        LegacyKindMembers.register(registry);
+        LegacyCreatureMembers.register(registry);
+        LegacyOddMembers.register(registry);
+        LegacyStockMembers.register(registry);
+        LegacyAdvancementMembers.register(registry);
+        LegacyBasicMembers.register(registry);
+        LegacyRecordMembers.register(registry);
+        LegacyPlaceMembers.register(registry);
+        LegacyTriggerMembers.register(registry);
     }
 }

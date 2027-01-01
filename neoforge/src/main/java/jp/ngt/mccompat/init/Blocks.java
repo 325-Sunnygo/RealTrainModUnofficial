@@ -19,7 +19,9 @@ public final class Blocks {
     public static final Block field_150433_aE = net.minecraft.world.level.block.Blocks.SNOW_BLOCK;
     /** gravel */
     public static final Block field_150351_n = net.minecraft.world.level.block.Blocks.GRAVEL;
-    /** wool */
+    /** piston_extension, fence */
+    public static final Block field_150326_M = net.minecraft.world.level.block.Blocks.MOVING_PISTON;
+    public static final Block field_150422_aJ = net.minecraft.world.level.block.Blocks.OAK_FENCE;
     public static final Block field_150325_L = net.minecraft.world.level.block.Blocks.WHITE_WOOL;
     /** glass */
     public static final Block field_150359_w = net.minecraft.world.level.block.Blocks.GLASS;
@@ -58,7 +60,7 @@ public final class Blocks {
 
     /** hasTileEntity */
     public static boolean func_149716_u(Object block) {
-        if (block instanceof net.minecraft.world.level.block.EntityBlock) {
+        if (block instanceof net.minecraft.world.level.block.EntityBlock || block instanceof jp.ngt.rtm.block.BlockInstalled) {
             return true;
         }
         if (block instanceof Block b) {
@@ -85,6 +87,10 @@ public final class Blocks {
         if (block == null) {
             return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
         }
+        net.minecraft.world.level.block.state.BlockState own = jp.ngt.mccompat.LegacyBlockNames.ownState(block, meta);
+        if (own != null) {
+            return own;
+        }
         if (meta <= 0) {
             return block.defaultBlockState();
         }
@@ -106,8 +112,12 @@ public final class Blocks {
         return block.defaultBlockState();
     }
 
-    /** getBlockMetadata: RTM などは色だけ */
+    /** getBlockMetadata */
     public static int metaOf(net.minecraft.world.level.block.state.BlockState state) {
+        int own = jp.ngt.mccompat.LegacyBlockNames.ownMeta(state);
+        if (own >= 0) {
+            return own;
+        }
         int index = jp.ngt.mccompat.LegacyBlockIds.index(state);
         return index >= 0 ? index & 15 : colorMeta(state.getBlock());
     }

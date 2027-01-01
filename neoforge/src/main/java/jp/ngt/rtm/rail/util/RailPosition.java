@@ -28,8 +28,6 @@ public final class RailPosition {
     public float cantCenter;
     public float cantEdge;
     public float cantRandom;
-    /** 手で動かしたか */
-    public boolean anchorManual;
     public float constLimitHP;
     public float constLimitHN;
     public float constLimitWP;
@@ -113,42 +111,72 @@ public final class RailPosition {
         this.init();
     }
 
+    /** 敷いた線路に負の長さは無い。0 以下はどれも「自動」なので形は同じ */
+    public static RailPosition[] laid(RailPosition... positions) {
+        if (positions != null) {
+            for (RailPosition rp : positions) {
+                if (rp != null && rp.anchorLengthHorizontal < 0.0F) {
+                    rp.anchorLengthHorizontal = 0.0F;
+                }
+            }
+        }
+        return positions;
+    }
+
     public static RailPosition readFromNBT(Object nbt) {return readFromNBT(java.util.Objects.requireNonNull(jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt)));}
+    /** 種類が同じなら base をそのまま使う */
+    public static RailPosition readFromNBT(Object nbt, RailPosition base) {
+        CompoundTag tag = jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt);
+        int[] pos = tag.getIntArray("BlockPos");
+        if (base == null || pos.length < 3 || base.switchType != tag.getByte("SwitchType")) {
+            return readFromNBT(tag);
+        }
+        base.blockX = pos[0];
+        base.blockY = pos[1];
+        base.blockZ = pos[2];
+        base.direction = tag.getByte("Direction");
+        base.read(tag);
+        return base;
+    }
+
     public static RailPosition readFromNBT(CompoundTag nbt) {
         int[] pos = nbt.getIntArray("BlockPos");
         if (pos.length < 3) return null;
         byte b0 = nbt.getByte("Direction");
         byte b2 = nbt.getByte("SwitchType");
         RailPosition rp = new RailPosition(pos[0], pos[1], pos[2], b0, b2);
-        rp.setHeight(nbt.getByte("Height"));
-        rp.anchorYaw = nbt.getFloat("A_Direction");
-        rp.anchorPitch = nbt.getFloat("A_Pitch");
-        rp.anchorLengthHorizontal = nbt.getFloat("A_Length");
-        rp.anchorLengthVertical = nbt.getFloat("A_LenV");
-        rp.cantCenter = nbt.getFloat("C_Center");
-        rp.cantEdge = nbt.getFloat("C_Edge");
-        rp.cantRandom = nbt.getFloat("C_Random");
-        rp.constLimitHP = nbt.getFloat("Const_Limit_HP");
-        rp.constLimitHN = nbt.getFloat("Const_Limit_HN");
-        rp.constLimitWP = nbt.getFloat("Const_Limit_WP");
-        rp.constLimitWN = nbt.getFloat("Const_Limit_WN");
-        rp.offsetX = nbt.getDouble("OffsetX");
-        rp.offsetY = nbt.getDouble("OffsetY");
-        rp.offsetZ = nbt.getDouble("OffsetZ");
-        rp.anchorManual = nbt.getBoolean("A_Manual");
+        rp.read(nbt);
+        return rp;
+    }
+
+    private void read(CompoundTag nbt) {
+        this.setHeight(nbt.getByte("Height"));
+        this.anchorYaw = nbt.getFloat("A_Direction");
+        this.anchorPitch = nbt.getFloat("A_Pitch");
+        this.anchorLengthHorizontal = nbt.getFloat("A_Length");
+        this.anchorLengthVertical = nbt.getFloat("A_LenV");
+        this.cantCenter = nbt.getFloat("C_Center");
+        this.cantEdge = nbt.getFloat("C_Edge");
+        this.cantRandom = nbt.getFloat("C_Random");
+        this.constLimitHP = nbt.getFloat("Const_Limit_HP");
+        this.constLimitHN = nbt.getFloat("Const_Limit_HN");
+        this.constLimitWP = nbt.getFloat("Const_Limit_WP");
+        this.constLimitWN = nbt.getFloat("Const_Limit_WN");
+        this.offsetX = nbt.getDouble("OffsetX");
+        this.offsetY = nbt.getDouble("OffsetY");
+        this.offsetZ = nbt.getDouble("OffsetZ");
         if (nbt.contains("Script")) {
-            rp.scriptName = nbt.getString("Script");
-            rp.scriptArgs = nbt.getString("Args");
+            this.scriptName = nbt.getString("Script");
+            this.scriptArgs = nbt.getString("Args");
         }
         // init より先に読む
         if (nbt.getBoolean("FreePos")) {
-            rp.freePos = true;
-            rp.posX = nbt.getDouble("PosX");
-            rp.posY = nbt.getDouble("PosY");
-            rp.posZ = nbt.getDouble("PosZ");
+            this.freePos = true;
+            this.posX = nbt.getDouble("PosX");
+            this.posY = nbt.getDouble("PosY");
+            this.posZ = nbt.getDouble("PosZ");
         }
-        rp.init();
-        return rp;
+        this.init();
     }
 
     public CompoundTag writeToNBT() {
@@ -171,7 +199,6 @@ public final class RailPosition {
         if (this.offsetX != 0.0D) nbt.putDouble("OffsetX", this.offsetX);
         if (this.offsetY != 0.0D) nbt.putDouble("OffsetY", this.offsetY);
         if (this.offsetZ != 0.0D) nbt.putDouble("OffsetZ", this.offsetZ);
-        nbt.putBoolean("A_Manual", this.anchorManual);
         if (this.hasScript()) {
             nbt.putString("Script", this.scriptName);
             nbt.putString("Args", this.scriptArgs == null ? "" : this.scriptArgs);

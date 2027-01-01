@@ -8,4 +8,16 @@ public class ModelSetContainer extends ModelSetBase<ContainerConfig> {
     public ModelSetContainer(ContainerConfig config) { super(config); }
 
     @Override public ContainerConfig getDummyConfig() { return ContainerConfig.getDummy(); }
+
+    /** model: 形だけ */
+    @Override
+    public Object getModel() {
+        var object = this.getModelObject();
+        return object == null ? null : object.model;
+    }
+
+    /** texture */
+    public Object getTexture() {
+        return this.cfg.containerTexture == null ? null : jp.ngt.rtm.modelpack.ModelPackManager.INSTANCE.getResource(this.cfg.containerTexture);
+    }
 }

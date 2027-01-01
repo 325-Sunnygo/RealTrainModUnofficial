@@ -14,7 +14,7 @@ import net.minecraft.world.phys.shapes.*;
 import jp.ngt.rtm.block.tileentity.TileEntityMirror;
 
 /** 鏡 */
-public final class BlockMirror extends BaseEntityBlock {
+public final class BlockMirror extends BaseEntityBlock implements LegacyForgeBlock {
     public enum MirrorType {Mono_Panel,Hexa_Cube}
     public static final DirectionProperty FACING=BlockStateProperties.FACING;
     public static final IntegerProperty ALPHA=IntegerProperty.create("alpha",0,15);

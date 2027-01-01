@@ -102,7 +102,7 @@ public abstract class RailMap {
 
     /** 置くブロックを並べる */
     protected void createRailList(RailProperty prop) {
-        int width = prop.getBallastWidth() >> 1;
+        int width = prop.getModelSet().getConfig().ballastWidth >> 1;
 
         this.rails.clear();
         int split = (int) (this.getLength() * 4.0D);
@@ -165,32 +165,24 @@ public abstract class RailMap {
     }
 
     /** スクリプト用 */
-    public void setRail(Object world, Object block, int x0, int y0, int z0, RailProperty prop) {
+    public void setRail(Object world, Object block, int x0, int y0, int z0, Object prop) {
         Level level = jp.ngt.ngtlib.block.BlockUtil.toLevel(world);
         if (level != null && block instanceof Block b) {
-            this.setRail(level, b, x0, y0, z0, prop);
+            this.setRail(level, b, x0, y0, z0, propertyOf(prop));
         }
     }
 
     /** スクリプト用 */
-    public boolean canPlaceRail(Object world, boolean isCreative, RailProperty prop) {
+    public boolean canPlaceRail(Object world, boolean isCreative, Object prop) {
         Level level = jp.ngt.ngtlib.block.BlockUtil.toLevel(world);
-        return level != null && this.canPlaceRail(level, isCreative, prop);
+        return level != null && this.canPlaceRail(level, isCreative, propertyOf(prop));
     }
 
     /** スクリプト用 */
-    public void breakRail(Object world, RailProperty prop, TileEntityLargeRailCore core) {
+    public void breakRail(Object world, Object prop, TileEntityLargeRailCore core) {
         Level level = jp.ngt.ngtlib.block.BlockUtil.toLevel(world);
         if (level != null) {
-            this.breakRail(level, prop, core);
-        }
-    }
-
-    /** スクリプト用 */
-    public void setRail(Object world, Block block, int x0, int y0, int z0, RailProperty prop) {
-        Level level = jp.ngt.ngtlib.block.BlockUtil.toLevel(world);
-        if (level != null) {
-            this.setRail(level, block, x0, y0, z0, prop);
+            this.breakRail(level, propertyOf(prop), core);
         }
     }
 
@@ -200,6 +192,24 @@ public abstract class RailMap {
         if (tile instanceof TileEntityMarker && ((TileEntityMarker) tile).getState(MarkerState.LINE2)) {
             this.setBaseBlock(world, x0, y0, z0);
         }
+        this.placeBlocks(world, block, x0, y0, z0);
+    }
+
+    private static RailProperty propertyOf(Object prop) {
+        return switch (prop) {
+            case jp.ngt.rtm.modelpack.state.ResourceStateRail state -> state.toProperty();
+            case TileEntityLargeRailCore.ResourceStateCompat state -> state.getRail().getProperty();
+            case null, default -> (RailProperty) prop;
+        };
+    }
+
+    /** 下地を変えずに敷く */
+    public void placeRailBlocks(Object world, Object block, int x0, int y0, int z0, Object prop) {
+        this.createRailList(propertyOf(prop));
+        this.placeBlocks(jp.ngt.ngtlib.block.BlockUtil.toLevel(world), (Block) block, x0, y0, z0);
+    }
+
+    private void placeBlocks(Level world, Block block, int x0, int y0, int z0) {
         this.rails.forEach(rail -> {
             int x = rail[0];
             int y = rail[1];
@@ -213,8 +223,6 @@ public abstract class RailMap {
                 if (be instanceof TileEntityLargeRailBase railBase) {
                     railBase.setStartPoint(x0, y0, z0);
                     railBase.setChanged();
-                } else {
-                    jp.ngt.ngtlib.io.NGTLog.debug("[RailMap] setRail: no rail BE at %d,%d,%d (block=%s)", x, y, z, String.valueOf(be));
                 }
             }
         });
@@ -350,9 +358,15 @@ public abstract class RailMap {
         return true;
     }
 
-    public List<int[]> getRailBlockList(RailProperty prop) {
-        this.createRailList(prop);
+    public List<int[]> getRailBlockList(Object prop, boolean regenerate) {
+        if (this.rails.isEmpty() || regenerate) {
+            this.createRailList(propertyOf(prop));
+        }
         return new ArrayList<>(this.rails);
+    }
+
+    public List<int[]> getRailBlockList(Object prop) {
+        return this.getRailBlockList(prop, true);
     }
 
     public void showRailProp() {

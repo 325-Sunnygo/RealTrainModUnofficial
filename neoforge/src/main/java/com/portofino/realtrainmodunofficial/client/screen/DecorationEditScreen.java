@@ -88,7 +88,7 @@ public class DecorationEditScreen extends RtmScreen {
         }
     }
 
-    void setFaceTexture(String name) {
+    public void setFaceTexture(String name) {
         this.selectedFace.texture = name;
     }
 

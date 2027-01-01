@@ -6,7 +6,7 @@ import net.minecraft.client.Minecraft;
 /** 本家 NGTUtilClient */
 @SuppressWarnings("unused")
 public final class NGTUtilClient {
-    private NGTUtilClient() {
+    public NGTUtilClient() {
     }
 
     public static jp.ngt.mccompat.Minecraft getMinecraft() {
@@ -44,7 +44,10 @@ public final class NGTUtilClient {
     }
 
     public static int getLightValue(Object world, int x, int y, int z) {
-        return jp.ngt.ngtlib.util.NGTUtil.getLightValue(world, x, y, z);
+        var level = jp.ngt.ngtlib.block.BlockUtil.toLevel(world);
+        var pos = new net.minecraft.core.BlockPos(x, y, z);
+        return level == null || !level.hasChunkAt(pos) ? 0 : Math.max(level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos),
+            level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos));
     }
 
     public static void playSound(Object soundName, float volume, float pitch) {
@@ -75,10 +78,16 @@ public final class NGTUtilClient {
     }
 
     public static void checkGLError(String msg) {
-        int i = jp.ngt.ngtlib.renderer.GL11Facade.glGetError();
-        if (i != 0) {
-            jp.ngt.ngtlib.io.NGTLog.debug("GL_ERROR@" + msg);
-        }
+        checkGLError(msg, false);
     }
 
+    public static void checkGLError(String msg, boolean silent) {
+        int error = jp.ngt.ngtlib.renderer.GL11Facade.glGetError();
+        if (error != 0 && !silent) jp.ngt.ngtlib.io.NGTLog.debug("GL_ERROR@" + msg + " " + error);
+    }
+
+    /** 1.12.2: ブロックの絵の 1 つ */
+    public static net.minecraft.client.renderer.texture.TextureAtlasSprite getIcon(String name) {
+        return jp.ngt.mccompat.client.LegacySprites.find(getRealMinecraft().getModelManager().getAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS), name);
+    }
 }

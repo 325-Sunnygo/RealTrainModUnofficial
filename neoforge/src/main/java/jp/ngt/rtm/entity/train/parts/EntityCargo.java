@@ -1,6 +1,8 @@
 package jp.ngt.rtm.entity.train.parts;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents;
+import jp.ngt.mccompat.EntityCompatUtil;
+import jp.ngt.mccompat.ItemStackCompat;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -11,10 +13,11 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import org.openjdk.nashorn.api.scripting.ScriptUtils;
 
 /** 積み荷 */
 public abstract class EntityCargo extends EntityVehiclePart {
-    private static final EntityDataAccessor<Byte> CARGO_ID =
+    public static final EntityDataAccessor<Byte> CARGO_ID =
         SynchedEntityData.defineId(EntityCargo.class, EntityDataSerializers.BYTE);
 
     protected ItemStack itemCargo = ItemStack.EMPTY;
@@ -37,6 +40,19 @@ public abstract class EntityCargo extends EntityVehiclePart {
     public void initPlaced(ItemStack stack) {
         this.setItem(stack);
         this.isIndependent = true;
+    }
+
+    /** 本家の生成。置いた物は (item, x, y, z)、積んだ物は (車両, item, 位置, 枠) */
+    protected void init(Object a, Object b, Object c, Object d) {
+        ItemStack placed = ItemStackCompat.unwrap(a);
+        if (placed != null) {
+            this.initPlaced(placed);
+            return;
+        }
+        float[] pos = (float[]) ScriptUtils.convert(c, float[].class);
+        this.initLoaded((EntityVehicleBase<?>) EntityCompatUtil.unwrapEntity(a), ItemStackCompat.unwrap(b), pos[2], ((Number) d).byteValue());
+        this.setPartPos(pos[0], pos[1], pos[2]);
+        this.updatePartPos(this.getVehicle());
     }
 
     /** stack は荷台の枠と同じ物 */

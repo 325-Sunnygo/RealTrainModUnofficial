@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.portofino.realtrainmodunofficial.client.ShaderCompat;
 import com.portofino.realtrainmodunofficial.client.model.ModelMesh;
 import com.portofino.realtrainmodunofficial.client.model.ModelShapes;
+import com.portofino.realtrainmodunofficial.client.render.gpu.ScriptShader;
 import com.portofino.realtrainmodunofficial.client.render.gpu.Surface;
 import jp.ngt.ngtlib.renderer.GLRecorder;
 import jp.ngt.ngtlib.renderer.LegacyItemRenderer;
@@ -16,6 +17,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -96,6 +98,7 @@ final class ScriptReplay {
         Plan plan = plan(recorder, target);
         if (plan.size == 0) return;
         Snapshot previous = LegacyRenderState.playback();
+        ScriptShader.Use shader = ScriptShader.current();
         int light = brush.light, ambient = target.look.light(light);
         ScriptScreen screen = null;
         brush.pose.pushPose();
@@ -113,6 +116,7 @@ final class ScriptReplay {
                 else matrix.set(base).mul(step.transform);
                 matrix.normal(pose.normal());
                 LegacyRenderState.setPlayback(step.command.state);
+                ScriptShader.activate(step.command.shader == null ? shader : step.command.shader);
                 brush.light = step.light < 0 ? ambient : step.light;
                 draw(step, target, brush.color(step.red, step.green, step.blue, step.alpha));
             }
@@ -122,6 +126,7 @@ final class ScriptReplay {
             brush.light = light;
             brush.color(1, 1, 1, 1);
             LegacyRenderState.setPlayback(previous);
+            ScriptShader.activate(shader);
         }
     }
 
@@ -267,8 +272,15 @@ final class ScriptReplay {
     private static void extra(GLRecorder.Cmd command, Brush brush) {
         var minecraft = Minecraft.getInstance();
         switch (command.payload) {
-            case GLRecorder.TextDraw text -> minecraft.font.drawInBatch(text.text(), text.x(), text.y(), text.color(), text.shadow(),
+            case GLRecorder.TextDraw text -> {
+                if (text.text() instanceof net.minecraft.network.chat.Component styled) {
+                    minecraft.font.drawInBatch(styled, text.x(), text.y(), text.color(), text.shadow(),
                 brush.pose.last().pose(), brush.buffer, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+                } else {
+                    minecraft.font.drawInBatch((String) text.text(), text.x(), text.y(), text.color(), text.shadow(),
+                brush.pose.last().pose(), brush.buffer, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+                }
+            }
             case GLRecorder.GuiItemDraw item -> LegacyItemRenderer.replayGui(item, brush.pose, brush.buffer);
             case GLRecorder.ItemDraw item -> minecraft.getItemRenderer().renderStatic(item.stack(), ItemDisplayContext.FIXED,
                 brush.light, brush.overlay, brush.pose, brush.buffer, minecraft.level, item.seed());
@@ -278,7 +290,21 @@ final class ScriptReplay {
                 minecraft.getBlockRenderer().renderSingleBlock(state, brush.pose, brush.buffer, brush.light, brush.overlay);
                 brush.pose.popPose();
             }
+            case GLRecorder.TileDraw draw -> {
+                brush.pose.pushPose();
+                brush.pose.translate(command.a, command.b, command.c);
+                tile(draw.tile(), draw.partialTick(), brush);
+                brush.pose.popPose();
+            }
+            case GLRecorder.EntityDraw draw -> minecraft.getEntityRenderDispatcher().render(draw.entity(), command.a, command.b, command.c,
+                draw.yaw(), draw.partialTick(), brush.pose, brush.buffer, brush.light);
+            case GLRecorder.NativeDraw draw -> draw.draw(brush.pose, brush.buffer, brush.light, brush.overlay);
             case null, default -> { }
         }
+    }
+
+    private static <T extends BlockEntity> void tile(T tile, float partialTick, Brush brush) {
+        var renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(tile);
+        if (renderer != null) renderer.render(tile, partialTick, brush.pose, brush.buffer, brush.light, brush.overlay);
     }
 }

@@ -2,21 +2,23 @@ package jp.ngt.rtm.block;
 
 import com.portofino.realtrainmodunofficial.blockentity.InstalledObjectBlockEntity;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCategory;
+import jp.ngt.ngtlib.block.BlockUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** 本家の架線柱クラス */
-public final class BlockLinePole {
-
-    private BlockLinePole() {
+/** 架線柱・枠 */
+public class BlockLinePole extends BlockOrnamentBase {
+    public BlockLinePole() {
+        super(InstalledObjectCategory.OVERHEAD_LINE_POLE, 2.0F, 10.0F);
     }
 
     public static boolean isConnected(Object world, int x, int y, int z, int type) {
         if (type != 0 && type != 1 && type != 2) {
             return true;
         }
-        if (!(world instanceof BlockGetter level)) {
+        BlockGetter level = BlockUtil.toLevel(world);
+        if (level == null) {
             return false;
         }
         BlockPos pos = new BlockPos(x, y, z);

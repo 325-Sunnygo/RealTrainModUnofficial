@@ -5,6 +5,28 @@ plugins {
 def properties = new Properties()
 file('gradle/neoforge/gradle.properties').withInputStream { properties.load(it) }
 
+repositories { mavenCentral() }
+configurations { groovyEngine }
+dependencies { groovyEngine("org.apache.groovy:groovy:${properties.groovy_version}") { transitive = false } }
+
+// .groovy スクリプト用。両方のローダーから同じ 1 つを読む
+def groovyLibrary = tasks.register('groovyLibrary', Jar) {
+    def version = properties.groovy_version
+    def metadata = layout.buildDirectory.file('generated/groovy/fabric.mod.json')
+    inputs.property('version', version)
+    archiveFileName = "groovy-${version}.jar"
+    destinationDirectory = layout.buildDirectory.dir('generated/groovy')
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    from({ zipTree(configurations.groovyEngine.singleFile) }) { exclude 'META-INF/MANIFEST.MF', '**/module-info.class' }
+    from(metadata)
+    manifest.attributes('Automatic-Module-Name': 'org.apache.groovy', 'Implementation-Version': version)
+    doFirst {
+        metadata.get().asFile.text = groovy.json.JsonOutput.toJson([schemaVersion: 1, id: 'org_apache_groovy_groovy',
+            version: version, name: 'groovy', custom: ['fabric-loom:generated': true]])
+    }
+}
+
 // 両方のローダーのプロジェクトがある追加 mod だけ
 def addons = ['atsa', 'signalcontroller', 'webctc', 'worldconverter'].findAll { name ->
     [file("addons/${name}"), file(name)].any { directory ->
@@ -42,6 +64,7 @@ modules.each { key ->
             new groovy.json.JsonSlurper().parse(zip.getInputStream(zip.getEntry('fabric.mod.json')))
         }
     }
+    def libraries = key == 'rtmu' ? [groovyLibrary] : []
     def metadata = tasks.register("${key}UniversalMetadata") {
         dependsOn neo.task, fabric.task
         inputs.files(neoJar, fabricJar)
@@ -57,7 +80,7 @@ modules.each { key ->
             def bundleId = "${mod.id}_bundle"
             def fabricMetadata = [schemaVersion: 1, id: bundleId, version: mod.version,
                 name: "${mod.name} Bundle", license: mod.license, environment: '*',
-                jars: [[file: "META-INF/jars/${fabricJar.asFile.name}"]]]
+                jars: ([fabricJar.asFile.name] + libraries.collect { it.get().archiveFileName.get() }).collect { [file: "META-INF/jars/${it}"] }]
             new File(root, 'fabric.mod.json').text = groovy.json.JsonOutput.toJson(fabricMetadata)
             new File(meta, 'neoforge.mods.toml').text = """modLoader="lowcodefml"
 loaderVersion="${properties.loader_version_range}"
@@ -70,7 +93,12 @@ displayName="${mod.name} Bundle"
             def nested = [identifier: [group: properties.mod_group_id, artifact: "${mod.id}-neoforge"],
                 version: [range: "[${mod.version}]", artifactVersion: mod.version],
                 path: "META-INF/jarjar/${neoJar.asFile.name}", isObfuscated: false]
-            new File(jarjar, 'metadata.json').text = groovy.json.JsonOutput.toJson([jars: [nested]])
+            def shared = libraries.collect {
+                [identifier: [group: 'org.apache.groovy', artifact: 'groovy'],
+                    version: [range: "[${properties.groovy_version},5)", artifactVersion: properties.groovy_version],
+                    path: "META-INF/jars/${it.get().archiveFileName.get()}", isObfuscated: false]
+            }
+            new File(jarjar, 'metadata.json').text = groovy.json.JsonOutput.toJson([jars: [nested] + shared])
         }
     }
     def bundle = tasks.register("${key}UniversalJar", Jar) {
@@ -83,6 +111,7 @@ displayName="${mod.name} Bundle"
         from(metadata)
         from(neoJar) { into 'META-INF/jarjar' }
         from(fabricJar) { into 'META-INF/jars' }
+        from(libraries) { into 'META-INF/jars' }
         preserveFileTimestamps = false
         reproducibleFileOrder = true
     }

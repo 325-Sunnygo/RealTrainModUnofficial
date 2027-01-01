@@ -65,17 +65,14 @@ public final class ClientHooksClient {
         ClientItemHelper.openInstalledObjectSelectScreen(player, stack, category);
     }
 
+    public static void openPaintTool(Player player) {
+        Minecraft.getInstance().setScreen(new jp.ngt.rtm.gui.GuiPaintTool(player));
+    }
+
     public static void openChangeOffsetScreen(Object blockEntity) {
         if (blockEntity instanceof InstalledObjectBlockEntity be) {
             Minecraft.getInstance().setScreen(
                 new com.portofino.realtrainmodunofficial.client.screen.ChangeOffsetScreen(be));
-        }
-    }
-
-    public static void openMarkerOffsetScreen(Object marker) {
-        if (marker instanceof jp.ngt.rtm.rail.TileEntityMarker te) {
-            Minecraft.getInstance().setScreen(
-                new com.portofino.realtrainmodunofficial.client.screen.MarkerOffsetScreen(te));
         }
     }
 
@@ -101,20 +98,7 @@ public final class ClientHooksClient {
         if (def == null || def.getCustomForm() == null) {
             return;
         }
-        mc.setScreen(new com.portofino.realtrainmodunofficial.client.screen.MachineConfigScreen(
-            def, formValues(def, be.getResourceState().getDataMap()),
-            values -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
-                new com.portofino.realtrainmodunofficial.network.SetBlockDataMapPayload(pos, values))));
-    }
-
-    private static java.util.Map<String, String> formValues(
-            com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition def,
-            jp.ngt.rtm.modelpack.state.DataMap dataMap) {
-        java.util.Map<String, String> values = new java.util.HashMap<>();
-        for (var field : def.getCustomForm().fields()) {
-            values.put(field.key(), dataMap.getValueText(field.key()));
-        }
-        return values;
+        mc.setScreen(new com.portofino.realtrainmodunofficial.client.screen.MachineConfigScreen(be));
     }
 
     public static void openAppleScreen(Object blockEntity) {
@@ -137,10 +121,7 @@ public final class ClientHooksClient {
         if (def == null || def.getCustomForm() == null) {
             return;
         }
-        Minecraft.getInstance().setScreen(new com.portofino.realtrainmodunofficial.client.screen.MachineConfigScreen(
-            def, formValues(def, entity.getResourceState().getDataMap()),
-            edited -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
-                new com.portofino.realtrainmodunofficial.network.SetEntityDataMapPayload(entity.getId(), edited))));
+        Minecraft.getInstance().setScreen(new com.portofino.realtrainmodunofficial.client.screen.MachineConfigScreen(entity));
     }
 
     public static void openSpeakerScreen(BlockPos pos) {

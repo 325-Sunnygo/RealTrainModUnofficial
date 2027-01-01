@@ -18,6 +18,8 @@ public class InventoryNPC implements Container {
     };
 
     private final EntityNPC npc;
+    /** 画面を開いている */
+    public boolean isOpening;
     private final NonNullList<ItemStack> items = NonNullList.withSize(MAIN_SIZE, ItemStack.EMPTY);
 
     public InventoryNPC(EntityNPC npc) {
@@ -112,5 +114,86 @@ public class InventoryNPC implements Container {
         for (int i = 1; i < MAIN_SIZE; i++) {
             this.npc.spawnAtLocation(this.removeItemNoUpdate(i), 0.5F);
         }
+    }
+
+    /** 全部落とす */
+    public void dropAllItems() {
+        for (int i = 0; i < this.getContainerSize(); i++) {
+            this.npc.spawnAtLocation(this.removeItemNoUpdate(i), 0.5F);
+        }
+    }
+
+    public int getTotalArmorValue() {
+        return this.npc.getArmorValue();
+    }
+
+    public void damageArmor(Object entity, float damage) {
+        for (EquipmentSlot slot : ARMOR) {
+            this.npc.getItemBySlot(slot).hurtAndBreak((int) Math.max(damage / 4.0F, 1.0F), this.npc, slot);
+        }
+    }
+
+    /** その種類のアイテムの番号。無ければ -1 */
+    public int hasItem(Object type) {
+        for (int i = 0; i < this.getContainerSize(); i++) {
+            if (!this.getItem(i).isEmpty() && (type instanceof Class<?> wanted ? this.getItem(i).getItem().getClass() == wanted : this.getItem(i).getItem() == type)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public Object writeToNBT(Object list) {
+        ListTag saved = this.save(this.npc.registryAccess());
+        ListTag target = list instanceof jp.ngt.mccompat.nbt.NBTTagList legacy ? legacy.list : (ListTag) list;
+        target.addAll(saved);
+        return list;
+    }
+
+    public void readFromNBT(Object list) {
+        this.load(list instanceof jp.ngt.mccompat.nbt.NBTTagList legacy ? legacy.list : (ListTag) list, this.npc.registryAccess());
+    }
+
+    /** 手と袋。書き換えると持ち物も変わる */
+    public Object getMainInventory() {
+        return this.slots(0, MAIN_SIZE);
+    }
+
+    /** 頭から足 */
+    public Object getArmorInventory() {
+        return this.slots(MAIN_SIZE, ARMOR.length);
+    }
+
+    private java.util.List<Object> slots(int start, int size) {
+        return new java.util.AbstractList<>() {
+            @Override
+            public Object get(int index) {
+                ItemStack stack = InventoryNPC.this.getItem(start + java.util.Objects.checkIndex(index, size));
+                return stack.isEmpty() ? null : stack;
+            }
+
+            @Override
+            public Object set(int index, Object value) {
+                Object old = this.get(index);
+                ItemStack stack = jp.ngt.mccompat.ItemStackCompat.unwrap(value);
+                InventoryNPC.this.setItem(start + index, stack == null ? ItemStack.EMPTY : stack);
+                return old;
+            }
+
+            @Override
+            public int size() {
+                return size;
+            }
+        };
+    }
+
+    @Override
+    public void startOpen(Player player) {
+        this.isOpening = true;
+    }
+
+    @Override
+    public void stopOpen(Player player) {
+        this.isOpening = false;
     }
 }

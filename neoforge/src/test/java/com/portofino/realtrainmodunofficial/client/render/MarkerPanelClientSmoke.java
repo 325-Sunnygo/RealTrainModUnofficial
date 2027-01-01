@@ -42,8 +42,10 @@ public final class MarkerPanelClientSmoke {
         }
         if(ticks>=68&&ticks<188&&(ticks-68)%20==0) {
             int index=(ticks-68)/20;
-            if(!MarkerPanel.click())throw new AssertionError("Real marker panel click was not picked: "+index);
-            expected=MarkerPanel.BUTTONS[index].flip(expected);clicked++;
+            var marker=(TileEntityMarker)mc.level.getBlockEntity(START);var camera=mc.gameRenderer.getMainCamera();
+            if(MarkerPanel.pick(camera.getPosition(),new net.minecraft.world.phys.Vec3(camera.getLookVector()),MarkerPanel.origin(marker),camera.getYRot())!=index)throw new AssertionError("Real marker panel click was not picked: "+index);
+            MarkerPanel.press(marker,index);clicked++;
+            if(index<=1)expected=MarkerPanel.BUTTONS[index].flip(expected);
         }
         if(ticks==200) {
             var server=mc.getSingleplayerServer();verification=new java.util.concurrent.CompletableFuture<>();
@@ -51,7 +53,7 @@ public final class MarkerPanelClientSmoke {
                 try {
                     for(var pos:java.util.List.of(START,END)) {
                         var marker=(TileEntityMarker)server.overworld().getBlockEntity(pos);
-                        if(marker.getMarkerState()!=expected||marker.fitNeighbor)throw new AssertionError("Real panel state did not reach server: "+marker.getMarkerState()+" expected "+expected);
+                        if(marker.getMarkerState()!=expected)throw new AssertionError("Real panel state did not reach server: "+marker.getMarkerState()+" expected "+expected);
                         var saved=marker.saveWithFullMetadata(server.overworld().registryAccess());
                         if(saved.getInt("MarkerState")!=expected)throw new AssertionError("Panel state not persisted");
                     }

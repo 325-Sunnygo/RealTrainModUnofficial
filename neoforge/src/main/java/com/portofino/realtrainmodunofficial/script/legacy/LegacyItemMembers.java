@@ -1,5 +1,6 @@
 package com.portofino.realtrainmodunofficial.script.legacy;
 
+import jp.ngt.mccompat.LegacyItemForms;
 import jp.ngt.mccompat.nbt.NBTTagCompound;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -10,14 +11,11 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.datafix.fixes.ItemIdFix;
-import net.minecraft.util.datafix.fixes.ItemStackTheFlatteningFix;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -35,40 +33,14 @@ public final class LegacyItemMembers {
         return data == null ? null : data.copyTag();
     }
 
-    static Item item(int id) {
-        if (id < 256) {
-            return jp.ngt.mccompat.LegacyBlockIds.block(id).asItem();
-        }
-        String name = ItemIdFix.getItem(id);
-        if (name == null || "minecraft:air".equals(name)) {
-            return BuiltInRegistries.ITEM.byId(id - 4096);
-        }
-        String flat = ItemStackTheFlatteningFix.updateItem(name, 0);
-        ResourceLocation key = ResourceLocation.tryParse(flat == null ? name : flat);
-        return key == null ? Items.AIR : BuiltInRegistries.ITEM.get(key);
-    }
-
-    static int id(Item item) {
-        if (item instanceof net.minecraft.world.item.BlockItem block) {
-            return jp.ngt.mccompat.LegacyBlockIds.id(block.getBlock());
-        }
-        return Ids.OF.getOrDefault(item, 4096 + BuiltInRegistries.ITEM.getId(item));
-    }
-
-    private static final class Ids {
-        static final java.util.Map<Item, Integer> OF = new java.util.HashMap<>();
-
-        static {
-            for (int id = 256; id < 2268; id++) {
-                Item item = item(id);
-                if (item != Items.AIR) {
-                    OF.putIfAbsent(item, id);
-                }
-            }
-        }
-    }
-
     public static final class OfStack {
+        /** getItem: 本家で 1 つだったアイテムは同じ物を返す */
+        public static Item func_77973_b(ItemStack s) { return LegacyItemForms.family(s.getItem()); }
+        /** getItemDamage, getMetadata */
+        public static int func_77960_j(ItemStack s) { return LegacyItemForms.damage(s); }
+        public static int func_77952_i(ItemStack s) { return LegacyItemForms.damage(s); }
+        /** setItemDamage */
+        public static void func_77964_b(ItemStack s, int damage) { new jp.ngt.mccompat.ItemStackCompat(s).setItemDamage(damage); }
         /** stackSize */
         public static int field_77994_a(ItemStack s) { return s.getCount(); }
         public static void field_77994_a(ItemStack s, int v) { s.setCount(v); }
@@ -83,10 +55,10 @@ public final class LegacyItemMembers {
         public static ItemStack func_151001_c(ItemStack s, String name) { s.set(DataComponents.CUSTOM_NAME, Component.literal(name)); return s; }
         /** clearCustomName */
         public static void func_135074_t(ItemStack s) { s.remove(DataComponents.CUSTOM_NAME); }
-        public static boolean func_77969_a(ItemStack s, ItemStack other) { return other != null && ItemStack.isSameItem(s, other) && s.getDamageValue() == other.getDamageValue(); }
-        public static boolean func_185136_b(ItemStack s, ItemStack other) { return other != null && ItemStack.isSameItem(s, other); }
+        public static boolean func_77969_a(ItemStack s, ItemStack other) { return other != null && ItemStack.isSameItem(s, other) && LegacyItemForms.damage(s) == LegacyItemForms.damage(other); }
+        public static boolean func_185136_b(ItemStack s, ItemStack other) { return other != null && LegacyItemForms.family(s.getItem()) == LegacyItemForms.family(other.getItem()); }
         /** getHasSubtypes */
-        public static boolean func_77981_g(ItemStack s) { return false; }
+        public static boolean func_77981_g(ItemStack s) { return LegacyItemForms.hasSubtypes(s.getItem()); }
         /** setTagInfo */
         public static void func_77983_a(ItemStack s, String key, Tag value) { CustomData.update(DataComponents.CUSTOM_DATA, s, tag -> tag.put(key, value)); }
         /** getSubCompound */
@@ -115,12 +87,7 @@ public final class LegacyItemMembers {
         }
         /** writeToNBT */
         public static CompoundTag func_77955_b(ItemStack s, CompoundTag tag) {
-            tag.putString("id", BuiltInRegistries.ITEM.getKey(s.getItem()).toString());
-            tag.putByte("Count", (byte) s.getCount());
-            tag.putShort("Damage", (short) s.getDamageValue());
-            CompoundTag custom = tag(s);
-            if (custom != null) tag.put("tag", custom);
-            return tag;
+            return LegacyItemForms.save(s, tag);
         }
         /** getItemUseAction */
         public static int func_94608_d(ItemStack s) { return s.getItem() instanceof net.minecraft.world.item.BlockItem ? 0 : 1; }
@@ -141,10 +108,7 @@ public final class LegacyItemMembers {
         public static ItemStack func_77944_b(ItemStack stack) { return stack == null ? null : stack.copy(); }
         /** loadItemStackFromNBT */
         public static ItemStack func_77949_a(CompoundTag tag) {
-            Item item = tag.contains("id", 8) ? BuiltInRegistries.ITEM.get(ResourceLocation.parse(tag.getString("id"))) : item(tag.getShort("id"));
-            ItemStack stack = new ItemStack(item, tag.getByte("Count"));
-            if (stack.isDamageableItem()) stack.setDamageValue(tag.getShort("Damage"));
-            if (tag.contains("tag", 10)) stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag.getCompound("tag")));
+            ItemStack stack = LegacyItemForms.load(tag);
             return stack.isEmpty() ? null : stack;
         }
     }
@@ -161,9 +125,12 @@ public final class LegacyItemMembers {
         /** isDamageable */
         public static boolean func_77645_m(Item i) { return func_77612_l(i) > 0; }
         /** getHasSubtypes */
-        public static boolean func_77614_k(Item i) { return false; }
+        public static boolean func_77614_k(Item i) { return LegacyItemForms.hasSubtypes(i); }
         /** getMetadata */
-        public static int func_77647_b(Item i, int damage) { return 0; }
+        public static int func_77647_b(Item i, int damage) { return LegacyItemForms.hasSubtypes(i) ? damage : 0; }
+        /** getSubItems */
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        public static void func_150895_a(Item i, Object tab, Object list) { LegacyItemForms.subItems(i).forEach(stack -> ((java.util.List) list).add(new jp.ngt.mccompat.ItemStackCompat(stack))); }
         /** getCreativeTab */
         public static Object func_77640_w(Item i) { return null; }
         /** getIconString */
@@ -182,23 +149,19 @@ public final class LegacyItemMembers {
 
     public static final class ItemStatics {
         /** getItemById */
-        public static Item func_150899_d(int id) { return item(id); }
+        public static Item func_150899_d(int id) { return LegacyItemForms.item(id); }
         /** getIdFromItem */
-        public static int func_150891_b(Item item) { return item == null ? 0 : id(item); }
+        public static int func_150891_b(Item item) { return item == null ? 0 : LegacyItemForms.id(item); }
         /** getItemFromBlock */
-        public static Item func_150898_a(Block block) { return block.asItem(); }
+        public static Item func_150898_a(Block block) { return LegacyItemForms.ofBlock(block); }
         /** itemRegistry */
-        public static Object field_150901_e() { return BuiltInRegistries.ITEM; }
+        public static Object field_150901_e() { return jp.ngt.mccompat.LegacyRegistry.ITEMS; }
         /** getByNameOrId */
         public static Item func_111206_d(String name) {
             try {
-                return item(Integer.parseInt(name));
+                return LegacyItemForms.item(Integer.parseInt(name));
             } catch (NumberFormatException e) {
-                ResourceLocation id = ResourceLocation.tryParse(name);
-                Item found = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
-                if (found != Items.AIR) return found;
-                String flat = ItemStackTheFlatteningFix.updateItem(name.contains(":") ? name : "minecraft:" + name, 0);
-                return flat == null ? null : BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(flat)).orElse(null);
+                return LegacyItemForms.item(name);
             }
         }
     }

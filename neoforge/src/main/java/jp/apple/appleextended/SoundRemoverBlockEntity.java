@@ -13,6 +13,11 @@ public class SoundRemoverBlockEntity extends SyncedBlockEntity {
 
     private boolean needsRedstone;
 
+    /** 先に作って後から置く */
+    public SoundRemoverBlockEntity() {
+        this(BlockPos.ZERO, AppleExtended.SOUND_REMOVER.get().defaultBlockState());
+    }
+
     public SoundRemoverBlockEntity(BlockPos pos, BlockState state) {
         super(AppleExtended.SOUND_REMOVER_ENTITY.get(), pos, state);
     }
@@ -42,5 +47,16 @@ public class SoundRemoverBlockEntity extends SyncedBlockEntity {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         this.needsRedstone = tag.getBoolean("UseRS");
+    }
+
+    /** 本家の名前 */
+    public boolean isUseRS() {
+        return this.needsRedstone;
+    }
+
+    public void setUseRS(boolean use) {
+        if (use != this.needsRedstone) {
+            this.toggleRedstone();
+        }
     }
 }

@@ -76,6 +76,10 @@ public final class ClientHooks {
         invokeClient("openInstalledObjectSelectScreen", new Class<?>[]{Player.class, ItemStack.class, InstalledObjectCategory.class}, player, stack, category);
     }
 
+    public static void openPaintTool(Player player) {
+        invokeClient("openPaintTool", new Class<?>[]{Player.class}, player);
+    }
+
     public static void openEntityModelSelectScreen(Object vehicle) {
         invokeClient("openEntityModelSelectScreen", new Class<?>[]{Object.class}, vehicle);
     }
@@ -87,10 +91,6 @@ public final class ClientHooks {
 
     public static void openChangeOffsetScreen(Object blockEntity) {
         invokeClient("openChangeOffsetScreen", new Class<?>[]{Object.class}, blockEntity);
-    }
-
-    public static void openMarkerOffsetScreen(Object marker) {
-        invokeClient("openMarkerOffsetScreen", new Class<?>[]{Object.class}, marker);
     }
 
     public static void openMarkerItemScreen() {

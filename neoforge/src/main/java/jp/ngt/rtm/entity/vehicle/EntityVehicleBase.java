@@ -1,5 +1,8 @@
 package jp.ngt.rtm.entity.vehicle;
 
+import jp.ngt.rtm.entity.train.util.Formation;
+import jp.ngt.rtm.entity.train.util.TrainState;
+import jp.ngt.rtm.entity.train.util.TrainState.TrainStateType;
 import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -152,7 +155,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     }
 
     /** スクリプト → 当たり → 重力 → 移動 */
-    protected void onVehicleUpdate() {
+    public void onVehicleUpdate() {
         if (this.level().isClientSide) {
             return;
         }
@@ -201,9 +204,9 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         this.field_70169_q = this.xOld;
         this.field_70167_r = this.yOld;
         this.field_70166_s = this.zOld;
-        this.field_70142_S = this.xOld;
-        this.field_70137_T = this.yOld;
-        this.field_70136_U = this.zOld;
+        this.field_70142_S = this.lastTickPosXPublic = this.xOld;
+        this.field_70137_T = this.lastTickPosYPublic = this.yOld;
+        this.field_70136_U = this.lastTickPosZPublic = this.zOld;
         this.field_70165_t = this.getX();
         this.field_70163_u = this.getY();
         this.field_70161_v = this.getZ();
@@ -240,7 +243,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
             }
             byte type = fa.length >= 4 ? (byte) fa[3] : (byte) 2;
             jp.ngt.rtm.entity.train.parts.EntityFloor floor = new jp.ngt.rtm.entity.train.parts.EntityFloor(
-                    jp.ngt.rtm.entity.RTMEntities.FLOOR.get(), this.level(), this,
+                    this.level(), this,
                     new float[]{fa[0], fa[1], fa[2]}, type);
             if (this.level().addFreshEntity(floor)) {
                 this.vehicleFloors.add(floor);
@@ -413,6 +416,10 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         }
     }
 
+    public boolean shouldRiderSit() {
+        return true;
+    }
+
     public static void fixRiderPos(net.minecraft.world.entity.LivingEntity entity,
                                    net.minecraft.world.entity.Entity vehicle) {
         if (entity == null || vehicle == null) {
@@ -539,7 +546,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         } catch (Throwable ignored) {
         }
         jp.ngt.rtm.render.ModelObject model = set instanceof jp.ngt.rtm.modelpack.modelset.ModelSetVehicleBaseClient<?> client
-                ? client.vehicleModel : null;
+                ? client.getVehicleModel() : null;
         return model != null && (model.light || model.alphaBlend) && pass >= 0;
     }
 
@@ -644,5 +651,91 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
 
     public void syncData() {
         this.updateResourceState();
+    }
+
+    public double lastTickPosXPublic, lastTickPosYPublic, lastTickPosZPublic;
+
+    /** 編成が無ければ null */
+    public Formation getFormation() {
+        return null;
+    }
+
+    public VehicleNGTO getNGTO() {
+        return null;
+    }
+
+    /** DataMap に種類の名前で持つ */
+    public byte getVehicleState(TrainStateType type) {
+        return type == null ? 0 : type.clap((byte) this.getResourceState().getDataMap().getInt(type.getLegacyName()), this);
+    }
+
+    public void setVehicleState(TrainStateType type, byte data) {
+        if (type != null) {
+            this.getResourceState().getDataMap().setInt(type.getLegacyName(), type.clap(data, this), 3);
+        }
+    }
+
+    public void syncVehicleState(TrainStateType type, byte data) {
+        this.setVehicleState(type, data);
+    }
+
+    public byte getTrainStateData(int id) {
+        return this.getVehicleState(TrainState.getStateType(id));
+    }
+
+    public void setTrainStateData(int id, byte data) {
+        this.setVehicleState(TrainState.getStateType(id), data);
+    }
+
+    /** 乗る人の、車両から見た位置 */
+    public jp.ngt.ngtlib.math.Vec3 getRiderPos(Object passenger) {
+        return this.playerPos(0);
+    }
+
+    protected final jp.ngt.ngtlib.math.Vec3 playerPos(int index) {
+        float[][] pos = this.getConfig().getPlayerPos();
+        if (pos == null || pos.length == 0) {
+            return new jp.ngt.ngtlib.math.Vec3(0.0D, 1.0D, 0.0D);
+        }
+        float[] at = pos[index < pos.length ? index : 0];
+        return new jp.ngt.ngtlib.math.Vec3(at[0], at[1], at[2]);
+    }
+
+    /** 降りた人を車体の横へ出す。塞がっていれば反対側 */
+    public void fixRiderPosOnDismount(Object passenger, Object ridden) {
+        Entity rider = jp.ngt.mccompat.EntityCompatUtil.unwrapEntity(passenger);
+        Entity seat = jp.ngt.mccompat.EntityCompatUtil.unwrapEntity(ridden);
+        var set = this.getModelSet();
+        jp.ngt.rtm.entity.util.CollisionObj collision = set == null ? null : set.getCollisionObj();
+        net.minecraft.world.phys.AABB box = collision == null ? null : jp.ngt.mccompat.AxisAlignedBB.unwrap(collision.getSizeBox());
+        double left = box == null ? -2.0D : box.minX - 0.5D;
+        double right = box == null ? 2.0D : box.maxX + 0.5D;
+        boolean onRight = Mth.wrapDegrees(-rider.getYRot() - this.getYRot()) >= 0.0F;
+        jp.ngt.ngtlib.math.Vec3 from = new jp.ngt.ngtlib.math.Vec3(seat.getX() - this.getX(), seat.getY() - this.getY(), seat.getZ() - this.getZ())
+            .rotateAroundY(-this.getYRot());
+        for (int i = 0; i < 2; i++) {
+            jp.ngt.ngtlib.math.Vec3 to = new jp.ngt.ngtlib.math.Vec3((i == 0) == onRight ? right : left, from.getY(), from.getZ()).rotateAroundY(this.getYRot());
+            if (to.length() > 16.0D) {
+                return;
+            }
+            BlockPos.MutableBlockPos pos = BlockPos.containing(this.getX() + to.getX(), this.getY() + to.getY(), this.getZ() + to.getZ()).mutable();
+            int up = 0;
+            while (up < 5 && !this.level().isEmptyBlock(pos)) {
+                pos.move(0, 1, 0);
+                up++;
+            }
+            if (up < 5 || i == 1) {
+                rider.teleportTo(this.getX() + to.getX(), this.getY() + to.getY() + up % 5, this.getZ() + to.getZ());
+                return;
+            }
+        }
+    }
+
+    public void setPositionAndRotationDirect(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport) {
+        this.setPositionAndRotationDirect(x, y, z, yaw, pitch);
+    }
+
+    public void setPositionAndRotationDirect(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport, long tick) {
+        this.setPositionAndRotationDirect(x, y, z, yaw, pitch);
     }
 }

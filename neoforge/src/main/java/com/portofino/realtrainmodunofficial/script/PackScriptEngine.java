@@ -57,12 +57,12 @@ public final class PackScriptEngine extends AbstractScriptEngine implements Invo
 
     @Override
     public Object eval(String script, ScriptContext context) throws ScriptException {
-        return Shared.ENGINE.eval(script, context);
+        return Shared.ENGINE.eval(PackScriptSource.floorHeights(script), context);
     }
 
     @Override
     public Object eval(Reader reader, ScriptContext context) throws ScriptException {
-        return Shared.ENGINE.eval(reader, context);
+        return this.eval(read(reader), context);
     }
 
     @Override
@@ -77,7 +77,7 @@ public final class PackScriptEngine extends AbstractScriptEngine implements Invo
 
     @Override
     public CompiledScript compile(String script) throws ScriptException {
-        CompiledScript compiled = Shared.ENGINE.compile(script);
+        CompiledScript compiled = Shared.ENGINE.compile(PackScriptSource.floorHeights(script));
         return new CompiledScript() {
             @Override
             public Object eval(ScriptContext context) throws ScriptException {
@@ -93,10 +93,14 @@ public final class PackScriptEngine extends AbstractScriptEngine implements Invo
 
     @Override
     public CompiledScript compile(Reader reader) throws ScriptException {
+        return this.compile(read(reader));
+    }
+
+    private static String read(Reader reader) {
         try {
             java.io.StringWriter text = new java.io.StringWriter();
             reader.transferTo(text);
-            return this.compile(text.toString());
+            return text.toString();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

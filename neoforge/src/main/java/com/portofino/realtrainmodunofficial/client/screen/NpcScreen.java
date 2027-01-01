@@ -5,6 +5,7 @@ import com.portofino.realtrainmodunofficial.network.NpcTradePayload;
 import com.portofino.realtrainmodunofficial.npc.NpcDefinition;
 import com.portofino.realtrainmodunofficial.npc.NpcRegistry;
 import jp.ngt.rtm.entity.npc.EntityNPC;
+import jp.ngt.rtm.entity.npc.Role;
 import jp.ngt.rtm.entity.npc.Menu;
 import jp.ngt.rtm.entity.npc.MenuEntry;
 import jp.ngt.rtm.item.ItemMoney;
@@ -55,12 +56,17 @@ public class NpcScreen extends RtmContainerScreen<NpcMenu> {
         super(menu, inventory, title, 176, 224);
     }
 
+    public NpcScreen(Object player, EntityNPC npc) {
+        this(new NpcMenu(RtmGuis.NO_MENU, RtmGuis.inventory()), RtmGuis.inventory(), npc.getName());
+        this.attach(npc);
+    }
+
     private boolean isTrader() {
         return this.tradeMenu != null;
     }
 
     private boolean isBuyer() {
-        return this.npc.getRole() == EntityNPC.Role.BUYER;
+        return this.npc.getRole() == Role.BUYER;
     }
 
     @Override
@@ -95,18 +101,23 @@ public class NpcScreen extends RtmContainerScreen<NpcMenu> {
         if (this.npc != null) {
             return;
         }
-        this.npc = this.menu.findNpc(this.minecraft.level);
-        if (this.npc == null) {
+        EntityNPC found = this.menu.findNpc(this.minecraft.level);
+        if (found == null) {
             return;
         }
-        EntityNPC.Role role = EntityNPC.Role.byName(this.npc.getDefinition() == null ? "" : this.npc.getDefinition().getRole());
-        if (role == EntityNPC.Role.SALESPERSON || role == EntityNPC.Role.BUYER) {
-            this.tradeMenu = new Menu(this.npc.getMenu(), role, this.minecraft.level.registryAccess());
+        this.attach(found);
+        this.rebuildWidgets();
+    }
+
+    private void attach(EntityNPC npc) {
+        this.npc = npc;
+        Role role = Role.getRole(this.npc.getDefinition() == null ? "" : this.npc.getDefinition().getRole());
+        if (role == Role.SALESPERSON || role == Role.BUYER) {
+            this.tradeMenu = new Menu(this.npc.getMenu(), role, this.npc.registryAccess());
             this.selected = this.tradeMenu.get(0);
-            this.owner = this.npc.isOwnedBy(this.minecraft.player);
+            this.owner = this.npc.isOwnedBy(net.minecraft.client.Minecraft.getInstance().player);
             this.updateMoney();
         }
-        this.rebuildWidgets();
     }
 
     @Override

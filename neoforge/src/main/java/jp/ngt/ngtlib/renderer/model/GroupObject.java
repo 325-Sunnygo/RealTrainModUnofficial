@@ -23,6 +23,17 @@ public final class GroupObject {
         this.drawMode = (byte) drawMode;
     }
 
+    /** 面と、その頂点の番号 */
+    public static final class FaceSet {
+        public final Face face;
+        public final int index;
+
+        public FaceSet(Face face, int index) {
+            this.face = face;
+            this.index = index;
+        }
+    }
+
     public void calcVertexNormals(VecAccuracy accuracy) {
         Map<Vertex, List<Face>> sharing = new HashMap<>(this.faces.size() * 4);
         for (Face face : this.faces) {

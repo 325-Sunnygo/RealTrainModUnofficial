@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 
 /** バリアブロック。核砲弾の着弾点にも置く */
-public class BlockEffect extends BaseEntityBlock {
+public class BlockEffect extends BaseEntityBlock implements LegacyForgeBlock {
     public static final MapCodec<BlockEffect> CODEC = simpleCodec(p -> new BlockEffect());
 
     public BlockEffect() {

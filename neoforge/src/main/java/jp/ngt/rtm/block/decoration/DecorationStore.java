@@ -12,19 +12,34 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /** 装飾ブロックの一覧 */
 public final class DecorationStore {
     public static final DecorationStore INSTANCE = new DecorationStore();
 
+    public static final String PACKET_PREFIX = "decoration:";
     public static final String FILE_SUFFIX = ".json";
     public static final String SAVE_DIR = "ngt/rtm/decoration";
+    private static final Pattern FILE_NAME = Pattern.compile("[^/\\\\:*?\"<>|\\p{Cntrl}]{1,128}");
 
     private final Map<String, DecorationModel> modelMap = new HashMap<>();
     private final Map<String, DecorationModel> serverModelMap = new HashMap<>();
 
     private DecorationStore() {
+    }
+
+    /** 画面側から登録する */
+    public void registerModelOnClient(DecorationModel model) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+            new com.portofino.realtrainmodunofficial.network.DecorationRegisterPayload(model.toJson()));
+    }
+
+    /** 使えるテクスチャ。画面側だけ */
+    public List<jp.ngt.mccompat.ResourceLocation> getAllIcon() {
+        return com.portofino.realtrainmodunofficial.client.renderer.DecorationRenderer.listTextures().stream()
+            .map(jp.ngt.mccompat.ResourceLocation::new).toList();
     }
 
     public void setModel(String json) {
@@ -38,37 +53,43 @@ public final class DecorationStore {
         }
     }
 
-    public void registerModel(String json, MinecraftServer server) {
+    /** JSON か DecorationModel を登録 */
+    public void registerModel(Object source, Object world) {
+        DecorationModel model;
         try {
-            DecorationModel model = DecorationModel.fromJson(json);
-            if (model != null && model.name != null) {
-                this.registerModel(model, server);
-            }
-        } catch (Exception e) {
+            model = source instanceof DecorationModel given ? given : DecorationModel.fromJson(String.valueOf(source));
+        } catch (com.google.gson.JsonParseException e) {
             NGTLog.debug("[DecorationStore] Register parse failed", e);
+            return;
         }
-    }
-
-    public void registerModel(DecorationModel model, MinecraftServer server) {
+        // 名前はファイル名になる
+        if (model == null || model.name == null || !FILE_NAME.matcher(model.name).matches()) {
+            return;
+        }
         this.serverModelMap.put(model.name, model);
-        this.saveModel(model, server);
+        this.saveModel(model, world);
         net.neoforged.neoforge.network.PacketDistributor.sendToAllPlayers(
             new com.portofino.realtrainmodunofficial.network.DecorationSyncPayload(model.toJson()));
     }
 
-    public void saveModel(DecorationModel model, MinecraftServer server) {
+    /** ワールドかサーバー */
+    private static MinecraftServer serverOf(Object world) {
+        return world instanceof MinecraftServer server ? server : jp.ngt.ngtlib.block.BlockUtil.toLevel(world).getServer();
+    }
+
+    public void saveModel(DecorationModel model, Object world) {
         try {
-            Path folder = this.getSaveFolder(server);
+            Path folder = this.getSaveFolder(world).toPath();
             Files.writeString(folder.resolve(model.name + FILE_SUFFIX), model.toJson());
         } catch (IOException e) {
             NGTLog.debug("[DecorationStore] Save failed", e);
         }
     }
 
-    public void loadModels(MinecraftServer server) {
+    public void loadModels(Object world) {
         this.serverModelMap.clear();
         try {
-            Path folder = this.getSaveFolder(server);
+            Path folder = this.getSaveFolder(world).toPath();
             try (Stream<Path> stream = Files.list(folder)) {
                 stream.filter(p -> p.getFileName().toString().endsWith(FILE_SUFFIX)).forEach(p -> {
                     try {
@@ -76,9 +97,9 @@ public final class DecorationStore {
                         if (model != null && model.name != null) {
                             this.serverModelMap.put(model.name, model);
                         }
-        } catch (Exception e) {
-            NGTLog.debug("[DecorationStore] Sync failed", e);
-        }
+                    } catch (Exception e) {
+                        NGTLog.debug("[DecorationStore] Load failed", e);
+                    }
                 });
             }
         } catch (IOException e) {
@@ -93,9 +114,9 @@ public final class DecorationStore {
         }
     }
 
-    public Path getSaveFolder(MinecraftServer server) throws IOException {
-        Path folder = server.getWorldPath(LevelResource.ROOT).resolve(SAVE_DIR);
-        Files.createDirectories(folder);
+    public java.io.File getSaveFolder(Object world) {
+        java.io.File folder = serverOf(world).getWorldPath(LevelResource.ROOT).resolve(SAVE_DIR).toFile();
+        folder.mkdirs();
         return folder;
     }
 

@@ -1,6 +1,5 @@
 package com.portofino.realtrainmodunofficial.client.signboard.tt;
 
-import net.minecraft.client.Minecraft;
 
 import javax.annotation.Nullable;
 
@@ -52,6 +51,10 @@ public final class StationTimeTable {
         return new StationTimeTable(ttName, station, track);
     }
 
+    public String getSetting() {
+        return "tt=" + (this.timeTable == null ? TimeTableManager.SAMPLE : this.timeTable.fileName) + ",station=" + this.station + ",track=" + this.track;
+    }
+
     public boolean isValid() {
         return timeTable != null && rowIndex >= 0 && rowIndex < timeTable.ttData.length;
     }
@@ -82,8 +85,9 @@ public final class StationTimeTable {
         if (timeTable != null && timeTable.useRealTime) {
             return (int) (System.currentTimeMillis() / 1000L % SECONDS_PER_DAY);
         }
-        Minecraft mc = Minecraft.getInstance();
-        long mcTime = mc.level == null ? 0L : (mc.level.getDayTime() + 6000L) % 24000L;
+        // サーバーでは 0 時 (本家)
+        var level = jp.ngt.ngtlib.util.NGTUtil.isServer() ? null : jp.ngt.ngtlib.block.BlockUtil.toLevel(jp.ngt.ngtlib.util.NGTUtil.getClientWorld());
+        long mcTime = level == null ? 0L : (level.getDayTime() + 6000L) % 24000L;
         return (int) (mcTime * SECONDS_PER_DAY / 24000L);
     }
 

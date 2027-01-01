@@ -11,6 +11,11 @@ import net.minecraft.world.level.block.state.BlockState;
 public class TileEntityLargeRailSlopeCore extends TileEntityLargeRailCore {
     private byte slopeType;
 
+    /** 先に作って後から置く */
+    public TileEntityLargeRailSlopeCore() {
+        this(BlockPos.ZERO, RTMRailBlocks.LARGE_RAIL_SLOPE_CORE.get().defaultBlockState());
+    }
+
     public TileEntityLargeRailSlopeCore(BlockPos pos, BlockState state) {
         super(RTMRailBlockEntities.LARGE_RAIL_SLOPE_CORE.get(), pos, state);
     }
@@ -34,8 +39,6 @@ public class TileEntityLargeRailSlopeCore extends TileEntityLargeRailCore {
         if (this.railPositions != null) {
             this.railmap = new RailMapSlope(this.railPositions[0], this.railPositions[1], this.slopeType);
         }
-        // 当たり判定も作り直す
-        this.invalidateCollisionCache();
     }
 
     public byte getSlopeType() {

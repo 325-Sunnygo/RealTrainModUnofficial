@@ -1,60 +1,82 @@
 package com.portofino.realtrainmodunofficial.world;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
-import net.neoforged.neoforge.common.world.chunk.TicketController;
+import net.minecraft.world.level.saveddata.SavedData;
 
-/** 列車の周りを読み込み続ける */
-public final class TrainChunkLoader {
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
-    public static final TicketController CONTROLLER = new TicketController(
-            ResourceLocation.fromNamespaceAndPath(RealTrainModUnofficial.MODID, "train_chunk_loader"),
-            (level, ticketHelper) -> {
-                ticketHelper.getEntityTickets().keySet().forEach(ticketHelper::removeAllTickets);
-            });
+/** 列車の居る所だけ読み込む。放っておけば消えるので、外す処理は要らない */
+public final class TrainChunkLoader extends SavedData {
+    private static final String NAME = RealTrainModUnofficial.MODID + "_train_chunks";
+    /** 中心のチャンクだけエンティティが動く。植物の成長やモブの湧きは起きない */
+    private static final int RADIUS = 2;
+    /** 延長する間隔 */
+    public static final int RENEW = 20;
+    private static final TicketType<ChunkPos> TICKET = type("", RENEW * 3);
+    /** 起動直後、列車が動き出すまで */
+    private static final TicketType<ChunkPos> START = type("_start", 600);
 
-    private static final int RADIUS = 1;
+    private final Map<UUID, Long> trains = new HashMap<>();
 
-    private TrainChunkLoader() {
+    private static TicketType<ChunkPos> type(String suffix, int lifespan) {
+        return TicketType.create(NAME + suffix, Comparator.comparingLong(ChunkPos::toLong), lifespan);
     }
 
-    public static long update(Entity train, boolean enabled, long lastChunk) {
-        if (!(train.level() instanceof ServerLevel level)) {
-            return lastChunk;
-        }
-        long current = ChunkPos.asLong(train.blockPosition());
-        if (!enabled) {
-            if (lastChunk != Long.MIN_VALUE) {
-                setTickets(level, train, lastChunk, false);
-            }
-            return Long.MIN_VALUE;
-        }
-        if (current == lastChunk) {
-            return lastChunk;
-        }
-        if (lastChunk != Long.MIN_VALUE) {
-            setTickets(level, train, lastChunk, false);
-        }
-        setTickets(level, train, current, true);
-        return current;
+    private static TrainChunkLoader get(ServerLevel level) {
+        return level.getDataStorage().computeIfAbsent(new Factory<>(TrainChunkLoader::new, TrainChunkLoader::load, null), NAME);
     }
 
-    public static void release(Entity train, long lastChunk) {
-        if (lastChunk != Long.MIN_VALUE && train.level() instanceof ServerLevel level) {
-            setTickets(level, train, lastChunk, false);
-        }
-    }
-
-    private static void setTickets(ServerLevel level, Entity train, long chunkLong, boolean add) {
-        int cx = ChunkPos.getX(chunkLong);
-        int cz = ChunkPos.getZ(chunkLong);
-        for (int dx = -RADIUS; dx <= RADIUS; dx++) {
-            for (int dz = -RADIUS; dz <= RADIUS; dz++) {
-                CONTROLLER.forceChunk(level, train, cx + dx, cz + dz, add, true);
+    /** 前回の場所から再開 */
+    public static void start(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            for (long chunk : get(level).trains.values()) {
+                add(level, START, new ChunkPos(chunk));
             }
         }
+    }
+
+    public static void load(ServerLevel level, int chunkX, int chunkZ) {
+        add(level, TICKET, new ChunkPos(chunkX, chunkZ));
+    }
+
+    /** 同じチャンクなら何両いても 1 枚 */
+    private static void add(ServerLevel level, TicketType<ChunkPos> type, ChunkPos pos) {
+        level.getChunkSource().addRegionTicket(type, pos, RADIUS, pos);
+    }
+
+    public static void remember(ServerLevel level, UUID train, long chunk) {
+        TrainChunkLoader data = get(level);
+        data.trains.put(train, chunk);
+        data.setDirty();
+    }
+
+    public static void forget(ServerLevel level, UUID train) {
+        TrainChunkLoader data = get(level);
+        if (data.trains.remove(train) != null) {
+            data.setDirty();
+        }
+    }
+
+    private static TrainChunkLoader load(CompoundTag nbt, HolderLookup.Provider provider) {
+        TrainChunkLoader data = new TrainChunkLoader();
+        for (String id : nbt.getAllKeys()) {
+            data.trains.put(UUID.fromString(id), nbt.getLong(id));
+        }
+        return data;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag nbt, HolderLookup.Provider provider) {
+        this.trains.forEach((id, chunk) -> nbt.putLong(id.toString(), chunk));
+        return nbt;
     }
 }

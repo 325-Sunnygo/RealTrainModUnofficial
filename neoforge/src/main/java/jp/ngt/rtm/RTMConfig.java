@@ -45,4 +45,9 @@ public final class RTMConfig {
 
     private RTMConfig() {
     }
+
+    /** RTM.cfg を読み直す */
+    public static void syncConfig() {
+        com.portofino.realtrainmodunofficial.RTMUConfig.sync(true);
+    }
 }

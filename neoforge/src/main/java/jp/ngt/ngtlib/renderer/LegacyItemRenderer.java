@@ -10,7 +10,11 @@ import net.neoforged.neoforge.items.IItemHandler;
 public final class LegacyItemRenderer {
     public static final LegacyItemRenderer INSTANCE=new LegacyItemRenderer();
     public float zLevel;
-    private LegacyItemRenderer() {}
+    public LegacyItemRenderer() {}
+    /** zLevel, getInstance */
+    public float getField_77023_b() { return zLevel; }
+    public void setField_77023_b(float value) { zLevel=value; }
+    public static LegacyItemRenderer getInstance() { return INSTANCE; }
     private static final ThreadLocal<net.minecraft.client.gui.GuiGraphics> GUI=new ThreadLocal<>();
     public static LegacyRenderState.Scope guiContext(net.minecraft.client.gui.GuiGraphics graphics) {
         var previous=GUI.get(); GUI.set(graphics);
@@ -72,5 +76,37 @@ public final class LegacyItemRenderer {
             int seed=entity instanceof net.minecraft.world.entity.Entity nativeEntity ? nativeEntity.getId() : 0;
             recorder.renderItem(stack,seed);
         }
+    }
+
+    /** TileEntityItemStackRenderer.instance, renderByItem */
+    public static final LegacyItemRenderer field_147719_a = INSTANCE;
+    public void func_179022_a(Object item) { this.renderItem(null, item, 0); }
+    public void func_192838_a(Object item, float partialTicks) { this.renderItem(null, item, 0); }
+
+    /** renderChest */
+    public void func_147715_a(Object block, int meta, float brightness) {
+        if (block instanceof net.minecraft.world.level.block.Block real) this.renderItem(null, new ItemStack(real), 0);
+    }
+
+    /** getItemModelMesher, shouldRenderItemIn3D, getItemModelWithOverrides */
+    public Object func_175037_a() { return net.minecraft.client.Minecraft.getInstance().getItemRenderer().getItemModelShaper(); }
+    public boolean func_175050_a(Object item) {
+        ItemStack stack = ItemStackCompat.unwrap(item);
+        return stack != null && !stack.isEmpty() && net.minecraft.client.Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(stack).isGui3d();
+    }
+    public Object func_184393_a(Object item, Object world, Object entity) {
+        return net.minecraft.client.Minecraft.getInstance().getItemRenderer().getModel(ItemStackCompat.unwrap(item), jp.ngt.ngtlib.block.BlockUtil.toLevel(world),
+            jp.ngt.mccompat.EntityCompatUtil.unwrapEntity(entity) instanceof net.minecraft.world.entity.LivingEntity living ? living : null, 0);
+    }
+
+    /** renderItemOverlays */
+    public void func_175030_a(Object font, Object item, int x, int y) { this.renderItemOverlayIntoGUI(font, null, item, x, y); }
+
+    /** 1.7.10: renderWithColor, renderInFrame, renderIcon */
+    public boolean field_77024_a = true;
+    public static boolean field_82407_g;
+    public void func_94149_a(int x, int y, Object icon, int width, int height) {
+        float[] uv = jp.ngt.mccompat.gui.GuiDraw.uv(icon);
+        jp.ngt.mccompat.gui.GuiDraw.quad(x, y, width, height, this.zLevel, uv[0], uv[1], uv[2], uv[3]);
     }
 }

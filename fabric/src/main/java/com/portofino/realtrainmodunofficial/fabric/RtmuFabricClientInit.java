@@ -7,7 +7,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallbac
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.minecraft.client.Minecraft;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -169,10 +168,9 @@ public class RtmuFabricClientInit implements ClientModInitializer {
                 if (id == null || model == null || !id.id().getNamespace().equals(com.portofino.realtrainmodunofficial.RealTrainModUnofficial.MODID)) {
                     return model;
                 }
-                String path = id.id().getPath();
                 boolean item = "inventory".equals(id.getVariant());
-                boolean ballast = !item && java.util.Set.of("large_rail_base", "large_rail_normal_core",
-                    "large_rail_switch_base", "large_rail_switch_core", "large_rail_slope_core").contains(path);
+                boolean ballast = !item && net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(id.id())
+                    instanceof jp.ngt.rtm.rail.BlockLargeRailBase;
                 if (!item && !ballast) return model;
                 java.util.Map<net.minecraft.client.resources.model.ModelResourceLocation,
                     net.minecraft.client.resources.model.BakedModel> one = new java.util.HashMap<>();

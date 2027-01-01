@@ -12,12 +12,17 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /** 駅の値 */
-public class TileEntityStation extends BlockEntity {
+public class TileEntityStation extends BlockEntity implements jp.ngt.mccompat.tileentity.LegacyTile {
     private String stationName;
     public int width = 8;
     public int height = 3;
     public int depth = 8;
     public int maxHeight;
+
+    /** 先に作って後から置く */
+    public TileEntityStation() {
+        this(BlockPos.ZERO, com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlocks.STATION_CORE.get().defaultBlockState());
+    }
 
     public TileEntityStation(BlockPos pos, BlockState state) {
         super(RealTrainModUnofficialBlockEntities.STATION.get(), pos, state);
@@ -69,6 +74,14 @@ public class TileEntityStation extends BlockEntity {
         }
     }
 
+    public void setData(Object nbt) {
+        CompoundTag tag = jp.ngt.mccompat.nbt.NBTTagCompound.unwrap(nbt);
+        this.width = tag.getInt("Width");
+        this.height = tag.getInt("Height");
+        this.depth = tag.getInt("Depth");
+        this.setStationName(tag.getString(tag.contains("StationName") ? "StationName" : "station_name"));
+    }
+
     public void checkHeight() {
         if (this.level == null) {
             return;
@@ -83,5 +96,15 @@ public class TileEntityStation extends BlockEntity {
 
     public void setName(String par1) {
         this.setStationName(par1);
+    }
+
+    @Override
+    public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+        return INFINITE;
+    }
+
+    @Override
+    public double func_145833_n() {
+        return Double.POSITIVE_INFINITY;
     }
 }

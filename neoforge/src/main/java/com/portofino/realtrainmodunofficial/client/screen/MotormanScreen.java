@@ -2,6 +2,7 @@ package com.portofino.realtrainmodunofficial.client.screen;
 
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import com.portofino.realtrainmodunofficial.network.MotormanMacroPayload;
+import jp.ngt.rtm.entity.npc.EntityMotorman;
 import jp.ngt.rtm.entity.npc.macro.MacroRecorder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -20,8 +21,19 @@ public final class MotormanScreen {
     private MotormanScreen() {
     }
 
-    /** マクロが無ければ開かない */
     public static void open(int entityId) {
+        SelectListScreen<Path> screen = create(entityId);
+        if (screen != null) {
+            Minecraft.getInstance().setScreen(screen);
+        }
+    }
+
+    public static SelectListScreen<Path> getGui(EntityMotorman motorman) {
+        return create(motorman.getId());
+    }
+
+    /** マクロが無ければ null */
+    private static SelectListScreen<Path> create(int entityId) {
         Path folder = MacroRecorder.macroFolder();
         try {
             Files.createDirectories(folder);
@@ -29,14 +41,13 @@ public final class MotormanScreen {
                 List<Path> macros = files.filter(Files::isRegularFile)
                     .filter(file -> file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".txt"))
                     .sorted().toList();
-                if (!macros.isEmpty()) {
-                    Minecraft.getInstance().setScreen(new SelectListScreen<>(null, macros,
-                        file -> Component.literal(file.getFileName().toString()), file -> new ItemStack(Items.BOOK),
-                        file -> select(entityId, file)));
-                }
+                return macros.isEmpty() ? null : new SelectListScreen<>(null, macros,
+                    file -> Component.literal(file.getFileName().toString()), file -> new ItemStack(Items.BOOK),
+                    file -> select(entityId, file));
             }
         } catch (IOException e) {
             RealTrainModUnofficial.LOGGER.warn("[Motorman] macro folder: {}", e.toString());
+            return null;
         }
     }
 

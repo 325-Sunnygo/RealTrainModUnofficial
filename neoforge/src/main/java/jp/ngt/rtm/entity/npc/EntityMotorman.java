@@ -27,9 +27,9 @@ import net.minecraft.world.level.Level;
 /** 運転士 */
 public class EntityMotorman extends PathfinderMob {
 
-    private static final EntityDataAccessor<ItemStack> DIAGRAM =
+    public static final EntityDataAccessor<ItemStack> DIAGRAM =
             SynchedEntityData.defineId(EntityMotorman.class, EntityDataSerializers.ITEM_STACK);
-    private static final EntityDataAccessor<String> SKIN =
+    public static final EntityDataAccessor<String> SKIN =
             SynchedEntityData.defineId(EntityMotorman.class, EntityDataSerializers.STRING);
 
     private DriveWithMacroGoal macroGoal;
@@ -37,6 +37,10 @@ public class EntityMotorman extends PathfinderMob {
     public EntityMotorman(EntityType<? extends EntityMotorman> type, Level level) {
         super(type, level);
         this.setPersistenceRequired();
+    }
+
+    public EntityMotorman(Object world) {
+        this(jp.ngt.rtm.entity.RTMEntities.MOTORMAN.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -173,6 +177,10 @@ public class EntityMotorman extends PathfinderMob {
     @Override
     public ItemStack getPickResult() {
         return new ItemStack(com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems.MOTORMAN_ITEM.get());
+    }
+
+    public ItemStack getPickedResult(Object target) {
+        return this.getPickResult();
     }
 
     @Override

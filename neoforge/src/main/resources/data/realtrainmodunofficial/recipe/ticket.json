@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "realtrainmodunofficial:work_bench",
   "pattern": [
     "   ",
     "OBO",
@@ -18,7 +18,7 @@
   },
   "result": {
     "id": "realtrainmodunofficial:ticket",
-    "count": 1
+    "count": 9
   },
   "category": "misc"
 }

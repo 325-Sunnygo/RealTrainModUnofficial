@@ -512,9 +512,11 @@ public final class GL11Facade {
 
     public static void glCopyTexSubImage2D(int a0, int a1, int a2, int a3, int a4, int a5, int a6, int a7) { }
 
-    public static void glDeleteTextures(Object a0) { }
+    public static void glDeleteTextures(Object handles) {
+        if (handles instanceof java.nio.IntBuffer ints) for (int i = ints.position(); i < ints.limit(); i++) glDeleteTextures(ints.get(i));
+    }
 
-    public static void glDeleteTextures(int a0) { }
+    public static void glDeleteTextures(int handle) { jp.ngt.mccompat.TextureUtil.func_147942_a(handle); }
 
     public static void glDepthRange(double a0, double a1) { }
 
@@ -724,7 +726,11 @@ public final class GL11Facade {
 
     public static void glTexImage1D(int a0, int a1, int a2, int a3, int a4, int a5, int a6, int a7) { }
 
-    public static void glTexImage2D(int a0, int a1, int a2, int a3, int a4, int a5, int a6, int a7, Object a8) { }
+    public static void glTexImage2D(int target, int level, int internal, int width, int height, int border, int format, int type, Object pixels) {
+        if (level == 0) jp.ngt.mccompat.TextureUtil.upload(boundTexture(), width, height, jp.ngt.mccompat.TextureUtil.pixels(pixels, width, height, format, type));
+    }
+
+    private static int boundTexture() { return matrices().textureBindings.getOrDefault(matrices().activeTexture, 0); }
 
     public static void glTexImage2D(int a0, int a1, int a2, int a3, int a4, int a5, int a6, int a7, int a8) { }
 
@@ -738,7 +744,9 @@ public final class GL11Facade {
 
     public static void glTexSubImage1D(int a0, int a1, int a2, int a3, int a4, int a5, int a6) { }
 
-    public static void glTexSubImage2D(int a0, int a1, int a2, int a3, int a4, int a5, int a6, int a7, Object a8) { }
+    public static void glTexSubImage2D(int target, int level, int x, int y, int width, int height, int format, int type, Object pixels) {
+        if (level == 0) jp.ngt.mccompat.TextureUtil.uploadSub(boundTexture(), x, y, width, height, jp.ngt.mccompat.TextureUtil.pixels(pixels, width, height, format, type));
+    }
 
     public static void glTexSubImage2D(int a0, int a1, int a2, int a3, int a4, int a5, int a6, int a7, int a8) { }
 

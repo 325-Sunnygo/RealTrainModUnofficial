@@ -1,51 +1,29 @@
 package jp.ngt.rtm.render;
 
+import jp.ngt.ngtlib.math.Axis;
+import jp.ngt.rtm.block.tileentity.TileEntityMechanism;
+
 /** 歯車などの描画 (1.12.2) */
 public class MechanismPartsRenderer extends TileEntityPartsRenderer {
-    public MechanismPartsRenderer() {
-        super();
-    }
-
     public MechanismPartsRenderer(String... args) {
         super(args);
     }
 
-    public float getRotation(Object entity, float partialTicks) {
+    /** axis: 置いた面から見た向き */
+    public float getRotation(TileEntityMechanism entity, Axis axis) {
         if (entity == null) {
             return 0.0F;
         }
-        try {
-            var m = entity.getClass().getMethod("getRotation", float.class);
-            Object r = m.invoke(entity, partialTicks);
-            if (r instanceof Number n) return n.floatValue();
-        } catch (Throwable ignored) {
+        float offset = 0.0F;
+        if ((entity.getX() % 2 == 0) ^ (entity.getY() % 2 == 0) ^ (entity.getZ() % 2 == 0)) {
+            // 隣の歯車と半歯ずらす
+            int teeth = entity.getMechanismConfig().teethCount;
+            offset = teeth > 0 ? 180.0F / teeth : 0.0F;
         }
-        return (getSystemTime() % 36000L) * 0.01F;
+        return entity.rotations[axis.faceIndex()] + offset;
     }
 
-    public float getSpeed(Object entity) {
-        if (entity == null) {
-            return 0.0F;
-        }
-        try {
-            var m = entity.getClass().getMethod("getSpeed");
-            Object r = m.invoke(entity);
-            if (r instanceof Number n) return n.floatValue();
-        } catch (Throwable ignored) {
-        }
-        return 0.0F;
-    }
-
-    public boolean isPowered(Object entity) {
-        if (entity == null) {
-            return false;
-        }
-        try {
-            var m = entity.getClass().getMethod("isPowered");
-            Object r = m.invoke(entity);
-            if (r instanceof Boolean b) return b;
-        } catch (Throwable ignored) {
-        }
-        return false;
+    public boolean isPowered(TileEntityMechanism entity) {
+        return entity != null && entity.isPowered;
     }
 }

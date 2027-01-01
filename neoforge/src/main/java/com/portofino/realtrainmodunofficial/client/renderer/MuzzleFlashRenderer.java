@@ -11,6 +11,7 @@ import com.mojang.math.Axis;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import jp.ngt.rtm.entity.npc.EntityNPC;
 import jp.ngt.rtm.item.ItemGun;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.ResourceLocation;
@@ -41,7 +42,7 @@ public final class MuzzleFlashRenderer {
     }
 
     static void onNpcRendered(EntityNPC npc) {
-        if (npc.getMainHandItem().getItem() instanceof ItemGun gun && gun.flashesAt(npc.getItemUseCount())) {
+        if (npc.getMainHandItem().getItem() instanceof ItemGun gun && shows(gun, npc.getItemUseCount())) {
             NPCS.add(npc);
         }
     }
@@ -57,20 +58,33 @@ public final class MuzzleFlashRenderer {
             return;
         }
         float partialTick = mc.getTimer().getGameTimeDeltaPartialTick(false);
-        Vec3 camera = event.getCamera().getPosition();
         for (Player player : mc.level.players()) {
             if (player.isUsingItem() && player.getMainHandItem().getItem() instanceof ItemGun gun
-                    && gun.flashesAt(player.getUseItemRemainingTicks())) {
-                draw(player, partialTick, camera);
+                    && shows(gun, player.getUseItemRemainingTicks())) {
+                draw(player, gun, player.getUseItemRemainingTicks(), partialTick, event.getCamera());
             }
         }
         for (EntityNPC npc : NPCS) {
-            draw(npc, partialTick, camera);
+            if (npc.getMainHandItem().getItem() instanceof ItemGun gun) {
+                draw(npc, gun, npc.getItemUseCount(), partialTick, event.getCamera());
+            }
         }
         NPCS.clear();
     }
 
-    private static void draw(LivingEntity entity, float partialTick, Vec3 camera) {
+    private static boolean shows(ItemGun gun, int useCount) {
+        return gun.gunType == ItemGun.GunType.razer_gun ? useCount > 0 : gun.flashesAt(useCount);
+    }
+
+    private static void draw(LivingEntity entity, ItemGun gun, int useCount, float partialTick, Camera camera) {
+        if (gun.gunType == ItemGun.GunType.razer_gun) {
+            RazerRenderer.draw(entity, useCount / (float) gun.gunType.useDuration, partialTick, camera);
+        } else {
+            drawFlash(entity, partialTick, camera.getPosition());
+        }
+    }
+
+    private static void drawFlash(LivingEntity entity, float partialTick, Vec3 camera) {
         Vec3 pos = entity.getPosition(partialTick).subtract(camera);
         PoseStack poseStack = new PoseStack();
         poseStack.translate(pos.x, pos.y + HEIGHT, pos.z);

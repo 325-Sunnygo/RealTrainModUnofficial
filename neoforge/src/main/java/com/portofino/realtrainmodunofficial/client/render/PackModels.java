@@ -43,8 +43,10 @@ public final class PackModels {
     private PackModels() {}
 
     public static void clear() {
+        for (Object model : MODELS.values()) if (model instanceof PackModel made) made.close();
         MODELS.clear();
         ModelShapes.clear();
+        jp.ngt.ngtlib.event.NGTEventHandlerClient.INSTANCE.onChangeTexture();
         PackTextures.clear();
         ScriptGroups.clear();
     }

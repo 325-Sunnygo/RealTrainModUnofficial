@@ -7,8 +7,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** 投入口・取り出し口の動作 */
-public class TileEntitySlot extends BlockEntity {
+public class TileEntitySlot extends BlockEntity implements jp.ngt.mccompat.tileentity.LegacyTile {
     private int count;
+
+    /** 先に作って後から置く */
+    public TileEntitySlot() {
+        this(BlockPos.ZERO, com.portofino.realtrainmodunofficial.RealTrainModUnofficialBlocks.SLOT.get().defaultBlockState());
+    }
 
     public TileEntitySlot(BlockPos pos, BlockState state) {
         super(RealTrainModUnofficialBlockEntities.SLOT.get(), pos, state);

@@ -1,13 +1,12 @@
 package com.portofino.realtrainmodunofficial.item;
 
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /** IC カード */
-public class IcCardItem extends Item {
+public class IcCardItem extends jp.ngt.rtm.item.ItemTicket {
 
     public IcCardItem() {
-        super(new Properties().stacksTo(1));
+        super(2, new Properties().stacksTo(1));
     }
 
     @Override

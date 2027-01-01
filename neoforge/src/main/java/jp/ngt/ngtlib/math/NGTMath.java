@@ -43,7 +43,7 @@ public final class NGTMath {
         Arrays.setAll(RAND_TABLE, i -> RANDOM.nextDouble());
     }
 
-    private NGTMath() {
+    public NGTMath() {
     }
 
     public static float toDegrees(float par1) {

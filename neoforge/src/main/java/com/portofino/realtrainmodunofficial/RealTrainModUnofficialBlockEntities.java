@@ -25,6 +25,10 @@ public class RealTrainModUnofficialBlockEntities {
         BLOCK_ENTITY_TYPES.register("installed_object", () -> BlockEntityType.Builder.of(InstalledObjectBlockEntity::new,
             RealTrainModUnofficialBlocks.INSTALLED_OBJECT.get()).build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<jp.ngt.rtm.block.tileentity.TileEntityMechanism>> MECHANISM =
+        BLOCK_ENTITY_TYPES.register("mechanism", () -> BlockEntityType.Builder.of(
+            jp.ngt.rtm.block.tileentity.TileEntityMechanism::new, RealTrainModUnofficialBlocks.MECHANISM.get()).build(null));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<jp.ngt.rtm.block.tileentity.TileEntityDecoration>> DECORATION =
         BLOCK_ENTITY_TYPES.register("decoration", () -> BlockEntityType.Builder.of(
             jp.ngt.rtm.block.tileentity.TileEntityDecoration::new,
@@ -57,4 +61,13 @@ public class RealTrainModUnofficialBlockEntities {
             jp.ngt.rtm.block.tileentity.TileEntityMovingMachine::new,
             RealTrainModUnofficialBlocks.MOVING_MACHINE.get(),
             RealTrainModUnofficialBlocks.VEHICLE_GENERATOR.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<jp.ngt.rtm.block.tileentity.TileEntityConverter>> CONVERTER =
+        BLOCK_ENTITY_TYPES.register("converter", () -> BlockEntityType.Builder.of(
+            jp.ngt.rtm.block.tileentity.TileEntityConverter::new, RealTrainModUnofficialBlocks.CONVERTER_BASE.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<jp.ngt.rtm.block.tileentity.TileEntityConverterCore>> CONVERTER_CORE =
+        BLOCK_ENTITY_TYPES.register("converter_core", () -> BlockEntityType.Builder.of(
+            jp.ngt.rtm.block.tileentity.TileEntityConverterCore::new, RealTrainModUnofficialBlocks.CONVERTER_CORE.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<jp.ngt.rtm.block.tileentity.TileEntityPaint>> PAINT =
+        BLOCK_ENTITY_TYPES.register("paint", () -> BlockEntityType.Builder.of(
+            jp.ngt.rtm.block.tileentity.TileEntityPaint::new, RealTrainModUnofficialBlocks.PAINT.get()).build(null));
 }

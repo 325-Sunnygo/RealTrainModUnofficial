@@ -10,7 +10,7 @@ public class EntityCar extends EntityVehicle {
         super(type, level);
     }
 
-    public EntityCar(Level level) {
-        this(RTMEntities.NGTO_CAR.get(), level);
+    public EntityCar(Object world) {
+        this(RTMEntities.NGTO_CAR.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
     }
 }

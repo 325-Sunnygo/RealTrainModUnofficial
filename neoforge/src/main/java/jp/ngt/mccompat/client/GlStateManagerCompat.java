@@ -55,7 +55,50 @@ public final class GlStateManagerCompat {
         FRONT_AND_BACK(GL11Facade.GL_FRONT_AND_BACK);
         public final int mode;
         CullFace(int mode) { this.mode = mode; }
+        public int getField_187328_d() { return this.mode; }
     }
+
+    public enum LogicOp {
+        AND(5377), AND_INVERTED(5380), AND_REVERSE(5378), CLEAR(5376), COPY(5379), COPY_INVERTED(5388), EQUIV(5385), INVERT(5386), NAND(5390), NOOP(5381), NOR(5384), OR(5383),
+        OR_INVERTED(5389), OR_REVERSE(5387), SET(5391), XOR(5382);
+        public final int opcode;
+        LogicOp(int opcode) { this.opcode = opcode; }
+        public int getField_187370_q() { return this.opcode; }
+    }
+
+    /** 画像の位置の自動計算 */
+    public enum TexGen { S, T, R, Q }
+
+    public enum Profile {
+        DEFAULT, PLAYER_SKIN, TRANSPARENT_MODEL;
+        /** apply, clean */
+        public void func_187373_a() { func_187408_a(this); }
+        public void func_187374_b() { func_187440_b(this); }
+    }
+
+    /** colorLogicOp */
+    public static void func_187422_a(LogicOp op) { GL11Facade.glLogicOp(op.opcode); }
+
+    /** enableTexGenCoord, disableTexGenCoord, texGen */
+    public static void func_179087_a(TexGen coord) { GL11Facade.glEnable(3168 + coord.ordinal()); }
+    public static void func_179100_b(TexGen coord) { GL11Facade.glDisable(3168 + coord.ordinal()); }
+    public static void func_179149_a(TexGen coord, int mode) { GL11Facade.glTexGeni(8192 + coord.ordinal(), 9472, mode); }
+    public static void func_179105_a(TexGen coord, int name, java.nio.FloatBuffer plane) { GL11Facade.glTexGen(8192 + coord.ordinal(), name, plane); }
+
+    /** quatToGlMatrix */
+    public static java.nio.FloatBuffer func_187418_a(java.nio.FloatBuffer out, jp.ngt.mccompat.lwjgl.Quaternion q) {
+        new org.joml.Matrix4f().rotation(new org.joml.Quaternionf(q.x, q.y, q.z, q.w)).get(0, out.clear());
+        return out;
+    }
+
+    /** enableBlendProfile, disableBlendProfile */
+    public static void func_187408_a(Profile profile) {
+        if (profile != Profile.DEFAULT) {
+            GL11Facade.glEnable(GL11Facade.GL_BLEND);
+            GL11Facade.glBlendFunc(GL11Facade.GL_SRC_ALPHA, GL11Facade.GL_ONE_MINUS_SRC_ALPHA);
+        }
+    }
+    public static void func_187440_b(Profile profile) { GL11Facade.glDisable(GL11Facade.GL_BLEND); }
 
     /** clearColor */
     public static void func_179082_a(float a0, float a1, float a2, float a3) { GL11Facade.glClearColor(a0, a1, a2, a3); }

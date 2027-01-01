@@ -20,4 +20,6 @@ public final class ConfiguredModelCache<V> {
         return value==null?null:(V)value.model;
     }
     public void clear(){SHARED.clear();}
+    public static long retainedBytes(){return SHARED.retainedBytes();}
+    public static int size(){return SHARED.size();}
 }

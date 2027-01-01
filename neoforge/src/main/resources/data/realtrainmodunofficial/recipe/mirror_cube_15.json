@@ -1,0 +1,28 @@
+{
+  "type": "realtrainmodunofficial:work_bench",
+  "pattern": [
+    "     ",
+    " MMM ",
+    " MGM ",
+    " MMM ",
+    "     "
+  ],
+  "key": {
+    "M": {
+      "item": "realtrainmodunofficial:mirror"
+    },
+    "G": {
+      "item": "minecraft:glass"
+    }
+  },
+  "result": {
+    "id": "realtrainmodunofficial:mirror_cube",
+    "count": 1,
+    "components": {
+      "minecraft:block_state": {
+        "alpha": "15"
+      }
+    }
+  },
+  "category": "misc"
+}

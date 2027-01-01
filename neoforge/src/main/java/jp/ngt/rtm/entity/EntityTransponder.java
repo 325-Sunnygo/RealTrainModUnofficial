@@ -4,7 +4,6 @@ import com.portofino.realtrainmodunofficial.RealTrainModUnofficialItems;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectRegistry;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
@@ -12,7 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -20,11 +19,14 @@ import java.util.UUID;
 public class EntityTransponder extends EntityInstalledObject {
     public static final String TRAIN_PASS_EVENT = "onTrainPass";
 
-    /** 上にいる列車 */
-    private Set<UUID> active = Set.of();
+    private final EntryTracker<UUID> trains = new EntryTracker<>();
 
     public EntityTransponder(EntityType<?> type, Level level) {
         super(type, level);
+    }
+
+    public EntityTransponder(Object world) {
+        this(com.portofino.realtrainmodunofficial.registry.RealTrainModUnofficialEntities.TRANSPONDER.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
     }
 
     @Override
@@ -36,25 +38,19 @@ public class EntityTransponder extends EntityInstalledObject {
     }
 
     private void updateTrainEntries() {
-        Set<UUID> current = new HashSet<>();
-        for (EntityTrainBase train : this.level().getEntitiesOfClass(EntityTrainBase.class,
-                this.getBoundingBox().inflate(0.0D, EntityTrainBase.TRAIN_HEIGHT, 0.0D))) {
-            current.add(train.getUUID());
-            if (!this.active.contains(train.getUUID())) {
+        List<EntityTrainBase> current = this.level().getEntitiesOfClass(EntityTrainBase.class,
+            this.getBoundingBox().inflate(0.0D, EntityTrainBase.TRAIN_HEIGHT, 0.0D));
+        Set<UUID> entered = this.trains.update(current.stream().map(EntityTrainBase::getUUID).toList());
+        for (EntityTrainBase train : current) {
+            if (entered.contains(train.getUUID())) {
                 this.getScriptExecuter().execScript(this, TRAIN_PASS_EVENT, this, train, this.getScriptExecuter());
             }
         }
-        this.active = current;
     }
 
     /** 進行方向が地上子の向きか */
     public boolean isTrainFacingDirection(EntityTrainBase train) {
-        return isTrainFacingTransponderDirection(this.getYRot(), train.getYRot(), train.getTrainDirection());
-    }
-
-    static boolean isTrainFacingTransponderDirection(float transponderYaw, float trainYaw, int trainDirection) {
-        float heading = trainYaw + (trainDirection == 1 ? 180.0F : 0.0F);
-        return Math.abs(Mth.wrapDegrees(heading - (transponderYaw + 180.0F))) < 90.0F;
+        return EntityTransponderKt.isTrainFacingTransponderDirection(this.getYRot(), train.getYRot(), train.getTrainDirection());
     }
 
     @Override
@@ -88,5 +84,15 @@ public class EntityTransponder extends EntityInstalledObject {
     @Override
     protected ItemStack getItem() {
         return new ItemStack(RealTrainModUnofficialItems.TRANSPONDER_ITEM.get());
+    }
+
+    /** 無ければ null */
+    public jp.ngt.rtm.modelpack.cfg.DataFormConfig getDataFormConfig() {
+        var set = this.getModelSet();
+        return set != null && set.getConfig() instanceof jp.ngt.rtm.modelpack.cfg.MachineConfig config ? config.customForm : null;
+    }
+
+    public String getDataFormPermission() {
+        return jp.ngt.rtm.RTMCore.EDIT_RAIL;
     }
 }

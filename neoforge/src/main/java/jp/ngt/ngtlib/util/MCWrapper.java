@@ -6,7 +6,7 @@ import net.minecraft.world.entity.Entity;
 /** 版の違いを隠すメソッド */
 @SuppressWarnings("unused")
 public final class MCWrapper {
-    private MCWrapper() {
+    public MCWrapper() {
     }
 
     public static double getPosX(Object entity) {

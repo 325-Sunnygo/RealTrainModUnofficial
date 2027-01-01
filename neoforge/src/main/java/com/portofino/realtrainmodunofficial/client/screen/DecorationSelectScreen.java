@@ -45,15 +45,7 @@ public class DecorationSelectScreen extends RtmScreen {
     @Override
     protected void init() {
         if (this.mode == Mode.TEXTURE && this.textures.isEmpty()) {
-            var manager = this.minecraft.getResourceManager();
-            for (String dir : new String[]{"textures/block", "textures/decoration"}) {
-                manager.listResources(dir, loc -> loc.getPath().endsWith(".png")).keySet().forEach(loc -> {
-                    String path = loc.getPath();
-                    path = path.substring("textures/".length(), path.length() - ".png".length());
-                    this.textures.add(loc.getNamespace() + ":" + path);
-                });
-            }
-            this.textures.sort(String::compareTo);
+            this.textures.addAll(DecorationRenderer.listTextures());
         }
         if (this.mode == Mode.MODEL) {
             this.models.clear();

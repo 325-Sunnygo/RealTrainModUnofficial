@@ -1,5 +1,6 @@
 package jp.ngt.ngtlib.io;
 
+import jp.apple.appleextended.script.GroovyScriptEngine;
 import com.portofino.realtrainmodunofficial.script.PackScriptEngine;
 import com.portofino.realtrainmodunofficial.script.PackScriptSource;
 import org.openjdk.nashorn.api.scripting.JSObject;
@@ -22,11 +23,16 @@ public final class ScriptUtil {
     private static final Map<ScriptEngine, ConcurrentHashMap<String, Object>> FN_CACHE =
             Collections.synchronizedMap(new WeakHashMap<>());
 
-    private ScriptUtil() {
+    public ScriptUtil() {
     }
 
     public static ScriptEngine createEngine() {
         return new PackScriptEngine();
+    }
+
+    /** .groovy は Groovy、他は JavaScript */
+    private static ScriptEngine createEngine(String fileName) {
+        return fileName != null && fileName.endsWith(".groovy") ? GroovyScriptEngine.getEngineForScript(fileName) : createEngine();
     }
 
     public static ScriptEngine doScript(String s) {
@@ -39,7 +45,7 @@ public final class ScriptUtil {
         if (source.contains("//include")) {
             source = PackScriptSource.prepare(source, fileName);
         }
-        ScriptEngine se = createEngine();
+        ScriptEngine se = createEngine(fileName);
         try {
             se.getContext().setAttribute(ScriptEngine.FILENAME, fileName == null ? "<unnamed script>" : fileName,
                     javax.script.ScriptContext.ENGINE_SCOPE);

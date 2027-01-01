@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** 列車 */
-public class TrainItem extends Item implements ModelSelectableItem {
+public class TrainItem extends jp.ngt.rtm.item.ItemTrain implements ModelSelectableItem {
     @Override
     public void initializeClient(java.util.function.Consumer<
             net.neoforged.neoforge.client.extensions.common.IClientItemExtensions> consumer) {
@@ -105,6 +105,9 @@ public class TrainItem extends Item implements ModelSelectableItem {
         if (player.getCooldowns().isOnCooldown(this)) {
             return InteractionResult.PASS;
         }
+        if (!jp.ngt.ngtlib.util.PermissionManager.INSTANCE.hasPermission(player, jp.ngt.rtm.RTMCore.EDIT_VEHICLE)) {
+            return InteractionResult.CONSUME;
+        }
         ItemStack stack = context.getItemInHand();
         String itemSel = com.portofino.realtrainmodunofficial.compat.LegacyItemStackBridge.getSelectedModelId(stack);
         String serverSel = com.portofino.realtrainmodunofficial.vehicle.ServerVehicleSelection.get(player.getUUID());
@@ -181,10 +184,16 @@ public class TrainItem extends Item implements ModelSelectableItem {
     /** 押した位置から後ろへ並べる */
     public static void placeFormation(Level level, Player player, RailMap rm0, BlockPos cp, java.util.List<Car> cars,
                                       java.util.function.Consumer<jp.ngt.rtm.entity.train.EntityTrain> setup) {
+        placeFormation(level, player, -player.getYRot(), rm0, cp, cars, setup);
+    }
+
+    /** facing: 向けたい向き。player は無くてもよい */
+    public static void placeFormation(Level level, Player player, float facing, RailMap rm0, BlockPos cp, java.util.List<Car> cars,
+                                      java.util.function.Consumer<jp.ngt.rtm.entity.train.EntityTrain> setup) {
         int i0 = rm0.getNearlestPoint(128, cp.getX() + 0.5D, cp.getZ() + 0.5D);
         float yw0 = Mth.wrapDegrees(rm0.getRailYaw(128, i0));
         float yaw = jp.ngt.rtm.entity.train.EntityBogie.fixBogieYaw(
-                Mth.wrapDegrees(-player.getYRot()), yw0);
+                Mth.wrapDegrees(facing), yw0);
         float pitch = jp.ngt.rtm.entity.train.EntityBogie.fixBogiePitch(rm0.getRailPitch(128, i0), yw0, yaw);
         double posX = rm0.getRailPos(128, i0)[1];
         double posY = rm0.getRailHeight(128, i0) + jp.ngt.rtm.entity.train.EntityTrainBase.TRAIN_HEIGHT;

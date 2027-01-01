@@ -6,6 +6,7 @@ import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
 import com.portofino.realtrainmodunofficial.client.render.VehicleGuiScripts;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
+import jp.apple.appleextended.ats.AtsAeTickHandler;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -97,6 +98,26 @@ public final class TrainHudOverlay {
         drawCentered(g, font, String.valueOf(getBrake(train)), k - 176, h - 11);
         g.drawString(font, String.valueOf(time), k + 130, h - 40, GREEN, false);
         g.drawString(font, getTime(), k + 130, h - 30, GREEN, false);
+        if (AtsAeTickHandler.isEnabled(train)) {
+            renderAts(g, font, train, k - 208, h - 66);
+        }
+    }
+
+    /** AE の ATS: 制限速度 / パターン速度 */
+    private static void renderAts(GuiGraphics g, Font font, EntityTrainBase train, int x, int y) {
+        var map = train.getResourceState().getDataMap();
+        int limit = map.contains("atsLimit") ? map.getInt("atsLimit") : -1;
+        int pattern = map.contains("atsPattern") ? map.getInt("atsPattern") : -1;
+        String[] texts = {"[ON]", limit >= 0 ? String.valueOf(limit) : "--", "/", pattern >= 0 ? "P" + pattern : "P--"};
+        int[] colors = {0x40FF40, limit >= 0 ? 0x40FF40 : 0x808080, 0x808080, pattern >= 0 ? 0xFFA040 : 0x808080};
+        int width = 4 * (texts.length - 1);
+        for (String text : texts) {
+            width += font.width(text);
+        }
+        g.fill(x - 2, y, x + width + 6, y + 12, 0x80000000);
+        for (int i = 0, at = x + 2; i < texts.length; at += font.width(texts[i++]) + 4) {
+            g.drawString(font, texts[i], at, y + 2, colors[i]);
+        }
     }
 
     /** 窓の中央に置く */

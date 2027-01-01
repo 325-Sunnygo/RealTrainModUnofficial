@@ -16,12 +16,19 @@ public class TimeTable {
     public final Map<Pattern, Integer> textColorMap = new LinkedHashMap<>();
     public TTEntry[][] ttData = new TTEntry[0][];
     public String[] trainName = new String[0];
+    /** 列車番号 → 列 */
+    public final Map<String, Integer> trainAxis = new LinkedHashMap<>();
     public final Map<String, Integer> stationAxis = new LinkedHashMap<>();
     public final List<String> colNames = new ArrayList<>();
 
     public TimeTable(String fileName, List<String[]> csv) {
         this.fileName = fileName;
         this.loadCSV(csv);
+    }
+
+    /** 1.12.2 */
+    public TimeTable(String fileName, String[][] csv) {
+        this(fileName, java.util.Arrays.asList(csv));
     }
 
     private void loadCSV(List<String[]> csv) {
@@ -71,6 +78,9 @@ public class TimeTable {
                 }
                 case TimeTable -> {
                     if (sectionCount == 1) {
+                        for (int i = 1; i < sa.length; i++) {
+                            this.trainAxis.put(sa[i], i - 1);
+                        }
                     } else if (sectionCount == 2) {
                         this.trainName = new String[Math.max(0, sa.length - 1)];
                         System.arraycopy(sa, 1, this.trainName, 0, this.trainName.length);
@@ -88,9 +98,9 @@ public class TimeTable {
                     if (sectionCount == 1) {
                         this.colNames.addAll(java.util.Arrays.asList(sa));
                     } else {
-                        TTEntry entry = TTEntry.parse(sa);
-                        if (entry != null) {
-                            entryMap.put(first, entry);
+                        try {
+                            entryMap.put(first, new TTEntry(this, sa));
+                        } catch (NumberFormatException | ArrayIndexOutOfBoundsException ignored) {
                         }
                     }
                 }
@@ -120,22 +130,11 @@ public class TimeTable {
         public final int departureTime;
         public final byte trackNum;
 
-        private TTEntry(String[] data, int arrivalTime, int departureTime, byte trackNum) {
-            this.data = data;
-            this.arrivalTime = arrivalTime;
-            this.departureTime = departureTime;
-            this.trackNum = trackNum;
-        }
-
-        static TTEntry parse(String[] entry) {
-            if (entry.length < 4) {
-                return null;
-            }
-            try {
-                return new TTEntry(entry, convertTime(entry[1]), convertTime(entry[2]), Byte.parseByte(entry[3].trim()));
-            } catch (NumberFormatException e) {
-                return null;
-            }
+        public TTEntry(TimeTable table, String[] entry) {
+            this.data = entry;
+            this.arrivalTime = convertTime(entry[1]);
+            this.departureTime = convertTime(entry[2]);
+            this.trackNum = Byte.parseByte(entry[3].trim());
         }
 
         private static int convertTime(String s) {
@@ -159,7 +158,7 @@ public class TimeTable {
         TimeTable,
         Entry;
 
-        static TTSection get(String s) {
+        public static TTSection get(String s) {
             for (TTSection t : values()) {
                 if (s.contains(t.toString())) {
                     return t;

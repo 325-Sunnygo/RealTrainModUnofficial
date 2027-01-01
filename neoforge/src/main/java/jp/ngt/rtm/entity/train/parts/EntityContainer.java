@@ -28,8 +28,13 @@ public class EntityContainer extends EntityCargoWithModel implements Container {
         super(type, level);
     }
 
-    public EntityContainer(Level level) {
-        this(RTMEntities.CONTAINER.get(), level);
+    public EntityContainer(Object world) {
+        this(RTMEntities.CONTAINER.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
+    }
+
+    public EntityContainer(Object world, Object a, Object b, Object c, Object d) {
+        this(world);
+        this.init(a, b, c, d);
     }
 
     @Override
@@ -208,5 +213,10 @@ public class EntityContainer extends EntityCargoWithModel implements Container {
     @Override
     public boolean isPushable() {
         return false;
+    }
+
+    @Override
+    public String getDefaultName() {
+        return "19g_JRF_0";
     }
 }

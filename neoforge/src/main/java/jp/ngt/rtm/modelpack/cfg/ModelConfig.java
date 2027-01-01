@@ -18,8 +18,6 @@ public abstract class ModelConfig extends ResourceConfig {
 
     public float[] renderAABB;
     public String[] collisionParts;
-    public String vertexShaderPath;
-    public String fragmentShaderPath;
 
     public String customIconTexture;
 
@@ -59,6 +57,13 @@ public abstract class ModelConfig extends ResourceConfig {
         public String[] objects;
         public float[] pos;
 
+        public Parts() {
+        }
+
+        /** 1.12.2 は内側のクラスなので、外側を渡して作る */
+        public Parts(ModelConfig outer) {
+        }
+
         public void initParts() {
             if (this.objects == null) {
                 this.objects = new String[0];
@@ -76,5 +81,20 @@ public abstract class ModelConfig extends ResourceConfig {
         public String[][] textures;
 
         public String rendererPath;
+
+        /** 1.12.2: 両方あれば、このシェーダーで描く */
+        public String vertexShaderPath;
+        public String fragmentShaderPath;
+
+        /** {頂点, 画素}。片方でも無ければ null */
+        public String[] shaders() {
+            return this.vertexShaderPath == null || this.fragmentShaderPath == null ? null : new String[]{this.vertexShaderPath, this.fragmentShaderPath};
+        }
+
+        public ModelSource() {
+        }
+
+        public ModelSource(ModelConfig outer) {
+        }
     }
 }

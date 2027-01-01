@@ -10,4 +10,8 @@ public class ItemNVD extends ArmorItem {
             new Properties().durability(ArmorItem.Type.HELMET.getDurability(
                 RealTrainModUnofficialArmorMaterials.NVD_DURABILITY_MULTIPLIER)));
     }
+
+    public String getArmorTexture(Object stack, Object entity, Object slot, String type) {
+        return "rtm:textures/models/nvd_layer_1.png";
+    }
 }

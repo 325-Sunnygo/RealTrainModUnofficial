@@ -79,15 +79,6 @@ public final class ServerPackClient {
     }
     private static void closeReceiver() {if(receiver!=null)try{receiver.close();}catch(java.io.IOException ignored){}finally{receiver=null;}}
     private static void reload() {
-        jp.ngt.ngtlib.io.NGTFileLoader.invalidateAssets();
-        com.portofino.realtrainmodunofficial.client.render.PackModels.clear();
-        com.portofino.realtrainmodunofficial.client.render.RailScriptRenderers.clearRenderCaches();
-        com.portofino.realtrainmodunofficial.client.render.WireDrawing.clear();
-        PackButtonTextureCache.invalidateAll();
-        com.portofino.realtrainmodunofficial.vehicle.VehiclePackLoader.reload();
-        com.portofino.realtrainmodunofficial.rail.RailPackLoader.reload();
-        com.portofino.realtrainmodunofficial.installedobject.InstalledObjectPackLoader.reload();
-        com.portofino.realtrainmodunofficial.client.sound.ExternalSoundPackBridge.rebuild();
-        Minecraft.getInstance().reloadResourcePacks();
+        jp.apple.appleextended.reloader.PackReloader.reloadNow();
     }
 }

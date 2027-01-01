@@ -32,6 +32,7 @@ public final class ModelShapes {
         MESHES.values().forEach(ModelMesh::close);
         MESHES.clear();
         SHOWN.clear();
+        NgtoShapes.clear();
         ModelLoader.clear();
     }
 
@@ -63,7 +64,7 @@ public final class ModelShapes {
     private static String path(ModelSpec spec) { return "models/" + spec.file(); }
 
     /** 共有の物。書き換えない */
-    private static PolygonModel load(ModelSpec spec) {
+    public static PolygonModel load(ModelSpec spec) {
         String file = spec.file();
         if (FileType.CLASS.match(file)) return ClassModelGeometry.model(file);
         if (FileType.NGTO.match(file) || FileType.NGTZ.match(file)) {

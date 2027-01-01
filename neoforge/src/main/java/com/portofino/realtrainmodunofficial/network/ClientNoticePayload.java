@@ -34,7 +34,7 @@ public record ClientNoticePayload(String notice, String value) implements Custom
         context.enqueueWork(() -> payload.apply(context.player()));
     }
 
-    private void apply(Player player) {
+    public void apply(Player player) {
         switch (this.notice) {
             case USE_1122_MARKER -> {
                 boolean use = "flip".equals(this.value) ? !RTMConfig.use1122Marker : Boolean.parseBoolean(this.value);

@@ -39,7 +39,9 @@ public final class TimeTableManager {
             return;
         }
         loaded = true;
-        loadFromResources();
+        if (!jp.ngt.ngtlib.util.NGTUtil.isServer() && net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+            loadFromResources();
+        }
         loadFromPacks();
         loadFromUserDir();
         if (entries.isEmpty()) {
@@ -140,5 +142,20 @@ public final class TimeTableManager {
     public String[] getNames() {
         load();
         return entries.keySet().toArray(new String[0]);
+    }
+
+    /** 1.12.2: 列車番号で決めた時刻表 */
+    private final Map<String, TimeTable> byTrain = new ConcurrentHashMap<>();
+
+    public void addTTAndTrain(String train, TimeTable timeTable) {
+        this.byTrain.put(train, timeTable);
+    }
+
+    /** 無ければ見本 */
+    public TimeTable getTimeTableByTrainName(String train) {
+        load();
+        TimeTable known = this.byTrain.get(train);
+        return known != null ? known : entries.values().stream().filter(tt -> tt.trainAxis.containsKey(train)).findFirst()
+            .orElseGet(() -> entries.get(SAMPLE));
     }
 }

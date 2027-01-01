@@ -7,7 +7,7 @@ import com.google.gson.GsonBuilder;
 public final class NGTJson {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    private NGTJson() {
+    public NGTJson() {
     }
 
     public static <T> T getObjectFromJson(String json, Class<T> clazz) throws NGTFileLoadException {
@@ -38,5 +38,9 @@ public final class NGTJson {
         } catch (java.io.IOException e) {
             NGTLog.debug("[NGTJson] " + e);
         }
+    }
+
+    public static com.google.gson.Gson getGson() {
+        return GSON;
     }
 }

@@ -10,11 +10,20 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.IntStream;
 
 /** 分岐レールのコア */
 public class TileEntityLargeRailSwitchCore extends TileEntityLargeRailCore {
     private SwitchType switchObj;
+    /** 使わないが、スクリプトが名前で触る (本家) */
+    private final List<RailMapSwitch> openedRails = new ArrayList<>();
+
+    /** 先に作って後から置く */
+    public TileEntityLargeRailSwitchCore() {
+        this(BlockPos.ZERO, RTMRailBlocks.LARGE_RAIL_SWITCH_CORE.get().defaultBlockState());
+    }
 
     public TileEntityLargeRailSwitchCore(BlockPos pos, BlockState state) {
         super(RTMRailBlockEntities.LARGE_RAIL_SWITCH_CORE.get(), pos, state);
@@ -33,6 +42,7 @@ public class TileEntityLargeRailSwitchCore extends TileEntityLargeRailCore {
             this.railPositions = new RailPosition[size];
 
             IntStream.range(0, size).forEach(i -> this.railPositions[i] = RailPosition.readFromNBT(nbt.getCompound("RP" + i)));
+            RailPosition.laid(this.railPositions);
             this.fixRTMRailMapVersion = nbt.getInt("fixRTMRailMapVersion");
         }
         this.switchObj = null;
@@ -63,8 +73,6 @@ public class TileEntityLargeRailSwitchCore extends TileEntityLargeRailCore {
             this.switchObj = (new RailMaker(this.level, this.railPositions, this.fixRTMRailMapVersion)).getSwitch();
             this.applyApiOverrides();
         }
-        // 当たり判定も作り直す
-        this.invalidateCollisionCache();
     }
 
     public SwitchType getSwitch() {
@@ -271,5 +279,10 @@ public class TileEntityLargeRailSwitchCore extends TileEntityLargeRailCore {
                 this.level.removeBlock(pos, false);
             }
         }
+    }
+
+    @Override
+    public byte getPacketType() {
+        return jp.ngt.rtm.network.PacketLargeRailCore.TYPE_SWITCH;
     }
 }

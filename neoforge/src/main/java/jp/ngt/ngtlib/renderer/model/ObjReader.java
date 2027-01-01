@@ -2,11 +2,9 @@ package jp.ngt.ngtlib.renderer.model;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /** OBJ (本家 ObjModel) */
 final class ObjReader extends ModelReader {
-    private static final float SMOOTHING = 60.0F;
 
     private final List<Vertex> vertices = new ArrayList<>();
     private final List<TextureCoordinate> coordinates = new ArrayList<>();
@@ -14,12 +12,7 @@ final class ObjReader extends ModelReader {
 
     ObjReader(PolygonModel model) { super(model); }
 
-    void materials(byte[] mtl) {
-        Map<String, Material> materials = this.model.getMaterials();
-        decode(mtl).lines().map(String::trim).filter(line -> line.startsWith("newmtl")).map(line -> line.split("\\s+"))
-            .filter(words -> words.length > 1 && words[0].equals("newmtl"))
-            .forEach(words -> materials.put(words[1], new Material((byte) materials.size(), null)));
-    }
+    void materials(byte[] mtl) { MtlParser.read(mtl, this.model.getMaterials()); }
 
     @Override
     void line(int start, int end) {
@@ -27,7 +20,7 @@ final class ObjReader extends ModelReader {
         if (this.starts(start, end, "f")) this.face(next, end);
         else if (this.starts(start, end, "vt")) this.coordinate(next, end);
         else if (this.starts(start, end, "v")) this.vertex(next, end);
-        else if (this.starts(start, end, "g") || this.starts(start, end, "o")) this.begin(this.text.substring(next, end), SMOOTHING);
+        else if (this.starts(start, end, "g") || this.starts(start, end, "o")) this.begin(this.text.substring(next, end), ObjModel.SMOOTHING);
         else if (this.starts(start, end, "usemtl")) {
             Material known = this.model.getMaterials().get(this.text.substring(next, this.wordEnd(next, end)));
             if (known != null) this.material = known.id;
@@ -50,7 +43,7 @@ final class ObjReader extends ModelReader {
     }
 
     private void face(int start, int end) {
-        if (this.group == null) this.begin("Default", SMOOTHING);
+        if (this.group == null) this.begin("Default", ObjModel.SMOOTHING);
         int[] at = new int[4];
         int count = 0;
         for (int i = start; i < end; i = this.word(this.wordEnd(i, end), end)) {

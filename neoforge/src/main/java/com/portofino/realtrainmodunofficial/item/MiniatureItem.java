@@ -121,23 +121,12 @@ public class MiniatureItem extends Item {
     }
 
     private static int expandOriginal(Level level, BlockPos origin, NGTObject ngto) {
-        int placed = 0;
-        for (BlockSet set : ngto.blockList) {
-            if (set == null || set.state == null || set.state.isAir()) {
-                continue;
-            }
-            BlockPos p = origin.offset(set.x, set.y, set.z);
-            level.setBlock(p, set.state, 3);
-            if (set.nbt != null && level.getBlockEntity(p) != null) {
-                try {
-                    level.getBlockEntity(p).loadWithComponents(set.nbt, level.registryAccess());
-                    level.getBlockEntity(p).setChanged();
-                } catch (Exception ignored) {
-                }
-            }
-            placed++;
-        }
-        return placed;
+        int[] placed = {0};
+        ngto.forEachBlock((set, x, y, z) -> {
+            jp.ngt.ngtlib.block.NGTOUtil.setBlock(level, origin.offset(x, y, z), set, 3);
+            placed[0]++;
+        });
+        return placed[0];
     }
 
     private static float snapYaw(float yaw) {

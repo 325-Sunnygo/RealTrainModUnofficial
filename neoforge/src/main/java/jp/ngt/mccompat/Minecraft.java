@@ -12,8 +12,20 @@ public final class Minecraft {
     public final FontRendererCompat field_71466_p=new FontRendererCompat();
     public static final class GameSettingsCompat {public int field_74335_Z;}
     public static final class FontRendererCompat {
-        public boolean func_82883_a() {try {return net.minecraft.client.Minecraft.getInstance().options.forceUnicodeFont().get();}catch(Throwable ignored){return false;}}
-        public int func_78256_a(String text) {try {return net.minecraft.client.Minecraft.getInstance().font.width(text);}catch(Throwable ignored){return text.length()*6;}}
+        private boolean unicode,bidi;
+        /** setUnicodeFlag, getUnicodeFlag: 細い字 */
+        public void func_78264_a(boolean on) {this.unicode=on;}
+        public boolean func_82883_a() {return this.unicode||net.minecraft.client.Minecraft.getInstance().options.forceUnicodeFont().get();}
+        /** setBidiFlag, getBidiFlag */
+        public void func_78275_b(boolean on) {this.bidi=on;}
+        public boolean func_78260_a() {return this.bidi;}
+        private net.minecraft.network.chat.Component styled(String text) {
+            return net.minecraft.network.chat.Component.literal(text).withStyle(style->style.withFont(net.minecraft.client.Minecraft.UNIFORM_FONT));
+        }
+        public int func_78256_a(String text) {
+            var font=net.minecraft.client.Minecraft.getInstance().font;
+            return text==null?0:this.unicode?font.width(this.styled(text)):font.width(text);
+        }
         public int func_78261_a(String text,float x,float y,int color) {return draw(text,x,y,color,true);}
         public int func_78276_b(String text,int x,int y,int color) {return draw(text,x,y,color,false);}
         /** drawStringWithShadow */
@@ -36,11 +48,12 @@ public final class Minecraft {
         /** FONT_HEIGHT */
         public final int field_78288_b=9;
         private int draw(String text,float x,float y,int color,boolean shadow) {
-            var r=jp.ngt.ngtlib.renderer.GLRecorder.active();if(r!=null)r.drawText(text,x,y,color,shadow);
+            var r=jp.ngt.ngtlib.renderer.GLRecorder.active();if(r!=null&&text!=null)r.drawText(this.unicode?this.styled(text):text,x,y,color,shadow);
             return (int)x+func_78256_a(text);
         }
     }
-    public Object field_71462_r;
+    /** currentScreen */
+    public Object getField_71462_r() { return net.minecraft.client.Minecraft.getInstance().screen; }
     public PlayerCompat field_71439_g;
     /** theWorld */
     public WorldCompat field_71441_e;
@@ -107,7 +120,6 @@ public final class Minecraft {
     public static void refresh() {
         try {
             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-            INSTANCE.field_71462_r = mc.screen;
             INSTANCE.field_71443_c=mc.getWindow().getWidth();INSTANCE.field_71440_d=mc.getWindow().getHeight();
             INSTANCE.field_71474_y.field_74335_Z=mc.options.guiScale().get();
             if (mc.player != null) {
@@ -180,13 +192,9 @@ public final class Minecraft {
     }
 
     public static final class TextureManagerCompat {
+        /** getDynamicTextureLocation */
         public Object func_110578_a(String name, Object dynamicTexture) {
-            if (dynamicTexture instanceof DynamicTexture dyn && dyn.image != null) {
-                int handle = TextureUtil.func_110996_a();
-                TextureUtil.func_110987_a(handle, dyn.image);
-                return TextureUtil.getTexture(handle);
-            }
-            return null;
+            return dynamicTexture instanceof DynamicTexture dynamic ? dynamic.location() : null;
         }
 
         /** bindTexture */

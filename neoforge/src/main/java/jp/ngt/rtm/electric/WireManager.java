@@ -54,6 +54,28 @@ public final class WireManager {
             this.maxZ = Math.max(d1[0], d2[0]);
         }
 
+        /** 内側クラスを外から作る形 */
+        public WireEntry(WireManager manager, ILine lineXZ, double minY, double maxY) {
+            this(lineXZ, minY, maxY);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof WireEntry entry && entry.lineXZ.equals(this.lineXZ)
+                && entry.minY == this.minY && entry.maxY == this.maxY;
+        }
+
+        @Override
+        public int hashCode() {
+            return this.lineXZ.hashCode();
+        }
+
+        public boolean inRange(double x, double y, double z) {
+            return x >= this.minX - 1.0D && x <= this.maxX + 1.0D
+                    && y >= this.minY - Y_RANGE && y <= this.maxY + Y_RANGE
+                    && z >= this.minZ - 1.0D && z <= this.maxZ + 1.0D;
+        }
+
         public boolean inRange(float yaw, double x, double y, double z) {
             float cos = Math.abs((float) Math.cos(Math.toRadians(yaw)));
             float sin = Math.abs((float) Math.sin(Math.toRadians(yaw)));
@@ -107,7 +129,7 @@ public final class WireManager {
         }
     }
 
-    private static InstalledObjectDefinition wireOf(Connection c) {
+    static InstalledObjectDefinition wireOf(Connection c) {
         InstalledObjectDefinition def = InstalledObjectRegistry.getById(c.wireName);
         return def != null ? def : InstalledObjectRegistry.getByBareName(
             c.wireName.substring(c.wireName.lastIndexOf(':') + 1), InstalledObjectCategory.WIRE);
@@ -169,6 +191,31 @@ public final class WireManager {
             }
         }
         return best == Double.MAX_VALUE ? y : best;
+    }
+
+    /** 設置物の電線を登録し直す */
+    public void addWire(Object tile, Object connection) {
+        if (tile instanceof InstalledObjectBlockEntity owner) {
+            this.refresh(owner);
+        }
+    }
+
+    public void removeWire(Object tile, Object connection) {
+        this.addWire(tile, connection);
+    }
+
+    /** 1.12.2: 電線そのものの高さ。無ければ y のまま */
+    public double getWireY(double x, double y, double z) {
+        for (Wires wires : this.loadedWires.values()) {
+            List<WireEntry> list = wires.byChunk.get(ChunkPos.asLong(Mth.floor(x) >> 4, Mth.floor(z) >> 4));
+            for (int i = 0; list != null && i < list.size(); i++) {
+                WireEntry entry = list.get(i);
+                if (entry.inRange(x, y, z)) {
+                    return entry.minY + (entry.maxY - entry.minY) * ((double) entry.lineXZ.getNearlestPoint(SPLIT, x, z) / SPLIT);
+                }
+            }
+        }
+        return y;
     }
 
     /** スクリプト用 */

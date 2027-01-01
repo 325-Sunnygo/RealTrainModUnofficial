@@ -6,7 +6,7 @@ import net.neoforged.fml.util.thread.EffectiveSide;
 /** 本家 NGTUtil */
 public final class NGTUtil {
 
-    private NGTUtil() {
+    public NGTUtil() {
     }
 
     public static boolean isServer() {
@@ -207,11 +207,10 @@ public final class NGTUtil {
     }
 
     public static int getChunkLoadDistance() {
-        try {
+        if (net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT) {
             return net.minecraft.client.Minecraft.getInstance().options.renderDistance().get() * 16;
-        } catch (Throwable t) {
-            return 128;
         }
+        return getServer() == null ? 128 : getServer().getPlayerList().getViewDistance() * 16;
     }
 
     public static double getChunkLoadDistanceSq() {
@@ -234,11 +233,8 @@ public final class NGTUtil {
     }
 
     public static boolean isEquippedItem(Object player, Object item) {
-        if (player instanceof net.minecraft.world.entity.player.Player p) {
-            net.minecraft.world.item.ItemStack stack = p.getMainHandItem();
-            return !stack.isEmpty() && stack.getItem() == item;
-        }
-        return false;
+        var holder = jp.ngt.mccompat.PlayerCompat.unwrap(player);
+        return holder != null && !holder.getMainHandItem().isEmpty() && holder.getMainHandItem().getItem() == item;
     }
 
     public static int byteArrayToInteger(byte[] par1) {
@@ -249,14 +245,20 @@ public final class NGTUtil {
         return new byte[]{(byte) (par1 >>> 24), (byte) (par1 >>> 16), (byte) (par1 >>> 8), (byte) par1};
     }
 
+    private static final java.util.concurrent.atomic.AtomicInteger RENDER_TYPE = new java.util.concurrent.atomic.AtomicInteger(42);
+
     public static int getNewRenderType() {
-        return -1;
+        return RENDER_TYPE.getAndIncrement();
     }
 
-    public static void sendPacketToServer(Object packet) {
+    /** 手の物の NBT をサーバーへ */
+    public static void sendPacketToServer(Object player, Object stack) {
+        jp.ngt.ngtlib.network.PacketNBT.sendToServer(player, stack);
     }
 
-    public static void sendPacketToClient(Object packet, Object player) {
+    /** TileEntity の NBT を全員へ */
+    public static void sendPacketToClient(Object tileEntity) {
+        jp.ngt.ngtlib.network.PacketNBT.sendToClient(tileEntity);
     }
 
     public static long getCurrentTime() {
@@ -276,8 +278,8 @@ public final class NGTUtil {
     }
 
     public static boolean isLanguage(String lang) {
-        return false;
-
+        return net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT
+            && net.minecraft.client.Minecraft.getInstance().options.languageCode.equalsIgnoreCase(lang);
     }
 
     public static Object getField(Class<?> clazz, Object instance, String... names) {
@@ -326,4 +328,24 @@ public final class NGTUtil {
         return null;
     }
 
+    /** 1.12.2: 今の時刻の空の明るさ */
+    public static int getSkyLight(Object world, int x, int y, int z) {
+        return getSkyLight(world, new net.minecraft.core.BlockPos(x, y, z));
+    }
+
+    public static int getSkyLight(Object world, net.minecraft.core.BlockPos pos) {
+        var level = jp.ngt.ngtlib.block.BlockUtil.toLevel(world);
+        float angle = level.getSunAngle(1.0F);
+        angle += ((angle < (float) Math.PI ? 0.0F : (float) Math.PI * 2.0F) - angle) * 0.2F;
+        int light = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos) - level.getSkyDarken();
+        return Math.clamp(Math.round(light * (float) Math.cos(angle)), 0, 15);
+    }
+
+    public static String translate(String key) {
+        return net.minecraft.network.chat.Component.translatable(key).getString();
+    }
+
+    public static <E> Object getMethod(Class<? super E> clazz, E instance, String name, String obfName, Class<?>[] types, Object... args) {
+        return getMethod(clazz, instance, new String[]{name, obfName}, types, args);
+    }
 }

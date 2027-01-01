@@ -10,24 +10,36 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 
 /** 座席 */
 public class EntityFloor extends EntityVehiclePart {
-    private static final EntityDataAccessor<Byte> DATA_SEAT_TYPE =
+    public static final EntityDataAccessor<Byte> DATA_SEAT_TYPE =
             SynchedEntityData.defineId(EntityFloor.class, EntityDataSerializers.BYTE);
 
     public EntityFloor(EntityType<?> type, Level level) {
         super(type, level);
     }
 
-    public EntityFloor(EntityType<?> type, Level level, EntityVehicleBase<?> vehicle, float[] pos, byte seatType) {
-        this(type, level);
+    public EntityFloor(Object world) {
+        this(jp.ngt.rtm.entity.RTMEntities.FLOOR.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
+    }
+
+    public EntityFloor(Object world, EntityVehicleBase<?> vehicle, float[] pos, byte seatType) {
+        this(world);
         this.setVehicle(vehicle);
         this.setPartPos(pos[0], pos[1], pos[2]);
         this.updatePartPos(vehicle);
         this.setSeatType(seatType);
+    }
+
+    /** 座面のある席だけ描く */
+    public boolean shouldRenderInPass(int pass) {
+        return pass == 0 && (this.getVehicle() == null || this.getSeatType() == 1);
     }
 
     @Override
@@ -122,6 +134,15 @@ public class EntityFloor extends EntityVehiclePart {
             return InteractionResult.PASS;
         }
         EntityVehicleBase<?> vehicle = this.getVehicle();
+        // 人以外が座っていれば降ろす
+        Entity rider = vehicle instanceof jp.ngt.rtm.entity.train.EntityTrainBase train ? train.getRider(this) : this.getFirstPassenger();
+        if (rider instanceof Mob) {
+            rider.stopRiding();
+            return InteractionResult.CONSUME;
+        }
+        if (player.getMainHandItem().is(Items.LEAD) && this.seatLeashed(player)) {
+            return InteractionResult.CONSUME;
+        }
         if (vehicle instanceof jp.ngt.rtm.entity.train.EntityTrainBase train) {
             jp.ngt.ngtlib.math.Vec3 pv = this.getPartVec();
             if (train.mountToSeat(player, new float[]{(float) pv.getX(), (float) pv.getY(), (float) pv.getZ()})) {
@@ -134,6 +155,27 @@ public class EntityFloor extends EntityVehiclePart {
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;
+    }
+
+    /** リードでつないだ生き物を座らせる */
+    private boolean seatLeashed(Player player) {
+        for (Mob mob : this.level().getEntitiesOfClass(Mob.class, new AABB(this.position(), this.position()).inflate(7.0D))) {
+            if (mob.getLeashHolder() == player) {
+                mob.dropLeash(true, true);
+                jp.ngt.ngtlib.math.Vec3 pos = this.getPartVec();
+                return this.getVehicle() instanceof jp.ngt.rtm.entity.train.EntityTrainBase train
+                    ? train.mountEntityToSeat(mob, new float[]{(float) pos.getX(), (float) pos.getY(), (float) pos.getZ()})
+                    : mob.startRiding(this, true);
+            }
+        }
+        return false;
+    }
+
+    /** 乗っている席の種類。席でなければ -1 */
+    public static int seatTypeOf(Entity rider) {
+        Entity vehicle = rider.getVehicle();
+        return vehicle instanceof EntityFloor floor ? floor.getSeatType()
+            : vehicle instanceof jp.ngt.rtm.entity.train.EntityTrainBase train ? train.getSeatType(rider) : -1;
     }
 
     @Override

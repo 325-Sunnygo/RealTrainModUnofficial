@@ -3,9 +3,15 @@ package com.portofino.realtrainmodunofficial.client.screen;
 import com.portofino.realtrainmodunofficial.client.PackButtonTextureCache;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectCategory;
 import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition;
+import com.portofino.realtrainmodunofficial.installedobject.InstalledObjectRegistry;
+import jp.ngt.rtm.RTMCore;
+import jp.ngt.rtm.modelpack.texture.ITextureHolder;
+import jp.ngt.rtm.network.PacketTextureHolder;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -19,6 +25,9 @@ public class SelectTextureScreen extends RtmScreen {
     private record Tile(InstalledObjectDefinition definition, String texture, int x, int y, int width, int height, int frames) {
     }
 
+    /** 本家の書き方で開いた時の相手 */
+    public ITextureHolder<?> holder;
+    private Screen parent;
     private final List<InstalledObjectDefinition> definitions;
     private final Consumer<String> onSelect;
     private final int cell;
@@ -36,6 +45,33 @@ public class SelectTextureScreen extends RtmScreen {
             .toList();
         this.onSelect = onSelect;
         this.cell = category == InstalledObjectCategory.RAILROAD_SIGN ? 50 : 100;
+    }
+
+    /** holder: 看板などの TileEntity か ITextureHolder */
+    public SelectTextureScreen(Object holder) {
+        this(holder, holder instanceof ITextureHolder<?> texture ? texture : ITextureHolder.of(holder));
+    }
+
+    /** 閉じたら parent に戻る */
+    public SelectTextureScreen(Object holder, Screen parent) {
+        this(holder);
+        this.parent = parent;
+    }
+
+    @Override
+    public void onClose() {
+        this.minecraft.setScreen(this.parent);
+    }
+
+    private SelectTextureScreen(Object target, ITextureHolder<?> holder) {
+        this(Component.empty(), holder.getType().category, InstalledObjectRegistry.getByCategory(holder.getType().category), id -> {
+            if (target instanceof BlockEntity) {
+                RTMCore.NETWORK_WRAPPER.sendToServer(new PacketTextureHolder(id, target));
+            } else {
+                holder.setTexture(id);
+            }
+        });
+        this.holder = holder;
     }
 
     @Override

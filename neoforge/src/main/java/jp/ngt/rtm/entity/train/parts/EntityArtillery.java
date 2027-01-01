@@ -28,12 +28,12 @@ import net.minecraft.world.phys.Vec3;
 
 /** 火砲。装填は 1 発だけ */
 public class EntityArtillery extends EntityCargoWithModel {
-    private static final EntityDataAccessor<Float> BARREL_YAW =
+    public static final EntityDataAccessor<Float> B_YAW =
         SynchedEntityData.defineId(EntityArtillery.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Float> BARREL_PITCH =
+    public static final EntityDataAccessor<Float> B_PITCH =
         SynchedEntityData.defineId(EntityArtillery.class, EntityDataSerializers.FLOAT);
     /** -1 は空 */
-    private static final EntityDataAccessor<Integer> AMMO =
+    public static final EntityDataAccessor<Integer> AMMO =
         SynchedEntityData.defineId(EntityArtillery.class, EntityDataSerializers.INT);
 
     public static final int MaxRecoilCount = 20;
@@ -41,16 +41,26 @@ public class EntityArtillery extends EntityCargoWithModel {
 
     /** 砲身の後退 */
     public int recoilCount;
+    /** 1.12.2: 無人の時に回す */
+    public final jp.ngt.rtm.entity.FirearmController controller = new jp.ngt.rtm.entity.FirearmController();
 
     private float barrelYaw;
     private float barrelPitch;
+    /** 1.12.2: 続けて撃つ残りと、次までの tick */
+    private int burst;
+    private int reload;
 
     public EntityArtillery(EntityType<? extends EntityArtillery> type, Level level) {
         super(type, level);
     }
 
-    public EntityArtillery(Level level) {
-        this(RTMEntities.ARTILLERY.get(), level);
+    public EntityArtillery(Object world) {
+        this(RTMEntities.ARTILLERY.get(), jp.ngt.ngtlib.block.BlockUtil.toLevel(world));
+    }
+
+    public EntityArtillery(Object world, Object a, Object b, Object c, Object d) {
+        this(world);
+        this.init(a, b, c, d);
     }
 
     @Override
@@ -61,8 +71,8 @@ public class EntityArtillery extends EntityCargoWithModel {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
-        builder.define(BARREL_YAW, 0.0F);
-        builder.define(BARREL_PITCH, 0.0F);
+        builder.define(B_YAW, 0.0F);
+        builder.define(B_PITCH, 0.0F);
         builder.define(AMMO, -1);
     }
 
@@ -111,14 +121,24 @@ public class EntityArtillery extends EntityCargoWithModel {
         if (this.level().isClientSide() && this.recoilCount > 0) {
             --this.recoilCount;
         }
+        if (this.burst > 0 && --this.reload <= 0) {
+            this.shoot();
+            this.reload = this.config().firearm().rateOfFire;
+            if (--this.burst == 0) {
+                this.setAmmo(-1);
+            }
+        }
         Entity rider = this.getFirstPassenger();
+        if (rider == null && !this.level().isClientSide()) {
+            this.controller.onUpdate(this);
+        }
         if (rider != null) {
             this.setBarrelYaw(Mth.wrapDegrees(-rider.getYRot() - this.getYRot()));
             this.setBarrelPitch(rider.getXRot());
         } else if (this.level().isClientSide()) {
             // 後から来た人にも今の向きで見せる
-            this.barrelYaw = this.entityData.get(BARREL_YAW);
-            this.barrelPitch = this.entityData.get(BARREL_PITCH);
+            this.barrelYaw = this.entityData.get(B_YAW);
+            this.barrelPitch = this.entityData.get(B_PITCH);
         }
     }
 
@@ -195,7 +215,46 @@ public class EntityArtillery extends EntityCargoWithModel {
         }
     }
 
+    /** 1.12.2: 弾を持たずに count 発続けて撃つ。player は null でもよい */
+    public boolean fire(Object player, BulletType type, int count) {
+        Player shooter = jp.ngt.mccompat.PlayerCompat.unwrap(player);
+        if (this.level().isClientSide() || shooter != null
+                && !jp.ngt.ngtlib.util.PermissionManager.INSTANCE.hasPermission(shooter, jp.ngt.rtm.RTMCore.USE_CANNON)) {
+            return false;
+        }
+        this.setAmmo(type.id);
+        this.burst = Math.min(count, Math.max(1, this.config().firearm().magazineSize));
+        this.reload = 0;
+        return true;
+    }
+
+    /** 画面側: 撃った知らせ */
+    public void onFirePacket(String message) {
+        this.recoilCount = MaxRecoilCount;
+    }
+
+    /** 1.0 から 0.0 へ戻る */
+    public float getRecoil() {
+        return (float) this.recoilCount / MaxRecoilCount;
+    }
+
+    @Override
+    public void updateResourceState() {
+        super.updateResourceState();
+        this.setBarrelYaw(0.0F);
+        this.setBarrelPitch(0.0F);
+    }
+
     private void fire(Player player) {
+        this.shoot();
+        if (!player.getAbilities().instabuild) {
+            player.spawnAtLocation(ItemAmmunition.create(RealTrainModUnofficialItems.BULLET_ITEM.get(),
+                this.hasAmmo() * 4 + 2), 1.0F);
+        }
+        this.setAmmo(-1);
+    }
+
+    private void shoot() {
         this.level().broadcastEntityEvent(this, EVENT_FIRE);
 
         CargoDefinition cfg = this.config();
@@ -211,12 +270,6 @@ public class EntityArtillery extends EntityCargoWithModel {
 
         this.level().addFreshEntity(new EntityBullet(this.level(), BulletType.getBulletType(this.hasAmmo()),
             muzzle, muzzle.subtract(axis)));
-
-        if (!player.getAbilities().instabuild) {
-            player.spawnAtLocation(ItemAmmunition.create(RealTrainModUnofficialItems.BULLET_ITEM.get(),
-                this.hasAmmo() * 4 + 2), 1.0F);
-        }
-        this.setAmmo(-1);
     }
 
     /** 俯仰軸からの位置 → ワールド */
@@ -282,7 +335,7 @@ public class EntityArtillery extends EntityCargoWithModel {
     public void setBarrelYaw(float par1) {
         this.barrelYaw = par1;
         if (!this.level().isClientSide()) {
-            this.entityData.set(BARREL_YAW, par1);
+            this.entityData.set(B_YAW, par1);
         }
     }
 
@@ -293,7 +346,7 @@ public class EntityArtillery extends EntityCargoWithModel {
     public void setBarrelPitch(float par1) {
         this.barrelPitch = par1;
         if (!this.level().isClientSide()) {
-            this.entityData.set(BARREL_PITCH, par1);
+            this.entityData.set(B_PITCH, par1);
         }
     }
 
@@ -317,5 +370,10 @@ public class EntityArtillery extends EntityCargoWithModel {
     public static int getAmmoType(int damage) {
         int i0 = damage / 4;
         return damage % 4 == 0 && (i0 == 0 || i0 == 5) ? i0 : -1;
+    }
+
+    @Override
+    public String getDefaultName() {
+        return "40cmArtillery";
     }
 }
