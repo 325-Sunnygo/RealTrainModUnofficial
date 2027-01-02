@@ -29,6 +29,12 @@ public class MiniatureBlockEntity extends BlockEntity {
         super(RealTrainModUnofficialBlockEntities.MINIATURE.get(), pos, state);
     }
 
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        com.portofino.realtrainmodunofficial.ClientHooks.placed(this, this.drawn);
+    }
+
     public void setMiniatureTag(CompoundTag tag) {
         this.miniature = tag == null ? new CompoundTag() : tag.copy();
         this.cacheBuilt = false;

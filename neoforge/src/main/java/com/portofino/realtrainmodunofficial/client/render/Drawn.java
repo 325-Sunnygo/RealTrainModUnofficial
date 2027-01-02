@@ -6,6 +6,8 @@ import com.portofino.realtrainmodunofficial.client.render.gpu.Extent;
 public final class Drawn {
     final Extent extent = new Extent();
     Tape tape;
+    /** 最後に調べた回 (Placed) */
+    int pass;
 
     /** 形か置き方が変わった */
     public void reset() {

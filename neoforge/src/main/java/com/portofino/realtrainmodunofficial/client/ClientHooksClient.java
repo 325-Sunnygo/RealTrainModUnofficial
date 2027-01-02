@@ -29,6 +29,10 @@ public final class ClientHooksClient {
         else if (definition instanceof com.portofino.realtrainmodunofficial.installedobject.InstalledObjectDefinition object) ModelWarmer.object(object);
     }
 
+    public static void placed(net.minecraft.world.level.block.entity.BlockEntity tile, Object drawn) {
+        com.portofino.realtrainmodunofficial.client.render.Placed.add(tile, (com.portofino.realtrainmodunofficial.client.render.Drawn) drawn);
+    }
+
     public static void openPainterSettingsScreen(ItemStack stack, boolean offHand) {
         net.minecraft.client.Minecraft.getInstance().setScreen(
             new com.portofino.realtrainmodunofficial.client.screen.PainterSettingsScreen(

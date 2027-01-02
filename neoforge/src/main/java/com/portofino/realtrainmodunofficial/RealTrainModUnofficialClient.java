@@ -28,6 +28,7 @@ public class RealTrainModUnofficialClient {
     static void onLoggingOut(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
         com.portofino.realtrainmodunofficial.client.render.RailwayRenderer.reset();
         com.portofino.realtrainmodunofficial.client.render.VehicleVisibility.clear();
+        com.portofino.realtrainmodunofficial.client.render.Placed.clear();
         com.portofino.realtrainmodunofficial.client.ServerPackClient.end();
         jp.ngt.rtm.entity.train.util.FormationManager.getInstance(true).clearFormations();
         com.portofino.realtrainmodunofficial.client.mirror.MirrorRenderer.clear();

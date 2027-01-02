@@ -76,6 +76,7 @@ public final class RailwayRenderer {
     private static void prepare(Matrix4fc modelView, Matrix4fc projectionMatrix) {
         if (queue == null) queue = Engine.get().queue();
         Engine.get().beginFrame();
+        Placed.begin();
         pack = ShaderCompat.active();
         view.set(modelView);
         projection.set(projectionMatrix);
@@ -93,7 +94,10 @@ public final class RailwayRenderer {
         }
     }
 
-    public static void finishShadow() { finish("shadow"); }
+    public static void finishShadow() {
+        Placed.drawRest();
+        finish("shadow");
+    }
 
     static void beginLatePass() {
         if (framed) start(true);

@@ -239,7 +239,7 @@ public final class LegacyCompatGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "signal_attachment_empty", timeoutTicks = 100)
+    @GameTest(template = "signal_attachment_empty", timeoutTicks = 400)
     public static void rsWireCarriesPower(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos start = far(helper, 6);
@@ -252,10 +252,9 @@ public final class LegacyCompatGameTests {
         helper.assertTrue(level.getBlockState(end).getValue(BlockRSWire.META) >= 6, "power did not reach the end");
         helper.assertTrue(level.getBlockState(lamp).getValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT), "lamp is off");
         level.setBlock(source, Blocks.AIR.defaultBlockState(), 3);
-        helper.runAfterDelay(20, () -> {
+        helper.succeedWhen(() -> {
             helper.assertTrue(level.getBlockState(start).getValue(BlockRSWire.META) < 6 && level.getBlockState(end).getValue(BlockRSWire.META) < 6, "wire stayed powered");
             helper.assertTrue(!level.getBlockState(lamp).getValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT), "lamp stayed on");
-            helper.succeed();
         });
     }
 

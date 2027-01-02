@@ -252,6 +252,34 @@ public final class FormationGameTests {
             }));
     }
 
+    /** 読み込まれていない所へも入れる。台車がチャンクの境目をまたいでいても、車両は 1 回だけ追跡される */
+    @GameTest(template = "signal_attachment_empty", timeoutTicks = 400)
+    public static void joinsUnloadedChunks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ChunkPos chunk = new ChunkPos(helper.absolutePos(BlockPos.ZERO).offset(36864, 0, 36864));
+        List<EntityTrain> trains = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            EntityTrain train = new EntityTrain(RTMEntities.TRAIN.get(), level);
+            train.setModelName(AppleExtendedGameTests.train(helper).getId());
+            train.moveTo(chunk.getMinBlockX() + 8.0D, 90.0D, chunk.getMinBlockZ() + 256.0D * i + 3.0D, 180.0F * i, 0.0F);
+            helper.assertTrue(!level.hasChunk(train.chunkPosition().x, train.chunkPosition().z) && level.addFreshEntity(train), "was loaded");
+            trains.add(train);
+        }
+        for (EntityTrain train : trains) {
+            force(level, train.blockPosition(), -16, 16, true);
+        }
+        run(helper,
+            () -> ticking(trains),
+            once(() -> {
+                for (EntityTrain train : trains) {
+                    helper.assertTrue(level.getEntity(train.getUUID()) == train && level.getEntity(train.getBogie(0).getId()) == train.getBogie(0)
+                        && level.getEntity(train.getBogie(1).getId()) == train.getBogie(1), "car or bogie is not in the world");
+                    force(level, train.blockPosition(), -16, 16, false);
+                    train.discard();
+                }
+            }));
+    }
+
     /** 力行のまま保存された編成が、後ろから少しずつ来る。揃うまで動かない */
     @GameTest(template = "signal_attachment_empty", timeoutTicks = 20000)
     public static void waitsForAllCars(GameTestHelper helper) {

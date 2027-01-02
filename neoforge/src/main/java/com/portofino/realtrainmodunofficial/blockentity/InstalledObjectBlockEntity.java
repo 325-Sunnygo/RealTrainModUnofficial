@@ -1597,6 +1597,7 @@ public class InstalledObjectBlockEntity extends BlockEntity
         }
         if (level == null || level.isClientSide) {
             com.portofino.realtrainmodunofficial.ClientHooks.warmModel(this.getDefinition());
+            com.portofino.realtrainmodunofficial.ClientHooks.placed(this, this.drawn);
             return;
         }
         // 手に持った線は保存しない

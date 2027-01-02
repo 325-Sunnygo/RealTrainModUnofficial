@@ -605,7 +605,7 @@ public class InstalledObjectBlockEntityRenderer implements BlockEntityRenderer<I
     public boolean shouldRender(InstalledObjectBlockEntity blockEntity, Vec3 camera) {
         BlockPos pos = blockEntity.getBlockPos();
         if (!Sight.near(pos, camera, this.getViewDistance())) return false;
-        return blockEntity.isHeldByWire() || Sight.visible(blockEntity.drawn, pos.getX(), pos.getY(), pos.getZ(), blockEntity.getRenderBox());
+        return Sight.visible(blockEntity.drawn, pos.getX(), pos.getY(), pos.getZ(), blockEntity.getRenderBox()) || blockEntity.isHeldByWire();
     }
 
     /** セクションの外まで伸びる物は、セクションが隠れていても見える */

@@ -3,6 +3,7 @@ package com.portofino.realtrainmodunofficial.client.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.portofino.realtrainmodunofficial.client.render.LegacyOverlay;
 import com.portofino.realtrainmodunofficial.client.render.NgtoDrawing;
+import com.portofino.realtrainmodunofficial.client.render.Placed;
 import jp.ngt.ngtlib.renderer.GL11Facade;
 import jp.ngt.ngtlib.renderer.GLHelper;
 import jp.ngt.ngtlib.renderer.NGTRenderer;
@@ -24,6 +25,7 @@ public class MovingMachineRenderer implements BlockEntityRenderer<TileEntityMovi
 
     @Override
     public void render(TileEntityMovingMachine tile, float partialTick, PoseStack pose, MultiBufferSource buffer, int light, int overlay) {
+        Placed.met(tile.drawn);
         if (!tile.isCore && tile.hasPair()) return;
         double x = Mth.lerp(partialTick, tile.prevPosX, tile.posX), y = Mth.lerp(partialTick, tile.prevPosY, tile.posY),
             z = Mth.lerp(partialTick, tile.prevPosZ, tile.posZ);

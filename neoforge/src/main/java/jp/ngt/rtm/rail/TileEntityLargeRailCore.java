@@ -73,6 +73,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
     public void onLoad() {
         super.onLoad();
         LOADED_CORES.add(this);
+        com.portofino.realtrainmodunofficial.ClientHooks.placed(this, this.drawn);
         // 道床はこの線形から作る
         this.refreshBallastArea();
     }

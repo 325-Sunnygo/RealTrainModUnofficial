@@ -135,6 +135,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         }
     }
 
+    /** 登録の途中なので、チャンクを読まない。読むと車両の追跡が先に始まり、二重になって落ちる */
     protected void onJoinWorld() {
     }
 

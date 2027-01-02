@@ -19,6 +19,7 @@ public class TrainModelBlockEntity extends SyncedBlockEntity {
 
     private String model = "";
     private Placement placement = Placement.DEFAULT;
+    public final com.portofino.realtrainmodunofficial.client.render.Drawn drawn = new com.portofino.realtrainmodunofficial.client.render.Drawn();
 
     /** 先に作って後から置く */
     public TrainModelBlockEntity() {
@@ -27,6 +28,12 @@ public class TrainModelBlockEntity extends SyncedBlockEntity {
 
     public TrainModelBlockEntity(BlockPos pos, BlockState state) {
         super(AppleExtended.TRAIN_MODEL_ENTITY.get(), pos, state);
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        com.portofino.realtrainmodunofficial.ClientHooks.placed(this, this.drawn);
     }
 
     public String getModel() {

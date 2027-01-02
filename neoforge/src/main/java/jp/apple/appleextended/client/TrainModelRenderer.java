@@ -2,6 +2,7 @@ package jp.apple.appleextended.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.portofino.realtrainmodunofficial.client.render.Placed;
 import com.portofino.realtrainmodunofficial.client.render.StaticVehicleRenderer;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
@@ -19,6 +20,7 @@ public class TrainModelRenderer implements BlockEntityRenderer<TrainModelBlockEn
 
     @Override
     public void render(TrainModelBlockEntity block, float partialTick, PoseStack pose, MultiBufferSource buffer, int light, int overlay) {
+        Placed.met(block.drawn);
         VehicleDefinition vehicle = VehicleRegistry.getById(block.getModel());
         if (vehicle == null) {
             return;

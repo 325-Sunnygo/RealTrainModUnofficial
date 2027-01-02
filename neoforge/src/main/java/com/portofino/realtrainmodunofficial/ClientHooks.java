@@ -167,6 +167,12 @@ public final class ClientHooks {
         if (definition != null) invokeClient("warmModel", new Class<?>[]{Object.class}, definition);
     }
 
+    /** 区画の外まで伸びる物が読み込まれた */
+    public static void placed(net.minecraft.world.level.block.entity.BlockEntity tile, Object drawn) {
+        if (tile.getLevel() != null && tile.getLevel().isClientSide())
+            invokeClient("placed", new Class<?>[]{net.minecraft.world.level.block.entity.BlockEntity.class, Object.class}, tile, drawn);
+    }
+
     private static volatile Class<?> hooksClass;
     private static final java.util.Map<String, java.lang.reflect.Method> METHOD_CACHE =
         new java.util.concurrent.ConcurrentHashMap<>();

@@ -8,7 +8,6 @@ import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
@@ -19,7 +18,6 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
@@ -110,11 +108,6 @@ public class RtmuFabricInit implements ModInitializer {
             hit != null ? InteractionResult.PASS : interact(level, new PlayerInteractEvent.EntityInteract(player, entity)));
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
             interact(level, new AttackEntityEvent(player, entity)));
-
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
-            NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedInEvent(handler.getPlayer())));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
-            NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedOutEvent(handler.getPlayer())));
 
         com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.info(
             "[RTMU/Fabric] 共通初期化が完了しました");

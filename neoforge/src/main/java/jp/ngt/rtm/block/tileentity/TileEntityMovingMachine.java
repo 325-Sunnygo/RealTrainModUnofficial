@@ -54,6 +54,7 @@ public class TileEntityMovingMachine extends BlockEntity implements jp.ngt.mccom
 
     public NGTObject blocksObject;
     public NGTWorld dummyWorld;
+    public final com.portofino.realtrainmodunofficial.client.render.Drawn drawn = new com.portofino.realtrainmodunofficial.client.render.Drawn();
 
     /** 先に作って後から置く */
     public TileEntityMovingMachine() {
@@ -162,6 +163,12 @@ public class TileEntityMovingMachine extends BlockEntity implements jp.ngt.mccom
         if (this.level != null && !this.level.isClientSide()) {
             this.level.sendBlockUpdated(this.getBlockPos(), this.getBlockState(), this.getBlockState(), 3);
         }
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        com.portofino.realtrainmodunofficial.ClientHooks.placed(this, this.drawn);
     }
 
     public void tick() {

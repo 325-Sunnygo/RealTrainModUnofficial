@@ -471,9 +471,8 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
         this.oldPitch = this.getXRot();
 
         int id = this.getBogieId();
-        float[] pos = train.getConfig().getBogiePos()[id];
-        Vec3 v31 = new Vec3(pos[0], pos[1], pos[2]).rotateAroundX(train.getXRot()).rotateAroundY(train.getYRot());
-        this.setPos(train.getX() + v31.getX(), train.getY() + v31.getY(), train.getZ() + v31.getZ());
+        Vec3 pos = BogieController.bogiePos(train, id);
+        this.setPos(pos.getX(), pos.getY(), pos.getZ());
         int k = (id + 1) * ClientMotionBuffer.BOGIE;
         this.setYRot(Mth.wrapDegrees(angles[k]));
         this.setXRot(Mth.wrapDegrees(angles[k + 1]));

@@ -52,6 +52,7 @@ public final class Sight {
 
     /** x y z: 物の位置。box: まだ描いていない時の範囲 */
     public static boolean visible(Drawn drawn, double x, double y, double z, AABB box) {
+        Placed.met(drawn);
         if (!watching()) return true;
         Extent extent = drawn.extent;
         if (!extent.known())
@@ -77,6 +78,14 @@ public final class Sight {
             x + extent.maxX(), y + extent.maxY(), z + extent.maxZ()).inflate(reach)) : always.inflate(UNKNOWN);
         return sees(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)
             && (!extent.known() || open(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ));
+    }
+
+    /** 影を描いている時、光から見えるか */
+    static boolean lit(Drawn drawn, BlockPos pos, Vec3 camera) {
+        Extent extent = drawn.extent;
+        double x = pos.getX() - camera.x, y = pos.getY() - camera.y, z = pos.getZ() - camera.z;
+        return RailwayRenderer.sees((float) (x + extent.minX()), (float) (y + extent.minY()), (float) (z + extent.minZ()),
+            (float) (x + extent.maxX()), (float) (y + extent.maxY()), (float) (z + extent.maxZ()));
     }
 
     /** この箱に収まっているか */

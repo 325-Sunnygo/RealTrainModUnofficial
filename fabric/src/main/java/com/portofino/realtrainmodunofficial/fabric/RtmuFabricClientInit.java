@@ -133,8 +133,6 @@ public class RtmuFabricClientInit implements ClientModInitializer {
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) ->
             NeoForge.EVENT_BUS.post(new ClientPlayerNetworkEvent.LoggingIn(mc.player)));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) ->
-            NeoForge.EVENT_BUS.post(new ClientPlayerNetworkEvent.LoggingOut(mc.player)));
 
         com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.info(
             "[RTMU/Fabric] クライアント初期化が完了しました");

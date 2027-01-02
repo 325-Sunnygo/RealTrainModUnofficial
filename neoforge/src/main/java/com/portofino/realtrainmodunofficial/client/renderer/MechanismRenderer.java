@@ -8,6 +8,7 @@ import com.portofino.realtrainmodunofficial.client.render.MaterialPass;
 import com.portofino.realtrainmodunofficial.client.render.MeshDraw;
 import com.portofino.realtrainmodunofficial.client.render.PackModel;
 import com.portofino.realtrainmodunofficial.client.render.PackModels;
+import com.portofino.realtrainmodunofficial.client.render.Placed;
 import com.portofino.realtrainmodunofficial.client.render.RailwayRenderer;
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.ngtlib.math.Vec3;
@@ -34,6 +35,7 @@ public class MechanismRenderer implements BlockEntityRenderer<TileEntityMechanis
 
     @Override
     public void render(TileEntityMechanism tile, float partialTick, PoseStack pose, MultiBufferSource buffer, int light, int overlay) {
+        Placed.met(tile.drawn);
         updateRotation(tile);
         var definition = tile.getDefinition();
         PackModel model = definition == null ? null : PackModels.of(definition);

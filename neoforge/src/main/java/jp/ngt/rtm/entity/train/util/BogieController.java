@@ -19,7 +19,8 @@ public class BogieController {
             bogie.setFront(train.getTrainDirection() == i);
             bogie.setTrain(train);
             train.setBogie(i, bogie);
-            this.updateBogiePos(train, i, UpdateFlag.NONE);
+            Vec3 pos = bogiePos(train, i);
+            bogie.setPos(pos.getX(), pos.getY(), pos.getZ());
             int k = (i + 1) * ClientMotionBuffer.BOGIE;
             if (angles == null) {
                 bogie.start(Mth.wrapDegrees(train.getYRot() + i * 180.0F), 0.0F, 0.0F);
@@ -129,11 +130,14 @@ public class BogieController {
 
     /** 車体の位置から台車の位置を決める */
     public void updateBogiePos(EntityTrainBase train, int bogieIndex, UpdateFlag flag) {
-        float[][] pos = train.getConfig().getBogiePos();
-        Vec3 v31 = new Vec3(pos[bogieIndex][0], pos[bogieIndex][1], pos[bogieIndex][2]);
-        v31 = v31.rotateAroundX(train.getXRot());
-        v31 = v31.rotateAroundY(train.getYRot());
-        this.getBogie(bogieIndex).moveBogie(train, train.getX() + v31.getX(), train.getY() + v31.getY(), train.getZ() + v31.getZ(), flag);
+        Vec3 pos = bogiePos(train, bogieIndex);
+        this.getBogie(bogieIndex).moveBogie(train, pos.getX(), pos.getY(), pos.getZ(), flag);
+    }
+
+    public static Vec3 bogiePos(EntityTrainBase train, int bogieIndex) {
+        float[] pos = train.getConfig().getBogiePos()[bogieIndex];
+        return new Vec3(pos[0], pos[1], pos[2]).rotateAroundX(train.getXRot()).rotateAroundY(train.getYRot())
+            .add(train.getX(), train.getY(), train.getZ());
     }
 
     /** FLY: レールが無い */

@@ -189,6 +189,8 @@ public final class NGTUtil {
             return 15;
         }
         net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(x, y, z);
+        // クライアントでは誰も更新しない
+        level.updateSkyBrightness();
         int sky = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos) - level.getSkyDarken();
         int block = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos);
         return Math.max(sky, block);
@@ -337,6 +339,7 @@ public final class NGTUtil {
         var level = jp.ngt.ngtlib.block.BlockUtil.toLevel(world);
         float angle = level.getSunAngle(1.0F);
         angle += ((angle < (float) Math.PI ? 0.0F : (float) Math.PI * 2.0F) - angle) * 0.2F;
+        level.updateSkyBrightness();
         int light = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos) - level.getSkyDarken();
         return Math.clamp(Math.round(light * (float) Math.cos(angle)), 0, 15);
     }

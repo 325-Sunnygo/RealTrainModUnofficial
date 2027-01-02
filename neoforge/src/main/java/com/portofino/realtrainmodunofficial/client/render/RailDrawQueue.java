@@ -41,6 +41,7 @@ public final class RailDrawQueue {
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             VehicleVisibility.schedule();
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            Placed.drawRest();
             RailwayRenderer.finish();
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             var buffer = net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource();
