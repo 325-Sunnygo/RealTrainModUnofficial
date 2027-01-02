@@ -47,7 +47,7 @@ public final class LegacyConfigRuntimeRegression {
         } finally {buffer.release();}
         var root=Files.createTempDirectory("rtmu-server-pack-transfer");
         try {
-            Path mods=Files.createDirectories(root.resolve("mods"));Path zip=mods.resolve("ModelPack_test.zip");
+            Path mods=Files.createDirectories(root.resolve("mods/rtmu"));Path zip=mods.resolve("ModelPack_test.zip");
             byte[] payload=new byte[40000];new Random(42).nextBytes(payload);
             try(var output=new java.util.zip.ZipOutputStream(Files.newOutputStream(zip))){output.putNextEntry(new java.util.zip.ZipEntry("assets/minecraft/models/test.mqo"));output.write(payload);output.closeEntry();}
             Files.copy(zip,mods.resolve("private.zip"));

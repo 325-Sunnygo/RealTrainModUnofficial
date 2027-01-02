@@ -41,10 +41,10 @@ public class TileEntityEffect extends BlockEntity implements jp.ngt.mccompat.til
         nbt.putInt("count", this.tickCount);
     }
 
-    /** 核の熱。1.21.1 の種類に無いので火の傷 */
+    /** 本家の nuclearDamage */
     public static net.minecraft.world.damagesource.DamageSource getNuclearDamage() {
         var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
-        return server == null ? null : server.overworld().damageSources().inFire();
+        return server == null ? null : com.portofino.realtrainmodunofficial.registry.RtmDamageTypes.nuclear(server.registryAccess());
     }
 
     /** 本家でも常に false */

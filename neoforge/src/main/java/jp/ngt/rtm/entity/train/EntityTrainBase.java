@@ -16,6 +16,8 @@ import jp.ngt.rtm.entity.train.util.TrainState.TrainStateType;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -298,26 +300,69 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
         };
     }
 
-    protected void moveTrain() {
-        if (this.formation != null && this.formation.isFrontCar(this)) {
-            this.formation.updateTrainMovement();
-        }
-    }
-
     public void setModelName(String name) {
-        this.entityData.set(DATA_MODEL_NAME, name == null ? "" : name);
+        this.entityData.set(DATA_MODEL_NAME, name == null || name.isEmpty() ? this.getDefaultName() : name);
         this.configCache = null;
     }
 
+    @Override
+    public String getDefaultName() {
+        return "kiha600";
+    }
+
     public void spawnTrain(Level world) {
-        this.bogieController.createBogie(world, this);
-        this.bogieController.setupBogiePos(this);
-        this.bogieController.spawnBogies(world, this);
-        world.addFreshEntity(this);
-        this.formation = FormationManager.getInstance(world.isClientSide).createNewFormation(this);
-        if (!world.isClientSide) {
+        if (world.addFreshEntity(this)) {
             this.bogieController.moveTrainWithBogie(this, null, 0.0F, true);
         }
+    }
+
+    /** 保存から読んだ、編成の場所と台車の向き。ワールドに入る時に使う */
+    private CompoundTag saved = new CompoundTag();
+
+    /** 台車を出して編成に入る */
+    @Override
+    protected void onJoinWorld() {
+        super.onJoinWorld();
+        if (!this.level().isClientSide) {
+            ListTag list = this.saved.getList("Angles", Tag.TAG_FLOAT);
+            float[] angles = null;
+            if (list.size() == ClientMotionBuffer.ANGLES) {
+                angles = new float[ClientMotionBuffer.ANGLES];
+                for (int i = 0; i < angles.length; i++) {
+                    angles[i] = list.getFloat(i);
+                }
+                this.rotationRoll = this.prevRotationRoll = angles[2];
+            }
+            this.updateCollisionSize();
+            this.bogieController.spawnBogies(this, angles);
+            FormationManager.getInstance().restore(this, this.saved.getCompound("FormationEntry"));
+            this.saved = new CompoundTag();
+        }
+    }
+
+    /** チャンクごと外れた時は、編成の場所だけ残す */
+    @Override
+    protected void onLeaveWorld() {
+        super.onLeaveWorld();
+        boolean destroyed = this.getRemovalReason() != null && this.getRemovalReason().shouldDestroy();
+        if (this.level() instanceof ServerLevel level) {
+            this.bogieController.setDead();
+            jp.apple.appleextended.train.TrainSafetyManager.cleanup(this);
+            if (destroyed) {
+                TrainChunkLoader.forget(level, this.getUUID());
+                this.formation.onRemovedTrain(this);
+                return;
+            }
+        }
+        if (this.formation != null) {
+            this.formation.forgetTrain(this);
+        }
+    }
+
+    /** 1 人で乗っていても、チャンクと一緒に保存する */
+    @Override
+    public boolean shouldBeSaved() {
+        return !this.isPassenger() && (this.getRemovalReason() == null || this.getRemovalReason().shouldSave());
     }
 
     @Override
@@ -327,7 +372,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
         builder.define(DATA_BYTE_ARRAY, Base64.getEncoder().encodeToString(new byte[16]));
         builder.define(DATA_SPEED, 0.0F);
         builder.define(DATA_CAB_DIR, (byte) 0);
-        builder.define(DATA_MODEL_NAME, "");
+        builder.define(DATA_MODEL_NAME, this.getDefaultName());
         builder.define(DATA_SEATS, "");
         builder.define(DATA_FORMATION, "");
     }
@@ -337,6 +382,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
         CompoundTag entryData = new CompoundTag();
         this.writeFormationData(entryData);
         nbt.put("FormationEntry", entryData);
+        nbt.put("Angles", this.newFloatList(this.readAngles()));
 
         nbt.putInt("trainDir", this.getTrainDirection());
         nbt.putString("byteArray", this.entityData.get(DATA_BYTE_ARRAY));
@@ -361,62 +407,17 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
 
     @Override
     protected void readAdditionalSaveData(CompoundTag nbt) {
-        this.readFormationData(nbt.getCompound("FormationEntry"));
-        this.setTrainDirection(nbt.getInt("trainDir"));
+        if (this.formation == null) {
+            this.saved = nbt;
+        }
         this.entityData.set(DATA_BYTE_ARRAY, nbt.getString("byteArray"));
+        this.setTrainDirection(nbt.getInt("trainDir"));
         this.entityData.set(DATA_CAB_DIR, nbt.getByte("cabDir"));
         this.setModelName(nbt.getString("modelName"));
         this.getResourceState().readFromNBT(nbt.getCompound("State"));
         this.readSeats(nbt.getString("seats"));
         this.syncSeats();
         this.updateCollisionSize();
-    }
-
-    private void readFormationData(CompoundTag nbt) {
-        long id = nbt.getLong("FormationId");
-        byte pos = nbt.getByte("EntryPos");
-        byte dir = nbt.getByte("EntryDir");
-        int size = nbt.getInt("FormationSize");
-        FormationManager fm = FormationManager.getInstance(this.level().isClientSide);
-        Formation f0 = fm.getFormation(id);
-        if (f0 == null || pos < 0 || pos >= f0.size()) {
-            if (f0 != null) {
-                // 読み込まれない間に編成が短くなった
-                this.formation = fm.createNewFormation(this);
-            } else if (nbt.contains("FormationId")) {
-                this.formation = fm.createNewFormation(this, id, pos, dir, size);
-            } else {
-                this.formation = fm.createNewFormation(this);
-            }
-        } else {
-            this.formation = f0;
-            f0.setTrain(this, pos, dir);
-        }
-    }
-
-    @Override
-    public void remove(RemovalReason reason) {
-        super.remove(reason);
-        if (this.level().isClientSide && this.formation != null) {
-            this.formation.forgetTrain(this);
-        }
-        if (reason.shouldDestroy() && this.isChunkLoaderEnable() && this.level() instanceof ServerLevel level) {
-            TrainChunkLoader.forget(level, this.getUUID());
-        }
-        if (!this.level().isClientSide) {
-            jp.apple.appleextended.train.TrainSafetyManager.cleanup(this);
-        }
-        if (!this.level().isClientSide && reason.shouldDestroy()) {
-            this.bogieController.setDead();
-            if (this.formation != null) {
-                try {
-                    this.formation.onRemovedTrain(this);
-                } catch (IndexOutOfBoundsException e) {
-                    com.portofino.realtrainmodunofficial.RealTrainModUnofficial.LOGGER.warn(
-                        "[RTMU] 編成からの車両除去に失敗", e);
-                }
-            }
-        }
     }
 
     @Override
@@ -426,7 +427,6 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
         if (this.level().isClientSide()) {
             this.getSoundUpdater().update();
         } else {
-            this.syncFormationData();
             jp.apple.appleextended.train.TrainSafetyManager.handleDerailment(this);
         }
         StandingRide.tick(this);
@@ -469,96 +469,24 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
         }
     }
 
-    private long lastSyncedFormationId = Long.MIN_VALUE;
-    private int lastSyncedEntryId = Integer.MIN_VALUE;
-    private int lastSyncedEntryDir = Integer.MIN_VALUE;
-    private int lastSyncedFormationSize = Integer.MIN_VALUE;
-    private boolean hasSyncedFormation = false;
-
-    private void syncFormationData() {
-        if (this.formation != null) {
-            FormationEntry entry = this.formation.getEntry(this);
-            if (entry != null) {
-                long fid = this.formation.id;
-                int eid = entry.entryId;
-                int dir = entry.dir;
-                int size = this.formation.size();
-                if (this.hasSyncedFormation && fid == this.lastSyncedFormationId
-                        && eid == this.lastSyncedEntryId && dir == this.lastSyncedEntryDir
-                        && size == this.lastSyncedFormationSize) {
-                    return;
-                }
-                this.lastSyncedFormationId = fid;
-                this.lastSyncedEntryId = eid;
-                this.lastSyncedEntryDir = dir;
-                this.lastSyncedFormationSize = size;
-                this.hasSyncedFormation = true;
-                String data = fid + "|" + eid + "|" + dir + "|" + size;
-                if (!data.equals(this.entityData.get(DATA_FORMATION))) {
-                    this.entityData.set(DATA_FORMATION, data);
-                }
-                return;
-            }
-        }
-        if (this.hasSyncedFormation && this.lastSyncedFormationId == -1L) {
-            return;
-        }
-        this.lastSyncedFormationId = -1L;
-        this.hasSyncedFormation = true;
-        if (!this.entityData.get(DATA_FORMATION).isEmpty()) {
-            this.entityData.set(DATA_FORMATION, "");
-        }
+    public void syncFormation(Formation formation, FormationEntry entry) {
+        this.entityData.set(DATA_FORMATION, formation.id + "|" + entry.entryId + "|" + entry.dir + "|" + formation.size());
     }
 
     private void applyClientFormationData(String data) {
-        if (data == null || data.isEmpty()) {
-            if (this.formation != null) {
-                this.formation.forgetTrain(this);
-            }
-            this.formation = null;
-            return;
-        }
-        String[] parts = data.split("\\|");
-        if (parts.length != 4) {
-            return;
-        }
-        long id;
-        byte pos;
-        byte dir;
-        int size;
-        try {
-            id = Long.parseLong(parts[0]);
-            pos = Byte.parseByte(parts[1]);
-            dir = Byte.parseByte(parts[2]);
-            size = Integer.parseInt(parts[3]);
-        } catch (NumberFormatException e) {
-            return;
-        }
-        if (size <= 0 || pos < 0 || pos >= size) {
-            return;
-        }
-        FormationManager fm = FormationManager.getInstance(true);
-        Formation f = fm.getFormation(id);
-        if (this.formation != null && this.formation != f) {
+        if (this.formation != null) {
             this.formation.forgetTrain(this);
         }
-        if (f == null) {
-            this.formation = fm.createNewFormation(this, id, pos, dir, size);
-            return;
+        String[] parts = data.split("\\|");
+        long id = Long.parseLong(parts[0]);
+        int size = Integer.parseInt(parts[3]);
+        Formation current = FormationManager.getInstance(true).getFormation(id);
+        if (current == null) {
+            current = new Formation(id, size, true);
+        } else if (current.size() != size) {
+            current.entries = java.util.Arrays.copyOf(current.entries, size);
         }
-        if (f.size() != size) {
-            FormationEntry[] resized = new FormationEntry[size];
-            System.arraycopy(f.entries, 0, resized, 0, Math.min(f.entries.length, size));
-            f.entries = resized;
-        }
-        for (int i = 0; i < f.entries.length; ++i) {
-            FormationEntry e = f.entries[i];
-            if (e != null && this.equals(e.train) && i != pos) {
-                f.entries[i] = null;
-            }
-        }
-        f.setTrain(this, pos, dir);
-        this.formation = f;
+        current.setTrain(this, Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
     }
 
     @Override
@@ -584,7 +512,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
             }
             this.spawnSmoke();
         } else {
-            this.updateChunks();
+            this.formation.tick((ServerLevel) this.level());
             this.updateATS();
             APPLE_ATS.onAtsTick(this);
         }
@@ -607,62 +535,54 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
     /** 先頭車が全車を動かす */
     @Override
     protected void updateMovement() {
-        if (this.formation != null && this.formation.isFrontCar(this)) {
+        if (this.formation.isFrontCar(this)) {
             this.formation.updateTrainMovement();
         } else if (this.level().getGameTime() - this.motionCheckedAt > 1L) {
-            // 先頭車が読み込まれていない
+            // 先頭車が動いていない
             this.sendMotion();
         }
     }
 
     private long motionCheckedAt;
     private TrainMotionPayload sentMotion;
+    private final float[] angles = new float[ClientMotionBuffer.ANGLES];
 
     /** 姿勢が変わっていれば送る。全車が動いた後に呼ぶ */
     public void sendMotion() {
         this.motionCheckedAt = this.level().getGameTime();
         TrainMotionPayload sent = this.sentMotion;
         if (sent == null || sent.x() != this.getX() || sent.y() != this.getY() || sent.z() != this.getZ()
-                || !this.hasSameAngles(sent.angles())) {
-            this.sentMotion = this.createMotion();
+                || !java.util.Arrays.equals(sent.angles(), this.readAngles())) {
+            this.sentMotion = this.createMotion(this.motionCheckedAt);
             PacketDistributor.sendToPlayersTrackingEntity(this, this.sentMotion);
         }
     }
 
-    private boolean hasSameAngles(float[] sent) {
-        if (sent[0] != this.getYRot() || sent[1] != this.getXRot() || sent[2] != this.rotationRoll) {
-            return false;
-        }
+    /** 車体・前台車・後台車の {yaw, pitch, roll} */
+    private float[] readAngles() {
+        this.angles[0] = this.getYRot();
+        this.angles[1] = this.getXRot();
+        this.angles[2] = this.rotationRoll;
         for (int i = 0; i < 2; i++) {
             EntityBogie bogie = this.bogieController.getBogie(i);
             int k = (i + 1) * ClientMotionBuffer.BOGIE;
-            if (bogie != null && (sent[k] != bogie.getYRot() || sent[k + 1] != bogie.getXRot()
-                    || sent[k + 2] != bogie.rotationRoll)) {
-                return false;
-            }
+            this.angles[k] = bogie == null ? Mth.wrapDegrees(this.getYRot() + i * 180.0F) : bogie.getYRot();
+            this.angles[k + 1] = bogie == null ? 0.0F : bogie.getXRot();
+            this.angles[k + 2] = bogie == null ? 0.0F : bogie.rotationRoll;
         }
-        return true;
+        return this.angles;
     }
 
-    private TrainMotionPayload createMotion() {
-        float[] angles = new float[ClientMotionBuffer.ANGLES];
-        angles[0] = this.getYRot();
-        angles[1] = this.getXRot();
-        angles[2] = this.rotationRoll;
-        for (int i = 0; i < 2; i++) {
-            EntityBogie bogie = this.bogieController.getBogie(i);
-            int k = (i + 1) * ClientMotionBuffer.BOGIE;
-            angles[k] = bogie == null ? this.getYRot() + i * 180.0F : bogie.getYRot();
-            angles[k + 1] = bogie == null ? 0.0F : bogie.getXRot();
-            angles[k + 2] = bogie == null ? 0.0F : bogie.rotationRoll;
-        }
-        return new TrainMotionPayload(this.getId(), this.getX(), this.getY(), this.getZ(), angles);
+    private TrainMotionPayload createMotion(long time) {
+        return new TrainMotionPayload(this.getId(), time, this.getX(), this.getY(), this.getZ(), this.readAngles().clone());
     }
 
     @Override
     public void startSeenByPlayer(net.minecraft.server.level.ServerPlayer player) {
         super.startSeenByPlayer(player);
-        PacketDistributor.sendToPlayer(player, this.createMotion());
+        // この tick でまだ動いていなければ、1 つ前の時刻の姿勢
+        long now = this.level().getGameTime();
+        PacketDistributor.sendToPlayer(player, this.createMotion(this.motionCheckedAt == now ? now : now - 1L));
     }
 
     /** 台車用。まだなら null */
@@ -671,46 +591,53 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
         return this.motionBuffer.isEmpty() ? null : this.motionBuffer.out;
     }
 
-    /** 車体と台車の居るチャンク */
-    private final long[] loadedChunks = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
-    private boolean chunkLoading = true;
+    /** 車体と台車の居るチャンク、台車が乗っているレールのコアのチャンク */
+    private final long[] loadedChunks = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
 
-    private void updateChunks() {
-        boolean enabled = this.isChunkLoaderEnable();
-        if (enabled) {
-            this.forceChunkLoading();
-        } else if (this.chunkLoading) {
-            TrainChunkLoader.forget((ServerLevel) this.level(), this.getUUID());
-        }
-        this.chunkLoading = enabled;
-    }
-
-    /** 居る所と、先頭車は行き先も。チャンクが変わった時と 1 秒ごとだけ */
-    public void forceChunkLoading() {
-        ServerLevel level = (ServerLevel) this.level();
-        level.resetEmptyTime();
-        boolean changed = false;
-        for (int i = 0; i < 3; i++) {
-            Entity part = i == 0 ? this : this.bogieController.getBogie(i - 1);
-            long chunk = (part == null ? this : part).chunkPosition().toLong();
-            if (this.loadedChunks[i] != chunk || !this.chunkLoading) {
-                this.loadedChunks[i] = chunk;
-                changed = true;
-                if (i == 0) {
-                    TrainChunkLoader.remember(level, this.getUUID(), chunk);
-                }
+    /**
+     * 居る所を読み込んでおき、乗っているレールのコアは動かしておく (長いレールのコアは遠い)。
+     * チャンクローダーなら周りと行き先も動かす。チャンクが変わった時か renew だけ
+     */
+    public void loadChunks(boolean renew) {
+        boolean changed = renew;
+        for (int i = 0; i < 5; i++) {
+            long chunk = this.chunkPosition().toLong();
+            if (i > 0) {
+                EntityBogie bogie = this.bogieController.getBogie((i - 1) % 2);
+                chunk = i < 3 ? bogie.chunkPosition().toLong()
+                    : bogie.getCurrentRailObj() != null ? ChunkPos.asLong(bogie.getCurrentRailObj().getBlockPos()) : chunk;
             }
+            changed |= this.loadedChunks[i] != chunk;
+            this.loadedChunks[i] = chunk;
         }
-        if (!changed && (this.tickCount + this.getId()) % TrainChunkLoader.RENEW != 0) {
+        if (!changed) {
             return;
         }
-        for (long chunk : this.loadedChunks) {
-            TrainChunkLoader.load(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
+        ServerLevel level = (ServerLevel) this.level();
+        boolean loader = this.isChunkLoaderEnable();
+        for (int i = 0; i < 5; i++) {
+            int x = ChunkPos.getX(this.loadedChunks[i]);
+            int z = ChunkPos.getZ(this.loadedChunks[i]);
+            if (i >= 3) {
+                TrainChunkLoader.tickBlocks(level, x, z);
+            } else if (loader) {
+                TrainChunkLoader.load(level, x, z);
+            } else {
+                TrainChunkLoader.hold(level, x, z);
+            }
         }
+        if (!loader) {
+            if (renew) {
+                TrainChunkLoader.forget(level, this.getUUID());
+            }
+            return;
+        }
+        level.resetEmptyTime();
+        TrainChunkLoader.remember(level, this.getUUID(), this.loadedChunks[0]);
         double dx = this.getX() - this.xo;
         double dz = this.getZ() - this.zo;
         double speed = Math.sqrt(dx * dx + dz * dz);
-        if (speed > 1.0E-3D && this.formation != null && this.formation.isFrontCar(this)) {
+        if (speed > 1.0E-3D && this.formation.isFrontCar(this)) {
             // 1 秒先まで。設定の数が上限
             int ahead = Math.min(this.getTrainStateData(TrainStateType.State_ChunkLoader.id), 1 + (int) (speed * 20.0D / 16.0D));
             for (int i = 1; i <= ahead; i++) {
@@ -720,16 +647,20 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
         }
     }
 
+    public void forceChunkLoading() {
+        this.forceChunkLoading(this.chunkPosition().x, this.chunkPosition().z);
+    }
+
     public void forceChunkLoading(int x, int z) {
         if (this.level() instanceof ServerLevel level) {
             TrainChunkLoader.load(level, x, z);
         }
     }
 
-    /** カント + 曲線の傾き + 揺れ */
-    public void updateRoll(float cant) {
+    /** カント + 曲線の傾き + 揺れ。turn は今曲がった角度 */
+    public void updateRoll(float cant, float turn) {
         TrainConfig cfg = this.getConfig();
-        float tilt = Mth.wrapDegrees((this.getYRot() - this.yRotO) * -cfg.rolling);
+        float tilt = Mth.wrapDegrees(turn * -cfg.rolling);
         if (this.getTrainDirection() == 1) tilt = -tilt;
         this.wave = (float) ((this.wave + this.trainSpeed * cfg.rollSpeedCoefficient) % (2.0D * Math.PI));
         float sway = (NGTMath.getSin(this.wave) + NGTMath.getSin(this.wave * cfg.rollVariationCoefficient)) * 0.5F;
@@ -777,7 +708,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
             }
         }
 
-        if (isBrakeDisabled && !this.level().isClientSide && this.isControlCar()) {
+        if (isBrakeDisabled && !this.level().isClientSide && this.isControlCar() && this.formation.isComplete()) {
             this.setSpeed(TrainSpeedManager.nextSpeed(this, notch, speed));
         }
     }
@@ -1133,7 +1064,7 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
         if (!this.level().isClientSide && par2.getTrain() != null) {
             int id1 = par1.getBogieId();
             int id2 = par2.getBogieId();
-            if (id1 >= 0 && id2 >= 0 && this.getConnectedTrain(id1) == null && par2.getTrain().getFormation() != null) {
+            if (this.getConnectedTrain(id1) == null && par2.getTrain().getConnectedTrain(id2) == null) {
                 this.formation.connectTrain(this, par2.getTrain(), id1, id2, par2.getTrain().getFormation());
                 this.level().levelEvent(1022, par1.blockPosition(), 0);
                 Player driver = this.getFirstPassenger() instanceof Player p0 ? p0
@@ -1164,11 +1095,12 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
         }
     }
 
+    /** changeSpeed: 押されている車両でも、編成ごとその場で止める */
     public void stopTrain(boolean changeSpeed) {
         if (this.formation != null) {
             this.setEBNotch();
             if (changeSpeed) {
-                this.setSpeed(0.0F);
+                this.formation.stop();
             }
         }
     }
@@ -1183,14 +1115,14 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
     }
 
     public EntityBogie getBogie(int bogieId) {
-        if (this.bogieController.getBogie(bogieId) == null) {
-            EntityDataAccessor<Integer> id = bogieId == 0 ? DATA_BOGIE0 : DATA_BOGIE1;
-            Entity entity = this.level().getEntity(this.entityData.get(id));
-            if (entity instanceof EntityBogie bogie) {
-                this.bogieController.setBogie(bogieId, bogie);
-            }
+        EntityBogie bogie = this.bogieController.getBogie(bogieId);
+        // 画面側では、遠ざかると別の物になって戻る
+        if ((bogie == null || bogie.isRemoved())
+                && this.level().getEntity(this.entityData.get(bogieId == 0 ? DATA_BOGIE0 : DATA_BOGIE1)) instanceof EntityBogie current) {
+            this.bogieController.setBogie(bogieId, current);
+            return current;
         }
-        return this.bogieController.getBogie(bogieId);
+        return bogie;
     }
 
     public void setBogie(int id, EntityBogie bogie) {
@@ -1422,7 +1354,10 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
     public void setSignal(int par1) {
         int signal = this.getSignal();
         if (par1 > 0 && signal != -1) {
-            this.setByteToDataWatcher(TrainStateType.State_Signal.id, (byte) par1);
+            this.setSignal2(par1);
+            if (par1 == 1 && this.getSpeed() > 0.0F) {
+                ++this.atsCount;
+            }
         }
     }
 
@@ -1435,10 +1370,9 @@ public abstract class EntityTrainBase extends EntityVehicleBase<TrainConfig> imp
     }
 
     public void setTrainStateData(int id, byte data) {
-        if (this.formation == null && this.level() != null) {
-            this.formation = FormationManager.getInstance(this.level().isClientSide).createNewFormation(this);
-        }
-        if (this.formation != null) {
+        if (this.formation == null) {
+            this.setTrainStateData_NoSync(id, data);
+        } else {
             this.formation.setTrainStateData(id, data, this);
         }
     }

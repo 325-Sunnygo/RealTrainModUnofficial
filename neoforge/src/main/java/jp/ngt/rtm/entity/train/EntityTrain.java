@@ -106,8 +106,8 @@ public class EntityTrain extends EntityTrainBase {
     }
 
     @Override
-    public void remove(RemovalReason reason) {
-        super.remove(reason);
+    protected void onLeaveWorld() {
+        super.onLeaveWorld();
         if (this.level().isClientSide) {
             return;
         }

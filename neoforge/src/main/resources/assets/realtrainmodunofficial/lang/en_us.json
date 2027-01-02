@@ -492,5 +492,8 @@
   "message.realtrainmodunofficial.front_light.high": "High beam",
   "message.realtrainmodunofficial.front_light.low": "Low beam",
   "message.realtrainmodunofficial.front_light.high_off": "High beam (front light is off)",
-  "message.realtrainmodunofficial.front_light.low_off": "Low beam (front light is off)"
+  "message.realtrainmodunofficial.front_light.low_off": "Low beam (front light is off)",
+  "death.attack.train": "%1$s was run over by the train!",
+  "death.attack.nuclear": "%1$s was encompassed by the flame of the nucleus!",
+  "death.attack.nuclear.player": "%1$s was encompassed by the flame of the nucleus!"
 }

@@ -75,9 +75,6 @@ public final class LegacyNamesGameTests {
         Packages.jp.apple.appleextended.arse.block.ARSEBlocks.sounder => 
         """;
 
-    private LegacyNamesGameTests() {
-    }
-
     @GameTest(template = "signal_attachment_empty")
     public static void oldNamesWork(GameTestHelper helper) throws Exception {
         var engine = ScriptUtil.doScript("function probe(source, world, player, pig) { var value = eval(source); return value === undefined ? '<undefined>' : String(value); }", "names.js");

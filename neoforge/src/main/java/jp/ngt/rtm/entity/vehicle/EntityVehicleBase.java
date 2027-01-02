@@ -1,5 +1,7 @@
 package jp.ngt.rtm.entity.vehicle;
 
+import jp.ngt.rtm.entity.ClientMotionBuffer;
+import jp.ngt.rtm.entity.MotionClock;
 import jp.ngt.rtm.entity.train.util.Formation;
 import jp.ngt.rtm.entity.train.util.TrainState;
 import jp.ngt.rtm.entity.train.util.TrainState.TrainStateType;
@@ -9,6 +11,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.entity.EntityInLevelCallback;
 
 /** 乗り物の共通部分 */
 public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
@@ -100,8 +103,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     private float viewYaw = Float.NaN;
     private float viewPitch;
 
-    protected final jp.ngt.rtm.entity.ClientMotionBuffer motionBuffer =
-        new jp.ngt.rtm.entity.ClientMotionBuffer();
+    protected final ClientMotionBuffer motionBuffer = new ClientMotionBuffer();
 
     public EntityVehicleBase(EntityType<?> type, Level level) {
         super(type, level);
@@ -114,6 +116,32 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
 
     protected jp.ngt.rtm.modelpack.modelset.ModelSetBase<?> getResourceSetForScript() {
         return null;
+    }
+
+    private boolean inWorld;
+
+    /** ワールドに入る時と出る時に必ず通る。チャンクごと外れる時も */
+    @Override
+    public void setLevelCallback(EntityInLevelCallback callback) {
+        super.setLevelCallback(callback);
+        boolean in = callback != EntityInLevelCallback.NULL;
+        if (this.inWorld != in) {
+            this.inWorld = in;
+            if (in) {
+                this.onJoinWorld();
+            } else {
+                this.onLeaveWorld();
+            }
+        }
+    }
+
+    protected void onJoinWorld() {
+    }
+
+    protected void onLeaveWorld() {
+        if (!this.level().isClientSide) {
+            this.discardFloors();
+        }
     }
 
     @Override
@@ -231,10 +259,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     }
 
     protected void setupFloors() {
-        this.vehicleFloors.stream().filter(java.util.Objects::nonNull).forEach(Entity::discard);
-        this.vehicleFloors.clear();
-        this.discardStrayFloors();
-
+        this.discardFloors();
         this.floorLoaded = true;
         float[][] slots = this.getConfig().getSlotPos();
         if (slots == null) {
@@ -249,7 +274,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
                     this.level(), this,
                     new float[]{fa[0], fa[1], fa[2]}, type);
             if (this.level().addFreshEntity(floor)) {
-                this.vehicleFloors.add(floor);
+                this.setFloor(floor);
             } else {
                 this.floorLoaded = false; // 失敗したらやり直す
                 break;
@@ -257,14 +282,9 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         }
     }
 
-    @Override
-    public void remove(RemovalReason reason) {
-        super.remove(reason);
-        if (!this.level().isClientSide) {
-            this.vehicleFloors.stream().filter(java.util.Objects::nonNull).forEach(Entity::discard);
-            this.vehicleFloors.clear();
-            this.discardStrayFloors();
-        }
+    private void discardFloors() {
+        this.vehicleFloors.forEach(Entity::discard);
+        this.vehicleFloors.clear();
     }
 
     public float getVehicleSpeed() {
@@ -354,23 +374,9 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         return other == null ? null : other.getBoundingBox();
     }
 
-    private void discardStrayFloors() {
-        if (this.level().isClientSide()) {
-            return;
-        }
-        net.minecraft.world.phys.AABB area = this.getBoundingBox().inflate(48.0D, 16.0D, 48.0D);
-        for (jp.ngt.rtm.entity.train.parts.EntityFloor floor
-                : this.level().getEntitiesOfClass(jp.ngt.rtm.entity.train.parts.EntityFloor.class, area)) {
-            if (floor.getVehicleId() == this.getId()) {
-                floor.discard();
-            }
-        }
-    }
-
     public void onModelChanged() {
         if (!this.level().isClientSide()) {
-            this.vehicleFloors.stream().filter(java.util.Objects::nonNull).forEach(Entity::discard);
-            this.vehicleFloors.clear();
+            this.discardFloors();
             this.floorLoaded = false;
         }
     }
@@ -381,39 +387,9 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
         }
     }
 
-    private int floorScanCooldown;
-
-    private int expectedFloorCount() {
-        T cfg = this.getConfig();
-        if (cfg == null) {
-            return 0;
-        }
-        float[][] slots = cfg.getSlotPos();
-        return slots == null ? 0 : slots.length;
-    }
-
-    private void rescanFloors() {
-        if (this.floorScanCooldown > 0) {
-            --this.floorScanCooldown;
-            return;
-        }
-        this.floorScanCooldown = 20;
-        if (this.vehicleFloors.size() >= this.expectedFloorCount()) {
-            return;
-        }
-        net.minecraft.world.phys.AABB area = this.getBoundingBox().inflate(64.0D, 32.0D, 64.0D);
-        for (jp.ngt.rtm.entity.train.parts.EntityFloor floor
-                : this.level().getEntitiesOfClass(jp.ngt.rtm.entity.train.parts.EntityFloor.class, area)) {
-            this.setFloor(floor);
-        }
-    }
-
-    protected void updateFloorPositions() {
-        this.rescanFloors();
-        if (this.vehicleFloors.isEmpty()) {
-            return;
-        }
-        this.vehicleFloors.removeIf(f -> f == null || f.isRemoved());
+    /** 座席を車体に合わせる。動いていない車両は編成が呼ぶ */
+    public void updateFloorPositions() {
+        this.vehicleFloors.removeIf(Entity::isRemoved);
         for (jp.ngt.rtm.entity.train.parts.EntityFloor floor : this.vehicleFloors) {
             floor.updatePartPos(this);
         }
@@ -599,9 +575,9 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps) {
     }
 
-    public void receiveMotion(double x, double y, double z, float[] angles) {
+    public void receiveMotion(long time, double x, double y, double z, float[] angles) {
         boolean first = this.motionBuffer.isEmpty();
-        this.motionBuffer.push(x, y, z, angles);
+        this.motionBuffer.push(time, x, y, z, angles);
         if (first) {
             this.updatePosAndRotationClient();
             this.setOldPosAndRot();
@@ -610,7 +586,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     }
 
     protected void updatePosAndRotationClient() {
-        if (this.motionBuffer.sample()) {
+        if (this.motionBuffer.sample(MotionClock.CLIENT.at(net.minecraft.client.Minecraft.getInstance().gui.getGuiTicks()))) {
             this.setPos(this.motionBuffer.outX, this.motionBuffer.outY, this.motionBuffer.outZ);
             this.setRotationWrapped(this.motionBuffer.out[0], this.motionBuffer.out[1]);
             this.rotationRoll = this.motionBuffer.out[2];
@@ -618,6 +594,7 @@ public abstract class EntityVehicleBase<T extends TrainConfig> extends Entity
     }
 
     public void setPositionAndRotationDirect(double x, double y, double z, float yaw, float pitch) {
+        com.portofino.realtrainmodunofficial.world.TrainChunkLoader.enter(this, x, z);
         this.setPos(x, y, z);
         this.setRotationWrapped(yaw, pitch);
     }

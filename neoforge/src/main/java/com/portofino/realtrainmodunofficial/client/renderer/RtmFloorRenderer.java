@@ -1,26 +1,24 @@
 package com.portofino.realtrainmodunofficial.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
+import com.portofino.realtrainmodunofficial.client.render.LegacyOverlay;
+import jp.ngt.ngtlib.math.Vec3;
+import jp.ngt.ngtlib.renderer.GL11Facade;
+import jp.ngt.ngtlib.util.NGTUtilClient;
 import jp.ngt.rtm.entity.train.parts.EntityFloor;
 import jp.ngt.rtm.entity.train.parts.ModelCrossSeat;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
-/** 座席 */
+/** 座席 (本家の RenderSeat) */
 public class RtmFloorRenderer extends EntityRenderer<EntityFloor> {
     private static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath("realtrainmodunofficial", "textures/train/seat.png");
-    private static final float PIXEL = 1.0F / 16.0F;
+    private final ModelCrossSeat model = new ModelCrossSeat();
 
     public RtmFloorRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -36,124 +34,29 @@ public class RtmFloorRenderer extends EntityRenderer<EntityFloor> {
     public void render(EntityFloor entity, float entityYaw, float partialTicks, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight) {
         byte seatType = entity.getSeatType();
-        EntityVehicleBase vehicle = entity.getVehicle();
-        if (vehicle == null || (seatType != 1 && seatType != 3)) {
+        EntityVehicleBase<?> vehicle = entity.getVehicle();
+        if (vehicle == null || seatType != 1 && seatType != 3) {
             return;
         }
-        poseStack.pushPose();
         float yaw = Mth.rotLerp(partialTicks, vehicle.yRotO, vehicle.getYRot());
-        poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
-        float pitch = Mth.lerp(partialTicks, vehicle.xRotO, vehicle.getXRot());
-        poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
-        float roll = Mth.lerp(partialTicks, vehicle.prevRotationRoll, vehicle.rotationRoll);
-        poseStack.mulPose(Axis.ZP.rotationDegrees(roll));
-        poseStack.scale(1.0F, -1.0F, -1.0F);
-
-        VertexConsumer vc = com.portofino.realtrainmodunofficial.client.render.RailwayRenderer.cutout(buffer, TEXTURE);
-        Matrix4f mat = poseStack.last().pose();
-        Matrix3f norm = poseStack.last().normal();
-
-        float backAngle = Mth.clamp(vehicle.seatRotation * 17.0F / 45.0F, -17.0F, 17.0F);
-
-        drawBox(vc, mat, norm, ModelCrossSeat.SEAT_BOX, ModelCrossSeat.SEAT_POINT,
-                ModelCrossSeat.SEAT_U, ModelCrossSeat.SEAT_V, 0.0F, packedLight);
-        drawBox(vc, mat, norm, ModelCrossSeat.CUSHION_BOX, ModelCrossSeat.CUSHION_POINT,
-                ModelCrossSeat.CUSHION_U, ModelCrossSeat.CUSHION_V, 0.0F, packedLight);
-        drawBox(vc, mat, norm, ModelCrossSeat.BACK_BOX, ModelCrossSeat.BACK_POINT,
-                ModelCrossSeat.BACK_U, ModelCrossSeat.BACK_V,
-                (float) Math.toRadians(backAngle) + ModelCrossSeat.BACK_BASE_ANGLE_X, packedLight);
-
-        poseStack.popPose();
-    }
-
-    private static void drawBox(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
-                                float[] box, float[] point, int texU, int texV,
-                                float rotateAngleX, int light) {
-        poseStackForBox.push(mat, norm, point, rotateAngleX);
-        try {
-            Matrix4f m = poseStackForBox.mat;
-            Matrix3f n = poseStackForBox.norm;
-            float w = box[3], h = box[4], d = box[5];
-            float x0 = box[0] * PIXEL, y0 = box[1] * PIXEL, z0 = box[2] * PIXEL;
-            float x1 = (box[0] + w) * PIXEL, y1 = (box[1] + h) * PIXEL, z1 = (box[2] + d) * PIXEL;
-            float u = texU, v = texV;
-            float uT0 = (u + d), vT0 = v, uT1 = (u + d + w), vT1 = (v + d);
-            float uB0 = (u + d + w), vB0 = v, uB1 = (u + d + 2 * w), vB1 = (v + d);
-            float uN0 = (u + d), vN0 = (v + d), uN1 = (u + d + w), vN1 = (v + d + h);
-            float uZ0 = (u + d + w + d), vZ0 = (v + d), uZ1 = (u + d + 2 * w + d), vZ1 = (v + d + h);
-            float uE0 = u, vE0 = (v + d), uE1 = (u + d), vE1 = (v + d + h);
-            float uW0 = (u + d + w), vW0 = (v + d), uW1 = (u + d + 2 * w), vW1 = (v + d + h);
-
-            Vector3f[] p = new Vector3f[8];
-            int i = 0;
-            for (int sy = 0; sy <= 1; sy++) {
-                for (int sz = 0; sz <= 1; sz++) {
-                    for (int sx = 0; sx <= 1; sx++) {
-                        p[i++] = new Vector3f(sx == 0 ? x0 : x1, sy == 0 ? y0 : y1, sz == 0 ? z0 : z1);
-                    }
-                }
-            }
-            quad(vc, m, n, p[4], p[5], p[7], p[6], uT0, vT0, uT1, vT1, light);
-            quad(vc, m, n, p[0], p[1], p[3], p[2], uB0, vB0, uB1, vB1, light);
-            quad(vc, m, n, p[0], p[1], p[5], p[4], uN0, vN0, uN1, vN1, light);
-            quad(vc, m, n, p[2], p[3], p[7], p[6], uZ0, vZ0, uZ1, vZ1, light);
-            quad(vc, m, n, p[1], p[3], p[7], p[5], uE0, vE0, uE1, vE1, light);
-            quad(vc, m, n, p[0], p[2], p[6], p[4], uW0, vW0, uW1, vW1, light);
-        } finally {
-            poseStackForBox.pop();
-        }
-    }
-
-    private static final BoxPose poseStackForBox = new BoxPose();
-
-    private static final class BoxPose {
-        Matrix4f mat = new Matrix4f();
-        Matrix3f norm = new Matrix3f();
-        boolean active;
-
-        void push(Matrix4f parent, Matrix3f parentNorm, float[] point, float rotX) {
-            mat.set(parent);
-            mat.translate(point[0] * PIXEL, point[1] * PIXEL, point[2] * PIXEL);
-            if (rotX != 0.0F) {
-                mat.rotate((float) Math.toRadians(-rotX), 1.0F, 0.0F, 0.0F);
-            }
-            norm.set(parentNorm);
-            if (rotX != 0.0F) {
-                norm.rotate((float) Math.toRadians(-rotX), 1.0F, 0.0F, 0.0F);
-            }
-            active = true;
-        }
-
-        void pop() {
-            active = false;
-        }
-    }
-
-    private static void quad(VertexConsumer vc, Matrix4f mat, Matrix3f norm, Vector3f a, Vector3f b,
-                             Vector3f c, Vector3f d, float u0, float v0, float u1, float v1, int light) {
-        Vector3f e1 = new Vector3f(b).sub(a);
-        Vector3f e2 = new Vector3f(c).sub(a);
-        Vector3f n = e1.cross(e2);
-        if (n.lengthSquared() < 1.0E-8F) {
-            return;
-        }
-        n.normalize();
-        float nx = norm.m00() * n.x + norm.m10() * n.y + norm.m20() * n.z;
-        float ny = norm.m01() * n.x + norm.m11() * n.y + norm.m21() * n.z;
-        float nz = norm.m02() * n.x + norm.m12() * n.y + norm.m22() * n.z;
-        vertex(vc, mat, a, u1, v1, light, nx, ny, nz);
-        vertex(vc, mat, b, u0, v1, light, nx, ny, nz);
-        vertex(vc, mat, c, u0, v0, light, nx, ny, nz);
-        vertex(vc, mat, d, u1, v0, light, nx, ny, nz);
-    }
-
-    private static void vertex(VertexConsumer vc, Matrix4f mat, Vector3f pos, float u, float v, int light,
-                               float nx, float ny, float nz) {
-        vc.addVertex(mat, pos.x, pos.y, pos.z)
-                .setColor(255, 255, 255, 255)
-                .setUv(u / (float) ModelCrossSeat.TEXTURE_WIDTH, v / (float) ModelCrossSeat.TEXTURE_HEIGHT)
-                .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(light)
-                .setNormal(nx, ny, nz);
+        float pitch = Mth.rotLerp(partialTicks, vehicle.xRotO, vehicle.getXRot());
+        float roll = Mth.rotLerp(partialTicks, vehicle.prevRotationRoll, vehicle.rotationRoll);
+        // 座席は車体に固定。車体と同じ補間の姿勢から置くので、tick の順番や坂でずれない
+        Vec3 at = entity.getPartVec().rotateAroundZ(-roll).rotateAroundX(pitch).rotateAroundY(yaw);
+        double x = Mth.lerp(partialTicks, vehicle.xOld, vehicle.getX()) + at.getX() - Mth.lerp(partialTicks, entity.xOld, entity.getX());
+        double y = Mth.lerp(partialTicks, vehicle.yOld, vehicle.getY()) + at.getY() - Mth.lerp(partialTicks, entity.yOld, entity.getY());
+        double z = Mth.lerp(partialTicks, vehicle.zOld, vehicle.getZ()) + at.getZ() - Mth.lerp(partialTicks, entity.zOld, entity.getZ());
+        LegacyOverlay.object(poseStack, buffer, packedLight, () -> {
+            GL11Facade.glTranslatef(x, y, z);
+            GL11Facade.glRotatef(yaw, 0.0D, 1.0D, 0.0D);
+            // 本家は符号が逆で、坂では座席だけ車体と逆に傾く。車体と同じ向きにする
+            GL11Facade.glRotatef(-pitch, 1.0D, 0.0D, 0.0D);
+            GL11Facade.glRotatef(roll, 0.0D, 0.0D, 1.0D);
+            GL11Facade.glScalef(1.0D, -1.0D, -1.0D);
+            NGTUtilClient.bindTexture(TEXTURE);
+            // -17 度 ～ +17 度
+            this.model.back.field_78795_f = (float) Math.toRadians(vehicle.seatRotation * 17.0F / EntityVehicleBase.MAX_SEAT_ROTATION);
+            this.model.render(entity, 0.0F, 0.0F, -0.1F, 0.0F, 0.0F, 0.0625F);
+        });
     }
 }

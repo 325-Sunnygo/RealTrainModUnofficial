@@ -150,9 +150,6 @@ public final class ClassModelGeometry {
             float x1 = b[2], y1 = b[3], z1 = b[4];
             float dx = b[5], dy = b[6], dz = b[7];
             float x2 = x1 + dx, y2 = y1 + dy, z2 = z1 + dz;
-            float swap = x2;
-            x2 = x1;
-            x1 = swap;
 
             m.set(root)
                 .translate(b[8] * scale, b[9] * scale, b[10] * scale)
@@ -171,12 +168,13 @@ public final class ClassModelGeometry {
                 vz[i] = tmp.z;
             }
 
-            w = emitLegacyQuad(out, w, vx, vy, vz, 6, 2, 1, 5, (tu + dz + dx) / texW, (tv + dz) / texH, (tu + dz + dx + dz) / texW, (tv + dz + dy) / texH);
-            w = emitLegacyQuad(out, w, vx, vy, vz, 3, 7, 4, 0, tu / texW, (tv + dz) / texH, (tu + dz) / texW, (tv + dz + dy) / texH);
-            w = emitLegacyQuad(out, w, vx, vy, vz, 1, 0, 4, 5, (tu + dz) / texW, tv / texH, (tu + dz + dx) / texW, (tv + dz) / texH);
-            w = emitLegacyQuad(out, w, vx, vy, vz, 6, 7, 3, 2, (tu + dz + dx) / texW, (tv + dz) / texH, (tu + dz + dx + dx) / texW, tv / texH);
-            w = emitLegacyQuad(out, w, vx, vy, vz, 2, 3, 0, 1, (tu + dz) / texW, (tv + dz) / texH, (tu + dz + dx) / texW, (tv + dz + dy) / texH);
-            w = emitLegacyQuad(out, w, vx, vy, vz, 7, 6, 5, 4, (tu + dz + dx + dz) / texW, (tv + dz) / texH, (tu + dz + dx + dz + dx) / texW, (tv + dz + dy) / texH);
+            // 1.7.10 の ModelBox と同じ並び。本家は mirror を箱の後で立てているので、反転しない
+            w = emitLegacyQuad(out, w, vx, vy, vz, 5, 1, 2, 6, (tu + dz + dx) / texW, (tv + dz) / texH, (tu + dz + dx + dz) / texW, (tv + dz + dy) / texH);
+            w = emitLegacyQuad(out, w, vx, vy, vz, 0, 4, 7, 3, tu / texW, (tv + dz) / texH, (tu + dz) / texW, (tv + dz + dy) / texH);
+            w = emitLegacyQuad(out, w, vx, vy, vz, 5, 4, 0, 1, (tu + dz) / texW, tv / texH, (tu + dz + dx) / texW, (tv + dz) / texH);
+            w = emitLegacyQuad(out, w, vx, vy, vz, 2, 3, 7, 6, (tu + dz + dx) / texW, (tv + dz) / texH, (tu + dz + dx + dx) / texW, tv / texH);
+            w = emitLegacyQuad(out, w, vx, vy, vz, 1, 0, 3, 2, (tu + dz) / texW, (tv + dz) / texH, (tu + dz + dx) / texW, (tv + dz + dy) / texH);
+            w = emitLegacyQuad(out, w, vx, vy, vz, 4, 5, 6, 7, (tu + dz + dx + dz) / texW, (tv + dz) / texH, (tu + dz + dx + dz + dx) / texW, (tv + dz + dy) / texH);
         }
         return out;
     }
@@ -201,7 +199,7 @@ public final class ClassModelGeometry {
         }
         int[] idx = {i0, i1, i2, i3};
         float[] us = {u2, u1, u1, u2};
-        float[] vs = {v2, v2, v1, v1};
+        float[] vs = {v1, v1, v2, v2};
         for (int k = 0; k < 4; k++) {
             int vi = idx[k];
             out[w++] = vx[vi];

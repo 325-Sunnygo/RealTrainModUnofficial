@@ -16,7 +16,7 @@ public final class LegacyModelCorpus {
             if (!Files.isDirectory(root)) continue;
             List<Path> models;
             try (var paths = Files.walk(root)) {
-                models = paths.filter(p -> p.toString().endsWith(".mqo") || p.toString().endsWith(".mqoz")).sorted().toList();
+                models = paths.filter(p -> p.toString().endsWith(".mqo") || p.toString().endsWith(".mqoz") || p.toString().endsWith(".obj")).sorted().toList();
             }
             for (Path path : models) {
                 try {

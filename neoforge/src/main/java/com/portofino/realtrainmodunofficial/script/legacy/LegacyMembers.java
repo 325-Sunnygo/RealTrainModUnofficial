@@ -57,8 +57,14 @@ public final class LegacyMembers {
         if (!(statics && isGl(type)) && declares(type, statics, name, setter)) {
             return null;
         }
-        LegacyMember member = CACHE.computeIfAbsent(new Key(type, statics, name),
-            key -> Optional.ofNullable(build(key))).orElse(null);
+        Key key = new Key(type, statics, name);
+        Optional<LegacyMember> cached = CACHE.get(key);
+        if (cached == null) {
+            // 作る途中で別の名前も引くので、computeIfAbsent の中では作れない
+            cached = Optional.ofNullable(build(key));
+            CACHE.put(key, cached);
+        }
+        LegacyMember member = cached.orElse(null);
         return member == null || setter && !member.isWritable() ? null : member;
     }
 

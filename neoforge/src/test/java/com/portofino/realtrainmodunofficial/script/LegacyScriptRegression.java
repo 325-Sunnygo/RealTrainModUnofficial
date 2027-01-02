@@ -118,7 +118,12 @@ public final class LegacyScriptRegression {
         equal(0, ((Number) javaUtilEngine.get("listSize")).intValue());
         equal("jp.ngt.rtm.render.MCModelRenderer",
                 String.valueOf(javaUtilEngine.get("mcCls")).replaceAll("^StaticClass\\[|\\]$", ""));
-        equal(true, com.portofino.realtrainmodunofficial.client.model.ClassModelGeometry.build("ModelTrain_223h.class").length > 0);
+        // 223 系の床板の +x の面。1.7.10 の ModelBox の並びで、反転していない (位置 3、法線 3、UV 2)
+        float[] body = com.portofino.realtrainmodunofficial.client.model.ClassModelGeometry.build("ModelTrain_223h.class");
+        float[] first = {-1.375F, 0.0625F, -10.0F, 0.0F, 0.0F, -1.0F, 408.0F / 1024.0F, 44.0F / 1024.0F};
+        for (int i = 0; i < first.length; i++) {
+            equal(true, Math.abs(body[i] - first[i]) < 1.0E-5F);
+        }
         equal(true, com.portofino.realtrainmodunofficial.client.model.ClassModelGeometry.build("ModelTrain_223nd.class").length > 0);
 
         System.out.println("Legacy script regressions: " + checks + " passed");

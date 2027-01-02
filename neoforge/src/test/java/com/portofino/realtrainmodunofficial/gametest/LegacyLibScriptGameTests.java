@@ -47,9 +47,6 @@ public final class LegacyLibScriptGameTests {
         importPackage(Packages.net.minecraft.item);
         """;
 
-    private LegacyLibScriptGameTests() {
-    }
-
     /** body を関数にして動かし、返り値の文字列を見る */
     private static void run(GameTestHelper helper, String expected, String body, Object... args) {
         var engine = ScriptUtil.doScript(IMPORTS + "function test(world, a, b, c) {" + body + "}");

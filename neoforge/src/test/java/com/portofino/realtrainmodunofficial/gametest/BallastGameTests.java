@@ -299,7 +299,7 @@ public final class BallastGameTests {
             same(helper, "1067mm_Tram/white_carpet:7/gray_carpet/0.0625", text(ItemRail.getProperty(picked)), "picked rail");
             Player player = player(level, creative);
             level.getServer().getPlayerList().op(player.getGameProfile());
-            level.getBlockState(hit).onDestroyedByPlayer(level, hit, player, true, level.getFluidState(hit));
+            level.getBlockState(hit).getBlock().onDestroyedByPlayer(level.getBlockState(hit), level, hit, player, true, level.getFluidState(hit));
             List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(hit).inflate(3.0D));
             same(helper, creative ? 0 : 1, drops.size(), "drops");
             for (ItemEntity drop : drops) {

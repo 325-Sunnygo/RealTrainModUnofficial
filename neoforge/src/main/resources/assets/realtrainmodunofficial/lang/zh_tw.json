@@ -255,5 +255,8 @@
   "message.realtrainmodunofficial.front_light.high": "遠光燈",
   "message.realtrainmodunofficial.front_light.low": "近光燈",
   "message.realtrainmodunofficial.front_light.high_off": "遠光燈（前照燈已關閉）",
-  "message.realtrainmodunofficial.front_light.low_off": "近光燈（前照燈已關閉）"
+  "message.realtrainmodunofficial.front_light.low_off": "近光燈（前照燈已關閉）",
+  "death.attack.train": "%1$s 自以為可以擋下火車！",
+  "death.attack.nuclear": "%1$s 自以為照到輻射會變成超人！",
+  "death.attack.nuclear.player": "%1$s 自以為照到輻射會變成超人！"
 }

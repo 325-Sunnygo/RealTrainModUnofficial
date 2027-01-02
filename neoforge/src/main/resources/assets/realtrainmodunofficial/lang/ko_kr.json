@@ -272,5 +272,8 @@
   "message.realtrainmodunofficial.front_light.high": "상향등",
   "message.realtrainmodunofficial.front_light.low": "하향등",
   "message.realtrainmodunofficial.front_light.high_off": "상향등 (전조등 꺼짐)",
-  "message.realtrainmodunofficial.front_light.low_off": "하향등 (전조등 꺼짐)"
+  "message.realtrainmodunofficial.front_light.low_off": "하향등 (전조등 꺼짐)",
+  "death.attack.train": "%1$s(이)가 열차와 한 몸이 되었습니다.",
+  "death.attack.nuclear": "%1$s(이)가 돌연변이가 되었습니다.",
+  "death.attack.nuclear.player": "%1$s(이)가 돌연변이가 되었습니다."
 }

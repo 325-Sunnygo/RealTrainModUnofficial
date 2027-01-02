@@ -52,7 +52,7 @@ public final class LegacyTileScriptGameTests {
         put(7, B.movingMachine, 0, machine = new T.TileEntityMovingMachine()) => true
         put(8, B.marker, 0, marker = new R.TileEntityMarker()) => true
         mirror.mirrors => null
-        T.TileEntityEffect.nuclearDamage.func_76355_l() => inFire
+        T.TileEntityEffect.nuclearDamage.func_76355_l() => nuclear
         T.TileEntityPole.getFixedModelName(1) => LinePoleFrame01
         new (E['TileEntitySignalConverter$TileEntitySC_Increment'])() instanceof E['TileEntitySignalConverter$TileEntitySC_Increment'] => true
         new (E['TileEntitySignalConverter$TileEntitySC_Increment'])() instanceof E['TileEntitySignalConverter$TileEntitySC_Decrement'] => false
@@ -90,9 +90,6 @@ public final class LegacyTileScriptGameTests {
         ids = new java.util.ArrayList(); ids.add('a'); tracker = new N.EntryTracker(); tracker.update(ids).size() + ',' + tracker.update(ids).size() => 1,0
         N.EntityTransponderKt.isTrainFacingTransponderDirection(0, 180, 0) + ',' + N.EntityTransponderKt.isTrainFacingTransponderDirection(0, 180, 1) => true,false
         """;
-
-    private LegacyTileScriptGameTests() {
-    }
 
     @GameTest(template = "signal_attachment_empty")
     public static void originalClassesWork(GameTestHelper helper) throws Exception {

@@ -34,6 +34,7 @@ public abstract class TileEntityLargeRailCore extends TileEntityLargeRailBase {
     }
     public boolean breaking;
     protected boolean isCollidedTrain = false;
+    /** 乗っている台車が毎 tick 立てる */
     public boolean colliding = false;
     private int signal = 0;
 

@@ -1,6 +1,7 @@
 package jp.ngt.rtm.entity.train.util;
 
 import jp.ngt.rtm.entity.train.EntityTrainBase;
+import net.minecraft.nbt.CompoundTag;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -56,15 +57,28 @@ public final class FormationManager {
     }
 
     public Formation createNewFormation(EntityTrainBase par1) {
-        long newId = this.getNewFormationId();
-        Formation formation = new Formation(newId, 1, this.isRemote);
-        formation.setTrain(par1, 0, 0);
-        return formation;
+        return this.createNewFormation(par1, this.getNewFormationId(), (byte) 0, (byte) 0, 1);
     }
 
     public Formation createNewFormation(EntityTrainBase par1, long id, byte pos, byte dir, int size) {
         Formation formation = new Formation(id, size, this.isRemote);
-        formation.setTrain(par1, pos, dir);
+        formation.join(par1, pos, dir);
         return formation;
+    }
+
+    /** 保存した場所へ戻す。無いか塞がっていれば 1 両で始める */
+    public void restore(EntityTrainBase train, CompoundTag saved) {
+        long id = saved.getLong("FormationId");
+        byte pos = saved.getByte("EntryPos");
+        byte dir = saved.getByte("EntryDir");
+        int size = saved.getInt("FormationSize");
+        Formation formation = this.getFormation(id);
+        if (pos < 0 || pos >= size || formation != null && (formation.size() != size || formation.get(pos) != null)) {
+            this.createNewFormation(train);
+        } else if (formation == null) {
+            this.createNewFormation(train, id, pos, dir, size);
+        } else {
+            formation.join(train, pos, dir);
+        }
     }
 }

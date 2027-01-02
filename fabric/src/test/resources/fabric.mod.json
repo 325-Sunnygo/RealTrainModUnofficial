@@ -1,1 +1,24 @@
-{"schemaVersion":1,"id":"rtmu_smoke","version":"1","environment":"client","entrypoints":{"client":["com.portofino.realtrainmodunofficial.fabric.SmokeClientEntrypoint"]}}
+{
+  "schemaVersion": 1,
+  "id": "rtmu_smoke",
+  "version": "1",
+  "environment": "*",
+  "entrypoints": {
+    "client": ["com.portofino.realtrainmodunofficial.fabric.SmokeClientEntrypoint"],
+    "fabric-gametest": [
+      "com.portofino.realtrainmodunofficial.gametest.AppleExtendedGameTests",
+      "com.portofino.realtrainmodunofficial.gametest.AppleScriptGameTests",
+      "com.portofino.realtrainmodunofficial.gametest.AppleVehicleGameTests",
+      "com.portofino.realtrainmodunofficial.gametest.BallastGameTests",
+      "com.portofino.realtrainmodunofficial.gametest.FormationGameTests",
+      "com.portofino.realtrainmodunofficial.gametest.LegacyCompatGameTests",
+      "com.portofino.realtrainmodunofficial.gametest.LegacyLibScriptGameTests",
+      "com.portofino.realtrainmodunofficial.gametest.LegacyNamesGameTests",
+      "com.portofino.realtrainmodunofficial.gametest.LegacyRailWorldGameTests",
+      "com.portofino.realtrainmodunofficial.gametest.LegacyTileScriptGameTests",
+      "com.portofino.realtrainmodunofficial.gametest.OriginalAssetGameTests",
+      "com.portofino.realtrainmodunofficial.gametest.SignalAttachmentGameTests",
+      "com.portofino.realtrainmodunofficial.gametest.TrainMotionGameTests"
+    ]
+  }
+}

@@ -255,5 +255,8 @@
   "message.realtrainmodunofficial.front_light.high": "远光灯",
   "message.realtrainmodunofficial.front_light.low": "近光灯",
   "message.realtrainmodunofficial.front_light.high_off": "远光灯（前照灯已关闭）",
-  "message.realtrainmodunofficial.front_light.low_off": "近光灯（前照灯已关闭）"
+  "message.realtrainmodunofficial.front_light.low_off": "近光灯（前照灯已关闭）",
+  "death.attack.train": "%1$s被列车撞上了！",
+  "death.attack.nuclear": "%1$s被核爆的辐射云包上了！",
+  "death.attack.nuclear.player": "%1$s被核爆的辐射云包上了！"
 }

@@ -3,6 +3,13 @@ package com.portofino.realtrainmodunofficial.item;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficialComponents;
 import com.portofino.realtrainmodunofficial.ClientHooks;
 import com.portofino.realtrainmodunofficial.RealTrainModUnofficial;
+import jp.ngt.ngtlib.math.NGTMath;
+import jp.ngt.rtm.entity.RTMEntities;
+import jp.ngt.rtm.entity.train.EntityBogie;
+import jp.ngt.rtm.entity.train.EntityTrain;
+import jp.ngt.rtm.entity.train.EntityTrainBase;
+import jp.ngt.rtm.modelpack.cfg.TrainConfigAdapter;
+import jp.ngt.rtm.rail.TileEntityLargeRailBase;
 import jp.ngt.rtm.rail.util.RailMap;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleDefinition;
 import com.portofino.realtrainmodunofficial.vehicle.VehicleRegistry;
@@ -129,7 +136,7 @@ public class TrainItem extends jp.ngt.rtm.item.ItemTrain implements ModelSelecta
         }
         VehicleDefinition def = defs.get(0);
         BlockPos cp = context.getClickedPos();
-        RailMap rm0 = jp.ngt.rtm.rail.TileEntityLargeRailBase.getRailMapFromCoordinates(
+        RailMap rm0 = TileEntityLargeRailBase.getRailMapFromCoordinates(
                 level, player, cp.getX(), cp.getY(), cp.getZ());
         if (rm0 == null) {
             player.displayClientMessage(Component.translatable("message.realtrainmodunofficial.train.must_be_on_rail"), true);
@@ -141,11 +148,11 @@ public class TrainItem extends jp.ngt.rtm.item.ItemTrain implements ModelSelecta
                 new net.minecraft.world.phys.AABB(cp.getX() - r, cp.getY() - 4, cp.getZ() - r,
                         cp.getX() + r + 1, cp.getY() + 8, cp.getZ() + r + 1));
         for (net.minecraft.world.entity.Entity entity : list) {
-            if (entity instanceof jp.ngt.rtm.entity.train.EntityTrainBase
-                    || entity instanceof jp.ngt.rtm.entity.train.EntityBogie) {
+            if (entity instanceof EntityTrainBase
+                    || entity instanceof EntityBogie) {
                 double distanceSq = entity.distanceToSqr(cp.getX(), cp.getY(), cp.getZ());
-                float f0 = jp.ngt.rtm.modelpack.cfg.TrainConfigAdapter.get(def.getId()).trainDistance + 4.0F;
-                RailMap rm1 = jp.ngt.rtm.rail.TileEntityLargeRailBase.getRailMapFromCoordinates(
+                float f0 = TrainConfigAdapter.get(def.getId()).trainDistance + 4.0F;
+                RailMap rm1 = TileEntityLargeRailBase.getRailMapFromCoordinates(
                         level, player, entity.getX(), entity.getY(), entity.getZ());
                 if (distanceSq < f0 * f0 && rm0.equals(rm1)) {
                     player.displayClientMessage(Component.translatable("message.realtrainmodunofficial.train.already_exists"), true);
@@ -183,98 +190,55 @@ public class TrainItem extends jp.ngt.rtm.item.ItemTrain implements ModelSelecta
 
     /** 押した位置から後ろへ並べる */
     public static void placeFormation(Level level, Player player, RailMap rm0, BlockPos cp, java.util.List<Car> cars,
-                                      java.util.function.Consumer<jp.ngt.rtm.entity.train.EntityTrain> setup) {
+                                      java.util.function.Consumer<EntityTrain> setup) {
         placeFormation(level, player, -player.getYRot(), rm0, cp, cars, setup);
     }
 
     /** facing: 向けたい向き。player は無くてもよい */
     public static void placeFormation(Level level, Player player, float facing, RailMap rm0, BlockPos cp, java.util.List<Car> cars,
-                                      java.util.function.Consumer<jp.ngt.rtm.entity.train.EntityTrain> setup) {
-        int i0 = rm0.getNearlestPoint(128, cp.getX() + 0.5D, cp.getZ() + 0.5D);
-        float yw0 = Mth.wrapDegrees(rm0.getRailYaw(128, i0));
-        float yaw = jp.ngt.rtm.entity.train.EntityBogie.fixBogieYaw(
-                Mth.wrapDegrees(facing), yw0);
-        float pitch = jp.ngt.rtm.entity.train.EntityBogie.fixBogiePitch(rm0.getRailPitch(128, i0), yw0, yaw);
-        double posX = rm0.getRailPos(128, i0)[1];
-        double posY = rm0.getRailHeight(128, i0) + jp.ngt.rtm.entity.train.EntityTrainBase.TRAIN_HEIGHT;
-        double posZ = rm0.getRailPos(128, i0)[0];
-
-        double curX = posX;
-        double curY = posY;
-        double curZ = posZ;
-        float curYaw = yaw;
-        float curPitch = pitch;
-        jp.ngt.rtm.entity.train.EntityTrain prevTrain = null;
-        float prevHalfLen = 0.0F;
-
-        for (int idx = 0; idx < cars.size(); idx++) {
-            VehicleDefinition carDef = cars.get(idx).definition();
-            boolean reversed = cars.get(idx).reversed();
-            float curHalfLen = jp.ngt.rtm.modelpack.cfg.TrainConfigAdapter.get(carDef.getId()).trainDistance;
-            if (curHalfLen <= 0.1F) {
-                curHalfLen = 10.125F;
-            }
-            if (idx > 0) {
-                // 1m ずつレールを辿る
-                double remaining = prevHalfLen + curHalfLen;
-                double traceX = curX;
-                double traceY = curY;
-                double traceZ = curZ;
-                float traceYaw = curYaw;
-                float tracePitch = curPitch;
-                boolean onRail = true;
-
-                while (remaining > 1.0E-3) {
-                    double d = Math.min(1.0D, remaining);
-                    // yaw 0 が +Z
-                    double rad = Math.toRadians(traceYaw);
-                    double candX = traceX - Math.sin(rad) * d;
-                    double candZ = traceZ - Math.cos(rad) * d;
-                    RailMap nextRm = jp.ngt.rtm.rail.TileEntityLargeRailBase.getRailMapFromCoordinates(
-                            level, player, candX, traceY, candZ);
-                    if (nextRm == null) {
-                        onRail = false;
-                        break;
-                    }
-                    // 間隔が数 cm になる細かさ
-                    int split = Math.max(128, Mth.ceil(nextRm.getLength() * 32.0D));
-                    int ni = nextRm.getNearlestPoint(split, candX, candZ);
-                    float nyw = Mth.wrapDegrees(nextRm.getRailYaw(split, ni));
-                    float nyaw = jp.ngt.rtm.entity.train.EntityBogie.fixBogieYaw(traceYaw, nyw);
-                    float npitch = jp.ngt.rtm.entity.train.EntityBogie.fixBogiePitch(nextRm.getRailPitch(split, ni), nyw, nyaw);
-                    traceX = nextRm.getRailPos(split, ni)[1];
-                    traceY = nextRm.getRailHeight(split, ni) + jp.ngt.rtm.entity.train.EntityTrainBase.TRAIN_HEIGHT;
-                    traceZ = nextRm.getRailPos(split, ni)[0];
-                    traceYaw = nyaw;
-                    tracePitch = npitch;
-                    remaining -= d;
+                                      java.util.function.Consumer<EntityTrain> setup) {
+        PosRotation at = computePosRotation(rm0, cp.getX(), cp.getZ(), Mth.wrapDegrees(facing));
+        EntityTrain prevTrain = null;
+        for (Car car : cars) {
+            String id = car.definition().getId();
+            if (prevTrain != null) {
+                at = walkBack(level, player, at, prevTrain.getConfig().trainDistance + TrainConfigAdapter.get(id).trainDistance);
+                if (at == null) {
+                    break; // レールが途切れた
                 }
-                if (!onRail) {
-                    break;
-                }
-                curX = traceX;
-                curY = traceY;
-                curZ = traceZ;
-                curYaw = traceYaw;
-                curPitch = tracePitch;
             }
 
-            jp.ngt.rtm.entity.train.EntityTrain train =
-                    new jp.ngt.rtm.entity.train.EntityTrain(jp.ngt.rtm.entity.RTMEntities.TRAIN.get(), level);
-            train.moveTo(curX, curY, curZ, reversed ? Mth.wrapDegrees(curYaw + 180.0F) : curYaw, reversed ? -curPitch : curPitch);
+            EntityTrain train = new EntityTrain(RTMEntities.TRAIN.get(), level);
+            train.moveTo(at.posX, at.posY + EntityTrainBase.TRAIN_HEIGHT, at.posZ,
+                car.reversed() ? Mth.wrapDegrees(at.yaw + 180.0F) : at.yaw, car.reversed() ? -at.pitch : at.pitch);
             setup.accept(train);
-            train.setModelName(carDef.getId());
+            train.setModelName(id);
+            train.setTrainDirection_NoSync((byte) (car.reversed() ? 1 : 0));
             train.spawnTrain(level);
             train.onModelChanged();
 
-            if (prevTrain != null && prevTrain.getFormation() != null && train.getFormation() != null) {
-                // 前の車両の後ろ側とつなぐ
-                prevTrain.getFormation().connectTrain(prevTrain, train, cars.get(idx - 1).reversed() ? 0 : 1,
-                    reversed ? 1 : 0, train.getFormation());
+            if (prevTrain != null) {
+                // 走る時と同じ間隔にする。1 回で 25cm まで寄る
+                for (int i = 0; i < 4; i++) {
+                    train.bogieController.moveTrainWithBogie(train, prevTrain, 0.0F, true);
+                }
+                prevTrain.getFormation().connectTrain(prevTrain, train, 1 - prevTrain.getTrainDirection(),
+                    train.getTrainDirection(), train.getFormation());
             }
             prevTrain = train;
-            prevHalfLen = curHalfLen;
         }
+    }
+
+    /** レールに沿って 1m ずつ後ろへ */
+    private static PosRotation walkBack(Level level, Player player, PosRotation at, double distance) {
+        for (double rest = distance; at != null && rest > 1.0E-3D; rest--) {
+            double step = Math.min(rest, 1.0D);
+            double x = at.posX - NGTMath.sin(at.yaw) * step;
+            double z = at.posZ - NGTMath.cos(at.yaw) * step;
+            RailMap map = TileEntityLargeRailBase.getRailMapFromCoordinates(level, player, x, at.posY + EntityTrainBase.TRAIN_HEIGHT, z);
+            at = map == null ? null : computePosRotation(map, (int) (map.getLength() * 360.0D), x, z, at.yaw);
+        }
+        return at;
     }
 
     private java.util.List<VehicleDefinition> resolveSelectedDefinitions(String selectedId) {
@@ -455,7 +419,7 @@ public class TrainItem extends jp.ngt.rtm.item.ItemTrain implements ModelSelecta
     }
 
     private static RailMap getRailMapAt(Level level, BlockPos pos, Vec3 targetPoint) {
-        if (level.getBlockEntity(pos) instanceof jp.ngt.rtm.rail.TileEntityLargeRailBase railBase) {
+        if (level.getBlockEntity(pos) instanceof TileEntityLargeRailBase railBase) {
             jp.ngt.rtm.rail.TileEntityLargeRailCore core = railBase.getRailCore();
             if (core != null && core.isLoaded()) {
                 return getNearestRailMapNew(core, targetPoint);

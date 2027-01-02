@@ -209,14 +209,9 @@ public final class TrainCommands {
                 return 0;
             }
         }
-        int split = 128;
-        int index = rail.getNearlestPoint(split, pos.getX() + 0.5D, pos.getZ() + 0.5D);
-        float railYaw = Mth.wrapDegrees(rail.getRailYaw(split, index));
-        float yaw = EntityBogie.fixBogieYaw(wantedYaw, railYaw);
-        float pitch = EntityBogie.fixBogiePitch(rail.getRailPitch(split, index), railYaw, yaw);
-        double[] point = rail.getRailPos(split, index);
+        var at = TrainItem.computePosRotation(rail, pos.getX(), pos.getZ(), wantedYaw);
         EntityTrain train = new EntityTrain(RTMEntities.TRAIN.get(), level);
-        train.moveTo(point[1], rail.getRailHeight(split, index) + EntityTrainBase.TRAIN_HEIGHT, point[0], yaw, pitch);
+        train.moveTo(at.posX, at.posY + EntityTrainBase.TRAIN_HEIGHT, at.posZ, at.yaw, at.pitch);
         train.getResourceState().readFromNBT(nbt);
         train.setModelName(definition.getId());
         train.spawnTrain(level);

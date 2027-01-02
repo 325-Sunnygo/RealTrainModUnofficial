@@ -2,51 +2,32 @@ package jp.ngt.rtm.entity.train.util;
 
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.ngtlib.math.Vec3;
+import jp.ngt.rtm.entity.ClientMotionBuffer;
 import jp.ngt.rtm.entity.RTMEntities;
 import jp.ngt.rtm.entity.train.EntityBogie;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.Level;
 
 /** 台車を動かし、車体の位置を決める */
 public class BogieController {
     private final EntityBogie[] bogies = new EntityBogie[2];
 
-    public void createBogie(Level world, EntityTrainBase train) {
-        this.bogies[0] = new EntityBogie(RTMEntities.BOGIE.get(), world, (byte) 0);
-        this.bogies[1] = new EntityBogie(RTMEntities.BOGIE.get(), world, (byte) 1);
-    }
-
-    public void spawnBogies(Level world, EntityTrainBase train) {
-        if (!world.isClientSide) {
-            for (int i = 0; i < 2; ++i) {
-                EntityBogie bogie = this.getBogie(i);
-
-                if (world.addFreshEntity(bogie)) {
-                    bogie.setFront(true);
-                    bogie.setTrain(train);
-                    train.setBogie(i, bogie);
-                } else {
-                    jp.ngt.ngtlib.io.NGTLog.debug("[RTM] Can't spawn bogie " + i);
-                    return;
-                }
+    /** angles: 保存した向き。無ければ車体に揃える */
+    public void spawnBogies(EntityTrainBase train, float[] angles) {
+        for (int i = 0; i < 2; i++) {
+            EntityBogie bogie = new EntityBogie(RTMEntities.BOGIE.get(), train.level(), (byte) i);
+            bogie.setFront(train.getTrainDirection() == i);
+            bogie.setTrain(train);
+            train.setBogie(i, bogie);
+            this.updateBogiePos(train, i, UpdateFlag.NONE);
+            int k = (i + 1) * ClientMotionBuffer.BOGIE;
+            if (angles == null) {
+                bogie.start(Mth.wrapDegrees(train.getYRot() + i * 180.0F), 0.0F, 0.0F);
+            } else {
+                bogie.start(angles[k], angles[k + 1], angles[k + 2]);
             }
+            train.level().addFreshEntity(bogie);
         }
-    }
-
-    public void setupBogiePos(EntityTrainBase train) {
-        float ro0 = Mth.wrapDegrees(train.getYRot());
-        float[][] bPosArray = train.getConfig().getBogiePos();
-
-        float bPos = bPosArray[0][2];
-        this.getBogie(0).moveTo(
-                train.getX() + NGTMath.sin(ro0) * bPos, train.getY(), train.getZ() + NGTMath.cos(ro0) * bPos,
-                ro0, 0.0F);
-
-        bPos = bPosArray[1][2];
-        this.getBogie(1).moveTo(
-                train.getX() + NGTMath.sin(ro0) * bPos, train.getY(), train.getZ() + NGTMath.cos(ro0) * bPos,
-                Mth.wrapDegrees(ro0 + 180.0F), 0.0F);
     }
 
     public EntityBogie getBogie(int bogieId) {
@@ -58,20 +39,6 @@ public class BogieController {
         return train.getBogie(bogieId);
     }
 
-    public void updateBogies(EntityTrainBase train) {
-        if (train.existBogies()) {
-            this.updateBogies();
-        }
-    }
-
-    public void setDead(EntityTrainBase train) {
-        this.setDead();
-    }
-
-    private EntityBogie getBogie(boolean isFront) {
-        return this.getBogie(0).isFront() == isFront ? this.getBogie(0) : this.getBogie(1);
-    }
-
     public void setBogie(int bogieId, EntityBogie bogie) {
         this.bogies[bogieId] = bogie;
     }
@@ -81,49 +48,54 @@ public class BogieController {
         this.getBogie(1).updateBogie();
     }
 
-    public void setDead() {
-        EntityBogie bogieF = this.getBogie(0);
-        if (bogieF != null) {
-            bogieF.discard();
-        }
-        EntityBogie bogieB = this.getBogie(1);
-        if (bogieB != null) {
-            bogieB.discard();
+    // 1.12.2
+    public void updateBogies(EntityTrainBase train) {
+        if (train.existBogies()) {
+            this.updateBogies();
         }
     }
 
+    public void setDead() {
+        for (EntityBogie bogie : this.bogies) {
+            if (bogie != null) {
+                bogie.discard();
+            }
+        }
+    }
+
+    // 1.12.2
+    public void setDead(EntityTrainBase train) {
+        this.setDead();
+    }
+
+    /** prevTrain の後ろへ、連結の間隔を保って付いていく */
     public MotionState moveTrainWithBogie(EntityTrainBase train, EntityTrainBase prevTrain, float speed, boolean forceMove) {
         if (speed == 0.0F && !forceMove) {
             this.updateBogiePos(train, 0, UpdateFlag.NONE);
             this.updateBogiePos(train, 1, UpdateFlag.NONE);
             return MotionState.STOP;
         }
-        EntityBogie frontBogie = getBogie(true);
-        EntityBogie backBogie = getBogie(false);
-        float[][] bogiePos = train.getConfig().getBogiePos();
-        float lengthF = bogiePos[0][2];
-        float lengthB = bogiePos[1][2];
-        float trainLength = Math.abs(lengthF - lengthB);
-        boolean flag;
-        if (prevTrain == null) {
-            flag = frontBogie.updateBogiePos(speed, 0.0F, null);
-        } else {
-            float[][] bogiePos2 = prevTrain.getConfig().getBogiePos();
-            double disTrain = train.getDefaultDistanceToConnectedTrain(prevTrain);
-            double lenBF = Math.abs(bogiePos2[1 - prevTrain.getTrainDirection()][2]);
-            double lenBB = Math.abs(bogiePos[train.getTrainDirection()][2]);
-            float disBogie = (float) (disTrain - lenBF - lenBB);
-            EntityBogie prevBogie = prevTrain.getBogie(1 - prevTrain.getTrainDirection());
-            flag = frontBogie.updateBogiePos(speed, disBogie, prevBogie);
+        int front = train.getTrainDirection();
+        EntityBogie frontBogie = this.getBogie(front);
+        float[][] pos = train.getConfig().getBogiePos();
+        EntityBogie leader = null;
+        float distance = 0.0F;
+        if (prevTrain != null) {
+            int rear = 1 - prevTrain.getTrainDirection();
+            leader = prevTrain.getBogie(rear);
+            distance = (float) (train.getDefaultDistanceToConnectedTrain(prevTrain)
+                - Math.abs(prevTrain.getConfig().getBogiePos()[rear][2]) - Math.abs(pos[front][2]));
         }
-        if (flag && backBogie.updateBogiePos(speed, trainLength, frontBogie)) {
+        if (frontBogie.updateBogiePos(speed, distance, leader)
+                && this.getBogie(1 - front).updateBogiePos(speed, Math.abs(pos[0][2] - pos[1][2]), frontBogie)) {
             train.onRail = true;
-            this.updateTrainPos(train, lengthF, lengthB);
+            this.updateTrainPos(train, pos[0][2], pos[1][2]);
             return MotionState.MOVE;
         }
         return train.onRail ? MotionState.STOP : MotionState.FLY;
     }
 
+    /** 2 つの台車から車体の位置を決める */
     private void updateTrainPos(EntityTrainBase train, float lf, float lb) {
         double d0 = Math.abs(lf) / (Math.abs(lf - lb));
         double[] fp = this.getBogie(0).getPosBuf();
@@ -147,13 +119,15 @@ public class BogieController {
         y += vec.getY() - EntityTrainBase.TRAIN_HEIGHT;
         z += vec.getZ();
 
+        float turn = yaw - train.getYRot();
         train.setPositionAndRotationDirect(x, y, z, yaw, pitch);
-        train.updateRoll(roll);
+        train.updateRoll(roll, turn);
 
         this.updateBogiePos(train, 0, UpdateFlag.ALL);
         this.updateBogiePos(train, 1, UpdateFlag.ALL);
     }
 
+    /** 車体の位置から台車の位置を決める */
     public void updateBogiePos(EntityTrainBase train, int bogieIndex, UpdateFlag flag) {
         float[][] pos = train.getConfig().getBogiePos();
         Vec3 v31 = new Vec3(pos[bogieIndex][0], pos[bogieIndex][1], pos[bogieIndex][2]);

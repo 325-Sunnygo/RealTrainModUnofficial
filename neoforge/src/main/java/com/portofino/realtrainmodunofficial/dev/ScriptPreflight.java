@@ -81,6 +81,10 @@ public final class ScriptPreflight {
                 ScriptEngine se = ScriptUtil.createEngine();
                 se.put(ScriptEngine.FILENAME, rel);
                 se.eval(PackScriptSource.PRELUDE + prepared);
+                String unknown = unknownNames(se, prepared);
+                if (!unknown.isEmpty()) {
+                    binds.add(rel + " [unknown-name] " + unknown);
+                }
             } catch (Throwable t) {
                 Throwable envCause = t;
                 while (envCause.getCause() != null && envCause.getCause() != envCause) {
@@ -148,6 +152,30 @@ public final class ScriptPreflight {
         if (syntaxFailed > 0 || prepareFailed > 0 || !bindFailures.isEmpty()) {
             System.exit(1);
         }
+    }
+
+    private static final java.util.regex.Pattern CLASS_NAME = java.util.regex.Pattern.compile("(?<![.\\w$])([A-Z][A-Za-z0-9_]*)\\s*[.(]");
+
+    /** クラスらしい名前のうち、読み込んだ後も見つからない物 */
+    private static String unknownNames(ScriptEngine se, String source) {
+        String code = source.replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("//[^\\n]*", " ")
+            .replaceAll("\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'", "\"\"");
+        java.util.Set<String> names = new java.util.TreeSet<>();
+        var matcher = CLASS_NAME.matcher(code);
+        while (matcher.find()) {
+            names.add(matcher.group(1));
+        }
+        List<String> unknown = new ArrayList<>();
+        for (String name : names) {
+            try {
+                if ("undefined".equals(se.eval("typeof " + name))) {
+                    unknown.add(name);
+                }
+            } catch (Throwable t) {
+                unknown.add(name + "(" + t.getClass().getSimpleName() + ")");
+            }
+        }
+        return String.join(", ", unknown);
     }
 
     private static byte[] readInclude(Path scriptsDir, String resource) {

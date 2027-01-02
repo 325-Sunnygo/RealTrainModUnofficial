@@ -15,12 +15,16 @@ public abstract class ItemTrain extends ItemWithModel {
 
     /** 1.12.2: レールの上の位置と向き */
     public static PosRotation computePosRotation(jp.ngt.rtm.rail.util.RailMap map, int x, int z, float yaw) {
-        int index = map.getNearlestPoint(128, x + 0.5D, z + 0.5D);
-        float railYaw = net.minecraft.util.Mth.wrapDegrees(map.getRailYaw(128, index));
+        return computePosRotation(map, 128, x + 0.5D, z + 0.5D, yaw);
+    }
+
+    protected static PosRotation computePosRotation(jp.ngt.rtm.rail.util.RailMap map, int split, double x, double z, float yaw) {
+        int index = jp.ngt.rtm.entity.train.util.LegacyBogieSearch.nearestIndex(map, split, 0, split, 0, x, z);
+        float railYaw = net.minecraft.util.Mth.wrapDegrees(map.getRailYaw(split, index));
         float fixed = jp.ngt.rtm.entity.train.EntityBogie.fixBogieYaw(yaw, railYaw);
-        double[] pos = map.getRailPos(128, index);
-        return new PosRotation(fixed, jp.ngt.rtm.entity.train.EntityBogie.fixBogiePitch(map.getRailPitch(128, index), railYaw, fixed),
-            pos[1], map.getRailHeight(128, index), pos[0]);
+        double[] pos = map.getRailPos(split, index);
+        return new PosRotation(fixed, jp.ngt.rtm.entity.train.EntityBogie.fixBogiePitch(map.getRailPitch(split, index), railYaw, fixed),
+            pos[1], map.getRailHeight(split, index), pos[0]);
     }
 
     /** 同じレールに他の車両があれば知らせて false */

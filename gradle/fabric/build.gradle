@@ -6,6 +6,7 @@ plugins {
 version = mod_version
 group = mod_group_id
 apply from: '../loader-inputs.gradle'
+apply from: '../gametest-pack.gradle'
 
 def repository = file('../..')
 def fabricSources = new File(repository, 'fabric/src')
@@ -172,8 +173,32 @@ tasks.named('jar', Jar).configure {
     }
 }
 
+// GameTest は NeoForge 版と同じ物を回す。template は名前空間を付けずに探されるので、minecraft の下へ写す
+def gameTestStructures = tasks.register('gameTestStructures', Copy) {
+    from new File(repository, 'neoforge/src/test/resources/data/realtrainmodunofficial/structure')
+    into layout.buildDirectory.dir('generated/gametest/data/minecraft/structure')
+}
+sourceSets.test.resources.srcDir(files(layout.buildDirectory.dir('generated/gametest')).builtBy(gameTestStructures))
+
+loom {
+    mods {
+        rtmu_smoke {
+            sourceSet sourceSets.test
+        }
+    }
+    runs {
+        gameTestServer {
+            server()
+            source sourceSets.test
+            vmArg '-Dfabric-api.gametest'
+            property 'rtmu.e259Pack', providers.gradleProperty('e259Pack').getOrElse('')
+            property 'rtmu.srbxPack', providers.gradleProperty('rtmuSrbxPack').getOrElse('')
+            runDir 'build/gametest'
+        }
+    }
+}
+
 sourceSets.test.java {
-    exclude '**/gametest/**'
     exclude '**/LegacyTextureUploadRegression.java'
     exclude '**/LegacyE259ScriptRegression.java'
     exclude '**/LegacyInventoryRegression.java'

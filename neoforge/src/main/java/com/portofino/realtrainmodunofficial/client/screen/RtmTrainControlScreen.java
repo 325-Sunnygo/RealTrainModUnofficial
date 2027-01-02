@@ -112,16 +112,20 @@ public class RtmTrainControlScreen extends RtmContainerScreen<RtmTrainControlScr
         this.addArrows(y + 52, TrainStateType.State_ChunkLoader);
 
         TrainConfig config = this.train.getConfig();
+        // ATS は出ている段のすぐ下。全部出ている時だけ、ホットバーとの間に収める
+        int ats = y + 76;
         if (config.rollsignTexture != null && !config.rollsignTexture.isBlank()
                 && config.rollsignNames != null && config.rollsignNames.length > 0) {
             this.addDropdown(y + 76, TrainStateType.State_Destination, Arrays.asList(config.rollsignNames));
+            ats = y + 100;
         }
         if (config.sound_Announcement != null && config.sound_Announcement.length > 0) {
             this.addDropdown(y + 100, TrainStateType.State_Announcement,
                 Arrays.stream(config.sound_Announcement).map(s -> s[0]).toList());
+            ats = y + 121;
         }
         // AE の ATS
-        this.addRenderableWidget(new LabelButton(x + 4, y + 122, 80, () -> AtsAeTickHandler.isEnabled(this.train) ? "ATS: ON" : "ATS: OFF",
+        this.addRenderableWidget(new LabelButton(x + 4, ats, 80, () -> AtsAeTickHandler.isEnabled(this.train) ? "ATS: ON" : "ATS: OFF",
             b -> this.send("apple_ats", AtsAeTickHandler.isEnabled(this.train) ? 0 : 1)));
     }
 

@@ -494,5 +494,8 @@
   "message.realtrainmodunofficial.front_light.high": "ハイビーム",
   "message.realtrainmodunofficial.front_light.low": "ロービーム",
   "message.realtrainmodunofficial.front_light.high_off": "ハイビーム(前照灯は切)",
-  "message.realtrainmodunofficial.front_light.low_off": "ロービーム(前照灯は切)"
+  "message.realtrainmodunofficial.front_light.low_off": "ロービーム(前照灯は切)",
+  "death.attack.train": "%1$sは列車に轢かれてしまった!",
+  "death.attack.nuclear": "%1$sは核の炎に包まれた!",
+  "death.attack.nuclear.player": "%1$sは核の炎に包まれた!"
 }

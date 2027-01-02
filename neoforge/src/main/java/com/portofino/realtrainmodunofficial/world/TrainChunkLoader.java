@@ -6,6 +6,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.saveddata.SavedData;
 
@@ -39,24 +41,48 @@ public final class TrainChunkLoader extends SavedData {
     public static void start(MinecraftServer server) {
         for (ServerLevel level : server.getAllLevels()) {
             for (long chunk : get(level).trains.values()) {
-                add(level, START, new ChunkPos(chunk));
+                add(level, START, new ChunkPos(chunk), RADIUS);
             }
         }
     }
 
     public static void load(ServerLevel level, int chunkX, int chunkZ) {
-        add(level, TICKET, new ChunkPos(chunkX, chunkZ));
+        add(level, TICKET, new ChunkPos(chunkX, chunkZ), RADIUS);
+    }
+
+    /** 消えないように置いておくだけ。中は動かない */
+    public static void hold(ServerLevel level, int chunkX, int chunkZ) {
+        add(level, TICKET, new ChunkPos(chunkX, chunkZ), 0);
+    }
+
+    /** ブロックだけ動かす。レールのコアが在線を読む (本家は読み込まれていれば必ず動く) */
+    public static void tickBlocks(ServerLevel level, int chunkX, int chunkZ) {
+        add(level, TICKET, new ChunkPos(chunkX, chunkZ), 1);
+    }
+
+    /**
+     * entity を (x, z) へ動かす前に、その先のチャンクを読む。
+     * NeoForge は setPos の中で読むが、Fabric は読まず、読み込まれていない所へ入った車両がワールドから外れる
+     */
+    public static void enter(Entity entity, double x, double z) {
+        int chunkX = Mth.floor(x) >> 4;
+        int chunkZ = Mth.floor(z) >> 4;
+        if (!entity.level().isClientSide && (chunkX != entity.chunkPosition().x || chunkZ != entity.chunkPosition().z)) {
+            entity.level().getChunk(chunkX, chunkZ);
+        }
     }
 
     /** 同じチャンクなら何両いても 1 枚 */
-    private static void add(ServerLevel level, TicketType<ChunkPos> type, ChunkPos pos) {
-        level.getChunkSource().addRegionTicket(type, pos, RADIUS, pos);
+    private static void add(ServerLevel level, TicketType<ChunkPos> type, ChunkPos pos, int radius) {
+        level.getChunkSource().addRegionTicket(type, pos, radius, pos);
     }
 
     public static void remember(ServerLevel level, UUID train, long chunk) {
         TrainChunkLoader data = get(level);
-        data.trains.put(train, chunk);
-        data.setDirty();
+        Long last = data.trains.put(train, chunk);
+        if (last == null || last != chunk) {
+            data.setDirty();
+        }
     }
 
     public static void forget(ServerLevel level, UUID train) {

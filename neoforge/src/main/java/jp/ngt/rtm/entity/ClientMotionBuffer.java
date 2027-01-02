@@ -2,49 +2,49 @@ package jp.ngt.rtm.entity;
 
 import net.minecraft.util.Mth;
 
-/** 列車の姿勢の再生。2 ティック遅らせて揺れを吸う */
+/** 届いた姿勢の記憶。時刻を渡すと、その時の姿勢になる */
 public final class ClientMotionBuffer {
     /** 車体・前台車・後台車の {yaw, pitch, roll} */
     public static final int ANGLES = 9;
     public static final int BOGIE = 3;
+    /** 覚えておく数 */
+    static final int CAPACITY = 24;
 
-    private static final int CAPACITY = 24;
-    private static final double TICK_NANOS = 50.0D * 1000000.0D;
-    private static final double DELAY_TICKS = 2.0D;
-
+    private final long[] time = new long[CAPACITY];
     private final double[][] position = new double[CAPACITY][3];
     private final float[][] angle = new float[CAPACITY][ANGLES];
     private int head;
     private int size;
-    /** 受け取った数 */
-    private long received;
-    /** 再生位置 */
-    private double playhead;
-    private long lastSampleNanos;
 
     public double outX, outY, outZ;
     public final float[] out = new float[ANGLES];
 
-    public void push(double x, double y, double z, float[] angles) {
+    /** time: サーバーの時刻 */
+    public void push(long time, double x, double y, double z, float[] angles) {
+        if (this.size > 0) {
+            int last = index(this.size - 1);
+            if (time - this.time[last] > 1L) {
+                // 送られてこない間は止まっていた
+                this.add(time - 1L, this.position[last][0], this.position[last][1], this.position[last][2], this.angle[last]);
+            }
+        }
+        this.add(time, x, y, z, angles);
+    }
+
+    private void add(long time, double x, double y, double z, float[] angles) {
+        float[] last = this.size > 0 ? this.angle[index(this.size - 1)] : angles;
+        this.time[this.head] = time;
         double[] p = this.position[this.head];
         p[0] = x;
         p[1] = y;
         p[2] = z;
         float[] next = this.angle[this.head];
-        float[] last = this.size > 0 ? this.angle[index(this.size - 1)] : angles;
         for (int i = 0; i < ANGLES; i++) {
             // ±180 をまたいでも連続
             next[i] = last[i] + Mth.wrapDegrees(angles[i] - last[i]);
         }
         this.head = (this.head + 1) % CAPACITY;
-        this.received++;
-        if (this.size < CAPACITY) {
-            this.size++;
-        }
-        if (this.size == 1) {
-            this.playhead = this.received - 1;
-            this.lastSampleNanos = System.nanoTime();
-        }
+        this.size = Math.min(this.size + 1, CAPACITY);
     }
 
     public boolean isEmpty() {
@@ -52,28 +52,24 @@ public final class ClientMotionBuffer {
     }
 
     private int index(int i) {
-        return (this.head - this.size + i + CAPACITY * 2) % CAPACITY;
+        return (this.head - this.size + i + CAPACITY) % CAPACITY;
     }
 
     /** 届いていなければ false */
-    public boolean sample() {
+    public boolean sample(double now) {
         if (this.size == 0) {
             return false;
         }
-        long now = System.nanoTime();
-        double newest = this.received - 1;
-        double oldest = this.received - this.size;
-        this.playhead += Mth.clamp((now - this.lastSampleNanos) / TICK_NANOS, 0.0D, 4.0D);
-        this.playhead += (newest - DELAY_TICKS - this.playhead) * 0.05D;
-        this.playhead = Mth.clamp(this.playhead, oldest, newest);
-        this.lastSampleNanos = now;
-
-        int from = Math.min((int) (this.playhead - oldest), Math.max(this.size - 2, 0));
-        int to = Math.min(from + 1, this.size - 1);
-        double f = this.playhead - oldest - from;
+        int to = this.size - 1;
+        while (to > 1 && this.time[index(to - 1)] > now) {
+            to--;
+        }
+        int from = Math.max(to - 1, 0);
         double[] a = this.position[index(from)];
         double[] b = this.position[index(to)];
-        if (from > 0 && to < this.size - 1) {
+        double span = this.time[index(to)] - this.time[index(from)];
+        double f = span > 0.0D ? Mth.clamp((now - this.time[index(from)]) / span, 0.0D, 1.0D) : 1.0D;
+        if (span == 1.0D && from > 0 && to < this.size - 1) {
             double[] before = this.position[index(from - 1)];
             double[] after = this.position[index(to + 1)];
             this.outX = catmullRom(before[0], a[0], b[0], after[0], f);

@@ -1,8 +1,11 @@
 package jp.ngt.rtm.entity.train;
 
+import jp.kaiz.kaizpatch.rtm.rail.util.RailTransitionResolver;
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.rtm.entity.ClientMotionBuffer;
 import jp.ngt.rtm.entity.train.util.BogieController;
+import jp.ngt.rtm.entity.train.util.Formation;
+import jp.ngt.rtm.entity.train.util.LegacyBogieSearch;
 import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 import jp.ngt.rtm.rail.TileEntityLargeRailBase;
 import jp.ngt.rtm.rail.TileEntityLargeRailCore;
@@ -13,6 +16,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -22,10 +26,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
-import java.util.List;
-import java.util.UUID;
-
-/** 台車 */
+/** 台車。車両と一緒に作られて、一緒に消える */
 public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lockable {
     private static final int SPLITS_PER_METER = 360;
 
@@ -41,11 +42,12 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
     private float bogieHeight;
     public boolean isActivated = false;
     public float movingYaw;
-    private UUID unloadedTrain;
 
     private TileEntityLargeRailCore currentRailObj;
     private RailMap currentRailMap;
+    /** レールの上の位置 */
     private final double[] posBuf = new double[3];
+    /** {yaw, pitch, 走る向き, カント} */
     private final float[] rotationBuf = new float[4];
     private int split = -1;
     private int prevPosIndex;
@@ -111,38 +113,40 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
     }
 
     @Override
+    public boolean shouldBeSaved() {
+        return false;
+    }
+
+    @Override
     protected void addAdditionalSaveData(CompoundTag nbt) {
-        nbt.putBoolean("isFront", this.isFront());
-        nbt.putByte("bogieId", this.getBogieId());
-        if (this.getTrain() != null) {
-            UUID uuid = this.getTrain().getUUID();
-            nbt.putLong("trainUUID_Most", uuid.getMostSignificantBits());
-            nbt.putLong("trainUUID_Least", uuid.getLeastSignificantBits());
-        }
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag nbt) {
-        this.setFront(nbt.getBoolean("isFront"));
-        this.setBogieId(nbt.getByte("bogieId"));
-        if (nbt.contains("trainUUID_Most") && nbt.contains("trainUUID_Least")) {
-            UUID uuid = new UUID(nbt.getLong("trainUUID_Most"), nbt.getLong("trainUUID_Least"));
-            if (!this.loadTrainFromUUID(uuid)) {
-                this.unloadedTrain = uuid;
-            }
-        }
     }
 
-    private boolean loadTrainFromUUID(UUID uuid) {
-        if (this.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-            Entity entity = serverLevel.getEntity(uuid);
-            if (entity instanceof EntityTrainBase train) {
-                this.setTrain(train);
-                train.setBogie(this.getBogieId(), this);
-                return true;
-            }
-        }
-        return false;
+    /** 今の位置とこの向きから始める */
+    public void start(float yaw, float pitch, float roll) {
+        this.setYRot(yaw);
+        this.setXRot(pitch);
+        this.rotationRoll = this.prevRotationRoll = roll;
+        this.movingYaw = this.headingYaw();
+        this.setBuffers(this.getX(), this.getY(), this.getZ(), yaw, pitch, this.movingYaw, roll);
+    }
+
+    private void setBuffers(double x, double y, double z, float yaw, float pitch, float heading, float cant) {
+        this.posBuf[0] = x;
+        this.posBuf[1] = y;
+        this.posBuf[2] = z;
+        this.rotationBuf[0] = yaw;
+        this.rotationBuf[1] = pitch;
+        this.rotationBuf[2] = heading;
+        this.rotationBuf[3] = cant;
+    }
+
+    /** 列車の進む向き */
+    private float headingYaw() {
+        return Mth.wrapDegrees(this.getYRot() + (this.isFront() ? 0.0F : 180.0F));
     }
 
     @Override
@@ -168,37 +172,42 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
         return this.currentRailObj;
     }
 
-    public boolean updateBogiePos(float speed, float trainLength, EntityBogie frontBogie) {
-        if (this.updateCollision()) {
-            return false;
+    /** 乗っているレールへ在線を知らせる (本家は台車の onUpdate)。動いていない車両の分も、編成が毎 tick 呼ぶ */
+    public void markRail() {
+        TileEntityLargeRailCore rail = this.currentRailObj;
+        if (rail == null) {
+            this.resetRailObj(this.getX(), this.getY(), this.getZ());
+            return;
         }
+        if (rail.isRemoved() && this.level().isLoaded(rail.getBlockPos())
+                && this.level().getBlockEntity(rail.getBlockPos()) instanceof TileEntityLargeRailCore core) {
+            this.adoptReloaded(core);
+        }
+        this.currentRailObj.colliding = true;
+    }
 
-        this.movingYaw = Mth.wrapDegrees(this.getYRot() + (this.isFront() ? 0.0F : 180.0F));
-
+    /** 1 tick 分進む。frontBogie が居れば length 離れて付いていく。レールが無ければ false */
+    public boolean updateBogiePos(float speed, float length, EntityBogie frontBogie) {
+        this.movingYaw = this.headingYaw();
         double px = this.getX() + (double) NGTMath.sin(this.movingYaw) * (double) speed;
         double py = this.getY();
         double pz = this.getZ() + (double) NGTMath.cos(this.movingYaw) * (double) speed;
 
         if (!this.resetRailObj(px, py, pz)) {
-            if (this.getTrain() != null) {
-                this.getTrain().onRail = false;
-                this.getTrain().stopTrain(true);
-            }
+            this.getTrain().onRail = false;
+            this.getTrain().stopTrain(true);
             return false;
         }
 
         RailMap rm = this.currentRailMap;
-        int pIndex = 0;
+        int pIndex;
         if (frontBogie == null) {
-            pIndex = jp.kaiz.kaizpatch.rtm.rail.util.RailTransitionResolver.findNearestPointAround(rm,this.split,this.prevPosIndex,px,pz,speed);
-        } else if (this.prevPosIndex == -1) {
-            pIndex = rm.getNearlestPoint(this.split, px, pz);
+            pIndex = RailTransitionResolver.findNearestPointAround(rm, this.split, this.prevPosIndex, px, pz, speed);
         } else {
-            int indexInc = (int) ((Math.abs(speed) + 0.25F) * (float) SPLITS_PER_METER);
-            int indexMin = Math.max(this.prevPosIndex - indexInc, 0);
-            int indexMax = Math.min(this.prevPosIndex + indexInc, this.split);
-            pIndex=jp.ngt.rtm.entity.train.util.LegacyBogieSearch.trailingIndex(
-                rm,this.split,indexMin,indexMax,py,frontBogie.getPosBuf(),trainLength);
+            int base = this.prevPosIndex == -1 ? rm.getNearlestPoint(this.split, px, pz) : this.prevPosIndex;
+            int range = (int) ((Math.abs(speed) + 0.25F) * (float) SPLITS_PER_METER);
+            pIndex = LegacyBogieSearch.trailingIndex(rm, this.split, Math.max(base - range, 0), Math.min(base + range, this.split),
+                py, frontBogie.posBuf, frontBogie.headingYaw(), length);
         }
         this.prevPosIndex = pIndex;
 
@@ -214,19 +223,10 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
             cant *= -1.0F;
         }
 
-        if ((this.getX() == posZX[1]) && (this.getZ() == posZX[0])) {
-            return true; // 低速でも斜めレールを進む
-        }
+        this.setBuffers(posZX[1], py, posZX[0], yaw, pitch, movYaw, cant);
 
-        this.posBuf[0] = posZX[1];
-        this.posBuf[1] = py;
-        this.posBuf[2] = posZX[0];
-        this.rotationBuf[0] = yaw;
-        this.rotationBuf[1] = pitch;
-        this.rotationBuf[2] = movYaw;
-        this.rotationBuf[3] = cant;
-
-        if (this.jointDelay > 0.0F) {
+        boolean moved = this.getX() != posZX[1] || this.getZ() != posZX[0];
+        if (moved && this.jointDelay > 0.0F) {
             this.jointDelay -= Math.abs(speed);
             if (this.jointDelay <= 0.0F) {
                 this.playJointSound();
@@ -243,7 +243,7 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
             return false;
         }
 
-        if (this.currentRailObj != coreObj) {
+        if (this.currentRailObj != coreObj && !this.adoptReloaded(coreObj)) {
             boolean sameLogicalRail = this.currentRailObj != null
                     && this.currentRailObj.isSameLogicalRail(coreObj);
             RailMap previousRailMap = this.currentRailMap;
@@ -267,7 +267,8 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
             this.currentRailObj = coreObj;
             this.currentRailMap = railMap;
             this.split = (int) (this.currentRailMap.getLength() * (double) SPLITS_PER_METER);
-            this.prevPosIndex = jp.kaiz.kaizpatch.rtm.rail.util.RailTransitionResolver.findConnectedEntryIndex(
+            // 同じ場所に敷き直されたレールは、端からではなく今の場所から
+            this.prevPosIndex = railMap.equals(previousRailMap) ? -1 : RailTransitionResolver.findConnectedEntryIndex(
                     previousRailMap, this.currentRailMap, this.split
             );
             if (!sameLogicalRail) {
@@ -276,6 +277,23 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
         }
 
         return true;
+    }
+
+    /** チャンクごと読み直された今のレールなら、場所はそのままで付け替える */
+    private boolean adoptReloaded(TileEntityLargeRailCore core) {
+        RailMap old = this.currentRailMap;
+        RailMap[] maps = old != null && core.getBlockPos().equals(this.currentRailObj.getBlockPos()) ? core.getAllRailMaps() : null;
+        if (maps != null) {
+            for (RailMap map : maps) {
+                if (map.getStartRP().equals(old.getStartRP()) && map.getEndRP().equals(old.getEndRP())
+                        && (int) (map.getLength() * (double) SPLITS_PER_METER) == this.split) {
+                    this.currentRailObj = core;
+                    this.currentRailMap = map;
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     protected void onChangeRail(TileEntityLargeRailCore newRail) {
@@ -366,7 +384,7 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
     }
 
     private TileEntityLargeRailCore getRail(double px, double py, double pz) {
-        TileEntityLargeRailCore crossedRail = jp.kaiz.kaizpatch.rtm.rail.util.RailTransitionResolver.findCrossedConnectedCore(
+        TileEntityLargeRailCore crossedRail = RailTransitionResolver.findCrossedConnectedCore(
                 this.level(),
                 this.currentRailObj,
                 this.currentRailMap,
@@ -387,7 +405,7 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
         this.level().getChunk(x >> 4, z >> 4);
         TileEntityLargeRailBase railObj = TileEntityLargeRailBase.getRailFromCoordinates(this.level(), px, py, pz);
         if (railObj == null) {
-            return jp.kaiz.kaizpatch.rtm.rail.util.RailTransitionResolver.findConnectedCore(
+            return RailTransitionResolver.findConnectedCore(
                     this.level(),
                     this.currentRailObj,
                     this.currentRailMap,
@@ -406,7 +424,7 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
             return null;
         }
 
-        return jp.kaiz.kaizpatch.rtm.rail.util.RailTransitionResolver.keepCurrentSectionCore(this.currentRailObj, coreObj);
+        return RailTransitionResolver.keepCurrentSectionCore(this.currentRailObj, coreObj);
     }
 
     public double[] getPosBuf() {
@@ -414,6 +432,7 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
     }
 
     public void moveBogie(EntityTrainBase train, double x, double y, double z, BogieController.UpdateFlag flag) {
+        com.portofino.realtrainmodunofficial.world.TrainChunkLoader.enter(this, x, z);
         this.setPos(x, y, z);
         switch (flag) {
             case ALL -> {
@@ -479,13 +498,10 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
 
     @Override
     public void tick() {
-        this.checkUnloadTrain();
-
         if (!this.level().isClientSide) {
-            if (this.currentRailObj != null) {
-                this.currentRailObj.colliding = true;
-            } else {
-                this.resetRailObj(this.getX(), this.getY(), this.getZ());
+            if (this.getTrain() == null) {
+                this.discard(); // 前の版は台車も保存していた
+                return;
             }
         } else if (this.followed) {
             this.restoreOldPose();
@@ -506,14 +522,6 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
         return this.func_70070_b();
     }
 
-    private void checkUnloadTrain() {
-        if (this.unloadedTrain != null && !this.level().isClientSide) {
-            if (this.loadTrainFromUUID(this.unloadedTrain)) {
-                this.unloadedTrain = null;
-            }
-        }
-    }
-
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (this.getTrain() == null || this.getTrain().isRemoved()) {
@@ -525,39 +533,31 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
         return this.getTrain().hurt(source, amount);
     }
 
-    private boolean updateCollision() {
+    /** 動く前に調べる。連結するか、当たって進めなければ true */
+    public boolean updateCollision() {
         double dis = this.getBbWidth() * 2.0F;
         AABB searchBox = new AABB(this.getX() - dis, this.getY() - EntityTrainBase.TRAIN_HEIGHT, this.getZ() - dis,
                         this.getX() + dis, this.getY() + EntityTrainBase.TRAIN_HEIGHT, this.getZ() + dis);
-        List<Entity> list = this.level().getEntities(this, searchBox);
-        return this.collideWithEntities(list);
-    }
-
-    /** 幅は TRAIN_WIDTH で見る */
-    private void collideWithBumpingPost(jp.ngt.rtm.entity.EntityBumpingPost entity) {
-        EntityTrainBase train = this.getTrain();
-        double dis = NGTMath.pow((EntityTrainBase.TRAIN_WIDTH / 2.0F) + 0.375F, 2);
-        if (train != null && train.getTrainDirection() == this.getBogieId() && this.distanceToSqr(entity) <= dis) {
-            train.stopTrain(true);
-            com.portofino.realtrainmodunofficial.registry.RtmAdvancements.grant(train.getControllingPassenger(), com.portofino.realtrainmodunofficial.registry.RtmAdvancements.ACCIDENTS_WILL_HAPPEN);
-        }
-    }
-
-    private boolean collideWithEntities(List<Entity> list) {
         EntityBogie nearestBogie = null;
         double distanceSq = Double.MAX_VALUE;
+        boolean blocked = false;
 
-        for (Entity entity : list) {
+        for (Entity entity : this.level().getEntities(this, searchBox)) {
             if (entity instanceof EntityBogie bogie) {
-                if (this.collideWithBogie(bogie)) {
+                if (!this.isTouching(bogie)) {
+                    continue;
+                }
+                if (this.canConnect(bogie)) {
                     double d0 = this.distanceToSqr(entity);
                     if (d0 < distanceSq) {
                         nearestBogie = bogie;
                         distanceSq = d0;
                     }
+                } else {
+                    blocked |= this.collideWithBogie(bogie);
                 }
             } else if (entity instanceof jp.ngt.rtm.entity.EntityBumpingPost post) {
-                this.collideWithBumpingPost(post);
+                blocked |= this.collideWithBumpingPost(post);
             } else if (entity instanceof LivingEntity living) {
                 this.collideWithLiving(living);
             }
@@ -568,61 +568,74 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
             return true;
         }
 
-        return false;
+        return blocked;
     }
 
+    /** 列車の速さ ⇔ この台車の外側へ向かう速さ */
+    private float outward(float speed) {
+        return this.getTrain().getTrainDirection() == this.getBogieId() ? speed : -speed;
+    }
+
+    /** 幅は TRAIN_WIDTH で見る */
+    private boolean collideWithBumpingPost(jp.ngt.rtm.entity.EntityBumpingPost entity) {
+        EntityTrainBase train = this.getTrain();
+        double dis = NGTMath.pow((EntityTrainBase.TRAIN_WIDTH / 2.0F) + 0.375F, 2);
+        if (this.outward(train.getSpeed()) <= 0.0F || this.distanceToSqr(entity) > dis) {
+            return false;
+        }
+        train.stopTrain(true);
+        com.portofino.realtrainmodunofficial.registry.RtmAdvancements.grant(train.getControllingPassenger(), com.portofino.realtrainmodunofficial.registry.RtmAdvancements.ACCIDENTS_WILL_HAPPEN);
+        return true;
+    }
+
+    /** 同じ線路の別の編成と、連結できる近さか */
+    private boolean isTouching(EntityBogie bogie) {
+        EntityTrainBase train = this.getTrain();
+        EntityTrainBase train2 = bogie.getTrain();
+        if (train2 == null || train.getFormation() == train2.getFormation() || !train.inConnectableRange(train2)) {
+            return false;
+        }
+        RailMap rm0 = TileEntityLargeRailBase.getRailMapFromCoordinates(this.level(), this, this.getX(), this.getY(), this.getZ());
+        RailMap rm1 = TileEntityLargeRailBase.getRailMapFromCoordinates(this.level(), bogie, bogie.getX(), bogie.getY(), bogie.getZ());
+        return rm0 != null && rm0.canConnect(rm1);
+    }
+
+    private boolean canConnect(EntityBogie bogie) {
+        return (this.isActivated || bogie.isActivated)
+            && this.getTrain().getConnectedTrain(this.getBogieId()) == null
+            && bogie.getTrain().getConnectedTrain(bogie.getBogieId()) == null;
+    }
+
+    /** 当たりに行ったら速さを入れ替える */
     private boolean collideWithBogie(EntityBogie bogie) {
         EntityTrainBase train = this.getTrain();
         EntityTrainBase train2 = bogie.getTrain();
-
-        if (train != null && train2 != null && !train.equals(train2)) {
-            if (train.getFormation() != null && train.getFormation().containBogie(bogie)) {
-                return false;
-            }
-
-            if (!train.inConnectableRange(train2)) {
-                return false;
-            }
-
-            RailMap rm0 = TileEntityLargeRailBase.getRailMapFromCoordinates(this.level(), this, this.getX(), this.getY(), this.getZ());
-            RailMap rm1 = TileEntityLargeRailBase.getRailMapFromCoordinates(this.level(), bogie, bogie.getX(), bogie.getY(), bogie.getZ());
-            if (!(rm0 != null && rm0.canConnect(rm1))) {
-                return false;
-            }
-
-            if (this.isActivated || bogie.isActivated) {
-                return true;
-            }
-
-            float speed0 = train.getSpeed();
-            float speed1 = train2.getSpeed();
-            boolean b0 = train.getTrainDirection() == this.getBogieId();
-            boolean b1 = train2.getTrainDirection() == bogie.getBogieId();
-
-            float sp0 = b0 ? speed0 : -speed0;
-            float sp1 = b1 ? -speed1 : speed1;
-            if (sp0 - sp1 >= 0.0F) {
-                train2.setSpeed(b0 ^ b1 ? speed0 : -speed0);
-                train.setSpeed(b0 ^ b1 ? speed1 : -speed1);
-            }
+        float toward = this.outward(train.getSpeed());
+        float away = -bogie.outward(train2.getSpeed());
+        double side = (bogie.getX() - this.getX()) * NGTMath.sin(this.getYRot()) + (bogie.getZ() - this.getZ()) * NGTMath.cos(this.getYRot());
+        // もう重なっている相手からは離れられる
+        if (toward <= Math.max(away, 0.0F) || side <= 0.0D) {
+            return false;
         }
-
-        return false;
+        train2.setSpeed(bogie.outward(-toward));
+        // 後ろから押されている時も、編成ごと止まる
+        train.getFormation().setSpeed(this.outward(away));
+        return true;
     }
 
     private void connectBogie(EntityBogie bogie) {
-        if (this.getTrain() != null) {
-            this.getTrain().connectTrain(this, bogie);
+        Formation other = bogie.getTrain().getFormation();
+        if (!other.isComplete()) {
+            other.keepLoaded((ServerLevel) this.level()); // 全車揃うまで待つ
+            return;
         }
+        this.getTrain().connectTrain(this, bogie);
         this.isActivated = false;
         bogie.isActivated = false;
     }
 
     private void collideWithLiving(LivingEntity entity) {
         EntityTrainBase train = this.getTrain();
-        if (train == null) {
-            return;
-        }
         if (!entity.equals(train.getControllingPassenger()) && !entity.isPassenger()) {
             float speed = train.getSpeed();
             double dis = NGTMath.pow((this.getBbWidth() / 2.0F) + 0.375F, 2);
@@ -633,7 +646,7 @@ public class EntityBogie extends Entity implements jp.ngt.ngtlib.protection.Lock
                 double d4 = (d2 * d2 + d3 * d3);
                 entity.push(d2 / d4 * 10.0D, 0.3D, d3 / d4 * 10.0D);
                 float damage = speed * 7.2F;
-                entity.hurt(this.damageSources().mobAttack(null), damage);
+                entity.hurt(com.portofino.realtrainmodunofficial.registry.RtmDamageTypes.train(train), damage);
                 com.portofino.realtrainmodunofficial.registry.RtmAdvancements.grant(train.getControllingPassenger(), com.portofino.realtrainmodunofficial.registry.RtmAdvancements.ACCIDENTS_WILL_HAPPEN);
             }
         }

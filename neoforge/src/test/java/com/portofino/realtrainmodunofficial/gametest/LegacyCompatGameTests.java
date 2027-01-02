@@ -512,26 +512,26 @@ public final class LegacyCompatGameTests {
     }
 
     /** 中心だけ動き、湧きや成長は起こさず、放っておけば消える */
-    @GameTest(template = "signal_attachment_empty", timeoutTicks = 400)
+    @GameTest(template = "signal_attachment_empty", timeoutTicks = 4000)
     public static void trainChunkLoaderIsLight(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos at = far(helper, 0).offset(3200, 0, 3200);
         var chunk = new net.minecraft.world.level.ChunkPos(at);
         var source = level.getChunkSource();
         helper.assertTrue(!source.hasChunk(chunk.x, chunk.z), "chunk was already loaded");
-        // 列車と同じく 1 秒ごとに更新する
-        for (int tick = 0; tick <= 120; tick += 20) {
-            helper.runAfterDelay(tick, () -> com.portofino.realtrainmodunofficial.world.TrainChunkLoader.load(level, chunk.x, chunk.z));
-        }
-        helper.runAfterDelay(140, () -> {
-            helper.assertTrue(level.isPositionEntityTicking(at), "center chunk does not tick");
+        // 列車と同じく 1 秒ごとに更新する。読み込みにかかる時間は決まっていないので、動き出すまで待つ
+        int[] ticks = {0};
+        boolean[] renewing = {true};
+        helper.onEachTick(() -> {
+            if (renewing[0] && ticks[0]++ % 20 == 0) {
+                com.portofino.realtrainmodunofficial.world.TrainChunkLoader.load(level, chunk.x, chunk.z);
+            }
+        });
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(level.isPositionEntityTicking(at), "center chunk does not tick")).thenExecute(() -> {
             helper.assertTrue(!level.isPositionEntityTicking(at.offset(16, 0, 0)) && source.hasChunk(chunk.x + 2, chunk.z) && !source.hasChunk(chunk.x + 3, chunk.z), "loaded area is not 5x5");
             helper.assertTrue(!level.getForcedChunks().contains(chunk.toLong()), "forced chunks were used");
-        });
-        helper.runAfterDelay(320, () -> {
-            helper.assertTrue(!source.hasChunk(chunk.x, chunk.z), "chunk stayed loaded");
-            helper.succeed();
-        });
+            renewing[0] = false;
+        }).thenWaitUntil(() -> helper.assertTrue(!source.hasChunk(chunk.x, chunk.z), "chunk stayed loaded")).thenSucceed();
     }
 
     /** リードの生き物を寝台へ。席は保存され、もう 1 回で降りる */

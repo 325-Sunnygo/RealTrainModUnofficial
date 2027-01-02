@@ -1,0 +1,13 @@
+// -PrtmuSrbxPack で渡したパックを、GameTest を回すフォルダの mods/rtmu へ置く
+def pack = providers.gradleProperty('rtmuSrbxPack').getOrElse('')
+def runDir = file(rootProject.projectDir.name == 'fabric' ? 'build/gametest' : 'build/signal-gametest')
+tasks.matching { it.name == 'runGameTestServer' }.configureEach { task ->
+    task.doFirst {
+        if (pack) {
+            copy {
+                from pack
+                into new File(runDir, 'mods/rtmu')
+            }
+        }
+    }
+}
